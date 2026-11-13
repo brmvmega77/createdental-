@@ -4,6 +4,7 @@
   "baseRelease": "20261113T224536Z-7a34a623a857",
   "files": [
     "app.js",
+    "index.html",
     "lab-orders.js",
     "lab-orders.test.js",
     "release-intent.json",
