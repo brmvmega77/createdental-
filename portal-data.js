@@ -11,7 +11,7 @@ import pg from 'pg';
 import {seedOrders} from './seed-orders.js';
 import {seedClients,seedEmployees} from './technician.js';
 import {orderWorkLabel} from './order-list-utils.js';
-import {workCatalog,normalizeWorkCatalog,resolveWorkSelection,isValidIsoDate} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate} from './work-catalog.js';
 
 const file=process.env.PORTAL_DATA_FILE||path.join(process.cwd(),'.data','portal.json');
 const {Pool}=pg;
@@ -57,7 +57,7 @@ try {
   const stored=JSON.parse(fs.readFileSync(file,'utf8'));
     if(stored&&typeof stored==='object'){
     for(const key of ['orders','clients','employees','clientRequests','tasks'])if(Array.isArray(stored[key]))state[key]=stored[key];
-    if(Array.isArray(stored.workCatalog)){state.workCatalog=cloneCatalog(stored.workCatalog);workCatalog.splice(0,workCatalog.length,...cloneCatalog(stored.workCatalog))}
+    if(Array.isArray(stored.workCatalog)){state.workCatalog=restoreBuiltInAdditionalWorkOptions(cloneCatalog(stored.workCatalog));workCatalog.splice(0,workCatalog.length,...cloneCatalog(state.workCatalog))}
     if(stored.deliverySettings&&typeof stored.deliverySettings==='object'&&!Array.isArray(stored.deliverySettings)){const freeThreshold=Number(stored.deliverySettings.freeThreshold),fee=Number(stored.deliverySettings.fee);state.deliverySettings={freeThreshold:Number.isFinite(freeThreshold)&&freeThreshold>=0?freeThreshold:4000,fee:Number.isFinite(fee)&&fee>=0?fee:500};}
     if(Array.isArray(stored.promoCodes))state.promoCodes=stored.promoCodes;
     if(stored.collectionVersions)state.collectionVersions=stored.collectionVersions;
@@ -99,7 +99,7 @@ async function initializeDatabase(){
   const result=await databasePool.query('SELECT state FROM portal_state WHERE id=1');
   if(result.rows[0]?.state&&typeof result.rows[0].state==='object'){
     state=result.rows[0].state;
-    if(Array.isArray(state.workCatalog))workCatalog.splice(0,workCatalog.length,...cloneCatalog(state.workCatalog));
+    if(Array.isArray(state.workCatalog)){state.workCatalog=restoreBuiltInAdditionalWorkOptions(state.workCatalog);workCatalog.splice(0,workCatalog.length,...cloneCatalog(state.workCatalog));}
     await syncNormalizedState(databasePool,null,['all']);
     return;
   }
@@ -124,7 +124,7 @@ async function initializeSchemaMigrations(){
 
 if(databasePool)await initializeDatabase();
 state.collectionVersions||={};
-const normalizedCatalogState=normalizeWorkCatalog(state.workCatalog);
+const normalizedCatalogState=normalizeWorkCatalog(restoreBuiltInAdditionalWorkOptions(state.workCatalog));
 if(JSON.stringify(normalizedCatalogState)!==JSON.stringify(state.workCatalog)){state.workCatalog=normalizedCatalogState;workCatalog.splice(0,workCatalog.length,...cloneCatalog(normalizedCatalogState));await persistState(['workCatalog']);}
 const repairedFlow=repairLegacyFlowState(state);
 if(repairedFlow!==state){state=repairedFlow;await persistState(['orderOverrides']);}

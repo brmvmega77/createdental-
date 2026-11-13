@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -38,6 +38,13 @@ test('catalog section reorder preserves each section and its services',()=>{
  assert.equal(moved[2],catalog[0]);assert.equal(moved[0],catalog[1]);assert.equal(moved[0].options[0].id,original[1].options[0].id);
  assert.deepEqual(reorderCatalogCategory(moved,2,0),catalog);
  for(const args of [[-1,0],[0,500],[0,0],[0,.5]])assert.equal(reorderCatalogCategory(catalog,...args),catalog);
+});
+
+test('empty persisted additional-work section restores planning add-ons',()=>{
+ const catalog=restoreBuiltInAdditionalWorkOptions(structuredClone(workCatalog).map(category=>category.name==='Дополнительные работы'?{...category,options:[]}:category));
+ const extra=catalog.find(category=>category.name==='Дополнительные работы');
+ assert.deepEqual(extra.options.map(option=>option.name),['Силиконовый ключ','Прозрачный силиконовый ключ']);
+ assert.ok(extra.options.every(option=>option.price===0));
 });
 
 test('saved service order reaches the clinic, survives restart and preserves commercial data and privileges',async t=>{

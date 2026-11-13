@@ -1,9 +1,11 @@
 {
-  "task": "Исправить центрирование попапа CAD и наследование согласования врача в подзаказах",
-  "baseCommit": "e8698736d27634ebf910eb7cf6caf0d3b3e18ec6",
-  "baseRelease": "20261113T232858Z-e8698736d276",
+  "task": "Восстановить пропавшие дополнительные варианты заказа",
+  "baseCommit": "9382187a97b1cfd7d55fa020987e5854e8f08666",
+  "baseRelease": "20261113T233455Z-9382187a97b1",
   "files": [
-    "index.html",
+    "catalog-order.test.js",
+    "portal-data.js",
+    "work-catalog.js",
     "release-intent.json"
   ],
   "removals": []

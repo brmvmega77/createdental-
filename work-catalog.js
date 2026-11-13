@@ -1,4 +1,10 @@
 const jawPricedNames=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
+// Keep the planning add-ons available even when an older persisted catalogue
+// has an empty "Дополнительные работы" section.
+const builtInAdditionalWorkOptions=[
+  {name:'Силиконовый ключ',price:0,productionDays:null},
+  {name:'Прозрачный силиконовый ключ',price:0,productionDays:null}
+];
 const stableId=(prefix,value)=>prefix+'-'+[...String(value)].reduce((hash,c)=>Math.imul(hash^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36);
 // Reordering changes only the position within one section; service records stay intact.
 export function reorderCatalogService(catalog,categoryIndex,from,to){
@@ -76,8 +82,15 @@ export const workCatalog=normalizeWorkCatalog([
     {name:'Маркировочный шаблон',price:3500,productionDays:5},
     {name:'Шаблон под КТ рентгеноконтрастный',price:7000,productionDays:5}
   ]},
-  {name:'Дополнительные работы',price:null,options:[]}
+  {name:'Дополнительные работы',price:null,options:builtInAdditionalWorkOptions}
 ]);
+
+export function restoreBuiltInAdditionalWorkOptions(catalog){
+  if(!Array.isArray(catalog))return catalog;
+  return catalog.map(category=>category?.name==='Дополнительные работы'&&(!Array.isArray(category.options)||category.options.length===0)
+    ?{...category,options:structuredClone(builtInAdditionalWorkOptions)}
+    :category);
+}
 
 const jawPricedCategories=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
 const upperJawTeeth=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
