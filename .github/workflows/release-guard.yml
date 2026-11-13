@@ -1,0 +1,23 @@
+name: Release guard
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node tools/compare-base.mjs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - run: node tools/release.mjs check

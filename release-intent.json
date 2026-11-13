@@ -1,0 +1,25 @@
+{
+  "task": "Установить контроль выпусков и защиту функций Create Dental",
+  "baseCommit": "712c95d8d6c9628ee190adcd49bc65a992a7a225",
+  "baseRelease": "snapshot-20261114",
+  "files": [
+    ".github/workflows/release-guard.yml",
+    ".gitignore",
+    "AGENTS.md",
+    "PROJECT_WORKFLOW.md",
+    "RELEASE_WORKFLOW.md",
+    "package.json",
+    "release-intent.json",
+    "release/BASELINE_FINDINGS.md",
+    "technician.js",
+    "tools/bootstrap-controller.mjs",
+    "tools/check-modules.mjs",
+    "tools/compare-base.mjs",
+    "tools/feature-smoke.test.mjs",
+    "tools/release-core.mjs",
+    "tools/release.mjs",
+    "tools/release.test.mjs",
+    "tools/remote-release.mjs"
+  ],
+  "removals": []
+}
