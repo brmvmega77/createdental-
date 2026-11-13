@@ -1,25 +1,13 @@
 {
-  "task": "Убрать запрошенные подписи на сайте, свернуть промокоды, раскрывать списки вниз и устранить воспроизводимые причины блокировки выпуска",
-  "baseCommit": "38672340b568d0d071a583d54658da9627b91d16",
-  "baseRelease": "bootstrap-20261114",
+  "task": "Исправить центрирование попапа CAD и наследование согласования врача в подзаказах",
+  "baseCommit": "7a34a623a8577c337bc7c1716c008ba5136d2418",
+  "baseRelease": "20261113T224536Z-7a34a623a857",
   "files": [
     "app.js",
-    "index.html",
     "lab-orders.js",
-    "owner.html",
-    "package.json",
-    "payroll-ui.js",
-    "payroll.js",
-    "payroll.test.js",
-    "production-routes.js",
-    "public/assets/interface-controls.css",
-    "public/assets/interface-controls.js",
+    "lab-orders.test.js",
     "release-intent.json",
-    "release/UI_CONTROLS_20261114.md",
-    "server.js",
-    "technician.js",
-    "tools/interface-controls.test.mjs",
-    "tools/release.mjs"
+    "styles.css"
   ],
   "removals": []
 }

@@ -170,6 +170,10 @@ export function projectLabSnapshot(snapshot,role){
    // separate for costing and progress, but the clinic receives one shared
    // review card and one decision target.
    const cadWork=serviceWorks.find(work=>work.cadReview?.status==='pending')||serviceWorks.find(work=>work.cadReview?.status==='returned')||serviceWorks.find(work=>work.cadReview);
+   const sharedDoctorApproval=cadWork?.cadReview?.status
+     ? {status:cadWork.cadReview.status,reviewedAt:cadWork.cadReview.reviewedAt||'',reviewedBy:cadWork.cadReview.reviewedBy||''}
+     : null;
+   if(sharedDoctorApproval)for(const work of serviceWorks)work.doctorApproval=clone(sharedDoctorApproval);
    if(cadWork)for(const work of serviceWorks)if(work!==cadWork)delete work.cadReview;
    const total=serviceWorks.reduce((n,w)=>n+w.total,0),completed=serviceWorks.reduce((n,w)=>n+w.completed,0);
    result.orderOverrides[parent.id]={...(result.orderOverrides[parent.id]||{}),serviceWorks,...(cadWork?{cadReview:clone(cadWork.cadReview),cadReviewOrderId:cadWork.id}:{}),assigned:parent.labWorkIds.some(id=>Object.keys(roleFields).some(role=>roleFields[role].slice(0,-1).some(field=>result.orderOverrides[id]?.[field]))),progress:total?Math.round(completed/total*100):0};

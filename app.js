@@ -715,11 +715,17 @@ function clinicSuborderStatusMarkup(details){
     const service=[work.work,work.service].filter(Boolean).join(' · ')||'Подзаказ';
     const status=String(work.label||'Новый').trim();
     const stageNames={new:'Новый',intake:'Приём',preprod:'Препрод',cad:'CAD',doctor:'Согласование врача',cam:'CAM',category1:'Техник первой категории',esthetic:'Эстетика',quality:'ОТК',delivery:'Доставка',done:'Готово'};
-    const steps=Array.isArray(work.steps)?work.steps:[];
+    const baseSteps=Array.isArray(work.steps)?work.steps:[];
+    const hasCad=baseSteps.includes('cad')||Boolean(work.cadReview)||Boolean(work.doctorApproval);
+    const steps=hasCad&&baseSteps.includes('cad')&&!baseSteps.includes('doctor')
+      ? [...baseSteps.slice(0,baseSteps.indexOf('cad')+1),'doctor',...baseSteps.slice(baseSteps.indexOf('cad')+1)]
+      : baseSteps;
+    const doctorApproved=work.doctorApproval?.status==='approved'||details.cadReview?.status==='approved';
     const currentIndex=steps.indexOf(work.step),finished=work.step==='done';
     const stages=steps.map((step,stepIndex)=>{
-      const done=finished||stepIndex<currentIndex,current=!finished&&stepIndex===currentIndex;
-      return `<li class="clinic-suborder-step ${done?'complete':''} ${current?'current':''}"><div ${current?'aria-current="step"':''}>${escapeHtml(stageNames[step]||step)}</div></li>`;
+      const done=finished||stepIndex<currentIndex||(step==='doctor'&&doctorApproved),current=!finished&&stepIndex===currentIndex&&(step!=='doctor'||!doctorApproved);
+      const label=step==='doctor'&&doctorApproved?'Согласование врача пройдено':stageNames[step]||step;
+      return `<li class="clinic-suborder-step ${done?'complete':''} ${current?'current':''}"><div ${current?'aria-current="step"':''}>${escapeHtml(label)}</div></li>`;
     }).join('');
     return `<details class="clinic-suborder-status clinic-suborder-accordion" name="clinic-suborder-status"><summary><span class="clinic-suborder-status-main"><span>Подзаказ ${index+1}</span><strong>${escapeHtml(service)}</strong></span><strong class="clinic-suborder-status-current">${escapeHtml(status)}</strong><span class="clinic-suborder-chevron" aria-hidden="true">${icon('chevron-down',18)}</span></summary><div class="clinic-suborder-expanded"><ol class="clinic-suborder-steps" aria-label="Этапы подзаказа ${index+1}">${stages}</ol><div class="clinic-suborder-progress-row"><div class="clinic-suborder-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-label="Прогресс подзаказа ${index+1}"><i style="width:${progress}%"></i></div><b class="clinic-suborder-progress-value">${progress}%</b></div></div></details>`;
   }).join('');

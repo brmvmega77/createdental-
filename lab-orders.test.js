@@ -22,6 +22,10 @@ test('distinct services become stable independent works while clinic keeps one o
  const modified=structuredClone(split),work=works[0];modified.orderOverrides[work.id]={stage:'Согласование CAD',cadReview:{status:'pending',fileId:'one'}};
  const synced=reconcileLabOrders(modified,split,'orderOverrides');assert.equal(synced.orderOverrides.GROUP.stage,'Согласование CAD');assert.equal(synced.orderOverrides[works[1].id].stage,'Ожидает распределения');
  assert.equal(projectLabSnapshot(synced,'clinic').orderOverrides.GROUP.serviceWorks.filter(w=>w.cadReview?.status==='pending').length,1);
+ const approved=structuredClone(synced),approvedWork=approved.orders.find(work=>work.id===works[0].id);
+ approved.orderOverrides[approvedWork.id]={...approved.orderOverrides[approvedWork.id],cadReview:{status:'approved',reviewedAt:'2026-10-27T10:00:00Z',reviewedBy:'Doctor'}};
+ const approvedClinic=projectLabSnapshot(approved,'clinic').orderOverrides.GROUP.serviceWorks;
+ assert.equal(approvedClinic.length,3);assert.ok(approvedClinic.every(work=>work.doctorApproval?.status==='approved'));
  assert.equal(serviceGroups({...baseOrder,variants:[baseOrder.variants[0],{...baseOrder.variants[0],selectedTeeth:[21]}]}).length,1);
 });
 

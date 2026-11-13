@@ -1029,6 +1029,7 @@ html[data-theme="dark"] .cad-preview-dialog{background:#202428;color:#e6e8eb}
 html[data-theme="dark"] .cad-preview-dialog>header{border-color:#343a41}
 html[data-theme="dark"] .cad-preview-dialog p{color:#9da4ad}
 html[data-theme="dark"] .cad-preview-dialog header button{background:#30363d;color:#e6e8eb}
+.cad-preview-dialog>header button{width:44px;height:44px;display:grid;place-items:center;align-self:center;justify-self:center;margin:0;padding:0;line-height:1;font-family:inherit;text-align:center;transform:none}
 html[data-theme="dark"] .client-request-dialog label{color:#aeb5bd}
 html[data-theme="dark"] .client-request-dialog input,
 html[data-theme="dark"] .client-request-dialog select,
