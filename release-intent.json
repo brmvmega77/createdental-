@@ -1,7 +1,7 @@
 {
   "task": "Исправить центрирование попапа CAD и наследование согласования врача в подзаказах",
-  "baseCommit": "7a34a623a8577c337bc7c1716c008ba5136d2418",
-  "baseRelease": "20261113T224536Z-7a34a623a857",
+  "baseCommit": "e8698736d27634ebf910eb7cf6caf0d3b3e18ec6",
+  "baseRelease": "20261113T232858Z-e8698736d276",
   "files": [
     "app.js",
     "index.html",
