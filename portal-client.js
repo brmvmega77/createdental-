@@ -61,7 +61,7 @@ export async function savePortal(collection,value){
  }
 }
 export const loadOrderFiles=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/files`);
-export const sendOrderToMilling=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/milling`,{method:'POST'});
+export const sendOrderToMilling=(orderId,options={})=>request(`/api/orders/${encodeURIComponent(orderId)}/milling${options.resend?`?resend=true&previousRequestId=${encodeURIComponent(options.previousRequestId||'')}`:''}`,{method:'POST'});
 export const deleteOrder=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}`,{method:'DELETE'});
 export const submitCadReview=(orderId,fileId)=>request(`/api/orders/${encodeURIComponent(orderId)}/cad-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'submit',fileId})});
 export const decideCadReview=(orderId,action,comment='',attachments=[])=>request(`/api/orders/${encodeURIComponent(orderId)}/cad-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,comment,attachments})});

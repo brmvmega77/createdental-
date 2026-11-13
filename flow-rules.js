@@ -1,4 +1,5 @@
-import {afterProductionStep} from './lab-orders.js';
+import {productionAssignmentAllowed} from './production-routes.js';
+import {afterProductionStep} from './lab-orders.js?v=clinic-accordion-fix-20261112';
 import {samePortalValue} from './collection-concurrency.js';
 import {camCanAccept,camCanSubmitQuality} from './cam-workflow.js';
 export const completedOrderStages=new Set(['Работа принята','В доставке','Принято доктором','Готово к выдаче','Отменён','Отменен','Удалён']);
@@ -26,7 +27,10 @@ export function workerTransitionAllowed(old,next,employee,order={}){
  const status=old[field]||(role==='esthetic'?old.ceramicistStatus:'')||'';
  const legacyAccepted=old.stage===target&&['Принял работу','Принял в работу'].includes(status);
  const workflowOrder={...order,...old};
- const accept=(starting||resuming||legacyAccepted)&&next.stage===target&&next[field]==='В работе'&&!['В работе','ОТК','Работа сдана'].includes(status)&&(role!=='cam'||camCanAccept(workflowOrder));
+ // Older CAD rollback clients kept the working flag after returning to intake.
+ // Intake is authoritative; allow the assigned CAD operator to accept it again.
+ const cadRestart=role==='cad'&&starting&&status==='В работе'&&!old.qualityRequest&&!['pending','approved'].includes(old.cadReview?.status);
+ const accept=(starting||resuming||legacyAccepted)&&next.stage===target&&next[field]==='В работе'&&(!['В работе','ОТК','Работа сдана'].includes(status)||cadRestart)&&(role!=='cam'||camCanAccept(workflowOrder));
  if(resuming){allowed.add('manufacturingStatus');const targetManufacturing=role==='cam'?'В работе у Каркасиста':role==='esthetic'?'В работе у Красильщика':'';if(role!=='category1'&&next.manufacturingStatus!==targetManufacturing)return false;}
  const working=old.stage===target&&status==='В работе';
  const submit=role!=='cad'&&working&&next.stage==='Контроль качества'&&next[field]==='ОТК'&&next.qualityRequest?.kind===role&&next.qualityRequest?.employeeId===employee.id&&(role!=='cam'||camCanSubmitQuality(workflowOrder));
@@ -103,7 +107,7 @@ export function reworkRouteChange(order,kind){
  return change;
 }
 
-export function assignmentChange(before,next){
+export function assignmentChange(before,next,order=null){
  const roles=Object.entries(assignments).filter(([,fields])=>{
   const a=fields.map(field=>before[field]).find(Boolean)||'',b=fields.map(field=>next[field]).find(Boolean)||'';
   return a!==b;
@@ -111,8 +115,8 @@ export function assignmentChange(before,next){
  // The generic assignee is a legacy fallback, not a separate CAD reassignment.
  if(before.cadOperator===next.cadOperator&&before.cadOperator)roles.splice(roles.indexOf('cad')<0?roles.length:roles.indexOf('cad'),1);
  if(!roles.length)return next;
- const checked=before.qualityRequest?.kind==='final'?'esthetic':before.qualityRequest?.kind;
- if(before.stage==='Контроль качества'&&roles.includes(checked)||before.stage==='Согласование CAD'&&roles.includes('cad'))throw new Error('assignment_under_review');
+ if(['Контроль качества','Согласование CAD'].includes(before.stage))throw new Error('assignment_under_review');
+ if(order&&roles.some(role=>!productionAssignmentAllowed({...order,...before},role)))throw new Error('assignment_stage_unavailable');
  const result={...next};
  for(const role of roles){
   result[statuses[role]]='';if(role==='esthetic')result.ceramicistStatus='';

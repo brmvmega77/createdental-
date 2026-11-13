@@ -8,6 +8,7 @@ const clone=value=>structuredClone(value);
 const equal=samePortalValue;
 export const isLabWork=order=>Boolean(order?.parentOrderId);
 export const isLabGroup=order=>Array.isArray(order?.labWorkIds)&&order.labWorkIds.length>0;
+export const isAwaitingConfirmation=detail=>!detail?.stage||['Новый','Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(detail.stage);
 const variantsOf=order=>order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}];
 export function serviceKey(variant){
  const selected=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
@@ -36,6 +37,7 @@ export function productionStep(order,detail={}){
  return 'intake';
 }
 export function workProgress(order,detail={}){
+ if(order.parentOrderId&&detail.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(detail.stage)){const steps=['new',...productionFlowForOrder(order).flow.filter(id=>!['delivery','done'].includes(id))];return {step:'quality',label:'Финальная ОТК пройдена',steps,completed:steps.length,total:steps.length,progress:100};}
  const steps=['new',...productionFlowForOrder(order).flow],step=productionStep(order,detail);
  let index=steps.indexOf(step);
  if(index<0){index=steps.findIndex(id=>['cam','category1','esthetic','quality','delivery'].includes(id));if(index<0)index=0;}
@@ -55,6 +57,21 @@ export function afterProductionStep(order,role,at){
  const flow=productionFlowForOrder(order).flow,index=flow.indexOf(role);
  const next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id));
  return stageEntry(next||'quality',at);
+}
+// One doctor decision closes CAD for every production line in the clinic order.
+export function syncSharedCadApproval(works,overrides){
+ const decisions=works.map(work=>({work,review:overrides[work.id]?.cadReview})).filter(({review})=>review&&!review.sharedFrom&&review.status!=='not-required');
+ decisions.sort((a,b)=>(Date.parse(b.review.reviewedAt||b.review.sentAt)||0)-(Date.parse(a.review.reviewedAt||a.review.sentAt)||0));
+ const source=decisions[0];
+ if(source?.review.status!=='approved')return;
+ const at=source.review.reviewedAt||source.review.sentAt;
+ for(const work of works){
+  const detail=overrides[work.id]||{},step=productionStep(work,detail);
+  if(isAwaitingConfirmation(detail)||['Отменён','Отменен','Удалён'].includes(detail.stage))continue;
+  if(['cad','preprod'].includes(detail.reworkKind)&&Date.parse(detail.reworkAt)>Date.parse(at))continue;
+  const onCad=['intake','preprod','cad','doctor'].includes(step);
+  overrides[work.id]={...detail,...(onCad?afterProductionStep(work,'cad',at):{}),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:at,cadReview:work.id===source.work.id?clone(source.review):{...clone(source.review),sharedFrom:source.work.id}};
+ }
 }
 function inheritedDetail(parent,work,detail,state){
  const result=clone(detail||{stage:'Ожидает распределения'}),flow=productionFlowForOrder(work).flow;
@@ -80,6 +97,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    if(changed.length){parent.variants=variantsOf(parent).filter(v=>!changed.includes(v.labWorkId));for(const id of changed)parent.variants.push(...clone(incomingById.get(id).variants).map(v=>({...v,labWorkId:id})));}
   }
   if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field]));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
+  if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
   if(groups.length<2&&!isLabGroup(parent)){const detail=overrides[parent.id];
    if(detail?.stage==='Согласование CAD'&&!requiresDoctorCadApproval(parent)){overrides[parent.id]={...detail,...afterProductionStep(parent,'cad',detail.qualityApprovedAt||new Date().toISOString()),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:detail.qualityApprovedAt||new Date().toISOString(),cadReview:{...detail.cadReview,status:'not-required'}};}
@@ -92,14 +110,18 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    allocatedIds.add(id);
    const variants=group.variants.map(v=>({...v,labWorkId:id}));
    let total=0;
-   for(const v of variants){const selection=resolveWorkSelection(v.workId||v.work,v.serviceId||v.workOption),units=priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||v.teeth||[],v.units,v.pricingUnit);if(v.unitPrice===undefined&&Number.isFinite(Number(selection.price)))v.unitPrice=Number(selection.price);total+=Number.isFinite(v.amount)?v.amount:(Number(v.unitPrice)||0)*units;}
+   for(const v of variants){const selection=resolveWorkSelection(v.workId||v.work,v.serviceId||v.workOption),units=priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||v.teeth||[],v.units,v.pricingUnit,v.serviceId||v.workOption);if(v.unitPrice===undefined&&Number.isFinite(Number(selection.price)))v.unitPrice=Number(selection.price);total+=Number.isFinite(v.amount)?v.amount:(Number(v.unitPrice)||0)*units;}
    total=Math.round(total*100)/100;subtotal+=total;
    const first=variants[0],teeth=[...new Set(variants.flatMap(v=>v.selectedTeeth||v.teeth||[]))].sort((a,b)=>a-b);
-   const child={...parent,...(existing||{}),id,_revision:existing?._revision||0,parentOrderId:parent.id,serviceKey:group.key,variants,work:first.work,material:first.workOption,teeth,bridgeRanges:variants.flatMap(v=>v.bridgeRanges||[]),quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||[],v.units,v.pricingUnit),0),servicesTotal:total,deliveryFee:0,sum:rubles(total)};
+   const child={...parent,...(existing||{}),id,_revision:existing?._revision||0,parentOrderId:parent.id,serviceKey:group.key,variants,work:first.work,material:first.workOption,teeth,bridgeRanges:variants.flatMap(v=>v.bridgeRanges||[]),quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||[],v.units,v.pricingUnit,v.serviceId||v.workOption),0),servicesTotal:total,deliveryFee:0,sum:rubles(total)};
    for(const key of ['labWorkIds','nextLabWorkNumber','clinicOrder','groupSummary','serviceWorks','paidAt','paidAmount','paymentStatus'])delete child[key];
    for(const key of ['patient','doctor','doctorId','birth','clinic','clinicId','productionType','date','shade','comment','priority','createdAt','promoCode'])if(parent[key]!==undefined&&(key!=='comment'||!existing||!oldParent||parent.comment!==oldParent.comment))child[key]=parent[key];
    if(!existing){overrides[id]=inheritedDetail(parent,child,overrides[parent.id],state);}
    else if(!overrides[id])overrides[id]={stage:'Ожидает распределения'};
+   if(overrides[parent.id]?.confirmedAt){
+    child.telegramDraft=false;
+    if(isAwaitingConfirmation(overrides[id]))overrides[id]={...overrides[id],stage:'Подготовка',confirmedAt:overrides[parent.id].confirmedAt};
+   }
    childIds.push(id);annotated.push(...variants);orders.push(child);
   }
   parent={...parent,variants:annotated,labWorkIds:childIds,nextLabWorkNumber:nextWorkNumber};
@@ -111,10 +133,19 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   if(changedKey==='orderOverrides'&&old.stage==='Принято доктором'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'Принято доктором',doctorAcceptedAt:old.doctorAcceptedAt};
   if(changedKey==='orderOverrides'&&old.stage==='На доработке'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'На доработке',reworkKind:'pending',reworkNeedsAssignment:true,reworkReason:old.reworkReason,reworkAt:old.reworkAt};
   if(parent.status==='Отменён')for(const id of childIds)overrides[id]={...overrides[id],stage:'Отменён'};
+  for(const id of childIds){
+   const work=orders.find(item=>item.id===id),detail=overrides[id]||{},decision=detail.qualityDecision;
+   if(detail.stage==='Изготовление'&&detail.manufacturingStatus==='В работе у Красильщика'&&decision?.kind==='cam'&&decision.result==='approved'&&!detail.qualityRequest&&!detail.painter&&!detail.ceramicist&&!detail.painterStatus&&!detail.ceramicistStatus){
+    const next=afterProductionStep(work,'cam',decision.at);
+    if(next.stage==='Техник первой категории')overrides[id]={...detail,...next};
+   }
+  }
+  syncSharedCadApproval(childIds.map(id=>orders.find(work=>work.id===id)),overrides);
+  for(const id of childIds)if(overrides[id]?.stage==='В доставке'&&!old.groupDeliveryAt&&overrides[id].finalQualityApprovedAt)overrides[id]={...overrides[id],stage:'Работа принята'};
   const details=childIds.map(id=>overrides[id]);
   if(details.some(d=>d.stage==='На доработке'))delete old.groupDeliveryAt;
-  const allDone=details.every(d=>d.stage==='Принято доктором'),ready=details.every(d=>['В доставке','Принято доктором'].includes(d.stage));
-  const stage=parent.status==='Отменён'?'Отменён':allDone?'Принято доктором':old.groupDeliveryAt&&ready?'В доставке':ready?'Работа принята':details.some(d=>d.stage==='На доработке')?'На доработке':details.some(d=>d.stage==='Согласование CAD')?'Согласование CAD':details.every(d=>['Ожидает распределения','Черновик из Telegram','Ожидает подтверждения',undefined].includes(d.stage))?'Ожидает распределения':'Изготовление';
+  const allDone=details.every(d=>d.stage==='Принято доктором'),ready=details.every(d=>d.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(d.stage));
+  const stage=parent.status==='Отменён'?'Отменён':allDone?'Принято доктором':old.groupDeliveryAt&&ready?'В доставке':ready?'Работа принята':details.some(d=>d.stage==='На доработке')?'На доработке':details.some(d=>d.stage==='Согласование CAD')?'Согласование CAD':details.every(d=>['Ожидает распределения','Черновик из Telegram','Ожидает подтверждения',undefined].includes(d.stage))?'Ожидает распределения':details.every(d=>d.stage==='Подготовка')?'Подготовка':'Изготовление';
   overrides[parent.id]={...old,stage};
   for(const fields of Object.values(roleFields))for(const field of fields)delete overrides[parent.id][field];
   for(const field of ['qualityRequest','qualityDecision','manufacturingStatus','workerAcceptances','milling'])delete overrides[parent.id][field];
@@ -149,8 +180,12 @@ export function projectLabSnapshot(snapshot,role){
  }else if(role==='technician'||role==='worker'){
   for(const order of result.orders.filter(isLabWork)){
    const parent=byId.get(order.parentOrderId);
-   if(parent&&role==='technician')order.clinicOrder=clone(parent);
-   if(parent)order.groupSummary={id:parent.id,count:parent.labWorkIds.length,ready:parent.labWorkIds.every(id=>['В доставке','Принято доктором'].includes(result.orderOverrides[id]?.stage)),stage:result.orderOverrides[parent.id]?.stage};
+   if(parent&&role==='technician'){
+    const siblings=result.orders.filter(item=>item.parentOrderId===parent.id),stored=result.orderOverrides[parent.id]?.sharedMilling;
+    const legacy=siblings.map(item=>result.orderOverrides[item.id]?.milling).find(item=>item?.sentAt);
+    order.clinicOrder={...clone(parent),groupDeliveryAt:result.orderOverrides[parent.id]?.groupDeliveryAt||'',sharedMilling:stored|| (legacy?{...legacy,status:'sent',scopeId:parent.id,legacy:true}:null)};
+   }
+   if(parent)order.groupSummary={id:parent.id,count:parent.labWorkIds.length,ready:parent.labWorkIds.every(id=>result.orderOverrides[id]?.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(result.orderOverrides[id]?.stage)),stage:result.orderOverrides[parent.id]?.stage};
   }
   result.orders=result.orders.filter(o=>!isLabGroup(o));
  }

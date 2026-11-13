@@ -1,4 +1,4 @@
-import {completedOrderStages} from './flow-rules.js';
+import {completedOrderStages} from './flow-rules.js?v=clinic-accordion-fix-20261112';
 import {parseMoneyAmount} from './money.js';
 const finishedStages = new Set(['Работа принята', 'В доставке', 'Принято доктором', 'Готово к выдаче']);
 const paymentStages = new Set(['В доставке', 'Принято доктором', 'Готово к выдаче']);

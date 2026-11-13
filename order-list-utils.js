@@ -123,6 +123,14 @@ export function orderWorkLabel(order) {
 
 // Older history records stored the internal multi-service summary. Render
 // those records with the same concrete service label used everywhere else.
+// Assignment and generic record edits are internal bookkeeping, not order progress.
+// Apply at every history renderer so past and future records stay out of the UI.
+export function isVisibleOrderHistoryEvent(event) {
+  if(!event||['assignee_changed','order_updated'].includes(event.action))return false;
+  const summary=clean(event.summary).replace(/[.!]+$/,'');
+  return !['Изменены данные заказа','Данные заказа обновлены','Заказ обновлён','Изменение заказа','Назначен исполнитель','Исполнитель назначен','Исполнитель пока не назначен','assignee_changed','order_updated'].includes(summary);
+}
+
 export function orderEventSummary(order, event) {
   const summary = clean(event?.summary);
   if (!summary) return '';
