@@ -1,25 +1,19 @@
 {
-  "task": "Установить контроль выпусков и защиту функций Create Dental",
-  "baseCommit": "712c95d8d6c9628ee190adcd49bc65a992a7a225",
-  "baseRelease": "snapshot-20261114",
+  "task": "Свернуть промокоды в гармошку, раскрывать списки вниз и убрать запрошенные подписи",
+  "baseCommit": "38672340b568d0d071a583d54658da9627b91d16",
+  "baseRelease": "bootstrap-20261114",
   "files": [
-    ".github/workflows/release-guard.yml",
-    ".gitignore",
-    "AGENTS.md",
-    "PROJECT_WORKFLOW.md",
-    "RELEASE_WORKFLOW.md",
+    "app.js",
+    "index.html",
+    "owner.html",
     "package.json",
+    "payroll-ui.js",
+    "public/assets/interface-controls.css",
+    "public/assets/interface-controls.js",
     "release-intent.json",
-    "release/BASELINE_FINDINGS.md",
     "technician.js",
-    "tools/bootstrap-controller.mjs",
-    "tools/check-modules.mjs",
-    "tools/compare-base.mjs",
-    "tools/feature-smoke.test.mjs",
-    "tools/release-core.mjs",
-    "tools/release.mjs",
-    "tools/release.test.mjs",
-    "tools/remote-release.mjs"
+    "tools/interface-controls.test.mjs",
+    "tools/release.mjs"
   ],
   "removals": []
 }

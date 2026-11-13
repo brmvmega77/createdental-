@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {promoAccordionMarkup,downwardMenuLayout} from '../public/assets/interface-controls.js';
+import {workCatalog,rubles,isHighVolumeLithiumRestoration,camMethodLabel} from '../work-catalog.js';
+import * as production from '../production-routes.js';
+import {pathFor} from '../routes.js';
+const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8');
+test('promo cards are collapsed by default, share one accordion group and preserve editing controls',()=>{
+  const html=promoAccordionMarkup({code:'TEST',name:'Demo',active:true},0,'<input name="price">');
+  assert.match(html,/<details[^>]*name="tech-promo-accordion"/);assert(!/<details[^>]*\sopen(?:\s|>)/.test(html));assert.match(html,/<input name="price">/);
+  assert.match(promoAccordionMarkup({code:'<script>'},1,'',true),/ open>/);assert(!promoAccordionMarkup({code:'<script>'},1,'').includes('<script>'));
+});
+test('dropdown layout always begins below the field including a late selected month and viewport edges',()=>{
+  for(const rect of [{left:20,bottom:110,width:220},{left:360,bottom:750,width:210},{left:10,bottom:300,width:800}]){
+    const layout=downwardMenuLayout(rect,{width:390,height:844});assert(layout.top>rect.bottom);assert(layout.left>=8);assert(layout.left+layout.width<=382);assert(layout.maxHeight>0);
+  }
+});
+test('actual pricing page uses accordion bodies without losing code, active status or price fields',()=>{
+  const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start);assert(start>0&&end>start);
+  const state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,promoOpenIndex:-1,pricingEditingRows:{},pricingEditingCategories:{},pricingOrderChanged:false};
+  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup',source.slice(start,end)+';return pricingPage();');
+  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup);
+  assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
+});
+test('settings pages retain controls after the requested explanatory text and back links are removed',()=>{
+  const start=source.indexOf('  function camSettingsPage(){'),end=source.indexOf('  function profileField(',start);
+  const state={productionRouteContext:'digital',productionRouteSearch:'',productionRouteCategory:'all',productionRouteSelectedKey:''};
+  const names=['state','workCatalog','safe','pathFor','camMethodLabel','productionFlowContexts','defaultProductionFlowForService','normalizeProductionFlow','productionStageById','requiredProductionStageIds','productionStageDefinitions'];
+  const values=[state,structuredClone(workCatalog),String,pathFor,camMethodLabel,production.productionFlowContexts,production.defaultProductionFlowForService,production.normalizeProductionFlow,production.productionStageById,production.requiredProductionStageIds,production.productionStageDefinitions];
+  const ui=Function(...names,source.slice(start,end)+';return {camSettingsPage,productionSettingsPage};')(...values);
+  for(const html of [ui.camSettingsPage(),ui.productionSettingsPage()]){assert(!html.includes('← Прайс и сроки'));assert(!html.includes('Выберите, что означает этап CAM'));assert(!html.includes('Выберите услугу и соберите маршрут'));}
+  assert.match(ui.camSettingsPage(),/data-cam-method/);assert.match(ui.productionSettingsPage(),/data-tech-production-action="save"/);
+});
