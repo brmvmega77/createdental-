@@ -3,12 +3,8 @@
   "baseCommit": "e8698736d27634ebf910eb7cf6caf0d3b3e18ec6",
   "baseRelease": "20261113T232858Z-e8698736d276",
   "files": [
-    "app.js",
     "index.html",
-    "lab-orders.js",
-    "lab-orders.test.js",
-    "release-intent.json",
-    "styles.css"
+    "release-intent.json"
   ],
   "removals": []
 }
