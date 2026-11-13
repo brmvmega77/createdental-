@@ -1,6 +1,6 @@
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,requiredProductionStageIds,normalizeProductionFlow,defaultProductionFlowForService} from './production-routes.js?v=assignment-gates-20261112-6';
+import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,requiredProductionStageIds,normalizeProductionFlow,defaultProductionFlowForService} from './production-routes.js?v=release-repairs-20261114-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=ui-controls-20261114-1';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
@@ -20,6 +20,7 @@ const {isSurgicalSocket,isSurgicalTemplate,surgicalVariantUnits}=surgicalTemplat
 import {calculateCompanyPulse} from './company-pulse.js?v=clinic-accordion-fix-20261112';
 import {taskStatuses,taskPriorities,taskStatusLabel,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
 import {productionStages,productionStageIndex,compactStageLabel,productionStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
+import {qualityReturnChange} from './flow-rules.js?v=release-repairs-20261114-1';
 export {productionStages,productionStageIndex,compactStageLabel,productionStageLabel};
 
 const navigationIcons={
@@ -56,18 +57,15 @@ function nextQualityStage(order,role,at){
 export function qualityApprovalChange(order,expectedKind,qualityApprovedAt){
   const request=order.qualityRequest,final=request?.kind==='final';
   if(order.stage!=='Контроль качества'||!['cad','preprod','cam','category1','esthetic','final'].includes(request?.kind)||(request?.kind||'')!==expectedKind)return null;
-  if(request?.kind==='cad')return {stage:'Согласование CAD',qualityRequest:null,cadOperatorStatus:'Согласование с врачом'};
+  if(request?.kind==='cad')return requiresDoctorCadApproval(order)
+    ? {stage:'Согласование CAD',qualityRequest:null,cadOperatorStatus:'Согласование с врачом',cadQualityApprovedAt:qualityApprovedAt}
+    : {...nextQualityStage(order,'cad',qualityApprovedAt),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:qualityApprovedAt};
   else if(final)return {stage:order.parentOrderId?'Работа принята':'В доставке',qualityRequest:null,technicianStatus:'Работа сдана',completedAt:qualityApprovedAt,qualityApprovedAt,finalQualityApprovedAt:qualityApprovedAt};
   const kind=request.kind,statusField={preprod:'preprodTechnicianStatus',cam:'frameTechnicianStatus',category1:'category1TechnicianStatus',esthetic:'painterStatus'}[kind];
   return {...nextQualityStage(order,kind,qualityApprovedAt),[statusField]:'Работа сдана',...(kind==='esthetic'?{ceramicistStatus:'Работа сдана'}:{}),qualityApprovedAt,[`${kind}QualityApprovedAt`]:qualityApprovedAt};
 }
 export function qualityReworkChange(order,category,reason,at){
-  const request=order.qualityRequest;
-  if(order.stage!=='Контроль качества'||!request?.kind||!category||!reason?.trim())return null;
-  const detail=`${category}: ${reason.trim()}`;
-  const qualityDecision={kind:request.kind,result:'rejected',reasonCategory:category,reason:reason.trim(),at,requestedAt:request.requestedAt||''};
-  if(request.kind==='cad')return {stage:'Моделирование',qualityRequest:null,cadReview:{...(order.cadReview||{}),status:'returned',comment:detail,reviewedAt:at},reworkReason:detail,reworkKind:'cad',reworkAt:at,qualityDecision};
-  return {stage:request.kind==='preprod'?'На доработке':'Изготовление',manufacturingStatus:request.kind==='esthetic'?'В работе у Красильщика':request.kind==='cam'?'':order.manufacturingStatus,qualityRequest:null,reworkKind:request.kind==='preprod'?'preprod':request.kind==='esthetic'||request.kind==='final'?'esthetic':'cam',reworkReason:detail,reworkAt:at,qualityDecision};
+  return qualityReturnChange(order,category,reason,at);
 }
 const manufacturingStatusLabel = status => status===manufacturingStatuses[0]?'В работе у CAM-оператора':status===manufacturingStatuses[1]?'В работе у Эстетиста':status||'—';
 export const chiefStages = stages.flatMap(stage=>stage==='Изготовление'?manufacturingStatuses:[stage]);

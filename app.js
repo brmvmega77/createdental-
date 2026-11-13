@@ -8,7 +8,7 @@ import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWork
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=history-filter-20261113-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
-import {routeForOrder} from './production-routes.js?v=assignment-gates-20261112-6';
+import {routeForOrder} from './production-routes.js?v=release-repairs-20261114-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
 import './location-assist.js?v=country-cities-1';
 
@@ -93,6 +93,9 @@ const estimateWithPromo=variant=>{const base=estimateWork({work:variant.work,opt
 const orderEstimate = () => estimateWithPromo(currentVariant()).amount;
 const orderEstimateText = () => orderEstimate()===null?'Стоимость уточняется':rubles(orderEstimate());
 const currentVariant = () => ({toothMode:state.toothMode,bridgeRanges:state.bridgeRanges.map(range=>[...range]),selectedTeeth:[...state.selectedTeeth],work:state.work,workOption:state.workOption});
+const variantSignature = variant => JSON.stringify(variant);
+const currentVariantSaved = () => (state.orderVariants||[]).some(variant=>variantSignature(variant)===variantSignature(currentVariant()));
+const cloneVariant = variant => ({...variant,selectedTeeth:[...(variant.selectedTeeth||[])],bridgeRanges:(variant.bridgeRanges||[]).map(range=>[...range])});
 const variantIsComplete = variant => Boolean(variant?.work&&(!workCatalog.find(item=>item.name===variant.work)?.options.length||variant.workOption)&&(variantNeedsNoTeeth(variant)||variant?.selectedTeeth?.length));
 const variantEstimate = variant => estimateWithPromo(variant).amount;
 const promoPriceMarkup=(standard,special)=>{if(!Number.isFinite(special))return 'Стоимость уточняется';if(Number.isFinite(standard)&&Number(special)!==Number(standard))return `<span class="promo-price"><del>${rubles(standard)}</del><strong>${rubles(special)}</strong></span>`;return rubles(special)};
@@ -100,7 +103,8 @@ const standardVariantEstimate=variant=>estimateWithPromo(variant).baseAmount;
 const serviceSubtotalStandardEstimate=()=>{const variants=allVariants().filter(variantIsComplete),values=variants.map(standardVariantEstimate);return variants.length&&values.every(Number.isFinite)?values.reduce((sum,value)=>sum+value,0):null};
 const promoSummaryMarkup=()=>{const standard=serviceSubtotalStandardEstimate(),special=serviceSubtotalEstimate();return activePromoCode&&Number.isFinite(standard)&&Number.isFinite(special)&&standard!==special?`<div class="order-promo-row"><span>Цена по промокоду ${escapeHtml(activePromoCode)}</span><strong>${promoPriceMarkup(standard,special)}</strong></div>`:''};
 const currentSurgicalGuideIncluded=()=>{const current=currentVariant(),jaws=['upper','lower'].filter(jaw=>hasSurgicalJaw(current,jaw));return isSurgicalTemplate(current)&&jaws.length>0&&jaws.every(jaw=>(state.orderVariants||[]).some(variant=>isSurgicalTemplate(variant)&&hasSurgicalJaw(variant,jaw)))};
-const allVariants = () => [...(state.orderVariants||[]),...(currentSurgicalGuideIncluded()?[]:[currentVariant()])];
+const currentVariantBaseIndex = () => state.currentVariantBase?(state.orderVariants||[]).findIndex(variant=>variantSignature(variant)===variantSignature(state.currentVariantBase)):-1;
+const allVariants = () => {const saved=state.orderVariants||[],index=currentVariantBaseIndex(),current=currentVariant();if(currentSurgicalGuideIncluded())return [...saved];return index>=0?saved.map((variant,i)=>i===index?current:variant):[...saved,...(currentVariantSaved()?[]:[current])];};
 const serviceSubtotalEstimate = () => {const variants=allVariants().filter(variantIsComplete),values=variants.map(variantEstimate);return variants.length&&values.every(Number.isFinite)?values.reduce((sum,value)=>sum+value,0):null};
 const deliveryFeeForSubtotal = subtotal => {const threshold=Number(deliverySettings.freeThreshold),fee=Number(deliverySettings.fee);return Number.isFinite(subtotal)?(subtotal<(Number.isFinite(threshold)&&threshold>=0?threshold:4000)?(Number.isFinite(fee)&&fee>=0?fee:500):0):null};
 const orderDeliveryFee = () => deliveryFeeForSubtotal(serviceSubtotalEstimate());
@@ -1307,17 +1311,46 @@ async function hydratePortal(){
   }
 }
 function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
-function resetCurrentVariant(){state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work='';state.workOption='';state.form.construction='';state.form.material=''}
+function resetCurrentVariant(keepWork=false){const work=keepWork?state.work:'';state.currentVariantBase=null;state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work=work;state.workOption='';state.form.construction=work;state.form.material=''}
 function resetOrderDraft(){const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'A1',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
-function addOrderVariant(){const variant=currentVariant();if(!variantIsComplete(variant))return notify('Сначала выберите зубы и услугу для текущей позиции');if(orderServiceCount(state.orderVariants||[])>=10)return notify('В одном заказе можно добавить до 10 услуг');state.orderVariants=[...(state.orderVariants||[]),variant];resetCurrentVariant();notify(`Услуга добавлена · ${orderServiceCount(state.orderVariants)}/10`)}
+function persistCurrentVariant(){
+  const variant=currentVariant();
+  if(!variantIsComplete(variant)||state.toothMode==='Мост'&&state.bridgeStart)return false;
+  const index=currentVariantBaseIndex();
+  if(index>=0)state.orderVariants[index]=cloneVariant(variant);
+  else if(!currentVariantSaved()&&!currentSurgicalGuideIncluded()){
+    if(orderServiceCount(state.orderVariants||[])>=10){notify('В одном заказе можно добавить до 10 услуг');return false;}
+    state.orderVariants=[...(state.orderVariants||[]),cloneVariant(variant)];
+  }
+  state.currentVariantBase=cloneVariant(variant);return true;
+}
+function addOrderVariant(){if(!variantIsComplete(currentVariant())||state.bridgeStart)return notify('Сначала выберите зубы и услугу для текущей позиции');if(!persistCurrentVariant())return;resetCurrentVariant(true);notify(`Услуга добавлена · ${orderServiceCount(state.orderVariants)}/10`)}
+function selectWorkOption(option){
+  if(option===state.workOption)return true;
+  if(orderServiceCount(state.orderVariants||[])>=10){notify('В одном заказе можно добавить до 10 услуг');return false;}
+  const previous=currentVariant(),base=state.currentVariantBase;
+  if(variantIsComplete(previous)){
+    if(base){
+      // Newly marked teeth belong to the next service. Keep the saved line
+      // intact until the user explicitly commits an edit to that same service.
+      const added=previous.selectedTeeth.filter(tooth=>!base.selectedTeeth.includes(tooth));
+      state.selectedTeeth=added;state.bridgeRanges=[];state.bridgeStart=null;
+    }else{
+      if(!persistCurrentVariant())return false;
+      state.selectedTeeth=[];state.bridgeRanges=[];state.bridgeStart=null;
+    }
+  }
+  state.currentVariantBase=null;
+  state.workOption=option;state.form.construction=state.work;state.form.material=option;
+  if(isNoTeethSelection(state.work,option)){state.selectedTeeth=[];state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;}
+  else if(currentUsesJawSplit()){const jaws=[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>state.selectedTeeth.includes(tooth)));state.toothMode='Челюсть';if(jaws.length)state.selectedTeeth=jaws.flatMap(arch=>arch);state.bridgeRanges=[];state.bridgeStart=null;}
+  if(variantIsComplete(currentVariant())&&!isSurgicalTemplate(currentVariant())&&!state.bridgeStart)return persistCurrentVariant();
+  return true;
+}
 // The complete current selection is already a cart item. Keep its snapshot when browsing another service.
 function preserveCurrentOrderVariant(){
-  const variant=currentVariant();
-  if(!variantIsComplete(variant))return true;
-  if(!currentSurgicalGuideIncluded()){
-    if(orderServiceCount(state.orderVariants||[])>=10){notify('В одном заказе можно добавить до 10 услуг');return false}
-    state.orderVariants=[...(state.orderVariants||[]),variant];
-  }
+  if(!variantIsComplete(currentVariant()))return true;
+  if(!persistCurrentVariant())return false;
   resetCurrentVariant();
   return true;
 }
@@ -1328,21 +1361,7 @@ function chooseOrderWork(work){
   return true;
 }
 function chooseOrderWorkOption(option){
-  if(option===state.workOption)return true;
-  const work=state.work;
-  if(!preserveCurrentOrderVariant())return false;
-  if(orderServiceCount(state.orderVariants||[])>=10){notify('В одном заказе можно добавить до 10 услуг');return false}
-  state.work=work;state.form.construction=work;
-  const selectedBefore=[...state.selectedTeeth];
-  state.workOption=option;state.form.material=option;
-  if(isNoTeethSelection(work,option)){
-    state.selectedTeeth=[];state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;
-    if(!state.orderVariants?.length&&currentProductionDays()===null)state.form.due='';
-  }else if(currentUsesJawSplit()){
-    const jaws=[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>selectedBefore.includes(tooth)));
-    state.toothMode='Челюсть';state.selectedTeeth=jaws.length?jaws.flatMap(arch=>arch):selectedBefore;
-    state.bridgeRanges=[];state.bridgeStart=null;
-  }
+  if(!selectWorkOption(option))return false;
   if(variantIsComplete(currentVariant()))notify('Услуга добавлена в корзину');
   return true;
 }
@@ -1350,11 +1369,20 @@ function addProstheticAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Протетика'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
   if(!option)return notify('Не удалось найти выбранную позицию протетики');
   if(!variantIsComplete(current))return notify('Сначала выберите зубы и исполнение текущей услуги');
-  if(orderServiceCount(state.orderVariants||[])+2>10)return notify('В одном заказе можно добавить до 10 услуг');
+  if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
   const addon={...current,work:category.name,workOption:optionName};
   if(isNoTeethSelection(category.name,optionName)){addon.selectedTeeth=[];addon.toothMode='Одиночка';addon.bridgeRanges=[]}
-  state.orderVariants=[...(state.orderVariants||[]),current,addon];
-  resetCurrentVariant();
+  if(!persistCurrentVariant())return;
+  state.orderVariants=[...(state.orderVariants||[]),addon];
+  resetCurrentVariant(true);
+  notify('Позиция добавлена в заказ · выберите следующую услугу');
+}
+function addPlanningAddon(optionName){
+  const category=workCatalog.find(item=>item.name==='Дополнительные работы'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
+  if(!option||!variantIsComplete(current))return;
+  if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
+  if(!persistCurrentVariant())return;
+  state.orderVariants.push({...cloneVariant(current),work:category.name,workOption:optionName});resetCurrentVariant(true);
   notify('Позиция добавлена в заказ · выберите следующую услугу');
 }
 function addSurgicalSocket(jaw){
@@ -1391,10 +1419,12 @@ function removeOrderVariant(index){
   }
   const variant=state.orderVariants?.[index];
   if(!variant)return;
+  const clearsCurrent=state.currentVariantBase?variantSignature(variant)===variantSignature(state.currentVariantBase):currentVariantSaved()&&variantSignature(variant)===variantSignature(currentVariant());
   if(isSurgicalTemplate(variant)){
     const jaws=['upper','lower'].filter(jaw=>hasSurgicalJaw(variant,jaw));
     state.orderVariants=state.orderVariants.filter((item,itemIndex)=>itemIndex!==index&&!(isSurgicalSocket(item)&&jaws.some(jaw=>hasSurgicalJaw(item,jaw))));
   }else state.orderVariants.splice(index,1);
+  if(clearsCurrent)resetCurrentVariant(true);
 }
 function addCurrentOrderToCart(){if(state.cart.length>=19)return notify('За один раз можно оформить до 20 заказов');state.cart.push(currentOrderDraft());resetOrderDraft();notify('Заказ добавлен в корзину. Заполните следующий заказ.')}
 function startAnotherCartOrder(){
@@ -1427,7 +1457,7 @@ function repeatOrder(orderId){
   const order=currentOrders().find(item=>item.id===orderId);
   if(!order)return;
   const due=new Date();due.setDate(due.getDate()+14);
-  state.orderVariants=[];state.form={...state.form,surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:order.shade||'A1',comment:order.comment||''};
+  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:order.shade||'A1',comment:order.comment||''};
   state.work=order.work||'';state.workOption=order.material||'';state.toothMode=order.toothMode||'Одиночка';
   state.bridgeRanges=state.toothMode==='Мост'?(Array.isArray(order.bridgeRanges)&&order.bridgeRanges.length?order.bridgeRanges.map(range=>[...range]):Array.isArray(order.teeth)&&order.teeth.length?[[...order.teeth]]:[]):[];
   state.bridgeStart=null;
@@ -1462,6 +1492,7 @@ function toggleOrderJaw(jaw){
 function selectOrderTooth(number){
   if(currentUsesJawSplit()||state.toothMode==='Челюсть'){
     toggleOrderJaw(number<30?'upper':'lower');
+    if(!state.currentVariantBase&&variantIsComplete(currentVariant())&&!isSurgicalTemplate(currentVariant()))persistCurrentVariant();
     return;
   }
   if(state.toothMode==='Мост'){
@@ -1483,9 +1514,11 @@ function selectOrderTooth(number){
     state.bridgeRanges.push(range);
     state.bridgeStart=null;
     syncBridgeSelection();
+    if(!state.currentVariantBase&&variantIsComplete(currentVariant()))persistCurrentVariant();
     return;
   }
   state.selectedTeeth=state.selectedTeeth.includes(number)?state.selectedTeeth.filter(tooth=>tooth!==number):[...state.selectedTeeth,number].sort((a,b)=>a-b);
+  if(!state.currentVariantBase&&variantIsComplete(currentVariant()))persistCurrentVariant();
 }
 
 function advanceOrderStep(){
@@ -1493,7 +1526,7 @@ function advanceOrderStep(){
   if(state.step===0&&activeClinicDoctors().length&&!activeClinicDoctors().some(item=>item.id===state.form.doctorId)){notify('Выберите врача для этого заказа');return false}
   if(state.step===0&&(!state.form.surname.trim()||!state.form.initials.trim())){notify('Укажите фамилию и имя пациента. Отчество — по желанию');return false}
   if(state.step===0&&!state.form.orderType){notify('Выберите тип работы: цифровой или аналоговый');return false}
-  const noTeeth=currentNeedsNoTeeth(),currentComplete=variantIsComplete(currentVariant()),hasSavedVariants=Boolean(state.orderVariants?.length),currentBlank=!state.selectedTeeth.length&&!state.work&&!state.workOption&&!state.bridgeStart&&!state.bridgeRanges.length;
+  const noTeeth=currentNeedsNoTeeth(),currentComplete=variantIsComplete(currentVariant()),hasSavedVariants=Boolean(state.orderVariants?.length),currentBlank=!state.selectedTeeth.length&&!state.workOption&&!state.bridgeStart&&!state.bridgeRanges.length;
   if(state.step===1&&!currentComplete&&!hasSavedVariants){notify(noTeeth?'Выберите вариант услуги':'Выберите зуб или челюсть');return false}
   if(state.step===1&&!currentComplete&&hasSavedVariants&&currentBlank){state.step=2;return true}
   if(state.step===1&&!noTeeth&&state.toothMode==='Мост'&&state.bridgeStart){notify('Выберите последний зуб моста');return false}

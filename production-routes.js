@@ -69,9 +69,13 @@ export function orderServices(order = {}) {
   }));
 }
 
-// CAD is a clinical review step only for restorations and wax-up services.
-// Other catalogue sections must go directly through their production route.
+// Modelling and doctor review are separate decisions. All manufactured
+// services use CAD by default; only restorations and wax-ups need doctor review.
 export function requiresCadForService(work='',service=''){
+  return !isDirectCategory1({work,material:service});
+}
+
+function serviceNeedsDoctorReview(work='',service=''){
   const selection=resolveWorkSelection(work,service);
   const workName=category(selection.category?.name||work);
   const serviceName=category(selection.option?.name||service);
@@ -82,7 +86,7 @@ export function requiresCadForService(work='',service=''){
 
 export function requiresDoctorCadApproval(order={}){
   const services=orderServices(order);
-  if(services.some(item=>requiresCadForService(item.work,item.service)))return true;
+  if(services.some(item=>serviceNeedsDoctorReview(item.work,item.service)))return true;
   // Keep already-started historical CAD orders reviewable after the route rule
   // changes, while new non-CAD services never acquire a CAD stage.
   const hasUnknownService=services.some(item=>!resolveWorkSelection(item.work,item.service).category);
@@ -125,10 +129,11 @@ function legacyDefaultFlow(order={}){
   const restoration=hasRestorationService(order);
   const category1=requiresCategory1AfterCam(order);
   const direct=isDirectCategory1(order);
-  const cadRequired=requiresDoctorCadApproval(order);
+  const cadRequired=orderServices(order).some(item=>requiresCadForService(item.work,item.service));
+  const doctorRequired=requiresDoctorCadApproval(order);
   const flow=['intake'];
   if(analog)flow.push('preprod');
-  if(!direct){if(cadRequired){flow.push('cad');flow.push('doctor');}flow.push('cam');}
+  if(!direct){if(cadRequired){flow.push('cad');if(doctorRequired)flow.push('doctor');}flow.push('cam');}
   else if(category1)flow.push('category1');
   if(!direct&&category1)flow.push('category1');
   if(!direct&&restoration)flow.push('esthetic');
@@ -149,7 +154,7 @@ export function configuredProductionFlowForService(work='',service='',production
   const needsCad=requiresCadForService(selection.category?.name||work,option?.name||service);
   let flow=normalizeProductionFlow(option?.productionFlows?.[context],fallback).filter(id=>id!=='doctor');
   if(!needsCad)flow=flow.filter(id=>id!=='cad');
-  if(flow.includes('cad')&&needsCad)flow.splice(flow.indexOf('cad')+1,0,'doctor');
+  if(flow.includes('cad')&&serviceNeedsDoctorReview(selection.category?.name||work,option?.name||service))flow.splice(flow.indexOf('cad')+1,0,'doctor');
   if(category(selection.category?.name||work)==='реставрации')return flow.filter(id=>id!=='category1');
   return flow;
 }
@@ -189,10 +194,11 @@ export function productionAssignmentAllowed(order={},role){
  const normalized={frame:'cam',painter:'esthetic'}[role]||role;
  const stage=order.stage||'Ожидает распределения';
  if(['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения','Контроль качества','Согласование CAD','Работа принята','В доставке','Принято доктором','Готово к выдаче','Отменён'].includes(stage))return false;
- if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized))return false;
+ const legacyActive=normalized==='esthetic'&&order.stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика'&&Boolean(order.painter||order.ceramicist);
+ if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized)&&!legacyActive)return false;
  if(stage==='На доработке')return order.reworkKind===normalized;
  if(normalized==='preprod')return order.productionType==='analog'&&['Подготовка','Препрод'].includes(stage);
- if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&order.productionType!=='analog';
+ if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&(order.productionType!=='analog'||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt));
  if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста'&&Boolean(order.milling?.sentAt);
  if(normalized==='esthetic')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика';
  if(normalized==='category1')return stage==='Техник первой категории';

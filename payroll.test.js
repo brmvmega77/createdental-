@@ -45,6 +45,19 @@ test('legacy migration preserves old money exactly and runs once',()=>{
  assert.equal(initializePayrollState(migrated),migrated);
 });
 
+test('CAD quality timestamp does not hide the later doctor-approved accrual',()=>{
+ const s=state();s.employees[0].specialty='CAD оператор';
+ const pending={cadOperator:'Техник',cadQualityApprovedAt:at,cadReview:{status:'pending'}};
+ s.orderOverrides['CD-PAY']=pending;
+ assert.deepEqual(collectPayrollAccruals(s,{actorRole:'technician'}),[]);
+ assert.deepEqual(collectPayrollAccruals(s,{actorRole:'clinic'}),[]);
+ s.orderOverrides['CD-PAY']={...pending,cadReview:{status:'approved',reviewedAt:at}};
+ const rows=collectPayrollAccruals(s,{actorRole:'clinic',previousOverrides:{'CD-PAY':pending},now:at});
+ assert.equal(rows.length,1);assert.equal(rows[0].amount,1800);
+ s.salaryAccruals=rows;
+ assert.deepEqual(collectPayrollAccruals(s,{actorRole:'clinic',previousOverrides:{'CD-PAY':pending}}),[]);
+});
+
 test('approved submitted work still accrues to its performer after staff is disabled',()=>{
  const s=state();s.employees[0].status='fired';s.orderOverrides['CD-PAY'].frameTechnician='';
  const previousOverrides={'CD-PAY':{stage:'Контроль качества',qualityRequest:{kind:'cam',employeeId:employee.id},frameTechnicianStatus:''}};

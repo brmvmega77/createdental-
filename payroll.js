@@ -26,8 +26,8 @@ export function validPayrollSettings(value){
 }
 const roundMoney=amount=>Math.round(amount*100)/100;
 const fields={cad:['cadOperator','assignee'],cam:['frameTechnician','technician'],category1:['category1Technician'],esthetic:['painter','ceramicist'],gypsum:['preprodTechnician']};
-function completion(detail,role){
-  if(role==='cad'&&detail?.cadQualityApprovedAt)return detail.cadQualityApprovedAt;
+function completion(detail,role,doctorRequired=false){
+  if(role==='cad'&&!doctorRequired&&detail?.cadQualityApprovedAt)return detail.cadQualityApprovedAt;
   if(role==='cad')return detail?.cadReview?.status==='approved'&&detail.cadReview.reviewedAt?detail.cadReview.reviewedAt:'';
   const status=role==='cam'?detail?.frameTechnicianStatus:role==='category1'?detail?.category1TechnicianStatus:role==='esthetic'?(detail?.painterStatus||detail?.ceramicistStatus):detail?.preprodTechnicianStatus;
   if(status!=='Работа сдана')return '';
@@ -39,15 +39,16 @@ export function collectPayrollAccruals(state,{previousOverrides={},legacy=false,
   for(const order of state.orders||[]){
     if(order.labWorkIds?.length)continue;
     const detail=state.orderOverrides?.[order.id]||{};
+    const doctorRequired=requiresDoctorCadApproval({...order,...detail});
     for(const role of payrollRoles){
       const id=order.id+'|'+role.key;
       if(existing.has(id)||detail.inheritedPayrollRoles?.includes(role.key))continue;
-      if(!legacy&&(role.key==='cad'?(requiresDoctorCadApproval(order)?actorRole!=='clinic':actorRole!=='technician'):actorRole!=='technician'))continue;
-      const at=completion(detail,role.key);
+      if(!legacy&&(role.key==='cad'?(doctorRequired?actorRole!=='clinic':actorRole!=='technician'):actorRole!=='technician'))continue;
+      const at=completion(detail,role.key,doctorRequired);
       if(!at&&!legacy)continue;
       // Old production data can have a submitted status without a timestamp.
       const statusDone=role.key==='cad'?Boolean(at):role.key==='cam'?detail.frameTechnicianStatus==='Работа сдана':role.key==='category1'?detail.category1TechnicianStatus==='Работа сдана':role.key==='esthetic'?(detail.painterStatus||detail.ceramicistStatus)==='Работа сдана':detail.preprodTechnicianStatus==='Работа сдана';
-      if(!statusDone||!legacy&&completion(previousOverrides[order.id]||{},role.key))continue;
+      if(!statusDone||!legacy&&completion(previousOverrides[order.id]||{},role.key,doctorRequired))continue;
       const submitted=previousOverrides[order.id]?.qualityRequest,submittedRole=submitted?.kind==='preprod'?'gypsum':submitted?.kind;
       const reference=fields[role.key].map(field=>detail[field]).find(Boolean)||(submittedRole===role.key?submitted.employeeId:'')||(role.key==='cad'?(detail.cadReview?.employeeId||detail.cadReview?.sentBy):'');
       const employee=(state.employees||[]).find(item=>[item.id,item.originalName,item.name].includes(reference));

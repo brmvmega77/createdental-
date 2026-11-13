@@ -621,7 +621,7 @@ async function handlePortal(req,res,url){
         const old=snapshot.orderOverrides[id]||{},next=value[id];
         if(old.stage!=='Контроль качества'||old.qualityRequest?.kind!=='cad'||!next||next.stage===old.stage)return false;
         const order=snapshot.orders.find(item=>item.id===id);
-        const approved=requiresDoctorCadApproval(order)?next.stage==='Согласование CAD'&&!next.qualityRequest&&next.cadOperatorStatus==='Согласование с врачом':next.cadQualityApprovedAt&&next.cadOperatorStatus==='Передал дальше'&&next.stage===afterProductionStep(order,'cad',next.cadQualityApprovedAt).stage&&((next.qualityRequest?.kind||'')===(afterProductionStep(order,'cad',next.cadQualityApprovedAt).qualityRequest?.kind||''));
+        const approved=requiresDoctorCadApproval({...order,...old})?next.stage==='Согласование CAD'&&!next.qualityRequest&&next.cadOperatorStatus==='Согласование с врачом':next.cadQualityApprovedAt&&next.cadOperatorStatus==='Передал дальше'&&next.stage===afterProductionStep(order,'cad',next.cadQualityApprovedAt).stage&&((next.qualityRequest?.kind||'')===(afterProductionStep(order,'cad',next.cadQualityApprovedAt).qualityRequest?.kind||''));
         const returned=next.stage==='Моделирование'&&!next.qualityRequest&&next.cadReview?.status==='returned';
         return !approved&&!returned;
       });
@@ -1378,10 +1378,10 @@ async function handleCadReview(req,res,url){
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
   const orderId=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/cad-review$/)?.[1]||'',snapshot=portalSnapshot();
   const order=snapshot.orders.find(item=>item.id===orderId);if(!order)return json(res,404,{error:'Заказ не найден'});
-  if(!requiresDoctorCadApproval(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
+  const details=snapshot.orderOverrides[orderId]||{},now=new Date().toISOString();
+  if(!requiresDoctorCadApproval({...order,...details}))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
   if(isLabGroup(order))return json(res,409,{error:'Выберите CAD конкретной услуги в общем заказе'});
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
-  const details=snapshot.orderOverrides[orderId]||{},now=new Date().toISOString();
   if(body.action==='submit'){
     if(hasSiblingCad(order,snapshot))return json(res,409,{error:'Для пациента уже отправлен CAD. Используйте один CAD на весь заказ'});
     const employee=user.role==='worker'?portalEmployee(user.subjectId):null;

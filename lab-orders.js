@@ -100,7 +100,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
   if(groups.length<2&&!isLabGroup(parent)){const detail=overrides[parent.id];
-   if(detail?.stage==='Согласование CAD'&&!requiresDoctorCadApproval(parent)){overrides[parent.id]={...detail,...afterProductionStep(parent,'cad',detail.qualityApprovedAt||new Date().toISOString()),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:detail.qualityApprovedAt||new Date().toISOString(),cadReview:{...detail.cadReview,status:'not-required'}};}
+   if(detail?.stage==='Согласование CAD'&&!requiresDoctorCadApproval({...parent,...detail})){overrides[parent.id]={...detail,...afterProductionStep(parent,'cad',detail.qualityApprovedAt||new Date().toISOString()),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:detail.qualityApprovedAt||new Date().toISOString(),cadReview:{...detail.cadReview,status:'not-required'}};}
    orders.push(parent);continue;}
   const childIds=[],annotated=[];let subtotal=0,nextWorkNumber=Number(parent.nextLabWorkNumber)||1;
   for(const group of groups){

@@ -1,16 +1,22 @@
 {
-  "task": "Свернуть промокоды в гармошку, раскрывать списки вниз и убрать запрошенные подписи",
+  "task": "Убрать запрошенные подписи на сайте, свернуть промокоды, раскрывать списки вниз и устранить воспроизводимые причины блокировки выпуска",
   "baseCommit": "38672340b568d0d071a583d54658da9627b91d16",
   "baseRelease": "bootstrap-20261114",
   "files": [
     "app.js",
     "index.html",
+    "lab-orders.js",
     "owner.html",
     "package.json",
     "payroll-ui.js",
+    "payroll.js",
+    "payroll.test.js",
+    "production-routes.js",
     "public/assets/interface-controls.css",
     "public/assets/interface-controls.js",
     "release-intent.json",
+    "release/UI_CONTROLS_20261114.md",
+    "server.js",
     "technician.js",
     "tools/interface-controls.test.mjs",
     "tools/release.mjs"
