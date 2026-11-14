@@ -1,10 +1,11 @@
+const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=staged-20261115-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=worker-detail-2';
 import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
 import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
 import {createPayrollUI} from './payroll-ui.js?v=salary-ranks-2';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality} from './cam-workflow.js?v=cam-flow-2';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=shared-cad-waiting-20261115-1';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=staged-upload-20261115-1';
 import {portalToken,savePortal,authRequest,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=reliability-retry-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=order-route-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
@@ -283,10 +284,10 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const dialog=state.orderUpload;
     if(!dialog||!orderMatches({id:dialog.orderId},state.orderId)||!Array.isArray(dialog.files))return '';
     const cadMode=dialog.mode==='cad';
-    const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${safe(item.status||'waiting')}" data-worker-upload-row="${index}"><div><strong>${safe(item.file?.name||'Файл')}</strong><small data-worker-upload-label>${item.status==='success'?'Загружен на Яндекс Диск':item.status==='error'?safe(item.error||'Не удалось загрузить'):item.status==='uploading'?(item.progress>=99?'Сохраняем на Яндекс Диске…':item.progress?`Загрузка · ${item.progress}%`:'Подготавливаем загрузку…'):'Ожидает загрузки'}</small></div><div class="upload-progress-track"><i data-worker-upload-bar style="width:${item.progress||0}%"></i></div></article>`).join('');
+    const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${safe(item.status||'waiting')}" data-worker-upload-row="${index}"><div><strong>${safe(item.file?.name||'Файл')}</strong><small data-worker-upload-label>${item.status==='success'?'Загружен на Яндекс Диск':item.status==='error'?safe(item.error||'Не удалось загрузить'):item.status==='uploading'?(item.progress>=99?'Сохраняем на Яндекс Диске…':item.progress?`Загрузка · ${item.progress}%`:'Подготавливаем загрузку…'):'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-worker-action="remove-upload" data-index="${index}" aria-label="Убрать файл ${safe(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-worker-upload-bar style="width:${item.progress||0}%"></i></div></article>`).join('');
     const total=dialog.files.length?Math.round(dialog.files.reduce((sum,item)=>sum+(item.progress||0),0)/dialog.files.length):0;
     const finished=dialog.files.length&&dialog.files.every(item=>['success','error'].includes(item.status));
-    return `<div class="tech-dialog-backdrop worker-order-upload-backdrop" data-worker-modal="order-upload"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-order-upload-title"><button class="tech-dialog-close" data-worker-action="close-upload" aria-label="Закрыть" ${dialog.uploading?'disabled':''}>×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2 id="worker-order-upload-title">${cadMode?'Отправка CAD на проверку':'Загрузка файлов заказа'}</h2><p>${cadMode?'Выберите HTML-файл до 200 МБ. После загрузки он будет отправлен главному технику на ОТК.':'Выберите до 10 файлов, каждый до 200 МБ. Они сразу попадут в папку заказа на Яндекс Диске.'}</p><label class="upload-dialog-picker ${dialog.uploading?'disabled':''}">${icon('upload',22)}<span>${dialog.uploading?'Загрузка…':cadMode?'Выбрать HTML-файл':dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="worker-order-upload-dialog-input" accept="${cadMode?'.html,text/html':'.jpg,.jpeg,.png,.webp,.pdf,.stl,.ply,.constructionInfo,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html'}" ${cadMode?'':'multiple'} hidden ${dialog.uploading?'disabled':''}></label>${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-worker-upload-total>${total}%</strong><div class="upload-progress-track"><i data-worker-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${rows}</div>`:''}${dialog.message?`<p class="worker-upload-feedback ${safe(dialog.status)}" role="status" aria-live="polite">${safe(dialog.message)}</p>`:''}${finished?`<button class="btn primary upload-dialog-done" data-worker-action="close-upload">Готово</button>`:''}</section></div>`;
+    return `<div class="tech-dialog-backdrop worker-order-upload-backdrop" data-worker-modal="order-upload"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-order-upload-title"><button class="tech-dialog-close" data-worker-action="close-upload" aria-label="Закрыть" ${dialog.uploading?'disabled':''}>×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2 id="worker-order-upload-title">${cadMode?'Отправка CAD на проверку':'Загрузка файлов заказа'}</h2><p>${cadMode?'Выберите HTML-файл до 200 МБ. После загрузки он будет отправлен главному технику на ОТК.':'Выберите до 10 файлов, каждый до 200 МБ. Добавьте файлы в список и нажмите «Загрузить».'}</p><label class="upload-dialog-picker ${dialog.uploading?'disabled':''}">${icon('upload',22)}<span>${dialog.uploading?'Загрузка…':cadMode?'Выбрать HTML-файл':dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="worker-order-upload-dialog-input" accept="${cadMode?'.html,text/html':'.jpg,.jpeg,.png,.webp,.pdf,.stl,.ply,.constructionInfo,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html'}" ${cadMode?'':'multiple'} hidden ${dialog.uploading?'disabled':''}></label>${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-worker-upload-total>${total}%</strong><div class="upload-progress-track"><i data-worker-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${rows}</div>`:''}${dialog.message?`<p class="worker-upload-feedback ${safe(dialog.status)}" role="status" aria-live="polite">${safe(dialog.message)}</p>`:''}${canUploadQueue(dialog)?`<button type="button" class="btn primary upload-dialog-done" data-worker-action="start-upload">${cadMode?'Загрузить и отправить на ОТК':'Загрузить'}</button>`:dialog.uploading?'<button class="btn primary upload-dialog-done" disabled>Загрузка…</button>':finished?'<button class="btn primary upload-dialog-done" data-worker-action="close-upload">Готово</button>':''}</section></div>`;
   }
   function syncWorkerOrderUploadProgress(index){
     const dialog=state.orderUpload,row=root().querySelector(`[data-worker-upload-row="${index}"]`);
@@ -301,26 +302,26 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const feedback=root().querySelector('.worker-upload-feedback');
     if(feedback&&dialog.uploading)feedback.textContent=item.status==='error'?item.error:item.progress>=99?'Файл передан. Сохраняем на Яндекс Диске…':item.progress?`Загружаем файл ${index+1} из ${dialog.files.length} · ${item.progress}%`:'Подготавливаем загрузку…';
   }
-  async function startWorkerOrderUpload(selected){
-    const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
-    if(state.orderUpload?.uploading)return;
-    const cadMode=state.orderUpload?.mode==='cad';
-    const chosen=Array.from(selected||[]),files=chosen.filter(file=>(cadMode?/\.html$/i.test(file.name):allowed.test(file.name))&&file.size<=200*1024*1024).slice(0,cadMode?1:10);
-    if(chosen.length>files.length)toast('Можно загрузить до 10 поддерживаемых файлов, каждый до 200 МБ');
-    if(!files.length)return toast('Выберите поддерживаемые файлы размером до 200 МБ');
-    const order=findMyOrder(state.orderId);if(!order)return;
-    state.orderUpload={orderId:order.id,mode:cadMode?'cad':'files',uploading:true,status:'uploading',message:'Подготавливаем загрузку…',files:files.map(file=>({file,progress:0,status:'waiting',error:''}))};
+  function queueWorkerOrderUpload(selected){
+    const dialog=state.orderUpload;if(!dialog||dialog.uploading)return;
+    if(appendUploadQueue(dialog,selected))toast(dialog.mode==='cad'?'Выберите один HTML-файл размером до 200 МБ':'Можно выбрать до 10 поддерживаемых файлов, каждый до 200 МБ');
+    dialog.message='';dialog.status='';render();
+  }
+  async function startWorkerOrderUpload(){
+    const dialog=state.orderUpload;if(!canUploadQueue(dialog))return;
+    const cadMode=dialog.mode==='cad',order=findMyOrder(dialog.orderId);if(!order)return;
+    dialog.uploading=true;dialog.status='uploading';dialog.message='Подготавливаем загрузку…';
     render();
-    for(let index=0;index<state.orderUpload.files.length;index++){
-      const item=state.orderUpload.files[index];item.status='uploading';syncWorkerOrderUploadProgress(index);
-      try{const uploaded=await uploadOrderFile(order.id,item.file,{purpose:/\.html$/i.test(item.file.name)?'cad-review':'order-file',onProgress:progress=>{item.progress=cadMode?Math.min(progress,99):progress;syncWorkerOrderUploadProgress(index)}});if(cadMode){state.orderUpload.message='Файл загружен. Отправляем главному технику на ОТК…';render();const result=await submitCadReview(order.id,uploaded.id),overrides=readOrders();if(result.orderOverride){overrides[order.id]=result.orderOverride;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides))}}item.progress=100;item.status='success'}catch(error){item.status='error';item.error=error.message||'Не удалось загрузить файл'}
+    for(let index=0;index<dialog.files.length;index++){
+      const item=dialog.files[index];if(item.status==='success')continue;item.status='uploading';item.progress=0;item.error='';syncWorkerOrderUploadProgress(index);
+      try{const uploaded=item.uploaded||await uploadOrderFile(order.id,item.file,{purpose:/\.html$/i.test(item.file.name)?'cad-review':'order-file',onProgress:progress=>{item.progress=cadMode?Math.min(progress,99):progress;syncWorkerOrderUploadProgress(index)}});item.uploaded=uploaded;if(cadMode){dialog.message='Файл загружен. Отправляем главному технику на ОТК…';render();const result=await submitCadReview(order.id,uploaded.id),overrides=readOrders();if(result.orderOverride){overrides[order.id]=result.orderOverride;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides))}}item.progress=100;item.status='success'}catch(error){item.status='error';item.error=error.message||'Не удалось загрузить файл'}
       syncWorkerOrderUploadProgress(index);
     }
     const result=await loadOrderFiles(order.id).catch(()=>null);
     if(result){state.filesFor='';state.orderFiles=result.files||[];state.orderFolderUrl=result.folderUrl||''}
-    const failed=state.orderUpload.files.filter(item=>item.status==='error').length;
-    state.orderUpload.uploading=false;
-    state.orderUpload.status=failed?'error':'success';state.orderUpload.message=failed?`Не удалось загрузить файлов: ${failed}`:cadMode?'CAD загружен и отправлен главному технику на ОТК.':`Загружено: ${files.length} ${files.length===1?'файл':'файлов'}`;
+    const failed=dialog.files.filter(item=>item.status==='error').length;
+    dialog.uploading=false;
+    dialog.status=failed?'error':'success';dialog.message=failed?`Не удалось загрузить файлов: ${failed}`:cadMode?'CAD загружен и отправлен главному технику на ОТК.':`Загружено: ${dialog.files.length} ${dialog.files.length===1?'файл':'файлов'}`;
     toast(failed?`Не удалось загрузить файлов: ${failed}`:'Файлы загружены на Яндекс Диск');
     render();
   }
@@ -480,6 +481,8 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
         render();
         return;
       }
+      if(action.dataset.workerAction==='start-upload'){startWorkerOrderUpload();return}
+      if(action.dataset.workerAction==='remove-upload'){removeUploadQueueItem(state.orderUpload,Number(action.dataset.index));render();return}
       if(action.dataset.workerAction==='close-upload'){
         if(!state.orderUpload?.uploading){state.orderUpload=null;render()}
         return;
@@ -587,7 +590,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     if(event.target.id==='worker-order-upload-dialog-input'){
       const selected=Array.from(event.target.files||[]);
       event.target.value='';
-      startWorkerOrderUpload(selected);
+      queueWorkerOrderUpload(selected);
       return;
     }
     if(event.target.id==='worker-profile-avatar'){

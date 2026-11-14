@@ -1,18 +1,15 @@
 {
-  "task": "Синхронизировать ожидание решения врача после ОТК общего CAD во всех подзаказах, включая ранее сохранённые заказы",
-  "baseCommit": "9d69e99b4aa88283ce3952d72cf86684eef53c5a",
-  "baseRelease": "20261114T211203Z-9d69e99b4aa8",
+  "task": "Выбирать файлы заказа в несколько приёмов и загружать только по отдельной кнопке во всех кабинетах",
+  "baseCommit": "1abf83fdd5ce5b590997020a8e56aed8ded40b33",
+  "baseRelease": "20261114T212925Z-1abf83fdd5ce",
   "files": [
     "app.js",
-    "worker.js",
     "technician.js",
+    "worker.js",
+    "styles.css",
     "index.html",
-    "lab-orders.js",
-    "production-routes.js",
-    "server.js",
-    "lab-orders.test.js",
-    "production-routes.test.js",
-    "tools/shared-cad-quality.test.mjs",
+    "public/assets/order-upload-queue.js",
+    "tools/order-upload-queue.test.mjs",
     "release-intent.json"
   ],
   "removals": []
