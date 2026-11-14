@@ -550,7 +550,7 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 .quantity-field{display:grid;gap:8px;color:#808080;font-size:12px;font-weight:650}
 .quantity-input{width:180px;box-sizing:border-box;padding:12px 14px;border:1px solid #eeeeee;border-radius:9px;background:#fff;color:#333;font:inherit;font-size:16px}
 .quantity-input:focus{outline:2px solid #d7d7d7;outline-offset:1px}
-.jaw-mode{display:flex;justify-content:center}
+.tooth-picker>.jaw-mode{display:flex;justify-content:center}
 .jaw-mode span{display:flex;align-items:center;justify-content:center;min-height:42px;width:100%;padding:8px 14px;border-radius:8px;background:#fff;color:#333;font-size:12px;font-weight:650;box-shadow:0 4px 12px rgba(51,51,51,.06)}
 .cart-quantity{display:inline-flex;align-items:center;border:1px solid #ddd;border-radius:10px;overflow:hidden;background:#fff}
 .cart-quantity button{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;background:transparent;color:#333;cursor:pointer}

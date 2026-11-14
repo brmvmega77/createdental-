@@ -1,7 +1,7 @@
 {
   "task": "Вернуть привычный выбор челюсти по зубной схеме и сохранить счётчики корзины",
-  "baseCommit": "0a26fdf932a16216abcb96f459aaee0593feeb1f",
-  "baseRelease": "20261114T132806Z-0a26fdf932a1",
+  "baseCommit": "7b924770eba78bdb4e90405d340951c870a91a82",
+  "baseRelease": "20261114T141038Z-7b924770eba7",
   "files": [
     "index.html",
     "app.js",

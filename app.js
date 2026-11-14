@@ -1523,7 +1523,10 @@ function toggleOrderJaw(jaw){
 function selectOrderTooth(number){
   if(currentUsesJawSplit()||state.toothMode==='Челюсть'){
     toggleOrderJaw(number<30?'upper':'lower');
-    if(!state.currentVariantBase&&variantIsComplete(currentVariant())&&!isSurgicalTemplate(currentVariant()))persistCurrentVariant();
+    if(!isSurgicalTemplate(currentVariant())){
+      if(variantIsComplete(currentVariant()))persistCurrentVariant();
+      else{const index=currentVariantBaseIndex();if(index>=0)state.orderVariants.splice(index,1);state.currentVariantBase=null;}
+    }
     return;
   }
   if(state.toothMode==='Мост'){
