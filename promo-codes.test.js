@@ -51,6 +51,9 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  const start=async()=>{child=spawn(process.execPath,[path.resolve('server.js')],{cwd:temporary,env:{...process.env,PORT:String(port),HOST:'127.0.0.1',PORTAL_DATABASE_URL:process.env.PROMO_TEST_DATABASE_URL||'',DATABASE_URL:'',TELEGRAM_BOT_TOKEN:'',EMPLOYEE_TELEGRAM_BOT_TOKEN:''},stdio:['ignore','pipe','pipe']});child.stderr.on('data',c=>errors+=c);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(errors)),7000);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',c=>{if(String(c).includes('Create Dental:')){clearTimeout(timer);resolve();}});});};
  const stop=async()=>{if(child?.exitCode===null){const done=new Promise(resolve=>child.once('exit',resolve));child.kill();await done;}};
  t.after(async()=>{await stop();fs.rmSync(temporary,{recursive:true,force:true});});await start();
+ fs.copyFileSync(new URL('./promo-clinic-ui.js',import.meta.url),path.join(temporary,'promo-clinic-ui.js'));
+ const moduleResponse=await fetch(`http://127.0.0.1:${port}/promo-clinic-ui.js`);
+ assert.equal(moduleResponse.status,200);assert.match(moduleResponse.headers.get('content-type'),/javascript/);assert.match(await moduleResponse.text(),/export function preparePromoDraft/);
  const api=async(url,user='chief',body,headers={},method=body===undefined?'GET':'PUT')=>{const response=await fetch(`http://127.0.0.1:${port}${url}`,{method,headers:{'X-Portal-Token':user,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,body:await response.json()};};
  const ok=result=>{assert.ok(result.status>=200&&result.status<300,JSON.stringify(result));return result.body;},get=async user=>ok(await api('/api/portal',user));
  let chief=await get('chief'),original=(await get('clinic-a')).orders;

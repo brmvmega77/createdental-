@@ -1,16 +1,15 @@
 {
-  "task": "Возвращение назначения промокодов выбранным клиникам с сохранением единого прайса",
-  "baseCommit": "ba946652784678fd46af9b47310a1791330cd3f7",
-  "baseRelease": "20261114T172621Z-ba9466527846",
+  "task": "Восстановление загрузки кабинетов: разрешённый модуль промокодов и проверка доступности всех браузерных зависимостей",
+  "baseCommit": "1bddd114ee261c2927fa8048b47b8e30acccf260",
+  "baseRelease": "20261114T182127Z-1bddd114ee26",
   "files": [
     "index.html",
     "app.js",
-    "technician.js",
     "worker.js",
-    "styles.css",
-    "promo-clinic-ui.js",
-    "tools/interface-controls.test.mjs",
-    "tools/promo-clinic-ui.test.mjs",
+    "server.js",
+    "tools/check-modules.mjs",
+    "tools/browser-module-routes.test.mjs",
+    "promo-codes.test.js",
     "release-intent.json"
   ],
   "removals": []
