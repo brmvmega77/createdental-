@@ -1,9 +1,9 @@
 {
   "task": "Настроить сценарии выбора дополнительных работ",
-  "baseCommit": "2f6cbdb39ce2f9289c767883496b4b8394f2899a",
-  "baseRelease": "20261114T005026Z-2f6cbdb39ce2",
+  "baseCommit": "fe70657eeff9370bd58feeeb88e9b37c726cb141",
+  "baseRelease": "20261114T005354Z-fe70657eeff9",
   "files": [
-    "app.js",
+    "index.html",
     "release-intent.json"
   ],
   "removals": []
