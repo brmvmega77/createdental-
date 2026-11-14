@@ -1,10 +1,14 @@
 {
-  "task": "Вертикальный список файлов на всю ширину окна загрузки во всех кабинетах",
-  "baseCommit": "5047f5baa8e62c97bc7901c541802b69a9dde788",
-  "baseRelease": "20261114T221301Z-5047f5baa8e6",
+  "task": "Единый стиль меню клиники и техников; просмотр общего одобренного врачом CAD в боковой карточке подзаказов у остальных специалистов",
+  "baseCommit": "70333d20adbd1f5c8cfa973374405f7343f878b8",
+  "baseRelease": "20261114T223012Z-70333d20adbd",
   "files": [
-    "styles.css",
+    "app.js",
     "index.html",
+    "styles.css",
+    "worker.js",
+    "server.js",
+    "tools/worker-cad-card.test.mjs",
     "release-intent.json"
   ],
   "removals": []

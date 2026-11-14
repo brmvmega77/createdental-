@@ -296,17 +296,32 @@ function session(req){
   if(current.role==='worker'&&portalEmployee(current.subjectId)?.status!=='active')return null;
   return current;
 }
-function canAccessOrder(user,order){
+function canAccessOrder(user,order,snapshot=null){
   if(!user||!order)return false;
   if(user.role==='technician')return true;
   if(user.role==='clinic')return order.clinicId===user.subjectId;
-  const employee=portalEmployee(user.subjectId),details=portalSnapshot().orderOverrides[order.id]||{};
+  const employee=portalEmployee(user.subjectId),details=(snapshot||portalSnapshot()).orderOverrides[order.id]||{};
   return user.role==='worker'&&employee&&[details.assignee,details.cadOperator,details.preprodTechnician,details.technician,details.frameTechnician,details.category1Technician,details.painter,details.ceramicist].includes(employee.originalName);
 }
-function canAccessOrderFile(user,record){
- const snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===record.orderId);
- if(canAccessOrder(user,order))return true;
- return user.role==='worker'&&isLabGroup(order)&&snapshot.orders.some(work=>work.parentOrderId===order.id&&canAccessOrder(user,work)&&(!['cad-review','result-photo'].includes(record.file.purpose)||snapshot.orderOverrides[work.id]?.cadReview?.fileId===record.file.id));
+function approvedWorkerCadFile(user,order,snapshot=portalSnapshot()){
+ if(user?.role!=='worker'||!canAccessOrder(user,order,snapshot))return null;
+ const review=snapshot.orderOverrides[order.id]?.cadReview;
+ if(review?.status!=='approved'||!review.fileId)return null;
+ const source=snapshot.orders.find(item=>item.id===(review.sharedFrom||order.id)),scopeId=order.parentOrderId||order.id;
+ if(!source||(source.parentOrderId||source.id)!==scopeId)return null;
+ const sourceReview=snapshot.orderOverrides[source.id]?.cadReview;
+ if(sourceReview?.status!=='approved'||sourceReview.fileId!==review.fileId)return null;
+ for(const orderId of new Set([source.id,scopeId])){
+  const file=(orderFiles[orderId]||[]).find(file=>file.id===review.fileId&&file.purpose==='cad-review'&&path.extname(file.name).toLowerCase()==='.html');
+  if(file)return {orderId,file};
+ }
+ return null;
+}
+function canAccessOrderFile(user,record,snapshot=portalSnapshot()){
+ const order=snapshot.orders.find(item=>item.id===record.orderId);
+ if(canAccessOrder(user,order,snapshot))return true;
+ if(user?.role==='worker'&&snapshot.orders.some(work=>{const approved=approvedWorkerCadFile(user,work,snapshot);return approved?.orderId===record.orderId&&approved.file.id===record.file.id}))return true;
+ return user.role==='worker'&&isLabGroup(order)&&snapshot.orders.some(work=>work.parentOrderId===order.id&&canAccessOrder(user,work,snapshot)&&(!['cad-review','result-photo'].includes(record.file.purpose)||snapshot.orderOverrides[work.id]?.cadReview?.fileId===record.file.id));
 }
 function actorName(user){
   if(user?.role==='clinic')return portalClient(user.subjectId)?.name||user.displayName||'Клиника';
@@ -374,13 +389,12 @@ async function handleCadPreviewLink(req,res,url){
   const snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===orderId);
   if(!order||!canAccessOrder(user,order))return json(res,404,{error:'Заказ не найден'});
   if(!fileId)return json(res,400,{error:'CAD-файл не указан'});
-  const relatedIds=new Set([order.id,order.parentOrderId]);
-  snapshot.orders.filter(item=>item.parentOrderId===order.id||item.parentOrderId===order.parentOrderId).forEach(item=>relatedIds.add(item.id));
-  const candidates=snapshot.orders.filter(item=>relatedIds.has(item.id));
+  const scopeId=order.parentOrderId||order.id;
+  const candidates=snapshot.orders.filter(item=>item.id===scopeId||item.parentOrderId===scopeId);
   const target=candidates.find(item=>(orderFiles[item.id]||[]).some(file=>file.id===fileId&&file.purpose==='cad-review'&&path.extname(file.name).toLowerCase()==='.html'));
-  if(!target||!canAccessOrder(user,target))return json(res,404,{error:'CAD-файл недоступен'});
+  if(!target)return json(res,404,{error:'CAD-файл недоступен'});
   const file=[...(orderFiles[target.id]||[]),...(target.parentOrderId?orderFiles[target.parentOrderId]||[]:[])].find(item=>item.id===fileId&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
-  if(!file)return json(res,404,{error:'CAD-файл недоступен'});
+  if(!file||!canAccessOrderFile(user,{orderId:target.id,file},snapshot))return json(res,404,{error:'CAD-файл недоступен'});
   const urlValue=createCadPreviewLink({...target,cadReview:{fileId}});
   if(!urlValue)return json(res,404,{error:'CAD-файл недоступен'});
   return json(res,200,{url:urlValue,name:file.name});
@@ -1226,10 +1240,11 @@ async function handleOrderFiles(req,res,url){
     if(!canAccessOrder(user,order))return json(res,404,{error:'Заказ не найден'});
     if(req.method==='GET'){
       let folderUrl='';
-      const fileIds=relatedFileOrderIds(order,portalSnapshot().orders,{all:user.role!=='worker'});
+      const snapshot=portalSnapshot(),fileIds=relatedFileOrderIds(order,snapshot.orders,{all:user.role!=='worker'}),approved=approvedWorkerCadFile(user,order,snapshot);
+      if(approved&&!fileIds.includes(approved.orderId))fileIds.push(approved.orderId);
       for(const id of fileIds)try{await ensureOrderFilesOnDisk(id)}catch(error){console.error('Order file migration failed:',error.message)}
       try{folderUrl=await ensurePublicOrderFolder(order.parentOrderId||orderId)}catch(error){console.error('Yandex Disk folder publication failed:',error.message)}
-      const rawFiles=[...new Map(fileIds.flatMap(id=>(orderFiles[id]||[]).filter(file=>canAccessOrderFile(user,{orderId:id,file}))).map(file=>[file.id,file])).values()];
+      const rawFiles=[...new Map(fileIds.flatMap(id=>(orderFiles[id]||[]).filter(file=>canAccessOrderFile(user,{orderId:id,file},snapshot))).map(file=>[file.id,file])).values()];
       for(const file of rawFiles.filter(item=>item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html'))void readCadHtml({file}).catch(error=>console.error('CAD prefetch failed:',error.message));
       const visibleFiles=rawFiles.map(({id,name,size,type,uploadedAt,uploadedBy,purpose})=>({id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file'}));
       return json(res,200,{folderUrl,files:visibleFiles});
