@@ -1,3 +1,4 @@
+import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
 import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,requiredProductionStageIds,normalizeProductionFlow,defaultProductionFlowForService} from './production-routes.js?v=release-repairs-20261114-1';
@@ -1093,7 +1094,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function pricingPage(){
     if(!state.pricingDraft)state.pricingDraft=structuredClone(workCatalog);
     if(!state.deliverySettingsDraft)state.deliverySettingsDraft=structuredClone(deliverySettings()||{freeThreshold:4000,fee:500});
-    if(!state.promoCodesDraft)state.promoCodesDraft=structuredClone(promoCodes()||[]);
+    if(!state.promoCodesDraft)state.promoCodesDraft=preparePromoDraft(promoCodes()||[],clients);
     const delivery=state.deliverySettingsDraft;
     const dayLabel=days=>{if(days===null||days===undefined)return 'Без фиксированного срока';const last=days%10,teens=days%100>=11&&days%100<=14;return `${days} ${!teens&&last===1?'рабочий день':!teens&&last>=2&&last<=4?'рабочих дня':'рабочих дней'}`};
     const dayOptions=days=>`<option value="" ${days===null||days===undefined?'selected':''}>Без фиксированного срока</option>${Array.from({length:31},(_,day)=>`<option value="${day}" ${day===days?'selected':''}>${dayLabel(day)}</option>`).join('')}`;
@@ -1113,8 +1114,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }).join('');
     const threshold=Number.isFinite(Number(delivery.freeThreshold))?Number(delivery.freeThreshold):4000,fee=Number.isFinite(Number(delivery.fee))?Number(delivery.fee):500;
     const promoServices=state.pricingDraft.flatMap(category=>category.options.map(option=>({category:category.name,name:typeof option==='string'?option:option.name})));
-    const promoMarkup=state.promoCodesDraft.map((promo,index)=>promoAccordionMarkup(promo,index,`<div class="tech-promo-head"><div class="tech-delivery-settings-grid"><label>Промокод<input type="text" maxlength="40" data-promo-field="code" data-promo-index="${index}" value="${safe(promo.code||'')}"></label><label>Название акции<input type="text" maxlength="120" data-promo-field="name" data-promo-index="${index}" value="${safe(promo.name||'')}"></label></div><label class="tech-promo-active"><input type="checkbox" data-promo-field="active" data-promo-index="${index}" ${promo.active!==false?'checked':''}> Активен</label><button class="tech-pricing-remove" type="button" data-tech-pricing-action="remove-promo" data-promo-index="${index}" aria-label="Удалить промокод">×</button></div><h3>Специальные цены по услугам</h3><p class="tech-promo-hint">${promoPricingEnabled?"Оставьте поле пустым, чтобы использовать обычную цену.":"Специальные цены временно отключены. Для всех клиник действует общий прайс."}</p><div class="tech-promo-price-grid">${promoServices.map(service=>{const key=service.category+'|||'+service.name,value=promo.prices?.[key];return `<label><span>${safe(service.category)} · ${safe(service.name)}</span><input type="number" min="0" step="50" placeholder="Обычная цена" data-promo-price ${promoPricingEnabled?"":"disabled"} data-promo-index="${index}" data-promo-key="${safe(key)}" value="${value===undefined?'':Number(value)}"><i>₽</i></label>`}).join('')}</div>`,state.promoOpenIndex===index)).join('');
-    const promoSection='<section class="tech-panel tech-promo-settings"><div class="tech-panel-heading"><div><span class="tech-pricing-kicker">ПРОДАЖИ</span><h2>Промокоды</h2><p>Код можно дать клинике в ссылке регистрации. Сейчас для всех клиник действует общий прайс.</p></div><div><button class="btn outline" data-tech-pricing-action="add-promo">+ Добавить промокод</button><button class="btn primary" data-tech-pricing-action="save-promos" '+(state.promoCodesSaving?'disabled':'')+'>'+(state.promoCodesSaving?'Сохранение…':'Сохранить промокоды')+'</button></div></div>'+(promoMarkup||'<p class="tech-empty">Промокодов пока нет. Добавьте первый код для специального прайса.</p>')+'</section>';
+    const promoMarkup=state.promoCodesDraft.map((promo,index)=>promoAccordionMarkup(promo,index,`<div class="tech-promo-head"><div class="tech-delivery-settings-grid"><label>Промокод<input type="text" maxlength="40" data-promo-field="code" data-promo-index="${index}" value="${safe(promo.code||'')}"></label><label>Название акции<input type="text" maxlength="120" data-promo-field="name" data-promo-index="${index}" value="${safe(promo.name||'')}"></label></div><label class="tech-promo-active"><input type="checkbox" data-promo-field="active" data-promo-index="${index}" ${promo.active!==false?'checked':''}> Активен</label><button class="tech-pricing-remove" type="button" data-tech-pricing-action="remove-promo" data-promo-index="${index}" aria-label="Удалить промокод">×</button></div>${promoClinicPickerMarkup(promo,index,clients,state.promoCodesDraft)}<h3>Специальные цены по услугам</h3><p class="tech-promo-hint">${promoPricingEnabled?"Оставьте поле пустым, чтобы использовать обычную цену.":"Специальные цены временно отключены. Для всех клиник действует общий прайс."}</p><div class="tech-promo-price-grid">${promoServices.map(service=>{const key=service.category+'|||'+service.name,value=promo.prices?.[key];return `<label><span>${safe(service.category)} · ${safe(service.name)}</span><input type="number" min="0" step="50" placeholder="Обычная цена" data-promo-price ${promoPricingEnabled?"":"disabled"} data-promo-index="${index}" data-promo-key="${safe(key)}" value="${value===undefined?'':Number(value)}"><i>₽</i></label>`}).join('')}</div>`,state.promoOpenIndex===index)).join('');
+    const promoSection='<section class="tech-panel tech-promo-settings"><div class="tech-panel-heading"><div><span class="tech-pricing-kicker">ПРОДАЖИ</span><h2>Промокоды</h2><p>Код можно дать клинике в ссылке регистрации. Сейчас для всех клиник действует общий прайс.</p></div><div><button class="btn outline" data-tech-pricing-action="add-promo">+ Добавить промокод</button><button class="btn primary" data-tech-pricing-action="save-promos" '+(state.promoCodesSaving?'disabled':'')+'>'+(state.promoCodesSaving?'Сохранение…':'Сохранить промокоды')+'</button></div></div>'+(promoMarkup||'<p class="tech-empty">Промокодов пока нет. Добавьте первый код.</p>')+'</section>';
     return `<div class="tech-heading tech-pricing-heading"><div><span class="tech-eyebrow">КАТАЛОГ</span><h1>Прайс и сроки</h1></div><div class="tech-pricing-heading-actions"><button class="btn outline" data-tech-pricing-action="download-pdf">Скачать PDF</button><button class="btn outline" data-tech-pricing-action="add-category">+ Добавить раздел прайса</button><button class="btn primary" data-tech-pricing-action="save" ${state.pricingSaving?'disabled':''}>${state.pricingSaving?'Сохранение…':'Сохранить изменения'}</button></div></div>${state.pricingOrderChanged?'<p class="tech-pricing-order-hint" role="status">Порядок изменён. Нажмите «Сохранить изменения», чтобы обновить прайс у клиник.</p>':''}<div class="tech-pricing-list">${categoryMarkup}</div><section class="tech-panel tech-delivery-settings"><div class="tech-panel-heading"><div><span class="tech-pricing-kicker">УСЛОВИЯ ЗАКАЗОВ</span><h2>Доставка</h2><p>Эти условия применяются к новым заказам клиник и отображаются в корзине до отправки заказа.</p></div><button class="btn primary" data-tech-pricing-action="save-delivery" ${state.deliverySettingsSaving?'disabled':''}>${state.deliverySettingsSaving?'Сохранение…':'Сохранить условия'}</button></div><div class="tech-delivery-settings-grid"><label>Бесплатная доставка от суммы услуг<input type="number" min="0" step="100" data-delivery-setting="freeThreshold" value="${threshold}"><small>Если услуги дешевле этого порога, добавляется платная доставка.</small></label><label>Стоимость доставки ниже порога<input type="number" min="0" step="50" data-delivery-setting="fee" value="${fee}"><small>Можно поставить 0, если доставка всегда бесплатная.</small></label></div><div class="tech-delivery-settings-summary">Сейчас: до ${rubles(threshold)} услуг — доставка ${rubles(fee)}; от ${rubles(threshold)} — бесплатно.</div></section>`+promoSection;
   }
 
@@ -1945,17 +1946,17 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
 
     if(pricingAction&&pricingAction.dataset.techPricingAction==='add-promo'){
       if(!state.promoCodesDraft)return;
-      state.promoCodesDraft.push({code:'',name:'',active:true,prices:{}});state.promoOpenIndex=state.promoCodesDraft.length-1;render();return;
+      state.promoCodesDraft.push({code:'',name:'',active:true,prices:{},clinicIds:[]});state.promoOpenIndex=state.promoCodesDraft.length-1;render();return;
     }
     if(pricingAction&&pricingAction.dataset.techPricingAction==='remove-promo'){
       const index=Number(pricingAction.dataset.promoIndex);state.promoCodesDraft?.splice(index,1);if(state.promoOpenIndex===index)state.promoOpenIndex=-1;else if(state.promoOpenIndex>index)state.promoOpenIndex--;render();return;
     }
     if(pricingAction&&pricingAction.dataset.techPricingAction==='save-promos'){
-      const normalized=(state.promoCodesDraft||[]).map(item=>({code:String(item.code||'').trim().toUpperCase(),name:String(item.name||'').trim(),active:item.active!==false,prices:Object.fromEntries(Object.entries(item.prices||{}).filter(([,price])=>Number.isFinite(Number(price))&&Number(price)>=0).map(([key,price])=>[key,Number(price)]))}));
+      const normalized=(state.promoCodesDraft||[]).map(item=>({code:String(item.code||'').trim().toUpperCase(),name:String(item.name||'').trim(),active:item.active!==false,clinicIds:[...new Set(item.clinicIds||[])],prices:Object.fromEntries(Object.entries(item.prices||{}).filter(([,price])=>Number.isFinite(Number(price))&&Number(price)>=0).map(([key,price])=>[key,Number(price)]))}));
       if(normalized.some(item=>!/^[A-Z0-9_-]{2,40}$/.test(item.code)))return toast('Промокод должен содержать 2–40 латинских букв, цифр, дефисов или подчёркиваний');
       if(new Set(normalized.map(item=>item.code)).size!==normalized.length)return toast('Промокоды должны быть уникальными');
       state.promoCodesSaving=true;render();
-      try{await savePortal('promoCodes',normalized);onPromoCodesUpdate(normalized);state.promoCodesDraft=null;toast('Промокоды и специальные цены сохранены')}catch(error){toast('Не удалось сохранить промокоды: '+error.message)}finally{state.promoCodesSaving=false;render()}
+      try{await savePortal('promoCodes',normalized);onPromoCodesUpdate(normalized);state.promoCodesDraft=null;toast('Промокоды и клиники сохранены')}catch(error){toast('Не удалось сохранить промокоды: '+error.message)}finally{state.promoCodesSaving=false;render()}
       return;
     }
     if(pricingAction&&pricingAction.dataset.techPricingAction==='add-category'){
@@ -2094,6 +2095,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(!state.deliverySettingsDraft)state.deliverySettingsDraft=structuredClone(deliverySettings()||{freeThreshold:4000,fee:500});
       state.deliverySettingsDraft[event.target.dataset.deliverySetting]=Math.max(0,Number(event.target.value)||0);
       return;
+    }
+    if(event.target.matches('[data-promo-clinic]')){
+      setPromoClinic(state.promoCodesDraft,Number(event.target.dataset.promoIndex),event.target.value,event.target.checked);
+      render();return;
     }
     if(event.target.matches('[data-promo-field]')){
       const promo=state.promoCodesDraft?.[Number(event.target.dataset.promoIndex)];
@@ -2357,6 +2362,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(promo){promo[field]=field==='active'?input.checked:input.value;const card=input.closest('[data-tech-promo-index]');if(card){card.querySelector('[data-promo-summary-code]').textContent=promo.code||'Новый промокод';card.querySelector('[data-promo-summary-name]').textContent=promo.name||'';card.querySelector('[data-promo-summary-status]').textContent=promo.active!==false?'Активен':'Отключён'}}
     }
     if(!isActive())return;
+    if(event.target.matches('[data-promo-clinic-search]')){
+      const picker=event.target.closest('.tech-promo-clinics'),query=event.target.value.trim().toLocaleLowerCase();
+      let found=0;
+      picker.querySelectorAll('[data-promo-clinic-row]').forEach(row=>{row.hidden=!row.dataset.search.includes(query);if(!row.hidden)found++});
+      picker.querySelector('.tech-promo-clinic-empty').hidden=found>0;
+      return;
+    }
     if(event.target.id==='production-route-search'&&state.page==='production-settings'){
       const position=event.target.selectionStart;state.productionRouteSearch=event.target.value;render();
       const input=root().querySelector('#production-route-search');input?.focus();if(input&&position!==null)input.setSelectionRange(position,position);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {promoAccordionMarkup,downwardMenuLayout} from '../public/assets/interface-controls.js';
 import {workCatalog,rubles,isHighVolumeLithiumRestoration,camMethodLabel,promoPricingEnabled} from '../work-catalog.js';
+import {preparePromoDraft,promoClinicPickerMarkup} from '../promo-clinic-ui.js';
 import * as production from '../production-routes.js';
 import {pathFor} from '../routes.js';
 const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8');
@@ -19,8 +20,8 @@ test('dropdown layout always begins below the field including a late selected mo
 test('actual pricing page uses accordion bodies without losing code, active status or price fields',()=>{
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start);assert(start>0&&end>start);
   const state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,promoOpenIndex:-1,pricingEditingRows:{},pricingEditingCategories:{},pricingOrderChanged:false};
-  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled',source.slice(start,end)+';return pricingPage();');
-  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled);
+  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();');
+  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
   assert.match(html,/data-promo-price disabled/);assert.match(html,/Специальные цены временно отключены/);
 });
@@ -37,7 +38,7 @@ test('clinic, chief, staff and print modules resolve one live catalogue includin
   workCatalog.splice(0,workCatalog.length,...structuredClone(saved));
   for(const mod of modules)assert.deepEqual(mod.workCatalog,saved);
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start),state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,pricingEditingRows:{},pricingEditingCategories:{}};
-  const html=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled);
+  const html=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   assert.match(html,/Стандарт/);assert.match(html,/Мастер/);assert.match(html,/10.?000 ₽/);assert.match(html,/12.?000 ₽/);
  }finally{workCatalog.splice(0,workCatalog.length,...before)}
 });

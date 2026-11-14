@@ -3377,3 +3377,21 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 .clinic-suborder-accordion[open] .clinic-suborder-chevron{transform:rotate(180deg)}
 .clinic-suborder-expanded{border-top:1px solid #eaeaea;margin:0 12px;padding:4px 0 12px}
 .clinic-suborder-progress-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px}
+
+/* Clinic assignments inside the promo accordion. */
+.tech-promo-clinics{margin:24px 0;padding:20px 0;border-block:1px solid var(--line,#e7e9ec)}
+.tech-promo-clinics-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.tech-promo-clinics .tech-promo-clinics-heading h3{margin:0;font-size:15px}
+.tech-promo-clinics-heading>span{color:var(--muted,#62676d);font-size:12px}
+.tech-promo-clinic-search{display:grid;gap:6px;font-size:12px;color:var(--text,#333);font-weight:600}
+.tech-promo-clinic-search input{box-sizing:border-box;width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line,#dfe4e8);border-radius:8px;background:var(--surface,#fff);color:var(--text,#333);font:inherit}
+.tech-promo-clinic-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;max-height:240px;overflow:auto;margin-top:10px;scrollbar-color:#9a9a9a transparent;scrollbar-width:thin}
+.tech-promo-clinic{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px;box-sizing:border-box;border-radius:8px;cursor:pointer;color:var(--text,#333)}
+.tech-promo-clinic:hover{background:rgba(128,128,128,.08)}
+.tech-promo-clinic input{width:18px;height:18px;flex:none;accent-color:#333}
+.tech-promo-clinic>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.tech-promo-clinic strong{font-size:13px;font-weight:600}.tech-promo-clinic small{font-size:12px;color:var(--muted,#62676d)}
+.tech-promo-clinic[hidden],.tech-promo-clinic-empty[hidden]{display:none}
+.tech-promo-clinic-search input:focus-visible,.tech-promo-clinic:has(input:focus-visible){outline:2px solid var(--text,#333);outline-offset:2px}
+.tech-promo-clinics p.tech-promo-clinic-empty{margin-top:12px;color:var(--muted,#62676d)}
+@media(max-width:700px){.tech-promo-clinic-list{grid-template-columns:1fr}}

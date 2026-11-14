@@ -1,21 +1,16 @@
 {
-  "task": "Единый сохранённый каталог во всех кабинетах и временное отключение специальных цен промокодов",
-  "baseCommit": "07254cffdf7587bdd866b1610c9842e89e64f82e",
-  "baseRelease": "20261114T165527Z-07254cffdf75",
+  "task": "Возвращение назначения промокодов выбранным клиникам с сохранением единого прайса",
+  "baseCommit": "ba946652784678fd46af9b47310a1791330cd3f7",
+  "baseRelease": "20261114T172621Z-ba9466527846",
   "files": [
     "index.html",
     "app.js",
     "technician.js",
     "worker.js",
-    "work-catalog.js",
-    "order-print.js",
-    "price-print.js",
-    "promo-codes.js",
-    "promo-codes.test.js",
-    "portal-data.js",
-    "order-revision.js",
-    "order-revision.test.js",
+    "styles.css",
+    "promo-clinic-ui.js",
     "tools/interface-controls.test.mjs",
+    "tools/promo-clinic-ui.test.mjs",
     "release-intent.json"
   ],
   "removals": []
