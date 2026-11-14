@@ -1,18 +1,19 @@
 {
-  "task": "Убрать ручное изменение количества в корзине у комплектующих с выбранными зубами",
-  "baseCommit": "4a92521062f6850d7cd90e6bd85a6fdd819fcc57",
-  "baseRelease": "20261114T191527Z-4a92521062f6",
+  "task": "Календарь даты рождения и срока всегда открывается вниз под своим полем",
+  "baseCommit": "3841c36de014dd3615768ee794f8349bc61a3305",
+  "baseRelease": "20261114T192259Z-3841c36de014",
   "files": [
     "app.js",
+    "styles.css",
     "index.html",
-    "catalog-order.test.js",
+    "tools/date-picker-direction.test.mjs",
     "release-intent.json"
   ],
   "removals": [
     {
-      "file": "app.js",
-      "symbol": "data-cart-quantity для комплектующих с выбранными зубами",
-      "reason": "Пользователь попросил убрать ручное увеличение и уменьшение количества: число комплектующих определяется выбранными зубами."
+      "file": "styles.css",
+      "symbol": ".date-picker-popover.above",
+      "reason": "Пользователь требует раскрывать календарь вниз; удалено автоматическое размещение календаря над полем."
     }
   ]
 }

@@ -879,7 +879,19 @@ function datePickerControl(field='due'){
   const dueHint=field==='due'&&minimumDue?`<small class="date-picker-hint">Минимальная дата для выбранных услуг: ${displayIsoDate(minimumDue)}</small>`:'';
   return `<div class="date-picker"><button type="button" class="date-picker-trigger ${value?'has-value':''}" data-action="date-open" data-value="${field}"><span>${display}</span><span class="date-picker-icon" aria-hidden="true"></span></button>${open?`<div class="date-picker-popover"><div class="date-picker-head">${heading}${navigation}</div>${calendar}<div class="date-picker-foot"><button type="button" data-action="date-clear" data-value="${field}">Очистить</button>${birth?'':`<button type="button" data-action="date-today" data-value="${field}">Сегодня</button>`}${dueHint}</div></div>`:''}</div>`;
 }
-function positionDatePicker(){const pop=document.querySelector('.date-picker-popover'),trigger=document.querySelector('.date-picker-trigger');if(!pop||!trigger)return;const rect=trigger.getBoundingClientRect(),spaceBelow=window.innerHeight-rect.bottom,spaceAbove=rect.top;pop.classList.toggle('above',spaceBelow<pop.offsetHeight+12&&spaceAbove>spaceBelow)}
+function positionDatePicker(){
+  const pop=document.querySelector('.date-picker-popover'),trigger=pop?.closest('.date-picker')?.querySelector('.date-picker-trigger');
+  if(!pop||!trigger)return;
+  pop.classList.remove('above');
+  pop.style.maxHeight='';
+  let rect=trigger.getBoundingClientRect();
+  if(window.innerHeight-rect.bottom<Math.min(pop.scrollHeight,320)+24){
+    trigger.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    rect=trigger.getBoundingClientRect();
+  }
+  pop.style.maxHeight=Math.max(80,window.innerHeight-rect.bottom-21)+'px';
+}
+
 function textInput(value='',placeholder='',key=''){return `<input ${key?`data-field="${key}"`:''} value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}">`}
 function selectInput(options,key=''){const choices=key&&state.form[key]&&!options.includes(state.form[key])?[state.form[key],...options]:options;return `<select ${key?`data-field="${key}"`:''}>${choices.map(o=>`<option ${state.form[key]===o?'selected':''}>${o}</option>`).join('')}</select>`}
 function shadeSelectInput(options,key='shade'){

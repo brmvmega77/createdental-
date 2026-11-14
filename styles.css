@@ -443,8 +443,7 @@ html[data-theme="dark"] .tech-pricing-count{border-color:#405264;color:#9fc4df}
 .date-picker-trigger{width:100%;height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;border:1px solid #e6e6e6;border-radius:8px;background:#fff;color:#333;text-align:left}
 .date-picker-trigger:not(.has-value){color:#808080}
 .date-picker-icon{position:relative;width:16px;height:16px;border:1.5px solid currentColor;border-radius:3px;color:#808080;flex:0 0 auto}.date-picker-icon::before{content:"";position:absolute;left:2px;right:2px;top:4px;border-top:1.5px solid currentColor}.date-picker-icon::after{content:"";position:absolute;left:3px;top:-3px;width:2px;height:5px;border-radius:2px;background:currentColor;box-shadow:7px 0 currentColor}
-.date-picker-popover{position:absolute;left:0;top:calc(100% + 9px);z-index:40;width:min(330px,calc(100vw - 48px));padding:16px;border:1px solid #e6e6e6;border-radius:12px;background:#fff;box-shadow:0 16px 38px #3333}
-.date-picker-popover.above{top:auto;bottom:calc(100% + 9px)}
+.date-picker-popover{position:absolute;left:0;top:calc(100% + 9px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;z-index:40;width:min(330px,calc(100vw - 48px));padding:16px;border:1px solid #e6e6e6;border-radius:12px;background:#fff;box-shadow:0 16px 38px #3333}
 .date-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;color:#333}
 .date-picker-title{display:flex;align-items:center;gap:9px;min-width:0}
 .date-picker-title strong,.date-picker-year-mode-title{font-size:14px;white-space:nowrap}
