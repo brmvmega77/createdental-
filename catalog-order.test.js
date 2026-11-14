@@ -47,6 +47,21 @@ test('empty persisted additional-work section restores planning add-ons',()=>{
  assert.ok(extra.options.every(option=>option.price===0));
 });
 
+test('renamed jaw categories keep jaw-only selection before and after choosing each service',()=>{
+ const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const category=workCatalog.find(item=>item.name==='Ложки прикуса');
+ const renamed={...structuredClone(category),name:'Ложки/прикуса',aliases:['Ложки прикуса']};
+ const context={workCatalog:[renamed],isAdditionalJawSelection};vm.createContext(context);
+ vm.runInContext(source.slice(source.indexOf('const jawSplitCategories='),source.indexOf('const isQuantityOnlySelection=')),context);
+ for(const name of [renamed.name,category.name,renamed.id]){
+  assert.equal(vm.runInContext(`isJawSplitSelection(${JSON.stringify(name)},'')`,context),true);
+  for(const option of category.options)assert.equal(vm.runInContext(`isJawSplitSelection(${JSON.stringify(name)},${JSON.stringify(option.name)})`,context),true);
+ }
+ const upper=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lower=[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+ assert.equal(priceUnitsForSelection(renamed.name,upper,undefined,renamed.pricingUnit),1);
+ assert.equal(priceUnitsForSelection(renamed.name,[...upper,...lower],undefined,renamed.pricingUnit),2);
+});
+
 test('additional work flow uses jaws or quantity only',()=>{
  const upper=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
  assert.equal(isAdditionalJawSelection('Дополнительные работы','Заживляющий протез (3D-печать), без учёта WAX UP'),true);

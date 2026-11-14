@@ -1,10 +1,11 @@
 {
-  "task": "Унифицировать компоновку услуг без выбора зубов по принятому образцу",
-  "baseCommit": "b293c0eeef9966ec9fc73aa8d9d3dd0b6dcfe45f",
-  "baseRelease": "20261114T152136Z-b293c0eeef99",
+  "task": "Закрепить выбор челюстей для всех услуг раздела Ложки/прикуса, включая переименованный раздел",
+  "baseCommit": "4a9af82c1975daafaaece6adf006e6d3bff20d67",
+  "baseRelease": "20261114T153634Z-4a9af82c1975",
   "files": [
     "index.html",
     "app.js",
+    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []

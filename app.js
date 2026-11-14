@@ -79,7 +79,10 @@ const workOptionName=option=>typeof option==='string'?option:option.name;
 const selectedWorkOption=()=>selectedWork()?.options.find(option=>workOptionName(option)===state.workOption);
 const jawSplitCategories=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
 const prostheticNoTeethOptions=new Set(['Титановое основание Geo Medi','Титановое основание Аналог']);
-const isJawSplitSelection=(work,option)=>Boolean(option)&&(jawSplitCategories.has(work)||isAdditionalJawSelection(work,option));
+const isJawSplitSelection=(work,option)=>{
+  const category=workCatalog.find(item=>item.id===work||item.name===work||item.aliases?.includes(work));
+  return category?.pricingUnit==='jaw'||jawSplitCategories.has(work)||Boolean(category?.aliases?.some(name=>jawSplitCategories.has(name)))||Boolean(option)&&isAdditionalJawSelection(work,option);
+};
 const isQuantityOnlySelection=(work,option)=>isQuantityOnlyAdditionalWork(work,option);
 const isNoTeethSelection=(work,option)=>(work==='Протетика'&&prostheticNoTeethOptions.has(option))||isQuantityOnlySelection(work,option);
 const currentUsesJawSplit=()=>isJawSplitSelection(state.work,state.workOption);
