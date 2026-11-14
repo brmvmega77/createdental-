@@ -4,7 +4,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=chief-cad-preview-20261112-5';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=restore-settings-20261114-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=reliability-retry-1';
-import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork} from './work-catalog.js?v=additional-workflow-20261114-1';
+import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError} from './work-catalog.js?v=additional-workflow-20261114-1';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=history-filter-20261113-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
@@ -1405,8 +1405,12 @@ function addPlanningAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Дополнительные работы'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
   if(!option||!variantIsComplete(current))return;
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
+  const addon={...cloneVariant(current),work:category.name,workOption:optionName,toothMode:'Челюсть',bridgeRanges:[],selectedTeeth:[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>current.selectedTeeth.includes(tooth))).flatMap(arch=>[...arch])};
+  delete addon.units;
+  const issue=siliconeKeySelectionError([...allVariants().filter(variantIsComplete),addon]);
+  if(issue)return notify(issue);
   if(!persistCurrentVariant())return;
-  state.orderVariants.push({...cloneVariant(current),work:category.name,workOption:optionName});resetCurrentVariant(true);
+  state.orderVariants.push(addon);resetCurrentVariant(true);
   notify('Позиция добавлена в заказ · выберите следующую услугу');
 }
 function addSurgicalSocket(jaw){

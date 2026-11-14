@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -165,6 +165,7 @@ test('different restorations keep independent teeth in either selection order',(
  const create=()=>{
   const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},currentProductionDays:()=>7,workCatalog:[{name:'Протетика',options:['Абатмент']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
   context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
+  context.siliconeKeySelectionError=siliconeKeySelectionError;
   vm.createContext(context);vm.runInContext(constants+'\n'+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
   context.cart=()=>JSON.parse(vm.runInContext('JSON.stringify(allVariants().filter(variantIsComplete))',context));
   context.clickTooth=n=>{context.selectOrderTooth(n);vm.runInContext('if(!state.currentVariantBase&&variantIsComplete(currentVariant()))persistCurrentVariant()',context)};
@@ -197,7 +198,12 @@ test('different restorations keep independent teeth in either selection order',(
  accessory.clickTooth(28);accessory.selectWorkOption(zirconia);
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21],[21],[28]]);
  const planning=create();planning.state.work='Планирование и диагностика';planning.clickTooth(21);planning.selectWorkOption('Wax up');planning.addPlanningAddon('Силиконовый ключ');
- assert.equal(planning.state.work,'Планирование и диагностика');assert.deepEqual(Array.from(planning.state.selectedTeeth),[]);assert.deepEqual(planning.cart().map(v=>v.selectedTeeth),[[21],[21]]);
+ assert.equal(planning.state.work,'Планирование и диагностика');assert.deepEqual(Array.from(planning.state.selectedTeeth),[]);assert.deepEqual(planning.cart().map(v=>v.selectedTeeth),[[21],planning.upperTeeth]);
+ for(const [teeth,jaws] of [[[46,47,48],['lower']],[[11,46],['upper','lower']]]){
+  const p=create();p.state.work='Планирование и диагностика';teeth.forEach(tooth=>p.clickTooth(tooth));p.selectWorkOption('Wax up');p.addPlanningAddon('Силиконовый ключ');
+  const [wax,key]=p.cart();assert.deepEqual(wax.selectedTeeth,teeth);assert.deepEqual(key.selectedTeeth,jaws.flatMap(jaw=>jaw==='upper'?p.upperTeeth:p.lowerTeeth));assert.equal(key.toothMode,'Челюсть');assert.deepEqual(key.bridgeRanges,[]);assert.equal(siliconeKeySelectionError([key]),'');
+  p.state.work='Планирование и диагностика';p.clickTooth(teeth[0]);p.selectWorkOption('Wax up');p.addPlanningAddon('Силиконовый ключ');assert.equal(p.cart().filter(v=>v.workOption==='Силиконовый ключ').length,1);
+ }
  const bridges=create();bridges.state.toothMode='Мост';bridges.selectWorkOption(slav);bridges.clickTooth(26);assert.equal(bridges.state.orderVariants.length,0);bridges.clickTooth(24);bridges.selectWorkOption(zirconia);bridges.clickTooth(14);bridges.clickTooth(12);
  assert.deepEqual(bridges.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[24,25,26]],[zirconia,[12,13,14]]]);
 });
