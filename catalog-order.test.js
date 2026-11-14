@@ -89,13 +89,13 @@ test('titanium base add-ons are complete visible cart items with an initial quan
  }
 });
 
-test('titanium upsell cart displays chosen teeth alongside quantity controls',()=>{
+test('titanium upsell cart displays chosen teeth with a fixed quantity; standalone items retain quantity controls',()=>{
  const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
  const body=source.slice(source.indexOf('function variantCard('),source.indexOf('function orderDraft(){'));
  const context={estimateWithPromo:()=>({amount:9000,baseAmount:9000}),variantNeedsNoTeeth:()=>true,variantUsesJawSplit:()=>false,variantQuantityOnly:()=>true,variantUnits:v=>v.units,escapeHtml:String,icon:()=>'',isSurgicalSocket:()=>false,isSurgicalTemplate:()=>false,promoPriceMarkup:()=> '9 000 ₽'};
  vm.createContext(context);vm.runInContext(body,context);
  const html=context.variantCard({work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[21,27],units:2,toothMode:'Одиночка'},1);
- assert.match(html,/Зубы: 21, 27/);assert.match(html,/data-cart-quantity="1"/);assert.match(html,/data-cart-quantity="-1"/);assert.match(html,/>2<\/output>/);
+ assert.match(html,/Зубы: 21, 27/);assert(!html.includes('data-cart-quantity'));assert.match(html,/<dd>2<\/dd>/);
  const standalone=context.variantCard({work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[],units:2},1);
  assert(!standalone.includes('Зубы:'));assert.match(standalone,/data-cart-quantity="1"/);
 });
@@ -123,6 +123,9 @@ test('cart quantity edits keep one current line and preserve other service quant
  context.changeCartQuantity(1,1);assert.equal(context.state.orderVariants[1].units,4);assert.equal(context.state.form.quantity,'2');
  context.changeCartQuantity(0,-1);context.changeCartQuantity(0,-1);assert.equal(context.state.orderVariants[0].units,1);
  context.state.form.quantity='99';context.state.orderVariants[0].units=99;context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,99);
+ context.variantQuantityOnly=()=>true;
+ const bound={work:'Протетика',workOption:'Титановое основание Аналог',selectedTeeth:[37,38],units:2};context.state.orderVariants.push(bound);
+ context.changeCartQuantity(2,1);context.changeCartQuantity(2,-1);assert.equal(context.state.orderVariants[2].units,2);assert.deepEqual(context.state.orderVariants[2].selectedTeeth,[37,38]);
 });
 
 test('saved service order reaches the clinic, survives restart and preserves commercial data and privileges',async t=>{
