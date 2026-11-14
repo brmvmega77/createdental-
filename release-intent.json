@@ -4,6 +4,7 @@
   "baseRelease": "20261114T003800Z-569c2d9ab113",
   "files": [
     "app.js",
+    "index.html",
     "release-intent.json"
   ],
   "removals": []
