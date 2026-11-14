@@ -1,9 +1,12 @@
 {
-  "task": "Восстановить пропавшие дополнительные варианты заказа",
-  "baseCommit": "522ea3882f75b2e8788f0fdf19fa750ab92584a4",
-  "baseRelease": "20261114T000632Z-522ea3882f75",
+  "task": "Настроить сценарии выбора дополнительных работ",
+  "baseCommit": "9a90a7a560fa900860de3ca382e194d0edd62466",
+  "baseRelease": "20261114T000917Z-9a90a7a560fa",
   "files": [
-    "index.html",
+    "app.js",
+    "work-catalog.js",
+    "styles.css",
+    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []
