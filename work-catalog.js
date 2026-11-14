@@ -100,7 +100,7 @@ export function priceUnitsForSelection(work,teeth=[],units,pricingUnit,option=''
   if(isSiliconeKeySelection(work,option))return Math.max(1,siliconeKeyJaws({work,workOption:option,selectedTeeth:teeth}).length);
   if(units!==undefined&&units!==null&&units!==''&&Number.isFinite(Number(units)))return Math.max(1,Number(units));
   const category=workCatalog.find(item=>item.id===work||item.name===work||item.aliases?.includes(work));
-  if((pricingUnit||category?.pricingUnit)==='jaw'||!category&&!pricingUnit&&jawPricedCategories.has(String(work||''))){
+  if((pricingUnit||category?.pricingUnit)==='jaw'||!category&&!pricingUnit&&jawPricedCategories.has(String(work||''))||isAdditionalJawSelection(work,option)){
     const selected=new Set(Array.isArray(teeth)?teeth.map(Number):[]);
     const jaws=[upperJawTeeth,lowerJawTeeth].filter(jaw=>jaw.every(tooth=>selected.has(tooth))).length;
     return Math.max(1,jaws);
@@ -113,6 +113,18 @@ const normalizeCatalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').r
 export function isSiliconeKeySelection(work,option=''){
   const selection=resolveWorkSelection(work,option),names=['Силиконовый ключ','Прозрачный силиконовый ключ'].map(normalizeCatalogText);
   return [selection.option?.name,...(selection.option?.aliases||[]),option].some(value=>value&&names.includes(normalizeCatalogText(value)));
+}
+
+const additionalWorkName=value=>normalizeCatalogText(value);
+export function isAdditionalJawSelection(work,option=''){
+  if(additionalWorkName(work)!=='дополнительные работы')return false;
+  const value=additionalWorkName(option);
+  return /заживляющ.*протез|шаблон.*(?:гингивопласт|гигнивопласт)|силиконов.*ключ/.test(value);
+}
+export function isQuantityOnlyAdditionalWork(work,option=''){
+  if(additionalWorkName(work)!=='дополнительные работы')return false;
+  const value=additionalWorkName(option);
+  return /^армирован/.test(value)||/^анодирован/.test(value);
 }
 
 // Compatibility for callers that previously detected these two services as a

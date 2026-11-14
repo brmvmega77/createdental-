@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -45,6 +45,18 @@ test('empty persisted additional-work section restores planning add-ons',()=>{
  const extra=catalog.find(category=>category.name==='Дополнительные работы');
  assert.deepEqual(extra.options.map(option=>option.name),['Силиконовый ключ','Прозрачный силиконовый ключ']);
  assert.ok(extra.options.every(option=>option.price===0));
+});
+
+test('additional work flow uses jaws or quantity only',()=>{
+ const upper=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
+ assert.equal(isAdditionalJawSelection('Дополнительные работы','Заживляющий протез (3D-печать), без учёта WAX UP'),true);
+ assert.equal(isAdditionalJawSelection('Дополнительные работы','Шаблон для гингивопластики (без учёта WAX UP)'),true);
+ assert.equal(isAdditionalJawSelection('Дополнительные работы','Силиконовый ключ'),true);
+ assert.equal(isAdditionalJawSelection('Дополнительные работы','Прозрачный силиконовый ключ'),true);
+ assert.equal(isQuantityOnlyAdditionalWork('Дополнительные работы','Армирование CоCr'),true);
+ assert.equal(isQuantityOnlyAdditionalWork('Дополнительные работы','Анодирование'),true);
+ assert.equal(priceUnitsForSelection('Дополнительные работы',upper,undefined,undefined,'Заживляющий протез (3D-печать), без учёта WAX UP'),1);
+ assert.equal(priceUnitsForSelection('Дополнительные работы',[],3,undefined,'Армирование CоCr'),3);
 });
 
 test('saved service order reaches the clinic, survives restart and preserves commercial data and privileges',async t=>{

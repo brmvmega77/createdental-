@@ -4,7 +4,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=chief-cad-preview-20261112-5';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=restore-settings-20261114-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=reliability-retry-1';
-import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection} from './work-catalog.js?v=planning-addons-20261114-1';
+import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork} from './work-catalog.js?v=planning-addons-20261114-1';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=history-filter-20261113-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
@@ -78,25 +78,28 @@ const workOptionName=option=>typeof option==='string'?option:option.name;
 const selectedWorkOption=()=>selectedWork()?.options.find(option=>workOptionName(option)===state.workOption);
 const jawSplitCategories=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
 const prostheticNoTeethOptions=new Set(['Титановое основание Geo Medi','Титановое основание Аналог']);
-const isJawSplitSelection=(work,option)=>jawSplitCategories.has(work)&&Boolean(option);
-const isNoTeethSelection=(work,option)=>work==='Протетика'&&prostheticNoTeethOptions.has(option);
+const isJawSplitSelection=(work,option)=>Boolean(option)&&(jawSplitCategories.has(work)||isAdditionalJawSelection(work,option));
+const isQuantityOnlySelection=(work,option)=>isQuantityOnlyAdditionalWork(work,option);
+const isNoTeethSelection=(work,option)=>(work==='Протетика'&&prostheticNoTeethOptions.has(option))||isQuantityOnlySelection(work,option);
 const currentUsesJawSplit=()=>isJawSplitSelection(state.work,state.workOption);
+const currentQuantityOnly=()=>isQuantityOnlySelection(state.work,state.workOption);
 const currentNeedsNoTeeth=()=>isNoTeethSelection(state.work,state.workOption);
 const variantUsesJawSplit=variant=>isJawSplitSelection(variant?.work,variant?.workOption);
 const variantNeedsNoTeeth=variant=>isNoTeethSelection(variant?.work,variant?.workOption);
+const variantQuantityOnly=variant=>isQuantityOnlySelection(variant?.work,variant?.workOption);
 const variantJawCount=variant=>variantUsesJawSplit(variant)?[upperTeeth.every(tooth=>variant.selectedTeeth?.includes(tooth)),lowerTeeth.every(tooth=>variant.selectedTeeth?.includes(tooth))].filter(Boolean).length:0;
-const variantUnits=variant=>surgicalVariantUnits(variant)??(variantNeedsNoTeeth(variant)?1:priceUnitsForSelection(variant?.work,variant?.selectedTeeth));
+const variantUnits=variant=>surgicalVariantUnits(variant)??(variantQuantityOnly(variant)?Math.max(1,Number(variant?.units)||1):variantNeedsNoTeeth(variant)?1:priceUnitsForSelection(variant?.work,variant?.selectedTeeth,variant?.units,variant?.pricingUnit,variant?.workOption));
 const orderServiceCount=variants=>groupSurgicalSockets(variants).length;
 const orderUnits=()=>variantUnits(currentVariant());
 const promoPriceFor=(work,option)=>{const value=promoPrices?.[`${work}|||${option}`];return Number.isFinite(Number(value))?Number(value):null};
-const estimateWithPromo=variant=>{const base=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth,units:surgicalVariantUnits(variant)}),special=promoPriceFor(variant.work,variant.workOption),amount=Number.isFinite(special)?special*base.units:base.amount;return {...base,amount,baseAmount:base.amount,promoPrice:special}};
+const estimateWithPromo=variant=>{const base=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth,units:variantQuantityOnly(variant)?variant.units:surgicalVariantUnits(variant)}),special=promoPriceFor(variant.work,variant.workOption),amount=Number.isFinite(special)?special*base.units:base.amount;return {...base,amount,baseAmount:base.amount,promoPrice:special}};
 const orderEstimate = () => estimateWithPromo(currentVariant()).amount;
 const orderEstimateText = () => orderEstimate()===null?'Стоимость уточняется':rubles(orderEstimate());
-const currentVariant = () => ({toothMode:state.toothMode,bridgeRanges:state.bridgeRanges.map(range=>[...range]),selectedTeeth:[...state.selectedTeeth],work:state.work,workOption:state.workOption});
+const currentVariant = () => ({toothMode:state.toothMode,bridgeRanges:state.bridgeRanges.map(range=>[...range]),selectedTeeth:[...state.selectedTeeth],work:state.work,workOption:state.workOption,...(state.work==='Дополнительные работы'&&(/^(?:армирован|анодирован)/.test(String(state.workOption||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е')))?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
 const variantSignature = variant => JSON.stringify(variant);
 const currentVariantSaved = () => (state.orderVariants||[]).some(variant=>variantSignature(variant)===variantSignature(currentVariant()));
 const cloneVariant = variant => ({...variant,selectedTeeth:[...(variant.selectedTeeth||[])],bridgeRanges:(variant.bridgeRanges||[]).map(range=>[...range])});
-const variantIsComplete = variant => Boolean(variant?.work&&(!workCatalog.find(item=>item.name===variant.work)?.options.length||variant.workOption)&&(variantNeedsNoTeeth(variant)||variant?.selectedTeeth?.length));
+const variantIsComplete = variant => Boolean(variant?.work&&(!workCatalog.find(item=>item.name===variant.work)?.options.length||variant.workOption)&&(variantQuantityOnly(variant)?Number(variant?.units)>=1:variantNeedsNoTeeth(variant)||variant?.selectedTeeth?.length));
 const variantEstimate = variant => estimateWithPromo(variant).amount;
 const promoPriceMarkup=(standard,special)=>{if(!Number.isFinite(special))return 'Стоимость уточняется';if(Number.isFinite(standard)&&Number(special)!==Number(standard))return `<span class="promo-price"><del>${rubles(standard)}</del><strong>${rubles(special)}</strong></span>`;return rubles(special)};
 const standardVariantEstimate=variant=>estimateWithPromo(variant).baseAmount;
@@ -933,7 +936,11 @@ function orderDraft(){
 function bridgeSelectionText(){if(state.toothMode!=='Мост')return state.selectedTeeth.length?`Выбрано: ${state.selectedTeeth.join(', ')}`:'Нажмите на нужные зубы';if(state.bridgeStart)return `Начало моста: ${state.bridgeStart}. Выберите последний зуб на этой челюсти`;if(state.bridgeRanges.length)return `Мосты: ${state.bridgeRanges.map(range=>`${range[0]}–${range.at(-1)}`).join(', ')}`;return 'Выберите первый и последний зуб моста'}
 function jawSelectionText(){const upper=upperTeeth.every(tooth=>state.selectedTeeth.includes(tooth)),lower=lowerTeeth.every(tooth=>state.selectedTeeth.includes(tooth));return upper&&lower?'Выбраны верхняя и нижняя челюсти':upper?'Верхняя челюсть':lower?'Нижняя челюсть':'Выберите челюсть'}
 function mobileToothPicker(){return '';}
-function teethStep(){const work=selectedWork(),noTeeth=currentNeedsNoTeeth(),jawWork=currentUsesJawSplit(),toothPicker=noTeeth?`<section class="tooth-picker tooth-picker-no-teeth"><h2>Зубы</h2><div class="no-teeth-note">Для этой услуги номера зубов не выбираются.</div></section>`:`<section class="tooth-picker"><h2>${jawWork?'Выберите челюсть':'Выберите зуб(ы)'}</h2>${jawWork?`<div class="jaw-choice"><button type="button" class="${upperTeeth.every(tooth=>state.selectedTeeth.includes(tooth))?'selected':''}" data-action="jaw-toggle" data-value="upper">Верхняя челюсть</button><button type="button" class="${lowerTeeth.every(tooth=>state.selectedTeeth.includes(tooth))?'selected':''}" data-action="jaw-toggle" data-value="lower">Нижняя челюсть</button></div>`:`<div class="tooth-mode">${['Одиночка','Мост','Челюсть'].map(mode=>`<button class="${state.toothMode===mode?'selected':''}" data-action="tooth-mode" data-value="${mode}">${mode}</button>`).join('')}</div>`}<div class="desktop-tooth-chart">${toothChart(true,state.selectedTeeth,state.bridgeRanges)}</div>${mobileToothPicker()}<div class="selected-teeth"><strong>${jawWork?jawSelectionText():bridgeSelectionText()}</strong>${state.selectedTeeth.length?'<button class="clear" data-action="clear-teeth">Очистить</button>':''}</div></section>`;return `<div class="order-builder">${toothPicker}<section class="work-picker"><div class="work-picker-title"><div><h2>Что нужно сделать?</h2><p>${work?.options.length?'Уточните вариант исполнения':state.work?'Категория выбрана':'Выберите вид работы из списка'}</p></div>${state.work?'<button data-action="work-back" aria-label="Вернуться к списку">⌕</button>':''}</div>${workChooser()}</section>${orderDraft()}</div>`}
+function teethStep(){const work=selectedWork(),noTeeth=currentNeedsNoTeeth(),quantityOnly=currentQuantityOnly(),jawWork=currentUsesJawSplit();let toothPicker;
+  if(quantityOnly)toothPicker=`<section class="tooth-picker quantity-picker"><h2>Количество</h2><label class="quantity-field"><span>Количество</span><input class="quantity-input" type="number" min="1" max="99" step="1" data-field="quantity" value="${escapeHtml(String(Math.max(1,Number(state.form.quantity)||1)))}" aria-label="Количество"></label></section>`;
+  else if(noTeeth)toothPicker=`<section class="tooth-picker tooth-picker-no-teeth"><h2>Зубы</h2><div class="no-teeth-note">Для этой услуги номера зубов не выбираются.</div></section>`;
+  else toothPicker=`<section class="tooth-picker"><h2>${jawWork?'Выберите челюсть':'Выберите зуб(ы)'}</h2>${jawWork?`<div class="jaw-choice"><button type="button" class="${upperTeeth.every(tooth=>state.selectedTeeth.includes(tooth))?'selected':''}" data-action="jaw-toggle" data-value="upper">Верхняя челюсть</button><button type="button" class="${lowerTeeth.every(tooth=>state.selectedTeeth.includes(tooth))?'selected':''}" data-action="jaw-toggle" data-value="lower">Нижняя челюсть</button></div>`:`<div class="tooth-mode">${['Одиночка','Мост','Челюсть'].map(mode=>`<button class="${state.toothMode===mode?'selected':''}" data-action="tooth-mode" data-value="${mode}">${mode}</button>`).join('')}</div><div class="desktop-tooth-chart">${toothChart(true,state.selectedTeeth,state.bridgeRanges)}</div>${mobileToothPicker()}`}<div class="selected-teeth"><strong>${jawWork?jawSelectionText():bridgeSelectionText()}</strong>${state.selectedTeeth.length?'<button class="clear" data-action="clear-teeth">Очистить</button>':''}</div></section>`;
+  return `<div class="order-builder">${toothPicker}<section class="work-picker"><div class="work-picker-title"><div><h2>Что нужно сделать?</h2><p>${work?.options.length?'Уточните вариант исполнения':state.work?'Категория выбрана':'Выберите вид работы из списка'}</p></div>${state.work?'<button data-action="work-back" aria-label="Вернуться к списку">⌕</button>':''}</div>${workChooser()}</section>${orderDraft()}</div>`}
 const uploadPreviewUrls=new WeakMap();
 function uploadPreview(file){
   if(!file?.type?.startsWith('image/')&&!/\.(?:jpg|jpeg|png)$/i.test(file?.name||''))return '';
@@ -1323,7 +1330,7 @@ async function hydratePortal(){
   }
 }
 function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
-function resetCurrentVariant(keepWork=false){const work=keepWork?state.work:'';state.currentVariantBase=null;state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work=work;state.workOption='';state.form.construction=work;state.form.material=''}
+function resetCurrentVariant(keepWork=false){const work=keepWork?state.work:'';state.currentVariantBase=null;state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work=work;state.workOption='';state.form.construction=work;state.form.material='';state.form.quantity='1'}
 function resetOrderDraft(){const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'A1',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
 function persistCurrentVariant(){
   const variant=currentVariant();
@@ -1538,6 +1545,7 @@ function advanceOrderStep(){
   if(state.step===0&&activeClinicDoctors().length&&!activeClinicDoctors().some(item=>item.id===state.form.doctorId)){notify('Выберите врача для этого заказа');return false}
   if(state.step===0&&(!state.form.surname.trim()||!state.form.initials.trim())){notify('Укажите фамилию и имя пациента. Отчество — по желанию');return false}
   if(state.step===0&&!state.form.orderType){notify('Выберите тип работы: цифровой или аналоговый');return false}
+  if(state.step===1&&currentQuantityOnly()){const value=Math.floor(Number(state.form.quantity));state.form.quantity=String(Number.isFinite(value)?Math.max(1,Math.min(99,value)):1)}
   const noTeeth=currentNeedsNoTeeth(),currentComplete=variantIsComplete(currentVariant()),hasSavedVariants=Boolean(state.orderVariants?.length),currentBlank=!state.selectedTeeth.length&&!state.workOption&&!state.bridgeStart&&!state.bridgeRanges.length;
   if(state.step===1&&!currentComplete&&!hasSavedVariants){notify(noTeeth?'Выберите вариант услуги':'Выберите зуб или челюсть');return false}
   if(state.step===1&&!currentComplete&&hasSavedVariants&&currentBlank){state.step=2;return true}

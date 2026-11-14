@@ -546,6 +546,10 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 .order-builder h2{margin:0;font-size:20px;line-height:1.25}
 .tooth-picker{display:grid;gap:17px}
 .tooth-picker-no-teeth{align-content:start;min-height:220px}
+.quantity-picker{align-content:start;min-height:220px}
+.quantity-field{display:grid;gap:8px;color:#808080;font-size:12px;font-weight:650}
+.quantity-input{width:180px;box-sizing:border-box;padding:12px 14px;border:1px solid #eeeeee;border-radius:9px;background:#fff;color:#333;font:inherit;font-size:16px}
+.quantity-input:focus{outline:2px solid #d7d7d7;outline-offset:1px}
 .no-teeth-note,.no-teeth-confirmation{padding:16px;border:1px solid #eeeeee;border-radius:9px;background:#fbfbfb;color:#808080;font-size:12px;line-height:1.5}
 .jaw-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .jaw-choice button{min-height:42px;padding:8px 10px;border:1px solid #eeeeee;border-radius:8px;background:#fbfbfb;color:#808080;font-size:12px;font-weight:650;cursor:pointer!important;transition:background .15s,border-color .15s,color .15s}
