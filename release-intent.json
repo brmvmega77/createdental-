@@ -4,9 +4,6 @@
   "baseRelease": "20261114T003800Z-569c2d9ab113",
   "files": [
     "app.js",
-    "work-catalog.js",
-    "styles.css",
-    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []
