@@ -143,6 +143,7 @@ test('different restorations keep independent teeth in either selection order',(
   return context;
  };
  const slav='Реставрация по Славичеку',zirconia='Цирконий';
+ const freshQuantity=create();freshQuantity.state.form.quantity='4';freshQuantity.selectWorkOption(slav);assert.equal(freshQuantity.state.form.quantity,'1');
  const assertSeparate=c=>assert.deepEqual(c.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[26]],[zirconia,[25]]]);
  // Teeth first: the second tooth is selected before changing the service.
  const teethFirst=create();teethFirst.clickTooth(26);teethFirst.selectWorkOption(slav);teethFirst.clickTooth(25);teethFirst.selectWorkOption(zirconia);assertSeparate(teethFirst);

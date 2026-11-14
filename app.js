@@ -1363,7 +1363,7 @@ function selectWorkOption(option){
     }
   }
   state.currentVariantBase=null;
-  state.workOption=option;state.form.construction=state.work;state.form.material=option;
+  state.workOption=option;state.form.construction=state.work;state.form.material=option;state.form.quantity='1';
   if(isNoTeethSelection(state.work,option)){state.selectedTeeth=[];state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;}
   else if(currentUsesJawSplit()){const jaws=[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>state.selectedTeeth.includes(tooth)));state.toothMode='Челюсть';if(jaws.length)state.selectedTeeth=jaws.flatMap(arch=>arch);state.bridgeRanges=[];state.bridgeStart=null;}
   if(variantIsComplete(currentVariant())&&!isSurgicalTemplate(currentVariant())&&!state.bridgeStart)return persistCurrentVariant();

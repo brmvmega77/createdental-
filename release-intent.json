@@ -1,11 +1,10 @@
 {
   "task": "Выбор челюстей на схеме и изменение количества допработ в корзине",
-  "baseCommit": "804df27b3aa16273d5a9b6009ebbb7d5729073b3",
-  "baseRelease": "20261114T005507Z-804df27b3aa1",
+  "baseCommit": "0a26fdf932a16216abcb96f459aaee0593feeb1f",
+  "baseRelease": "20261114T132806Z-0a26fdf932a1",
   "files": [
     "index.html",
     "app.js",
-    "styles.css",
     "catalog-order.test.js",
     "release-intent.json"
   ],
