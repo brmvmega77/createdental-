@@ -11,7 +11,7 @@ import pg from 'pg';
 import {seedOrders} from './seed-orders.js';
 import {seedClients,seedEmployees} from './technician.js';
 import {orderWorkLabel} from './order-list-utils.js';
-import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate,promoPricingEnabled} from './work-catalog.js';
 
 const file=process.env.PORTAL_DATA_FILE||path.join(process.cwd(),'.data','portal.json');
 const {Pool}=pg;
@@ -337,7 +337,7 @@ export async function portalSnapshotForDatabase(role,subjectId,view=''){
       normalizedCatalog()
     ]);
     const clinic=clients[0],promo=state.promoCodes?.find(item=>item.active!==false&&item.code===clinic?.promoCode);
-    return structuredClone({orders,orderOverrides,orderHistory,clientRequests,tasks:[],clients,employees:[],workCatalog,deliverySettings:state.deliverySettings,promoCode:promo?clinic?.promoCode||'':'',promoPrices:promo?.prices||{}});
+    return structuredClone({orders,orderOverrides,orderHistory,clientRequests,tasks:[],clients,employees:[],workCatalog,deliverySettings:state.deliverySettings,promoCode:promo?clinic?.promoCode||'':'',promoPrices:promoPricingEnabled?promo?.prices||{}:{}});
   }
   if(role==='worker'){
     const employeeRows=await databasePool.query('SELECT data FROM portal_employees WHERE employee_id=$1',[subjectId]);
@@ -394,7 +394,7 @@ export function portalSnapshotFor(role,subjectId,view=''){
       workCatalog:state.workCatalog,
       deliverySettings:state.deliverySettings,
       promoCode:state.promoCodes?.find(item=>item.active!==false&&item.code===state.clients.find(client=>client.id===subjectId)?.promoCode)?.code||'',
-      promoPrices:state.promoCodes?.find(item=>item.active!==false&&item.code===state.clients.find(client=>client.id===subjectId)?.promoCode)?.prices||{}
+      promoPrices:promoPricingEnabled?state.promoCodes?.find(item=>item.active!==false&&item.code===state.clients.find(client=>client.id===subjectId)?.promoCode)?.prices||{}:{}
     });
   }
   if(role==='worker'){
@@ -516,7 +516,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       if(order.variants?.length)order={...order,variants:order.variants.map(variant=>{
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
-        const promo=state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices?.[`${selection.category.name}|||${selection.option.name}`];
+        const promo=promoPricingEnabled?state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices?.[`${selection.category.name}|||${selection.option.name}`]:undefined;
         return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice:Number.isFinite(Number(promo))?Number(promo):Number(selection.option.price)};
       })};
 

@@ -15,6 +15,12 @@ test('tooth and bridge edits keep agreed prices even after a promotion is remove
  const revised=reviseOrderServices(order,{teeth:[11,21]});assert.equal(revised.variants[0].unitPrice,3500);assert.equal(revised.servicesTotal,7000);assert.equal(revised.quantity,2);
  const changed=reviseOrderServices(order,{work:'Вкладки',material:'Вкладка культевая ZrO2/Дисиликат лития'});assert.equal(changed.variants[0].unitPrice,7000);
 });
+test('paused promo prices do not discount newly chosen services or change agreed lines',()=>{
+ const order={variants:[variant],servicesTotal:3500,deliveryFee:500,sum:'4 000 ₽'};
+ const promoPrices={'Вкладки|||Вкладка культевая':1,'Вкладки|||Вкладка культевая ZrO2/Дисиликат лития':1};
+ const same=reviseOrderServices(order,{teeth:[11,21]},{promoPrices});assert.equal(same.variants[0].unitPrice,3500);
+ const changed=reviseOrderServices(order,{material:'Вкладка культевая ZrO2/Дисиликат лития'},{promoPrices});assert.equal(changed.variants[0].unitPrice,7000);
+});
 test('merging a chief edit retains service identity and price until its service actually changes',()=>{
  const original={...variant,workId:'category',serviceId:'service',pricingUnit:'tooth'};
  const same=mergeOrderVariant(original,{...variant,selectedTeeth:[11,21]});assert.equal(same.unitPrice,3500);assert.equal(same.serviceId,'service');

@@ -2,7 +2,7 @@ const {default:qrcode}=await import(import.meta.url.startsWith('file:')
   ? './public/assets/vendor/qrcode-generator.js'
   : './assets/vendor/qrcode-generator.js?v=2.0.4');
 import {orderVariantConstructionLabel,displayOrderId} from './order-list-utils.js?v=order-fields-4';
-import {isSiliconeKeySelection,siliconeKeyJaws} from './work-catalog.js?v=silicone-jaws-4';
+import {isSiliconeKeySelection,siliconeKeyJaws} from './work-catalog.js';
 
 let printInProgress=false;
 

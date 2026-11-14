@@ -26,13 +26,13 @@ test('promo assignment moves selected clinics, supports renaming and removes del
  assert.throws(()=>applyPromoAssignments(clinics,[],[rule('ONE',['clinic-a']),rule('TWO',['clinic-a'])]),/duplicate_promo_clinic/);
 });
 
-test('new order prices follow the saved clinic promo and canonical line prices',()=>{
+test('new orders use the common catalogue while promo prices are paused',()=>{
  const order={promoCode:'FORGED',sum:'1 ₽',variants:[{work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[11,12],unitPrice:1,amount:1}]};
  const discounted=priceNewClinicOrder(order,{promoCode:'WELCOME'},[rule('WELCOME')]);
- assert.equal(discounted.servicesTotal,1800);assert.equal(discounted.deliveryFee,500);assert.equal(discounted.variants[0].unitPrice,900);assert.equal(discounted.variants[0].amount,1800);assert.equal(discounted.promoCode,'WELCOME');
+ assert.equal(discounted.servicesTotal,8000);assert.equal(discounted.deliveryFee,0);assert.equal(discounted.variants[0].unitPrice,4000);assert.equal(discounted.variants[0].amount,8000);assert.equal(discounted.promoCode,'WELCOME');
  const regular=priceNewClinicOrder(order,{},[rule('FORGED')]);assert.equal(regular.promoCode,'');assert.ok(regular.servicesTotal>1800);
  const inactive=priceNewClinicOrder(order,{promoCode:'WELCOME'},[{...rule('WELCOME'),active:false}]);assert.equal(inactive.servicesTotal,regular.servicesTotal);
- const zero=priceNewClinicOrder(order,{promoCode:'WELCOME'},[{...rule('WELCOME'),prices:{'Реставрации|||PMMA коронка CAD/CAM':0}}],{freeThreshold:0,fee:500});assert.equal(zero.servicesTotal,0);assert.equal(zero.deliveryFee,0);
+ const zero=priceNewClinicOrder(order,{promoCode:'WELCOME'},[{...rule('WELCOME'),prices:{'Реставрации|||PMMA коронка CAD/CAM':0}}],{freeThreshold:0,fee:500});assert.equal(zero.servicesTotal,8000);assert.equal(zero.deliveryFee,0);
 });
 
 test('registration links open the registration form with a canonical promo query',()=>{
@@ -59,7 +59,7 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  assert.equal((await api('/api/portal/promoCodes','worker',[rule('NO')])).status,403);
  let result=ok(await save([rule('WELCOME',['clinic-a'])]));
  assert.equal(result.clients.find(c=>c.id==='clinic-a').promoCode,'WELCOME');assert.deepEqual(result.saved[0].clinicIds,['clinic-a']);
- let clinic=await get('clinic-a');assert.equal(clinic.promoCode,'WELCOME');assert.equal(clinic.promoPrices['Реставрации|||PMMA коронка CAD/CAM'],900);assert.deepEqual(clinic.orders,original);
+ let clinic=await get('clinic-a');assert.equal(clinic.promoCode,'WELCOME');assert.deepEqual(clinic.promoPrices,{});assert.deepEqual(clinic.orders,original);assert.equal(result.saved[0].prices['Реставрации|||PMMA коронка CAD/CAM'],900);
  assert.deepEqual((await get('clinic-b')).promoPrices,{});
  chief=await get('chief');assert.equal((await save([{...chief.promoCodes[0],clinicIds:['missing']}])).status,400);
  assert.equal((await save([{...chief.promoCodes[0],clinicIds:['clinic-a']},rule('OTHER',['clinic-a'])])).status,400);
@@ -67,7 +67,7 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  // A concurrent clinic change rejects the whole operation, including the price change.
  chief=await get('chief');const stale=structuredClone(chief);chief.clients.find(c=>c.id==='clinic-b').city='Ереван';ok(await api('/api/portal/clients','chief',chief.clients));
  assert.equal((await api('/api/portal/promoCodes','chief',[{...stale.promoCodes[0],prices:{},clinicIds:['clinic-b']}],{'X-Portal-Clients-Version':String(stale.collectionVersions.clients||0)})).status,409);
- assert.equal((await get('clinic-a')).promoPrices['Реставрации|||PMMA коронка CAD/CAM'],900);
+ assert.deepEqual((await get('clinic-a')).promoPrices,{});assert.equal((await get('chief')).promoCodes[0].prices['Реставрации|||PMMA коронка CAD/CAM'],900);
  chief=await get('chief');result=ok(await save([{...chief.promoCodes[0],code:'RENAMED',clinicIds:['clinic-b']}]));
  assert.equal((await get('clinic-a')).promoCode,'');assert.equal((await get('clinic-b')).promoCode,'RENAMED');assert.deepEqual((await get('clinic-a')).orders,original);
  // Registration receives the same saved promo and keeps preassigned clinics' promo when omitted.

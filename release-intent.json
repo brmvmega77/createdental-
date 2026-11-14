@@ -1,11 +1,21 @@
 {
-  "task": "Исправить добавление титановых оснований из блока дополнений к коронке",
-  "baseCommit": "ee9d7b7e34fecdd5abb87abbc9cad162f2a83f50",
-  "baseRelease": "20261114T161651Z-ee9d7b7e34fe",
+  "task": "Единый сохранённый каталог во всех кабинетах и временное отключение специальных цен промокодов",
+  "baseCommit": "07254cffdf7587bdd866b1610c9842e89e64f82e",
+  "baseRelease": "20261114T165527Z-07254cffdf75",
   "files": [
     "index.html",
     "app.js",
-    "catalog-order.test.js",
+    "technician.js",
+    "worker.js",
+    "work-catalog.js",
+    "order-print.js",
+    "price-print.js",
+    "promo-codes.js",
+    "promo-codes.test.js",
+    "portal-data.js",
+    "order-revision.js",
+    "order-revision.test.js",
+    "tools/interface-controls.test.mjs",
     "release-intent.json"
   ],
   "removals": []

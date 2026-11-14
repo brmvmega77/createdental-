@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {promoAccordionMarkup,downwardMenuLayout} from '../public/assets/interface-controls.js';
-import {workCatalog,rubles,isHighVolumeLithiumRestoration,camMethodLabel} from '../work-catalog.js';
+import {workCatalog,rubles,isHighVolumeLithiumRestoration,camMethodLabel,promoPricingEnabled} from '../work-catalog.js';
 import * as production from '../production-routes.js';
 import {pathFor} from '../routes.js';
 const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8');
@@ -19,9 +19,27 @@ test('dropdown layout always begins below the field including a late selected mo
 test('actual pricing page uses accordion bodies without losing code, active status or price fields',()=>{
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start);assert(start>0&&end>start);
   const state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,promoOpenIndex:-1,pricingEditingRows:{},pricingEditingCategories:{},pricingOrderChanged:false};
-  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup',source.slice(start,end)+';return pricingPage();');
-  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup);
+  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled',source.slice(start,end)+';return pricingPage();');
+  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled);
   assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
+  assert.match(html,/data-promo-price disabled/);assert.match(html,/Специальные цены временно отключены/);
+});
+test('clinic, chief, staff and print modules resolve one live catalogue including standard and master',async()=>{
+ const consumers=['app.js','technician.js','worker.js','order-print.js','price-print.js','production-routes.js','promo-codes.js','order-revision.js','portal-data.js','telegram-bot.js','server.js'];
+ const modules=[];
+ for(const consumer of consumers){
+  const code=fs.readFileSync(new URL('../'+consumer,import.meta.url),'utf8'),specifier=code.match(/from ['"]([^'"]*work-catalog\.js[^'"]*)['"]/)[1];
+  const mod=await import(new URL(specifier,new URL('../'+consumer,import.meta.url)));modules.push(mod);assert.equal(mod.workCatalog,workCatalog,consumer+' must use the same catalogue instance');
+ }
+ const before=structuredClone(workCatalog);
+ try{
+  const saved=[{id:'restorations',name:'Реставрации',pricingUnit:'tooth',options:[{id:'standard',name:'Стандарт',price:10000,productionDays:5},{id:'master',name:'Мастер',price:12000,productionDays:7}]}];
+  workCatalog.splice(0,workCatalog.length,...structuredClone(saved));
+  for(const mod of modules)assert.deepEqual(mod.workCatalog,saved);
+  const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start),state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,pricingEditingRows:{},pricingEditingCategories:{}};
+  const html=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled);
+  assert.match(html,/Стандарт/);assert.match(html,/Мастер/);assert.match(html,/10.?000 ₽/);assert.match(html,/12.?000 ₽/);
+ }finally{workCatalog.splice(0,workCatalog.length,...before)}
 });
 test('settings pages retain controls after the requested explanatory text and back links are removed',()=>{
   const start=source.indexOf('  function camSettingsPage(){'),end=source.indexOf('  function profileField(',start);

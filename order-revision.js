@@ -1,4 +1,4 @@
-import {resolveWorkSelection,priceUnitsForSelection,rubles,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError} from './work-catalog.js';
+import {resolveWorkSelection,priceUnitsForSelection,rubles,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,promoPricingEnabled} from './work-catalog.js';
 import {samePortalValue} from './collection-concurrency.js';
 export class OrderRevisionError extends Error{constructor(message,code='invalid_revision'){super(message);this.code=code;this.status=400;}}
 export function reconcilePayment(previous,next){
@@ -53,7 +53,7 @@ export function reviseOrderVariants(order,incoming,{deliverySettings={freeThresh
   const same=Boolean(previous&&sameService(previous,variant));
   const knownPrice=same&&Number.isFinite(previous?.unitPrice??variant.unitPrice)?previous?.unitPrice??variant.unitPrice:undefined;
   if(!selection.option&&knownPrice===undefined)throw new OrderRevisionError('Услуга больше недоступна. Выберите актуальную услугу из прайса');
-  const promo=selection.option?promoPrices[`${selection.category.name}|||${selection.option.name}`]:undefined;
+  const promo=promoPricingEnabled&&selection.option?promoPrices[`${selection.category.name}|||${selection.option.name}`]:undefined;
   const unitPrice=knownPrice??(Number.isFinite(promo)?promo:Number(selection.price));
   if(!Number.isFinite(unitPrice)||unitPrice<0)throw new OrderRevisionError('Не удалось определить цену услуги');
   const siliconeKey=isSiliconeKeySelection(selection.category?.id||variant.work,selection.option?.id||variant.workOption);

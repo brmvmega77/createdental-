@@ -1,4 +1,4 @@
-import {isHighVolumeLithiumRestoration} from './work-catalog.js?v=deadline-batch-1';
+import {isHighVolumeLithiumRestoration} from './work-catalog.js';
 
 let printInProgress=false;
 

@@ -1,4 +1,4 @@
-import {estimateWork,rubles} from './work-catalog.js';
+import {estimateWork,rubles,promoPricingEnabled} from './work-catalog.js';
 export const normalizePromoCode=value=>String(value||'').trim().toUpperCase();
 export const validPromoCode=value=>/^[A-Z0-9_-]{2,40}$/.test(normalizePromoCode(value));
 export function promoRegistrationLink(code,origin){
@@ -33,7 +33,7 @@ export function priceNewClinicOrder(order,clinic,rules=[],delivery={freeThreshol
   const code=normalizePromoCode(clinic?.promoCode),rule=rules.find(item=>item.active!==false&&normalizePromoCode(item.code)===code);
   const incoming=order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[],toothMode:order.toothMode}];
   const variants=incoming.map(variant=>{
-    const estimate=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth||[],units:variant.units}),special=rule?.prices?.[`${variant.work}|||${variant.workOption}`];
+    const estimate=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth||[],units:variant.units}),special=promoPricingEnabled?rule?.prices?.[`${variant.work}|||${variant.workOption}`]:undefined;
     const unitPrice=special!==undefined&&Number.isFinite(Number(special))?Number(special):estimate.price;
     return {...variant,unitPrice,amount:unitPrice===null?null:unitPrice*estimate.units};
   });

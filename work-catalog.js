@@ -1,4 +1,7 @@
 const jawPricedNames=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
+// Temporary product policy: saved promo assignments and rates stay intact,
+// while every newly priced service uses the common catalogue price.
+export const promoPricingEnabled=false;
 // Keep the planning add-ons available even when an older persisted catalogue
 // has an empty "Дополнительные работы" section.
 const builtInAdditionalWorkOptions=[
