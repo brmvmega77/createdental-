@@ -58,7 +58,27 @@ test('route changes apply to existing service works and preserve independent sta
  finally{workCatalog.splice(0,workCatalog.length,...catalog);}
 });
 
-test('HTTP grouping protects clinic/staff scopes, independent CAD/QC, aggregate delivery, edits and restart',async t=>{
+test('shared CAD waiting for doctor is synchronized after chief approval and repairs legacy saved statuses',()=>{
+ const original=reconcileLabOrders(stateFor()),works=original.orders.filter(work=>work.parentOrderId),source=works.at(-1),sentAt='2026-11-14T10:00:00Z',checkedAt='2026-11-14T11:00:00Z';
+ for(const work of works)original.orderOverrides[work.id]={stage:'Моделирование',cadOperator:'CAD',cadOperatorStatus:'В работе'};
+ const review={status:'pending',fileId:'shared-file',fileName:'shared.html',revision:1,sentAt};
+ original.orderOverrides[source.id]={...original.orderOverrides[source.id],stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad'},cadReview:review};
+ const onQuality=reconcileLabOrders(original);assert.equal(onQuality.orderOverrides[works[0].id].stage,'Моделирование','upload alone must not skip chief QC');
+ const approvedByChief=structuredClone(onQuality);approvedByChief.orderOverrides[source.id]={...approvedByChief.orderOverrides[source.id],...qualityApprovalChange({...source,...approvedByChief.orderOverrides[source.id]},'cad',checkedAt)};
+ const repaired=reconcileLabOrders(approvedByChief,onQuality,'orderOverrides');
+ for(const work of works){
+  const detail=repaired.orderOverrides[work.id];assert.equal(detail.stage,'Согласование CAD');assert.equal(detail.cadOperatorStatus,'Согласование с врачом');assert.equal(detail.qualityRequest,null);assert.equal(detail.cadOperator,'CAD');assert.equal(detail.cadReview.fileId,'shared-file');assert.equal(detail.cadQualityApprovedAt,checkedAt);
+  assert.equal(detail.cadReview.sharedFrom,work.id===source.id?undefined:source.id);assert.equal(cadReadyForProduction(work,detail),false);assert.equal(workProgress(work,detail).label,'Согласование врача');
+ }
+ const clinic=projectLabSnapshot(repaired,'clinic').orderOverrides.GROUP;
+ assert.equal(clinic.cadReviewOrderId,source.id,'the shared decision must keep the canonical file owner even when it is not the first work');assert.equal(clinic.serviceWorks.filter(work=>work.cadReview).length,1);assert(clinic.serviceWorks.every(work=>work.doctorApproval.status==='pending'));
+ assert.deepEqual(reconcileLabOrders(repaired),repaired);assert.equal(repaired.orders.find(work=>work.id==='GROUP').sum,baseOrder.sum);
+ const legacy=structuredClone(approvedByChief);delete legacy.orderOverrides[source.id].cadQualityApprovedAt;assert(works.every(work=>reconcileLabOrders(legacy).orderOverrides[work.id].stage==='Согласование CAD'));
+ const later=structuredClone(approvedByChief);later.orderOverrides[works[0].id]={...later.orderOverrides[works[0].id],stage:'Моделирование',reworkKind:'cad',reworkAt:'2026-11-14T12:00:00Z'};assert.equal(reconcileLabOrders(later).orderOverrides[works[0].id].stage,'Моделирование','newer rework cannot be overwritten by an old shared approval');
+ const downstream=structuredClone(approvedByChief);downstream.orderOverrides[works[0].id]={stage:'Работа принята',finalQualityApprovedAt:checkedAt};assert.equal(reconcileLabOrders(downstream).orderOverrides[works[0].id].stage,'Работа принята','completed production must not be rewound');
+});
+
+test('HTTP grouping protects scopes, shared CAD waiting and decision, independent final QC, delivery and restart',async t=>{
  const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'cd-lab-groups-')),data=path.join(temporary,'.data');fs.mkdirSync(data);
  const initial=stateFor();initial.clients=[{id:'clinic-a',name:'Clinic A',originalName:'Clinic A',approved:true,telegramCode:'CD-CL-12345678'},{id:'clinic-b',name:'Clinic B',originalName:'Clinic B',approved:true,telegramCode:'CD-CL-87654321'}];
  initial.employees=[{id:'cad-a',name:'CAD A',originalName:'CAD A',status:'active',specialty:'CAD оператор'},{id:'cad-b',name:'CAD B',originalName:'CAD B',status:'active',specialty:'CAD оператор'}];
@@ -80,9 +100,21 @@ test('HTTP grouping protects clinic/staff scopes, independent CAD/QC, aggregate 
  assert.equal((await api(`/api/orders/${restoration.id}/cad-review`,'clinic-b',{action:'approve'},'POST')).status,403);
  assert.equal((await api(`/api/orders/GROUP/delivery`,'chief',{},'POST')).status,409);
  const approve=async id=>{chief=await get('chief');const work=chief.orders.find(o=>o.id===id),old=chief.orderOverrides[id],at=new Date().toISOString();chief.orderOverrides[id]={...old,...qualityApprovalChange({...work,...old},old.qualityRequest.kind,at)};return api('/api/portal/orderOverrides','chief',chief.orderOverrides);};
- ok(await approve(prosthetic.id));chief=await get('chief');assert.equal(chief.orderOverrides[prosthetic.id].stage,'Изготовление');assert.equal(chief.orderOverrides[restoration.id].stage,'Контроль качества');
- ok(await approve(restoration.id));clinic=await get('clinic-a');assert.equal(clinic.orderOverrides.GROUP.serviceWorks.find(w=>w.id===restoration.id).cadReview.status,'pending');assert.equal(clinic.orderOverrides.GROUP.serviceWorks.find(w=>w.id===prosthetic.id).cadReview,undefined);
- ok(await api(`/api/orders/${restoration.id}/cad-review`,'clinic-a',{action:'approve'},'POST'));chief=await get('chief');assert.equal(chief.orderOverrides[restoration.id].stage,'Изготовление');
+ const chiefDecision=ok(await approve(restoration.id));chief=await get('chief');
+ for(const work of chief.orders){assert.equal(chiefDecision.saved[work.id].stage,'Согласование CAD','the save response must update the open cabinet immediately');assert.equal(chief.orderOverrides[work.id].stage,'Согласование CAD');assert.equal(cadReadyForProduction(work,chief.orderOverrides[work.id]),false);}
+ assert.equal(ok(await api('/api/payroll')).accruals.filter(item=>item.role==='cad').length,0,'shared CAD pay waits for the doctor decision');
+ clinic=await get('clinic-a');assert.equal(clinic.orderOverrides.GROUP.cadReviewOrderId,restoration.id);assert.equal(clinic.orderOverrides.GROUP.serviceWorks.find(w=>w.id===restoration.id).cadReview.status,'pending');assert.equal(clinic.orderOverrides.GROUP.serviceWorks.find(w=>w.id===prosthetic.id).cadReview,undefined);assert(clinic.orderOverrides.GROUP.serviceWorks.every(work=>work.label==='Согласование врача'&&work.doctorApproval.status==='pending'));
+ await stop();
+ // Reproduce the saved shape from the broken release: only the source waits,
+ // while the other lines still look like CAD is being modelled.
+ if(!process.env.LAB_TEST_DATABASE_URL){
+  const legacyFile=path.join(data,'portal.json'),legacy=JSON.parse(fs.readFileSync(legacyFile,'utf8'));
+  for(const work of legacy.orders.filter(work=>work.parentOrderId&&work.id!==restoration.id)){const detail=legacy.orderOverrides[work.id];detail.stage='Моделирование';detail.cadOperatorStatus='В работе';delete detail.cadReview;delete detail.cadQualityApprovedAt;}
+  fs.writeFileSync(legacyFile,JSON.stringify(legacy));
+ }
+ await start();chief=await get('chief');assert(chief.orders.every(work=>chief.orderOverrides[work.id].stage==='Согласование CAD'),'startup must repair old partial waiting statuses');
+ await stop();await start();chief=await get('chief');assert(chief.orders.every(work=>chief.orderOverrides[work.id].stage==='Согласование CAD'),'repaired waiting must persist across restart');
+ ok(await api(`/api/orders/${prosthetic.id}/cad-review`,'clinic-a',{action:'approve'},'POST'));chief=await get('chief');assert.equal(chief.orderOverrides[restoration.id].stage,'Изготовление');assert.equal(chief.orderOverrides[restoration.id].cadReview.sharedFrom,undefined);
  for(const work of chief.orders){assert.equal(chief.orderOverrides[work.id].cadOperatorStatus,'Передал дальше');assert.equal(chief.orderOverrides[work.id].cadReview.status,'approved');if(work.id!==restoration.id)assert.equal(chief.orderOverrides[work.id].cadReview.sharedFrom,restoration.id);}
  let pay=ok(await api('/api/payroll')).accruals;assert.equal(pay.filter(a=>[restoration.id,prosthetic.id].includes(a.orderId)&&a.role==='cad').length,2);
  // Change only one work in a projected list; hidden parent survives, and stale saves conflict.

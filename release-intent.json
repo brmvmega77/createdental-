@@ -1,13 +1,17 @@
 {
-  "task": "Показывать общий CAD на ОТК с номером главного заказа и переходом в его карточку",
-  "baseCommit": "c9159ac92c24f10ff16c5361bc4e91a5afcf53bd",
-  "baseRelease": "20261114T210222Z-c9159ac92c24",
+  "task": "Синхронизировать ожидание решения врача после ОТК общего CAD во всех подзаказах, включая ранее сохранённые заказы",
+  "baseCommit": "9d69e99b4aa88283ce3952d72cf86684eef53c5a",
+  "baseRelease": "20261114T211203Z-9d69e99b4aa8",
   "files": [
     "app.js",
     "worker.js",
     "technician.js",
     "index.html",
+    "lab-orders.js",
+    "production-routes.js",
+    "server.js",
     "lab-orders.test.js",
+    "production-routes.test.js",
     "tools/shared-cad-quality.test.mjs",
     "release-intent.json"
   ],

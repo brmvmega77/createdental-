@@ -70,7 +70,8 @@ export function orderServices(order = {}) {
 }
 
 // Modelling and doctor review are separate decisions. All manufactured
-// services use CAD by default; only restorations and wax-ups need doctor review.
+// services use CAD by default. Restorations and wax-ups initiate doctor review;
+// a shared review then gates every service in that clinic order.
 export function requiresCadForService(work='',service=''){
   return !isDirectCategory1({work,material:service});
 }
@@ -85,6 +86,7 @@ function serviceNeedsDoctorReview(work='',service=''){
 }
 
 export function requiresDoctorCadApproval(order={}){
+  if(order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status))return true;
   const services=orderServices(order);
   if(services.some(item=>serviceNeedsDoctorReview(item.work,item.service)))return true;
   // Keep already-started historical CAD orders reviewable after the route rule
@@ -164,6 +166,10 @@ export function productionFlowForOrder(order={},catalog=[]){
   const services=orderServices(order);
   const first=services[0]||{};
   const flow=configuredProductionFlowForService(first.work,first.service,order.productionType==='analog'?'analog':'digital',catalog);
+  if(order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status)&&!flow.includes('doctor')){
+    const after=flow.includes('cad')?flow.indexOf('cad')+1:flow.includes('preprod')?flow.indexOf('preprod')+1:1;
+    flow.splice(after,0,'doctor');
+  }
   return {context,flow,labels:flow.map(productionFlowLabel)};
 }
 
@@ -184,6 +190,8 @@ export function nextProductionRole(order = {}) {
 
 
 export function cadReadyForProduction(order={},detail={}){
+  const sharedReview=detail.cadReview||order.cadReview;
+  if(sharedReview?.sharedFrom)return sharedReview.status==='approved';
   if(!productionFlowForOrder(order).flow.includes('cad'))return true;
   if(requiresDoctorCadApproval(order))return detail.cadReview?.status==='approved';
   return Boolean(detail.cadQualityApprovedAt)||detail.cadReview?.status==='approved';

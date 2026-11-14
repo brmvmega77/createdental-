@@ -38,7 +38,7 @@ export function productionStep(order,detail={}){
 }
 export function workProgress(order,detail={}){
  if(order.parentOrderId&&detail.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(detail.stage)){const steps=['new',...productionFlowForOrder(order).flow.filter(id=>!['delivery','done'].includes(id))];return {step:'quality',label:'Финальная ОТК пройдена',steps,completed:steps.length,total:steps.length,progress:100};}
- const steps=['new',...productionFlowForOrder(order).flow],step=productionStep(order,detail);
+ const steps=['new',...productionFlowForOrder({...order,...detail}).flow],step=productionStep(order,detail);
  let index=steps.indexOf(step);
  if(index<0){index=steps.findIndex(id=>['cam','category1','esthetic','quality','delivery'].includes(id));if(index<0)index=0;}
  const completed=step==='done'?steps.length:Math.max(0,index);
@@ -58,18 +58,24 @@ export function afterProductionStep(order,role,at){
  const next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id));
  return stageEntry(next||'quality',at);
 }
-// One doctor decision closes CAD for every production line in the clinic order.
+// One shared CAD enters doctor review and completes it for every production line.
 export function syncSharedCadApproval(works,overrides){
- const decisions=works.map(work=>({work,review:overrides[work.id]?.cadReview})).filter(({review})=>review&&!review.sharedFrom&&review.status!=='not-required');
- decisions.sort((a,b)=>(Date.parse(b.review.reviewedAt||b.review.sentAt)||0)-(Date.parse(a.review.reviewedAt||a.review.sentAt)||0));
+ const decisions=works.map(work=>({work,detail:overrides[work.id]||{},review:overrides[work.id]?.cadReview})).filter(({review})=>review&&!review.sharedFrom&&review.status!=='not-required');
+ decisions.sort((a,b)=>(Date.parse(b.review.reviewedAt||b.detail.cadQualityApprovedAt||b.review.sentAt)||0)-(Date.parse(a.review.reviewedAt||a.detail.cadQualityApprovedAt||a.review.sentAt)||0));
  const source=decisions[0];
- if(source?.review.status!=='approved')return;
- const at=source.review.reviewedAt||source.review.sentAt;
+ const waiting=source?.review.status==='pending'&&source.detail.stage==='Согласование CAD';
+ if(!waiting&&source?.review.status!=='approved')return;
+ const at=waiting?(source.detail.cadQualityApprovedAt||source.detail.qualityDecision?.at||source.review.sentAt):(source.review.reviewedAt||source.review.sentAt);
  for(const work of works){
   const detail=overrides[work.id]||{},step=productionStep(work,detail);
   if(isAwaitingConfirmation(detail)||['Отменён','Отменен','Удалён'].includes(detail.stage))continue;
   if(['cad','preprod'].includes(detail.reworkKind)&&Date.parse(detail.reworkAt)>Date.parse(at))continue;
   const onCad=['intake','preprod','cad','doctor'].includes(step);
+  if(waiting){
+   if(!onCad)continue;
+   overrides[work.id]={...detail,stage:'Согласование CAD',qualityRequest:null,cadOperatorStatus:'Согласование с врачом',cadQualityApprovedAt:at,cadReview:work.id===source.work.id?clone(source.review):{...clone(source.review),sharedFrom:source.work.id}};
+   continue;
+  }
   overrides[work.id]={...detail,...(onCad?afterProductionStep(work,'cad',at):{}),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:at,cadReview:work.id===source.work.id?clone(source.review):{...clone(source.review),sharedFrom:source.work.id}};
  }
 }
@@ -158,7 +164,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
 function workSummary(order,detail){
  const progress=workProgress(order,detail);
  const summary={id:order.id,service:order.material||order.work,work:order.work,productionType:order.productionType,...progress};
- if(requiresDoctorCadApproval(order)&&detail.cadReview&&detail.stage!=='Контроль качества')summary.cadReview=clone(detail.cadReview);
+ if(requiresDoctorCadApproval({...order,...detail})&&detail.cadReview&&detail.stage!=='Контроль качества')summary.cadReview=clone(detail.cadReview);
  return summary;
 }
 export function projectLabSnapshot(snapshot,role){
@@ -169,7 +175,8 @@ export function projectLabSnapshot(snapshot,role){
    // CAD is reviewed once for the patient/order. The production lines remain
    // separate for costing and progress, but the clinic receives one shared
    // review card and one decision target.
-   const cadWork=serviceWorks.find(work=>work.cadReview?.status==='pending')||serviceWorks.find(work=>work.cadReview?.status==='returned')||serviceWorks.find(work=>work.cadReview);
+   const canonicalReviews=serviceWorks.filter(work=>work.cadReview&&!work.cadReview.sharedFrom),reviewWorks=canonicalReviews.length?canonicalReviews:serviceWorks;
+   const cadWork=reviewWorks.find(work=>work.cadReview?.status==='pending')||reviewWorks.find(work=>work.cadReview?.status==='returned')||reviewWorks.find(work=>work.cadReview);
    const sharedDoctorApproval=cadWork?.cadReview?.status
      ? {status:cadWork.cadReview.status,reviewedAt:cadWork.cadReview.reviewedAt||'',reviewedBy:cadWork.cadReview.reviewedBy||''}
      : null;

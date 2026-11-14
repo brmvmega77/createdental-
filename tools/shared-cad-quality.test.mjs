@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import {displayOrderId} from '../order-list-utils.js';
 const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8');
 const start=source.indexOf('  function qualityPage(){'),end=source.indexOf('  function profilePage(){',start);
@@ -30,4 +31,14 @@ test('returning the shared CAD displays the parent order in the reason dialog',(
  const start=source.indexOf('  function qualityReworkDialog(){'),end=source.indexOf('  function arrangeProductionTimeline(){',start);
  const html=Function('state','orderById','safe','displayOrderId',source.slice(start,end)+';return qualityReworkDialog();')({qualityReworkOrderId:cad.id},()=>cad,safe,displayOrderId);
  assert.match(html,/Вернуть CAD заказа PARENT на доработку/);assert(!html.includes('PARENT_W1'));
+});
+
+test('a shared CAD reference does not prevent resubmitting its source, while a separate physical CAD remains blocked',()=>{
+ const server=fs.readFileSync(new URL('../server.js',import.meta.url),'utf8'),start=server.indexOf('function cadProductionSiblings('),end=server.indexOf('function isPreprodEmployee(',start);
+ const source={id:'GROUP_W1',parentOrderId:'GROUP'},sibling={id:'GROUP_W2',parentOrderId:'GROUP'},unrelated={id:'OTHER_W1',parentOrderId:'OTHER'};
+ const snapshot={orders:[source,sibling,unrelated],orderOverrides:{GROUP_W2:{cadReview:{fileId:'same-file',sharedFrom:source.id}},OTHER_W1:{cadReview:{fileId:'unrelated'}}}};
+ const context={requiresDoctorCadApproval:()=>true,orderFiles:{},portalSnapshot:()=>snapshot};vm.createContext(context);vm.runInContext(server.slice(start,end),context);
+ assert.equal(context.hasSiblingCad(source,snapshot),false);
+ context.orderFiles[sibling.id]=[{purpose:'cad-review'}];assert.equal(context.hasSiblingCad(source,snapshot),true);
+ context.orderFiles={};delete snapshot.orderOverrides[sibling.id].cadReview.sharedFrom;assert.equal(context.hasSiblingCad(source,snapshot),true);
 });

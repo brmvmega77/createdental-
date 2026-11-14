@@ -322,7 +322,7 @@ function cadProductionSiblings(order,snapshot=portalSnapshot()){
   return snapshot.orders.filter(item=>item.id!==order.id&&(item.parentOrderId===parentId||item.id===parentId));
 }
 function hasSiblingCad(order,snapshot=portalSnapshot()){
-  return cadProductionSiblings(order,snapshot).some(item=>requiresDoctorCadApproval(item)&&(snapshot.orderOverrides[item.id]?.cadReview?.fileId||(orderFiles[item.id]||[]).some(file=>file.purpose==='cad-review')));
+  return cadProductionSiblings(order,snapshot).some(item=>requiresDoctorCadApproval(item)&&((snapshot.orderOverrides[item.id]?.cadReview?.fileId&&!snapshot.orderOverrides[item.id]?.cadReview?.sharedFrom)||(orderFiles[item.id]||[]).some(file=>file.purpose==='cad-review')));
 }
 function isPreprodEmployee(employee){return /гипсов|препрод|pre\s*prod|предпрод/i.test(String(employee?.specialty||''));}
 function isPainterEmployee(employee){
@@ -1408,16 +1408,20 @@ async function handleCadReview(req,res,url){
   const approved=body.action==='approve',review={...details.cadReview,status:approved?'approved':'returned',reviewedAt:now,reviewedBy:reviewer,comment:approved?'':comment,...(orderAttachments.length?{attachments:orderAttachments.map(publicUploadRecord)}:{})};
   const parentId=order.parentOrderId||order.id;
   const cadTargets=snapshot.orders.filter(item=>item.id===order.id||item.parentOrderId===parentId);
+  const sourceId=details.cadReview.sharedFrom||order.id;
+  const source=cadTargets.find(target=>target.id===sourceId);
+  if(!source||snapshot.orderOverrides[sourceId]?.cadReview?.fileId!==details.cadReview.fileId)return json(res,409,{error:'Общий CAD изменился. Обновите заказ и повторите решение.'});
+  delete review.sharedFrom;
   const next={...snapshot.orderOverrides};
   for(const target of cadTargets){
     const targetDetails=snapshot.orderOverrides[target.id]||{};
-    const targetReview=target.id===order.id?review:{...review,sharedFrom:order.id};
+    const targetReview=target.id===sourceId?review:{...review,sharedFrom:sourceId};
     next[target.id]={...targetDetails,...cadDecisionChange({...target,...targetDetails},approved,targetReview)};
   }
   try{
     await replacePortalCollection('orderOverrides',next,{role:'clinic',name:reviewer});
     await recordPortalEvent(orderId,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:order.clinicId,summary:approved?'CAD подтверждён врачом':`CAD возвращён моделировщику: ${comment}`,comment}).catch(()=>{});
-    for(const target of cadTargets.filter(item=>item.id!==orderId))await recordPortalEvent(target.id,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:target.clinicId,summary:approved?'Общий CAD подтверждён врачом':`Общий CAD возвращён моделировщику: ${comment}`,comment,sharedFrom:orderId}).catch(()=>{});
+    for(const target of cadTargets.filter(item=>item.id!==orderId))await recordPortalEvent(target.id,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:target.clinicId,summary:approved?'Общий CAD подтверждён врачом':`Общий CAD возвращён моделировщику: ${comment}`,comment,sharedFrom:sourceId}).catch(()=>{});
     void telegramBridge?.sendAutomatedMessage(order.clinicId,approved?`CAD по заказу ${order.id} подтверждён. Заказ передан в изготовление.`:`CAD по заказу ${order.id} возвращён моделировщику. Комментарий: ${comment}`).catch(error=>console.error('Telegram CAD decision notification failed:',error.message));
     return json(res,200,{ok:true,orderOverride:publicClinicOverride(portalSnapshot().orderOverrides[orderId])});
   }catch(error){console.error('CAD review decision failed:',error.message);return json(res,500,{error:'Не удалось сохранить решение по CAD'})}
