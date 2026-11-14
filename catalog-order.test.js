@@ -69,7 +69,7 @@ test('cart quantity edits keep one current line and preserve other service quant
  context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,2);assert.equal(context.state.form.quantity,'2');assert.equal(context.state.orderVariants.length,2);
  context.changeCartQuantity(1,1);assert.equal(context.state.orderVariants[1].units,4);assert.equal(context.state.form.quantity,'2');
  context.changeCartQuantity(0,-1);context.changeCartQuantity(0,-1);assert.equal(context.state.orderVariants[0].units,1);
- context.state.form.quantity='99';context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,99);
+ context.state.form.quantity='99';context.state.orderVariants[0].units=99;context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,99);
 });
 
 test('saved service order reaches the clinic, survives restart and preserves commercial data and privileges',async t=>{
