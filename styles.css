@@ -550,20 +550,8 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 .quantity-field{display:grid;gap:8px;color:#808080;font-size:12px;font-weight:650}
 .quantity-input{width:180px;box-sizing:border-box;padding:12px 14px;border:1px solid #eeeeee;border-radius:9px;background:#fff;color:#333;font:inherit;font-size:16px}
 .quantity-input:focus{outline:2px solid #d7d7d7;outline-offset:1px}
-.jaw-diagram{position:relative;width:100%;max-width:350px;margin:0 auto}
-.jaw-diagram .tooth-chart{padding:8px;width:100%;max-width:none}
-.jaw-diagram .tooth-chart svg{display:block;width:100%;height:auto}
-.jaw-diagram .tooth text{display:none}
-.jaw-diagram .tooth.selected .tooth-image{filter:brightness(.62) saturate(0)}
-.jaw-diagram .tooth-selection-overlay{display:none}
-.jaw-diagram-target{position:absolute;left:0;right:0;height:49%;border:1px solid transparent;border-radius:14px;background:transparent;display:flex;justify-content:center;align-items:center;color:#555;font:inherit;cursor:pointer}
-.jaw-diagram-upper{top:0;padding-top:18%}
-.jaw-diagram-lower{bottom:0;padding-bottom:18%}
-.jaw-diagram-target span{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;background:#fff;border-radius:8px;font-size:12px;font-weight:650}
-.jaw-diagram-target:hover{border-color:#ddd;background:rgba(51,51,51,.025)}
-.jaw-diagram-target[aria-pressed="true"]{border-color:#aaa}
-.jaw-diagram-target[aria-pressed="true"] span{background:#333;color:#fff}
-.jaw-diagram-target:focus-visible{outline:2px solid #555;outline-offset:2px}
+.jaw-mode{display:flex;justify-content:center}
+.jaw-mode span{display:flex;align-items:center;justify-content:center;min-height:42px;width:100%;padding:8px 14px;border-radius:8px;background:#fff;color:#333;font-size:12px;font-weight:650;box-shadow:0 4px 12px rgba(51,51,51,.06)}
 .cart-quantity{display:inline-flex;align-items:center;border:1px solid #ddd;border-radius:10px;overflow:hidden;background:#fff}
 .cart-quantity button{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;background:transparent;color:#333;cursor:pointer}
 .cart-quantity button:hover:not(:disabled){background:#f1f1f1}
