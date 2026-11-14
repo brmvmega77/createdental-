@@ -3,7 +3,6 @@
   "baseCommit": "522ea3882f75b2e8788f0fdf19fa750ab92584a4",
   "baseRelease": "20261114T000632Z-522ea3882f75",
   "files": [
-    "app.js",
     "index.html",
     "release-intent.json"
   ],
