@@ -14,7 +14,7 @@ import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCente
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {openPricePrint} from './price-print.js?v=unified-catalog-20261114-1';
-import {openOrderPrint} from './order-print.js?v=complete-services-20261115-1';
+import {openOrderPrint} from './order-print.js?v=jaw-services-20261115-1';
 const surgicalTemplateUtilities = await import(import.meta.url.startsWith('file:')
   ? './public/assets/surgical-template-utils.js'
   : '/assets/surgical-template-utils.js?v=surgical-sockets-4');

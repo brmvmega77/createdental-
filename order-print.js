@@ -69,10 +69,17 @@ function variantTeeth(variant){
   const values=variant?.selectedTeeth??variant?.teeth;
   return [...new Set((Array.isArray(values)?values:[]).map(Number).filter(Number.isFinite))];
 }
-function variantSelectionLabel(variant){
-  const teeth=variantTeeth(variant),work=variant.workId||variant.work,option=variant.serviceId||variant.workOption||variant.material;
+function variantUsesJaw(variant){
+  const work=variant.workId||variant.work,option=variant.serviceId||variant.workOption||variant.material;
   const selection=resolveWorkSelection(work,option);
-  const jawSelection=variant.toothMode==='Челюсть'||variant.pricingUnit==='jaw'||selection.category?.pricingUnit==='jaw'||isAdditionalJawSelection(selection.category?.name||variant.work,selection.option?.name||option);
+  return variant.toothMode==='Челюсть'||variant.pricingUnit==='jaw'||selection.category?.pricingUnit==='jaw'||isSiliconeKey(variant)||isAdditionalJawSelection(selection.category?.name||variant.work,selection.option?.name||option);
+}
+function variantFormulaTeeth(variant){
+  const teeth=variantTeeth(variant);
+  return variantUsesJaw(variant)?[upperTeeth,lowerTeeth].filter(jaw=>teeth.some(tooth=>jaw.includes(tooth))).flat():teeth;
+}
+function variantSelectionLabel(variant){
+  const teeth=variantTeeth(variant),jawSelection=variantUsesJaw(variant);
   if(jawSelection){
     const upper=teeth.some(tooth=>upperTeeth.includes(tooth)),lower=teeth.some(tooth=>lowerTeeth.includes(tooth));
     return upper&&lower?'Верхняя и нижняя челюсти':upper?'Верхняя челюсть':lower?'Нижняя челюсть':'Челюсть не указана';
@@ -89,8 +96,7 @@ function servicesMarkup(order,variants){
 function servicesByTooth(order,variants){
   const services=new Map();
   variants.forEach((variant,index)=>{
-    if(isSiliconeKey(variant))return;
-    for(const tooth of variantTeeth(variant)){
+    for(const tooth of variantFormulaTeeth(variant)){
       const values=services.get(tooth)||[];
       values.push(index+1);services.set(tooth,values);
     }
@@ -109,11 +115,10 @@ function sideToothLines(teeth,services=new Map(),side='left'){
 }
 
 function mergedSelection(variants){
-  const toothVariants=variants.filter(variant=>!isSiliconeKey(variant));
-  const selected=[...new Set(toothVariants.flatMap(variant=>variantTeeth(variant)).map(Number).filter(Number.isFinite))];
+  const selected=[...new Set(variants.flatMap(variant=>variantFormulaTeeth(variant)))];
   const ranges=[];
   const seen=new Set();
-  for(const variant of toothVariants){
+  for(const variant of variants.filter(variant=>!variantUsesJaw(variant))){
     for(const range of Array.isArray(variant?.bridgeRanges)?variant.bridgeRanges:[]){
       const normalized=Array.isArray(range)?range.map(Number).filter(Number.isFinite):[];
       if(!normalized.length)continue;
