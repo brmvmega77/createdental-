@@ -1,9 +1,12 @@
 {
-  "task": "Настроить сценарии выбора дополнительных работ",
-  "baseCommit": "fe70657eeff9370bd58feeeb88e9b37c726cb141",
-  "baseRelease": "20261114T005354Z-fe70657eeff9",
+  "task": "Выбор челюстей на схеме и изменение количества допработ в корзине",
+  "baseCommit": "804df27b3aa16273d5a9b6009ebbb7d5729073b3",
+  "baseRelease": "20261114T005507Z-804df27b3aa1",
   "files": [
     "index.html",
+    "app.js",
+    "styles.css",
+    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []

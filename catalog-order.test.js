@@ -59,6 +59,19 @@ test('additional work flow uses jaws or quantity only',()=>{
  assert.equal(priceUnitsForSelection('Дополнительные работы',[],3,undefined,'Армирование CоCr'),3);
 });
 
+test('cart quantity edits keep one current line and preserve other service quantities',()=>{
+ const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('function changeCartQuantity('),source.indexOf('function removeOrderVariant('));
+ const current={work:'Дополнительные работы',workOption:'Армирование CоCr',units:1,selectedTeeth:[],bridgeRanges:[]};
+ const sibling={...current,workOption:'Анодирование',units:3};
+ const context={state:{orderVariants:[structuredClone(current),structuredClone(sibling)],form:{quantity:'1'}},render:()=>{},currentVariant:()=>({...current,units:Number(context.state.form.quantity)}),currentVariantBaseIndex:()=>0,variantQuantityOnly:v=>isQuantityOnlyAdditionalWork(v.work,v.workOption),variantSignature:JSON.stringify,variantUnits:v=>Number(v.units)||1,persistCurrentVariant:()=>{context.state.orderVariants[0]=context.currentVariant()}};
+ vm.createContext(context);vm.runInContext(action,context);
+ context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,2);assert.equal(context.state.form.quantity,'2');assert.equal(context.state.orderVariants.length,2);
+ context.changeCartQuantity(1,1);assert.equal(context.state.orderVariants[1].units,4);assert.equal(context.state.form.quantity,'2');
+ context.changeCartQuantity(0,-1);context.changeCartQuantity(0,-1);assert.equal(context.state.orderVariants[0].units,1);
+ context.state.form.quantity='99';context.changeCartQuantity(0,1);assert.equal(context.state.orderVariants[0].units,99);
+});
+
 test('saved service order reaches the clinic, survives restart and preserves commercial data and privileges',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cd-catalog-order-')),data=path.join(temp,'.data');fs.mkdirSync(data);
  const order={id:'OLD',work:'Планирование и диагностика',material:'Wax up цифровой',patient:'Пациент Тестовый',clinic:'Тестовая клиника',clinicId:'clinic',teeth:[11],status:'Новый',productionType:'digital',sum:'2 000 ₽',servicesTotal:2000,deliveryFee:0,createdAt:'2026-10-26T10:00:00Z',date:'30.11.2026',variants:[{work:'Планирование и диагностика',workOption:'Wax up цифровой',selectedTeeth:[11],unitPrice:2000}]};
