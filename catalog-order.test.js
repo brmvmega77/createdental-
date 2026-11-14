@@ -76,17 +76,28 @@ test('additional work flow uses jaws or quantity only',()=>{
 
 test('titanium base add-ons are complete visible cart items with an initial quantity',()=>{
  const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
- const names=['prostheticNoTeethOptions','isQuantityOnlySelection','isNoTeethSelection','variantNeedsNoTeeth','variantQuantityOnly','variantIsComplete'];
+ const names=['prostheticNoTeethOptions','isQuantityOnlySelection','isNoTeethSelection','variantNeedsNoTeeth','variantQuantityOnly','variantIsComplete','variantSignature'];
  const declarations=names.map(name=>source.split('\n').find(line=>line.startsWith(`const ${name}=`)||line.startsWith(`const ${name} =`))).join('\n');
- const action=source.slice(source.indexOf('function addProstheticAddon('),source.indexOf('function addPlanningAddon('));
+ const action=source.slice(source.indexOf('function activeProstheticAddon('),source.indexOf('function addPlanningAddon('));
  for(const optionName of ['Титановое основание Geo Medi','Титановое основание Аналог']){
   const crown={work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[23,24],bridgeRanges:[],toothMode:'Одиночка'};
   const context={workCatalog:structuredClone(workCatalog),isQuantityOnlyAdditionalWork,state:{orderVariants:[]},currentVariant:()=>structuredClone(crown),workOptionName:o=>o.name,orderServiceCount:v=>v.length,allVariants:()=>context.state.orderVariants.length?context.state.orderVariants:[crown],notify:()=>{},resetCurrentVariant:()=>{},persistCurrentVariant:()=>{context.state.orderVariants.push(structuredClone(crown));return true}};
-  vm.createContext(context);vm.runInContext(declarations+'\n'+action,context);context.addProstheticAddon(optionName);
+  vm.createContext(context);vm.runInContext(declarations+'\n'+action,context);context.addProstheticAddon(optionName);assert.equal(context.state.orderVariants.length,0);context.toggleProstheticAddonTooth(23);context.confirmProstheticAddon();
   const cart=JSON.parse(vm.runInContext('JSON.stringify(state.orderVariants.filter(variantIsComplete))',context));
-  assert.equal(cart.length,2);assert.deepEqual(cart[0],crown);assert.equal(cart[1].workOption,optionName);assert.equal(cart[1].units,1);assert.deepEqual(cart[1].selectedTeeth,[]);
+  assert.equal(cart.length,2);assert.deepEqual(cart[0],crown);assert.equal(cart[1].workOption,optionName);assert.equal(cart[1].units,1);assert.deepEqual(cart[1].selectedTeeth,[23]);
   assert.equal(estimateWork({work:cart[1].work,option:optionName,units:cart[1].units}).amount,optionName.endsWith('Geo Medi')?4500:2500);
  }
+});
+
+test('titanium upsell cart displays chosen teeth alongside quantity controls',()=>{
+ const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('function variantCard('),source.indexOf('function orderDraft(){'));
+ const context={estimateWithPromo:()=>({amount:9000,baseAmount:9000}),variantNeedsNoTeeth:()=>true,variantUsesJawSplit:()=>false,variantQuantityOnly:()=>true,variantUnits:v=>v.units,escapeHtml:String,icon:()=>'',isSurgicalSocket:()=>false,isSurgicalTemplate:()=>false,promoPriceMarkup:()=> '9 000 ₽'};
+ vm.createContext(context);vm.runInContext(body,context);
+ const html=context.variantCard({work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[21,27],units:2,toothMode:'Одиночка'},1);
+ assert.match(html,/Зубы: 21, 27/);assert.match(html,/data-cart-quantity="1"/);assert.match(html,/data-cart-quantity="-1"/);assert.match(html,/>2<\/output>/);
+ const standalone=context.variantCard({work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[],units:2},1);
+ assert(!standalone.includes('Зубы:'));assert.match(standalone,/data-cart-quantity="1"/);
 });
 
 test('titanium bases preserve selected quantities and price each element',()=>{
@@ -173,12 +184,12 @@ test('different restorations keep independent teeth in either selection order',(
  const constants=['prostheticNoTeethOptions','isQuantityOnlySelection','currentVariant','variantSignature','currentVariantSaved','cloneVariant'].map(name=>source.split('\n').find(line=>line.startsWith(`const ${name} =`)||line.startsWith(`const ${name}=`))).join('\n');
  const projection=source.slice(source.indexOf('const currentVariantBaseIndex ='),source.indexOf('const serviceSubtotalEstimate ='));
  const actions=source.slice(source.indexOf('function persistCurrentVariant(){'),source.indexOf('function addProstheticAddon('));
- const addons=source.slice(source.indexOf('function addProstheticAddon('),source.indexOf('function addSurgicalSocket('));
+ const addons=source.slice(source.indexOf('function activeProstheticAddon('),source.indexOf('function addSurgicalSocket('));
  const teethActions=source.slice(source.indexOf('function syncBridgeSelection(){'),source.indexOf('function advanceOrderStep(){'));
  const reset=source.slice(source.indexOf('function resetCurrentVariant('),source.indexOf('function resetOrderDraft(){'));
  const removal=source.slice(source.indexOf('function removeOrderVariant(index){'),source.indexOf('function addCurrentOrderToCart()'));
  const create=()=>{
-  const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},currentProductionDays:()=>7,workCatalog:[{name:'Протетика',options:['Абатмент']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
+  const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},currentProductionDays:()=>7,escapeHtml:String,workCatalog:[{name:'Протетика',options:['Абатмент','Другой абатмент','Титановое основание Geo Medi','Титановое основание Аналог']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
   context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
   context.siliconeKeySelectionError=siliconeKeySelectionError;
   vm.createContext(context);vm.runInContext(constants+'\n'+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
@@ -208,10 +219,28 @@ test('different restorations keep independent teeth in either selection order',(
  assert.equal(added.state.work,'Реставрации');assert.equal(added.state.workOption,'');assert.deepEqual(Array.from(added.state.selectedTeeth),[]);
  added.clickTooth(28);added.selectWorkOption(zirconia);
  assert.deepEqual(added.cart().map(v=>v.selectedTeeth),[[21],[28]]);
- const accessory=create();accessory.clickTooth(21);accessory.selectWorkOption(slav);accessory.addProstheticAddon('Абатмент');
- assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21],[21]]);assert.deepEqual(Array.from(accessory.state.selectedTeeth),[]);assert.equal(accessory.state.work,'Реставрации');assert.equal(accessory.state.workOption,'');
- accessory.clickTooth(28);accessory.selectWorkOption(zirconia);
- assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21],[21],[28]]);
+ // An upsell remains a draft until its target teeth are explicitly confirmed.
+ const accessory=create();accessory.clickTooth(21);accessory.clickTooth(26);accessory.selectWorkOption(slav);accessory.addProstheticAddon('Абатмент');
+ assert.equal(accessory.cart().length,1);assert.deepEqual(Array.from(accessory.state.prostheticAddonDraft.selectedTeeth),[]);
+ accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,1);
+ accessory.toggleProstheticAddonTooth(21);accessory.confirmProstheticAddon();
+ assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21]]);
+ assert.deepEqual(Array.from(accessory.state.selectedTeeth),[21,26]);assert.equal(accessory.state.workOption,slav);
+ // A second component can target another tooth without modifying the restoration.
+ accessory.addProstheticAddon('Другой абатмент');accessory.toggleProstheticAddonTooth(21);
+ assert.deepEqual(Array.from(accessory.state.prostheticAddonDraft.selectedTeeth),[]);
+ assert.match(accessory.prostheticAddonEditor('Другой абатмент',1),/disabled title="Для этого зуба уже добавлена комплектующая"/);
+ accessory.toggleProstheticAddonTooth(26);accessory.confirmProstheticAddon();
+ assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21],[26]]);
+ // Cancelling or changing the source selection must not add an unintended item.
+ const cancelled=create();cancelled.clickTooth(21);cancelled.selectWorkOption(slav);cancelled.addProstheticAddon('Абатмент');cancelled.state.prostheticAddonDraft=null;cancelled.confirmProstheticAddon();assert.equal(cancelled.cart().length,1);
+ const changed=create();changed.clickTooth(21);changed.selectWorkOption(slav);changed.addProstheticAddon('Абатмент');changed.toggleProstheticAddonTooth(21);changed.clickTooth(26);changed.confirmProstheticAddon();assert.equal(changed.cart().length,1);
+ for(const name of ['Титановое основание Geo Medi','Титановое основание Аналог']){
+  const base=create();base.clickTooth(21);base.clickTooth(26);base.clickTooth(27);base.selectWorkOption(slav);base.addProstheticAddon(name);base.toggleProstheticAddonTooth(21);base.toggleProstheticAddonTooth(27);base.confirmProstheticAddon();
+  const item=base.cart()[1];assert.deepEqual(item.selectedTeeth,[21,27]);assert.equal(item.units,2);assert.equal(item.toothMode,'Одиночка');assert.deepEqual(item.bridgeRanges,[]);
+ }
+ const bridgeAddon=create();bridgeAddon.state.toothMode='Мост';bridgeAddon.selectWorkOption(slav);bridgeAddon.clickTooth(21);bridgeAddon.clickTooth(23);bridgeAddon.addProstheticAddon('Абатмент');bridgeAddon.toggleProstheticAddonTooth(21);bridgeAddon.confirmProstheticAddon();
+ assert.deepEqual(bridgeAddon.cart()[0].selectedTeeth,[21,22,23]);assert.deepEqual(bridgeAddon.cart()[1].selectedTeeth,[21]);assert.deepEqual(bridgeAddon.cart()[1].bridgeRanges,[]);
  const planning=create();planning.state.work='Планирование и диагностика';planning.clickTooth(21);planning.selectWorkOption('Wax up');planning.addPlanningAddon('Силиконовый ключ');
  assert.equal(planning.state.work,'Планирование и диагностика');assert.deepEqual(Array.from(planning.state.selectedTeeth),[]);assert.deepEqual(planning.cart().map(v=>v.selectedTeeth),[[21],planning.upperTeeth]);
  for(const [teeth,jaws] of [[[46,47,48],['lower']],[[11,46],['upper','lower']]]){

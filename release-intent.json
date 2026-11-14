@@ -1,15 +1,11 @@
 {
-  "task": "Восстановление загрузки кабинетов: разрешённый модуль промокодов и проверка доступности всех браузерных зависимостей",
-  "baseCommit": "1bddd114ee261c2927fa8048b47b8e30acccf260",
-  "baseRelease": "20261114T182127Z-1bddd114ee26",
+  "task": "Восстановление отдельного выбора зубов для комплектующих к реставрациям с подтверждением добавления в корзину",
+  "baseCommit": "00be8b07e807d7f7274be9665401e3df5413ba27",
+  "baseRelease": "20261114T183137Z-00be8b07e807",
   "files": [
-    "index.html",
     "app.js",
-    "worker.js",
-    "server.js",
-    "tools/check-modules.mjs",
-    "tools/browser-module-routes.test.mjs",
-    "promo-codes.test.js",
+    "index.html",
+    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []
