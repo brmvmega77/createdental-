@@ -1,12 +1,14 @@
 {
-  "task": "Центральный индикатор ожидания при создании заказа до окончания сохранения и загрузки файлов",
-  "baseCommit": "6b55953b10593601fbbc17d32d61e5df0271ec96",
-  "baseRelease": "20261114T195301Z-6b55953b1059",
+  "task": "Показывать общий CAD на ОТК с номером главного заказа и переходом в его карточку",
+  "baseCommit": "c9159ac92c24f10ff16c5361bc4e91a5afcf53bd",
+  "baseRelease": "20261114T210222Z-c9159ac92c24",
   "files": [
     "app.js",
-    "styles.css",
+    "worker.js",
+    "technician.js",
     "index.html",
-    "tools/order-creation-loading.test.mjs",
+    "lab-orders.test.js",
+    "tools/shared-cad-quality.test.mjs",
     "release-intent.json"
   ],
   "removals": []
