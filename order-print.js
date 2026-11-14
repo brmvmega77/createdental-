@@ -2,7 +2,7 @@ const {default:qrcode}=await import(import.meta.url.startsWith('file:')
   ? './public/assets/vendor/qrcode-generator.js'
   : './assets/vendor/qrcode-generator.js?v=2.0.4');
 import {orderVariantConstructionLabel,displayOrderId} from './order-list-utils.js?v=order-fields-4';
-import {isSiliconeKeySelection,siliconeKeyJaws} from './work-catalog.js';
+import {isSiliconeKeySelection,siliconeKeyJaws,isAdditionalJawSelection,resolveWorkSelection,priceUnitsForSelection} from './work-catalog.js';
 
 let printInProgress=false;
 
@@ -18,7 +18,7 @@ function displayDate(value){
 
 function variantsFor(order){
   if(Array.isArray(order?.variants)&&order.variants.length)return order.variants;
-  return [{work:order?.work,workOption:order?.material,selectedTeeth:Array.isArray(order?.teeth)?order.teeth:[],bridgeRanges:Array.isArray(order?.bridgeRanges)?order.bridgeRanges:[]}];
+  return [{work:order?.work,workOption:order?.material,selectedTeeth:Array.isArray(order?.teeth)?order.teeth:[],bridgeRanges:Array.isArray(order?.bridgeRanges)?order.bridgeRanges:[],toothMode:order?.toothMode,units:order?.units??order?.quantity}];
 }
 
 const upperTeeth=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
@@ -65,24 +65,42 @@ function serviceTitleLabels(order,variants){
   }
   return labels.map(entry=>typeof entry==='string'?entry:`${entry.label} · ${entry.jaws.size===2?'верхняя и нижняя челюсти':entry.jaws.has('upper')?'верхняя челюсть':entry.jaws.has('lower')?'нижняя челюсть':'челюсть не указана'}`);
 }
+function variantTeeth(variant){
+  const values=variant?.selectedTeeth??variant?.teeth;
+  return [...new Set((Array.isArray(values)?values:[]).map(Number).filter(Number.isFinite))];
+}
+function variantSelectionLabel(variant){
+  const teeth=variantTeeth(variant),work=variant.workId||variant.work,option=variant.serviceId||variant.workOption||variant.material;
+  const selection=resolveWorkSelection(work,option);
+  const jawSelection=variant.toothMode==='Челюсть'||variant.pricingUnit==='jaw'||selection.category?.pricingUnit==='jaw'||isAdditionalJawSelection(selection.category?.name||variant.work,selection.option?.name||option);
+  if(jawSelection){
+    const upper=teeth.some(tooth=>upperTeeth.includes(tooth)),lower=teeth.some(tooth=>lowerTeeth.includes(tooth));
+    return upper&&lower?'Верхняя и нижняя челюсти':upper?'Верхняя челюсть':lower?'Нижняя челюсть':'Челюсть не указана';
+  }
+  const ranges=(Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[]).filter(range=>Array.isArray(range)&&range.length).map(range=>`${range[0]}–${range.at(-1)}`);
+  return [teeth.length?`Зубы: ${teeth.join(', ')}`:'По количеству',ranges.length?`Мосты: ${ranges.join(', ')}`:''].filter(Boolean).join(' · ');
+}
+function servicesMarkup(order,variants){
+  return `<section class="order-print-services"><h2>Услуги заказа ${escapeValue(displayOrderId(order))}</h2><table><thead><tr><th scope="col">№</th><th scope="col">Услуга</th><th scope="col">Зубы / челюсть</th><th scope="col">Кол-во</th></tr></thead><tbody>${variants.map((variant,index)=>{
+    const quantity=priceUnitsForSelection(variant.workId||variant.work,variantTeeth(variant),variant.units??variant.quantity,variant.pricingUnit,variant.serviceId||variant.workOption||variant.material);
+    return `<tr><td>${index+1}</td><td><small>${escapeValue(variant.work||order.work||'')}</small><strong>${escapeValue(serviceName(order,variant)||'Услуга не указана')}</strong></td><td>${escapeValue(variantSelectionLabel(variant))}</td><td>${escapeValue(quantity)}</td></tr>`;
+  }).join('')}</tbody></table></section>`;
+}
 function servicesByTooth(order,variants){
   const services=new Map();
-  for(const variant of variants){
-    if(isSiliconeKey(variant))continue;
-    const teeth=Array.isArray(variant?.selectedTeeth)?variant.selectedTeeth:[];
-    const label=serviceName(order,variant);
-    if(!label)continue;
-    teeth.forEach(tooth=>{
-      const values=services.get(Number(tooth))||[];
-      if(!values.includes(label))values.push(label);
-      services.set(Number(tooth),values);
-    });
-  }
+  variants.forEach((variant,index)=>{
+    if(isSiliconeKey(variant))return;
+    for(const tooth of variantTeeth(variant)){
+      const values=services.get(tooth)||[];
+      values.push(index+1);services.set(tooth,values);
+    }
+  });
   return services;
 }
 function sideToothLines(teeth,services=new Map(),side='left'){
   return teeth.map((tooth,index)=>{
-    const service=services.get(tooth)?.join('; ')||'';
+    const references=services.get(tooth)||[];
+    const service=references.length?'№'+references.join(', '):'';
     const content=side==='right'
       ?`<div class="order-print-line-content"><span>${tooth}</span>${service?`<b>${escapeValue(service)}</b>`:''}</div>`
       :`<div class="order-print-line-content">${service?`<b>${escapeValue(service)}</b>`:''}<span>${tooth}</span></div>`;
@@ -92,7 +110,7 @@ function sideToothLines(teeth,services=new Map(),side='left'){
 
 function mergedSelection(variants){
   const toothVariants=variants.filter(variant=>!isSiliconeKey(variant));
-  const selected=[...new Set(toothVariants.flatMap(variant=>Array.isArray(variant?.selectedTeeth)?variant.selectedTeeth:[]).map(Number).filter(Number.isFinite))];
+  const selected=[...new Set(toothVariants.flatMap(variant=>variantTeeth(variant)).map(Number).filter(Number.isFinite))];
   const ranges=[];
   const seen=new Set();
   for(const variant of toothVariants){
@@ -112,8 +130,8 @@ function sheetMarkup(order,variants,toothChart,logo){
   const chart=typeof toothChart==='function'?toothChart(false,selected,ranges):'';
   const services=servicesByTooth(order,variants);
   const serviceLabels=serviceTitleLabels(order,variants);
-  const serviceLabel=serviceLabels.join('; ');
-  return `<article class="order-print-sheet"><div class="order-print-project">Заказ-наряд № <strong>${escapeValue(displayOrderId(order))}</strong>${serviceLabel?`<small class="order-print-service-title">${escapeValue(serviceLabel)}</small>`:''}</div><div class="order-print-top"><div class="order-print-fields">${lineField('Клиника',order.clinic)}${lineField('Доктор',orderDoctor(order)||'Не указан')}${lineField('Пациент',order.patient)}${lineField('Создан',displayDate(order.createdAt))}${lineField('Ожидаемая дата',displayDate(order.date))}</div><div class="order-print-brand"><img src="${escapeValue(logo)}" alt="Create Dental"><span>e-mail: orders@createdental.io</span></div></div><h1 class="order-print-formula-title">Зубная формула</h1>${formulaMarkup()}<div class="order-print-main"><div class="order-print-side order-print-side-left">${sideToothLines([11,12,13,14,15,16,17,18,48,47,46,45,44,43,42,41],services,'left')}</div><div class="order-print-jaw">${chart||'<span>Схема не указана</span>'}</div><div class="order-print-side order-print-side-right">${sideToothLines([21,22,23,24,25,26,27,28,38,37,36,35,34,33,32,31],services,'right')}</div></div><div class="order-print-bottom"><div class="order-print-color">${lineField('ЦВЕТ',order.shade||'')}</div><div class="order-print-note">${lineField('Примечание',order.comment||'')}</div>${qrMarkup(order)}</div></article>`;
+  const serviceLabel=serviceLabels.length===1?serviceLabels[0]:`Услуг: ${variants.length}`;
+  return `<article class="order-print-sheet"><div class="order-print-project">Заказ-наряд № <strong>${escapeValue(displayOrderId(order))}</strong>${serviceLabel?`<small class="order-print-service-title">${escapeValue(serviceLabel)}</small>`:''}</div><div class="order-print-top"><div class="order-print-fields">${lineField('Клиника',order.clinic)}${lineField('Доктор',orderDoctor(order)||'Не указан')}${lineField('Пациент',order.patient)}${order.birth?lineField('Дата рождения',displayDate(order.birth)):''}${lineField('Создан',displayDate(order.createdAt))}${lineField('Ожидаемая дата',displayDate(order.date))}</div><div class="order-print-brand"><img src="${escapeValue(logo)}" alt="Create Dental"><span>e-mail: orders@createdental.io</span></div></div><h1 class="order-print-formula-title">Зубная формула</h1>${formulaMarkup()}<div class="order-print-main"><div class="order-print-side order-print-side-left">${sideToothLines([11,12,13,14,15,16,17,18,48,47,46,45,44,43,42,41],services,'left')}</div><div class="order-print-jaw">${chart||'<span>Схема не указана</span>'}</div><div class="order-print-side order-print-side-right">${sideToothLines([21,22,23,24,25,26,27,28,38,37,36,35,34,33,32,31],services,'right')}</div></div><div class="order-print-bottom"><div class="order-print-color">${lineField('ЦВЕТ',order.shade||'')}</div><div class="order-print-note">${lineField('Примечание',order.comment||'')}</div>${qrMarkup(order)}</div></article>`;
 }
 
 export function openOrderPrint({order,toothChart,logo='/assets/create-dental-logo.png'}){
@@ -121,7 +139,7 @@ export function openOrderPrint({order,toothChart,logo='/assets/create-dental-log
   printInProgress=true;
   document.querySelector('.order-print-root')?.remove();
   const variants=variantsFor(order);
-  document.body.insertAdjacentHTML('beforeend',`<div class="order-print-root"><section class="order-print-paper">${sheetMarkup(order,variants,toothChart,logo)}</section></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<div class="order-print-root"><section class="order-print-paper">${sheetMarkup(order,variants,toothChart,logo)}${servicesMarkup(order,variants)}</section></div>`);
   const root=document.querySelector('.order-print-root');
   const printButtons=[...(document.querySelectorAll?.('[data-action="print-order"],[data-tech-order-action="print-order"]')||[])];
   printButtons.forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});

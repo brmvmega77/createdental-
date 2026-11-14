@@ -1,14 +1,15 @@
 {
-  "task": "Единый стиль меню клиники и техников; просмотр общего одобренного врачом CAD в боковой карточке подзаказов у остальных специалистов",
-  "baseCommit": "70333d20adbd1f5c8cfa973374405f7343f878b8",
-  "baseRelease": "20261114T223012Z-70333d20adbd",
+  "task": "Печатать полный состав заказа: все услуги, зубы или челюсти и количество без наложений и обрезки",
+  "baseCommit": "4c0d93ce20af5f9df9b69ec6235e96cb7c281c60",
+  "baseRelease": "20261114T224756Z-4c0d93ce20af",
   "files": [
     "app.js",
     "index.html",
-    "styles.css",
+    "order-print.js",
+    "orders-overrides.css",
+    "technician.js",
     "worker.js",
-    "server.js",
-    "tools/worker-cad-card.test.mjs",
+    "tools/order-print-services.test.mjs",
     "release-intent.json"
   ],
   "removals": []
