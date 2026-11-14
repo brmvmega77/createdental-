@@ -1,21 +1,11 @@
 {
-  "task": "Единый завершающий маршрут: после CAM техник I категории и ОТК, для реставраций эстетист и ОТК; обновить сохранённые настройки",
-  "baseCommit": "dea1d1f2b7a6e8c424a8bc0522ae127d671a36da",
-  "baseRelease": "20261114T215424Z-dea1d1f2b7a6",
+  "task": "Вертикальный список файлов на всю ширину окна загрузки во всех кабинетах",
+  "baseCommit": "5047f5baa8e62c97bc7901c541802b69a9dde788",
+  "baseRelease": "20261114T221301Z-5047f5baa8e6",
   "files": [
-    "app.js",
+    "styles.css",
     "index.html",
-    "portal-data.js",
-    "production-routes.js",
-    "production-routes.test.js",
-    "technician.js",
-    "worker.js",
-    "lab-orders.js",
-    "lab-orders.test.js",
-    "tools/feature-smoke.test.mjs",
-    "tools/interface-controls.test.mjs",
-    "release-intent.json",
-    "workflow-edgecases.test.js"
+    "release-intent.json"
   ],
   "removals": []
 }
