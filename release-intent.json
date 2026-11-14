@@ -1,9 +1,10 @@
 {
   "task": "Восстановить пропавшие дополнительные варианты заказа",
-  "baseCommit": "a35d62336aca21171b7f0ed61ad67aabd7b7488b",
-  "baseRelease": "20261113T235705Z-a35d62336aca",
+  "baseCommit": "522ea3882f75b2e8788f0fdf19fa750ab92584a4",
+  "baseRelease": "20261114T000632Z-522ea3882f75",
   "files": [
     "app.js",
+    "index.html",
     "release-intent.json"
   ],
   "removals": []
