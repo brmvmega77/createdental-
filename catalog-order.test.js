@@ -74,6 +74,21 @@ test('additional work flow uses jaws or quantity only',()=>{
  assert.equal(priceUnitsForSelection('Дополнительные работы',[],3,undefined,'Армирование CоCr'),3);
 });
 
+test('titanium base add-ons are complete visible cart items with an initial quantity',()=>{
+ const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const names=['prostheticNoTeethOptions','isQuantityOnlySelection','isNoTeethSelection','variantNeedsNoTeeth','variantQuantityOnly','variantIsComplete'];
+ const declarations=names.map(name=>source.split('\n').find(line=>line.startsWith(`const ${name}=`)||line.startsWith(`const ${name} =`))).join('\n');
+ const action=source.slice(source.indexOf('function addProstheticAddon('),source.indexOf('function addPlanningAddon('));
+ for(const optionName of ['Титановое основание Geo Medi','Титановое основание Аналог']){
+  const crown={work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[23,24],bridgeRanges:[],toothMode:'Одиночка'};
+  const context={workCatalog:structuredClone(workCatalog),isQuantityOnlyAdditionalWork,state:{orderVariants:[]},currentVariant:()=>structuredClone(crown),workOptionName:o=>o.name,orderServiceCount:v=>v.length,allVariants:()=>context.state.orderVariants.length?context.state.orderVariants:[crown],notify:()=>{},resetCurrentVariant:()=>{},persistCurrentVariant:()=>{context.state.orderVariants.push(structuredClone(crown));return true}};
+  vm.createContext(context);vm.runInContext(declarations+'\n'+action,context);context.addProstheticAddon(optionName);
+  const cart=JSON.parse(vm.runInContext('JSON.stringify(state.orderVariants.filter(variantIsComplete))',context));
+  assert.equal(cart.length,2);assert.deepEqual(cart[0],crown);assert.equal(cart[1].workOption,optionName);assert.equal(cart[1].units,1);assert.deepEqual(cart[1].selectedTeeth,[]);
+  assert.equal(estimateWork({work:cart[1].work,option:optionName,units:cart[1].units}).amount,optionName.endsWith('Geo Medi')?4500:2500);
+ }
+});
+
 test('titanium bases preserve selected quantities and price each element',()=>{
  const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
  const declarations=['prostheticNoTeethOptions','isQuantityOnlySelection','currentVariant'].map(name=>source.split('\n').find(line=>line.startsWith(`const ${name}=`)||line.startsWith(`const ${name} =`))).join('\n');

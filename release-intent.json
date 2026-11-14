@@ -1,7 +1,7 @@
 {
-  "task": "Исправить добавление силиконового ключа из Wax up: целая челюсть и проверка дубликатов",
-  "baseCommit": "dd4c0ecc5b777113ee3e54c186dc7e5468af70f0",
-  "baseRelease": "20261114T155455Z-dd4c0ecc5b77",
+  "task": "Исправить добавление титановых оснований из блока дополнений к коронке",
+  "baseCommit": "ee9d7b7e34fecdd5abb87abbc9cad162f2a83f50",
+  "baseRelease": "20261114T161651Z-ee9d7b7e34fe",
   "files": [
     "index.html",
     "app.js",

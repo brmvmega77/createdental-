@@ -1396,6 +1396,7 @@ function addProstheticAddon(optionName){
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
   const addon={...current,work:category.name,workOption:optionName};
   if(isNoTeethSelection(category.name,optionName)){addon.selectedTeeth=[];addon.toothMode='Одиночка';addon.bridgeRanges=[]}
+  if(isQuantityOnlySelection(category.name,optionName))addon.units=1;
   if(!persistCurrentVariant())return;
   state.orderVariants=[...(state.orderVariants||[]),addon];
   resetCurrentVariant(true);
