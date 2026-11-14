@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -72,6 +72,18 @@ test('additional work flow uses jaws or quantity only',()=>{
  assert.equal(isQuantityOnlyAdditionalWork('Дополнительные работы','Анодирование'),true);
  assert.equal(priceUnitsForSelection('Дополнительные работы',upper,undefined,undefined,'Заживляющий протез (3D-печать), без учёта WAX UP'),1);
  assert.equal(priceUnitsForSelection('Дополнительные работы',[],3,undefined,'Армирование CоCr'),3);
+});
+
+test('titanium bases preserve selected quantities and price each element',()=>{
+ const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const declarations=['prostheticNoTeethOptions','isQuantityOnlySelection','currentVariant'].map(name=>source.split('\n').find(line=>line.startsWith(`const ${name}=`)||line.startsWith(`const ${name} =`))).join('\n');
+ for(const [option,price] of [['Титановое основание Geo Medi',4500],['Титановое основание Аналог',2500]]){
+  const context={isQuantityOnlyAdditionalWork,state:{work:'Протетика',workOption:option,toothMode:'Одиночка',selectedTeeth:[],bridgeRanges:[],form:{quantity:'3'}}};
+  vm.createContext(context);vm.runInContext(declarations,context);
+  const variant=JSON.parse(vm.runInContext('JSON.stringify(currentVariant())',context));
+  assert.equal(variant.units,3);assert.deepEqual(variant.selectedTeeth,[]);
+  assert.equal(estimateWork({work:variant.work,option:variant.workOption,teeth:[],units:variant.units}).amount,price*3);
+ }
 });
 
 test('cart quantity edits keep one current line and preserve other service quantities',()=>{
@@ -143,7 +155,7 @@ test('clinic cart removes the first saved or current service without deleting si
 
 test('different restorations keep independent teeth in either selection order',()=>{
  const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
- const constants=['currentVariant','variantSignature','currentVariantSaved','cloneVariant'].map(name=>source.split('\n').find(line=>line.startsWith(`const ${name} =`))).join('\n');
+ const constants=['prostheticNoTeethOptions','isQuantityOnlySelection','currentVariant','variantSignature','currentVariantSaved','cloneVariant'].map(name=>source.split('\n').find(line=>line.startsWith(`const ${name} =`)||line.startsWith(`const ${name}=`))).join('\n');
  const projection=source.slice(source.indexOf('const currentVariantBaseIndex ='),source.indexOf('const serviceSubtotalEstimate ='));
  const actions=source.slice(source.indexOf('function persistCurrentVariant(){'),source.indexOf('function addProstheticAddon('));
  const addons=source.slice(source.indexOf('function addProstheticAddon('),source.indexOf('function addSurgicalSocket('));
@@ -152,6 +164,7 @@ test('different restorations keep independent teeth in either selection order',(
  const removal=source.slice(source.indexOf('function removeOrderVariant(index){'),source.indexOf('function addCurrentOrderToCart()'));
  const create=()=>{
   const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},currentProductionDays:()=>7,workCatalog:[{name:'Протетика',options:['Абатмент']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
+  context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
   vm.createContext(context);vm.runInContext(constants+'\n'+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
   context.cart=()=>JSON.parse(vm.runInContext('JSON.stringify(allVariants().filter(variantIsComplete))',context));
   context.clickTooth=n=>{context.selectOrderTooth(n);vm.runInContext('if(!state.currentVariantBase&&variantIsComplete(currentVariant()))persistCurrentVariant()',context)};

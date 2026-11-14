@@ -83,7 +83,7 @@ const isJawSplitSelection=(work,option)=>{
   const category=workCatalog.find(item=>item.id===work||item.name===work||item.aliases?.includes(work));
   return category?.pricingUnit==='jaw'||jawSplitCategories.has(work)||Boolean(category?.aliases?.some(name=>jawSplitCategories.has(name)))||Boolean(option)&&isAdditionalJawSelection(work,option);
 };
-const isQuantityOnlySelection=(work,option)=>isQuantityOnlyAdditionalWork(work,option);
+const isQuantityOnlySelection=(work,option)=>isQuantityOnlyAdditionalWork(work,option)||(work==='Протетика'&&prostheticNoTeethOptions.has(option));
 const isNoTeethSelection=(work,option)=>(work==='Протетика'&&prostheticNoTeethOptions.has(option))||isQuantityOnlySelection(work,option);
 const currentUsesJawSplit=()=>isJawSplitSelection(state.work,state.workOption);
 const currentQuantityOnly=()=>isQuantityOnlySelection(state.work,state.workOption);
@@ -99,7 +99,7 @@ const promoPriceFor=(work,option)=>{const value=promoPrices?.[`${work}|||${optio
 const estimateWithPromo=variant=>{const base=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth,units:variantQuantityOnly(variant)?variant.units:surgicalVariantUnits(variant)}),special=promoPriceFor(variant.work,variant.workOption),amount=Number.isFinite(special)?special*base.units:base.amount;return {...base,amount,baseAmount:base.amount,promoPrice:special}};
 const orderEstimate = () => estimateWithPromo(currentVariant()).amount;
 const orderEstimateText = () => orderEstimate()===null?'Стоимость уточняется':rubles(orderEstimate());
-const currentVariant = () => ({toothMode:state.toothMode,bridgeRanges:state.bridgeRanges.map(range=>[...range]),selectedTeeth:[...state.selectedTeeth],work:state.work,workOption:state.workOption,...(state.work==='Дополнительные работы'&&(/^(?:армирован|анодирован)/.test(String(state.workOption||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е')))?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
+const currentVariant = () => ({toothMode:state.toothMode,bridgeRanges:state.bridgeRanges.map(range=>[...range]),selectedTeeth:[...state.selectedTeeth],work:state.work,workOption:state.workOption,...(isQuantityOnlySelection(state.work,state.workOption)?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
 const variantSignature = variant => JSON.stringify(variant);
 const currentVariantSaved = () => (state.orderVariants||[]).some(variant=>variantSignature(variant)===variantSignature(currentVariant()));
 const cloneVariant = variant => ({...variant,selectedTeeth:[...(variant.selectedTeeth||[])],bridgeRanges:(variant.bridgeRanges||[]).map(range=>[...range])});
