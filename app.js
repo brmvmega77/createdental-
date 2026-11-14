@@ -1511,12 +1511,31 @@ function orderFromDraft(draft,index=0){
   const id=`CD-${(Date.now()+index).toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,4).toUpperCase()}`,variants=draft.variants?.length?draft.variants:[{toothMode:draft.toothMode,bridgeRanges:draft.bridgeRanges||[],selectedTeeth:draft.selectedTeeth||[],work:draft.form.construction,workOption:draft.form.material}],groups=groupSurgicalSockets(variants),teeth=[...new Set(variants.flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b),estimate=variants.map(variant=>variantEstimate(variant)).every(Number.isFinite)?variants.reduce((sum,variant)=>sum+(variantEstimate(variant)||0),0):null,deliveryFee=deliveryFeeForSubtotal(estimate),grandTotal=Number.isFinite(estimate)&&Number.isFinite(deliveryFee)?estimate+deliveryFee:null,quantity=variants.filter(variant=>!isSurgicalSocket(variant)).reduce((sum,variant)=>sum+variantUnits(variant),0),serviceLabels=groups.map(({variant,sockets})=>`${variant.workOption||variant.work}${sockets.length?` + ${sockets.map(({variant:socket})=>`${variantUnits(socket)} доп. гнёзд`).join(', ')}`:''}`),primary=groups[0]?.variant;
   return {id,doctorId:draft.form.doctorId||'',doctor:activeClinicDoctors().find(item=>item.id===draft.form.doctorId)?.name||'',patient:`${draft.form.surname} ${draft.form.initials}`.trim(),birth:draft.form.birth||'',work:groups.length>1?`Несколько услуг (${groups.length})`:primary?.work||draft.form.construction,material:groups.length>1?serviceLabels.join(' · '):serviceLabels[0]||draft.form.material,toothMode:groups.length>1?'Несколько услуг':primary?.toothMode||'Одиночка',bridgeRanges:variants.flatMap(variant=>variant.bridgeRanges||[]).map(range=>[...range]),quantity:Math.max(1,quantity),date:draft.form.due.split('-').reverse().join('.'),status:'Новый',productionType:draft.form.orderType==='analog'?'analog':'digital',servicesTotal:estimate,deliveryFee:deliveryFee,promoCode:activePromoCode,sum:grandTotal===null?'Стоимость уточняется':rubles(grandTotal),image:'tooth.png',clinicId:portalUser.subjectId,clinic:clinicRecord()?.name||'Клиника',teeth,shade:draft.form.shade,comment:draft.form.comment,variants,createdAt:new Date(Date.now()+index).toISOString(),pendingFiles:draft.uploaded||[]};
 }
+function showOrderCreationLoading(){
+  const app=document.querySelector('#app'),previousFocus=document.activeElement,wasInert=app?.inert||false,previousBusy=app?.getAttribute('aria-busy')??null,previousOverflow=document.body.style.overflow;
+  const overlay=document.createElement('div');
+  overlay.className='order-creation-loading';
+  overlay.innerHTML='<div class="order-creation-loading-panel" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"><span class="order-creation-spinner" aria-hidden="true"></span><strong>Создаём заказ…</strong></div>';
+  document.body.append(overlay);
+  document.body.style.overflow='hidden';
+  if(app){app.inert=true;app.setAttribute('aria-busy','true')}
+  overlay.querySelector('[role="status"]').focus({preventScroll:true});
+  return ()=>{
+    overlay.remove();document.body.style.overflow=previousOverflow;
+    if(app){app.inert=wasInert;if(previousBusy===null)app.removeAttribute('aria-busy');else app.setAttribute('aria-busy',previousBusy)}
+    const target=previousFocus?.isConnected?previousFocus:app?.querySelector('.wizard-actions [data-action="next"],main h1');
+    if(target?.tagName==='H1')target.tabIndex=-1;
+    target?.focus({preventScroll:true});
+  };
+}
 async function createOrder(){
   if(orderCreationInFlight)return;
   if(activeClinicDoctors().length&&!activeClinicDoctors().some(item=>item.id===state.form.doctorId)){notify('Выберите действующего врача для заказа');state.step=0;render();return;}
   orderCreationInFlight=true;
-  const drafts=[currentOrderDraft()],created=drafts.map((draft,index)=>orderFromDraft(draft,index));
+  let dismissLoading=()=>{};
   try {
+    dismissLoading=showOrderCreationLoading();
+    const drafts=[currentOrderDraft()],created=drafts.map((draft,index)=>orderFromDraft(draft,index));
     await savePortal('orders',[...created.map(({pendingFiles,...order})=>order),...orders]);
     orders.unshift(...created.map(({pendingFiles,...order})=>order));
     const failed=[];
@@ -1526,7 +1545,7 @@ async function createOrder(){
     navigate(pathFor('clinic','detail',created[0].id));
     notify(failed.length?`Заказ создан, но не загружены файлы: ${failed.join('; ')}`:created.length>1?`Созданы ${created.length} заказа и доступны лаборатории`:'Заказ создан и доступен лаборатории');
   } catch(error){notify('Не удалось создать заказ: '+error.message)}
-  finally{orderCreationInFlight=false}
+  finally{orderCreationInFlight=false;dismissLoading()}
 }
 
 function repeatOrder(orderId){

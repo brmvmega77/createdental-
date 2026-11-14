@@ -1,19 +1,13 @@
 {
-  "task": "Календарь даты рождения и срока всегда открывается вниз под своим полем",
-  "baseCommit": "3841c36de014dd3615768ee794f8349bc61a3305",
-  "baseRelease": "20261114T192259Z-3841c36de014",
+  "task": "Центральный индикатор ожидания при создании заказа до окончания сохранения и загрузки файлов",
+  "baseCommit": "6b55953b10593601fbbc17d32d61e5df0271ec96",
+  "baseRelease": "20261114T195301Z-6b55953b1059",
   "files": [
     "app.js",
     "styles.css",
     "index.html",
-    "tools/date-picker-direction.test.mjs",
+    "tools/order-creation-loading.test.mjs",
     "release-intent.json"
   ],
-  "removals": [
-    {
-      "file": "styles.css",
-      "symbol": ".date-picker-popover.above",
-      "reason": "Пользователь требует раскрывать календарь вниз; удалено автоматическое размещение календаря над полем."
-    }
-  ]
+  "removals": []
 }
