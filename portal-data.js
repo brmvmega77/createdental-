@@ -1,3 +1,4 @@
+import {normalizeCatalogProductionFlows} from './production-routes.js';
 import {applyPromoAssignments} from './promo-codes.js';
 import {reconcileLabOrders,isLabWork,isLabGroup,stripLabProjection} from './lab-orders.js';
 import {samePortalValue,versionCollection} from './collection-concurrency.js';
@@ -124,7 +125,7 @@ async function initializeSchemaMigrations(){
 
 if(databasePool)await initializeDatabase();
 state.collectionVersions||={};
-const normalizedCatalogState=normalizeWorkCatalog(restoreBuiltInAdditionalWorkOptions(state.workCatalog));
+const normalizedCatalogState=normalizeCatalogProductionFlows(normalizeWorkCatalog(restoreBuiltInAdditionalWorkOptions(state.workCatalog)));
 if(JSON.stringify(normalizedCatalogState)!==JSON.stringify(state.workCatalog)){state.workCatalog=normalizedCatalogState;workCatalog.splice(0,workCatalog.length,...cloneCatalog(normalizedCatalogState));await persistState(['workCatalog']);}
 const repairedFlow=repairLegacyFlowState(state);
 if(repairedFlow!==state){state=repairedFlow;await persistState(['orderOverrides']);}
@@ -491,7 +492,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     const previousVersions={...(state.collectionVersions||{})};
     const previousOverrides=state.orderOverrides;
     if(key==='workCatalog'){
-      next=normalizeWorkCatalog(next,previous).map((category,index)=>({...category,position:String(index).padStart(5,'0')}));
+      next=normalizeCatalogProductionFlows(normalizeWorkCatalog(next,previous)).map((category,index)=>({...category,position:String(index).padStart(5,'0')}));
       const oldPriceKeys=new Map((previous||[]).flatMap(category=>(category.options||[]).map(option=>[`${category.name}|||${option.name}`,option.id])));
       const renamedKeys=new Map(next.flatMap(category=>(category.options||[]).map(option=>[option.id,`${category.name}|||${option.name}`])));
       state.promoCodes=(state.promoCodes||[]).map(rule=>({...rule,prices:Object.fromEntries(Object.entries(rule.prices||{}).map(([key,price])=>[renamedKeys.get(oldPriceKeys.get(key))||key,price]))}));

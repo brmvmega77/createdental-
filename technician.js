@@ -2,7 +2,7 @@ const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(impo
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,requiredProductionStageIds,normalizeProductionFlow,defaultProductionFlowForService} from './production-routes.js?v=shared-cad-waiting-20261115-1';
+import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=finishing-roles-20261115-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=ui-controls-20261114-1';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
@@ -151,10 +151,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const moveProductionStage=(source,target,clientX=0,clientY=0)=>{
     if(!source||!target||source.category!==target.category||source.option!==target.option||source.stage===target.stage)return clearProductionDrag();
     const category=state.productionRouteDraft?.[source.category],option=category?.options?.[source.option];
-    if(!option)return clearProductionDrag();
+    if(!option||['cam','category1','esthetic','quality','delivery','done'].includes(source.stage))return clearProductionDrag();
     const context=state.productionRouteContext||'digital';
     const fallback=defaultProductionFlowForService(category.name,option.name,context.toLowerCase().endsWith('analog')?'analog':'digital',{work:category.name,material:option.name,productionType:context.toLowerCase().endsWith('analog')?'analog':'digital'});
-    const flow=normalizeProductionFlow(option.productionFlows?.[context],fallback);
+    const flow=normalizeServiceProductionFlow(option.productionFlows?.[context],category.name,fallback);
     const from=flow.indexOf(source.stage),targetIndex=flow.indexOf(target.stage);
     if(from<0||targetIndex<0)return clearProductionDrag();
     flow.splice(from,1);
@@ -163,7 +163,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const after=rect&&((clientX&&clientX>rect.left+rect.width/2)||(clientY&&clientY>rect.top+rect.height/2));
     flow.splice(nextIndex+(after?1:0),0,source.stage);
     option.productionFlows=option.productionFlows||{};
-    option.productionFlows[context]=normalizeProductionFlow(flow,fallback);
+    option.productionFlows[context]=normalizeServiceProductionFlow(flow,category.name,fallback);
     state.productionRouteSelectedKey=`${source.category}:${source.option}`;
     clearProductionDrag();
     render();
@@ -1155,12 +1155,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const routeForOption=(category,option)=>{
       const fallback=defaultProductionFlowForService(category.name,option.name,context.toLowerCase().endsWith('analog')?'analog':'digital',{work:category.name,material:option.name,productionType:context.toLowerCase().endsWith('analog')?'analog':'digital'});
       option.productionFlows=option.productionFlows||{};
-      option.productionFlows[context]=normalizeProductionFlow(option.productionFlows[context],fallback);
+      option.productionFlows[context]=normalizeServiceProductionFlow(option.productionFlows[context],category.name,fallback);
       return option.productionFlows[context];
     };
     const stageControls=(categoryIndex,optionIndex,option,category)=>{
       const flow=routeForOption(category,option);
-      return `<div class="production-route-stages" aria-label="Маршрут услуги ${safe(option.name)}">${flow.map((id,index)=>{const stage=productionStageById[id]||{id,label:id},required=requiredProductionStageIds.includes(id);return `<span class="production-route-stage ${required?'required':''}" draggable="true" data-production-route-stage data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" title="Перетащить этап"><button type="button" draggable="false" class="production-route-move" data-production-route-action="up" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" aria-label="Поднять этап ${safe(stage.label)}" ${index===0?'disabled':''}>↑</button><button type="button" draggable="false" class="production-route-toggle" data-production-route-action="toggle" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" ${required?'disabled':''} aria-label="${required?'Обязательный этап':'Убрать этап '+stage.label}">${safe(stage.label)}</button><button type="button" draggable="false" class="production-route-move" data-production-route-action="down" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" aria-label="Опустить этап ${safe(stage.label)}" ${index===flow.length-1?'disabled':''}>↓</button></span>`}).join('')}</div><div class="production-route-add">${productionStageDefinitions.filter(stage=>!flow.includes(stage.id)).map(stage=>`<button type="button" class="btn outline" data-production-route-action="toggle" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${stage.id}">+ ${safe(stage.label)}</button>`).join('')}</div>`;
+      return `<div class="production-route-stages" aria-label="Маршрут услуги ${safe(option.name)}">${flow.map((id,index)=>{const stage=productionStageById[id]||{id,label:id},required=requiredProductionStageIds.includes(id)||['cam',productionFinishingRole(category.name),'quality'].includes(id);return `<span class="production-route-stage ${required?'required':''}" draggable="${!required}" data-production-route-stage data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" title="Перетащить этап"><button type="button" draggable="false" class="production-route-move" data-production-route-action="up" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" aria-label="Поднять этап ${safe(stage.label)}" ${required||index===0?'disabled':''}>↑</button><button type="button" draggable="false" class="production-route-toggle" data-production-route-action="toggle" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" ${required?'disabled':''} aria-label="${required?'Обязательный этап':'Убрать этап '+stage.label}">${safe(stage.label)}</button><button type="button" draggable="false" class="production-route-move" data-production-route-action="down" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${id}" aria-label="Опустить этап ${safe(stage.label)}" ${required||index===flow.length-1?'disabled':''}>↓</button></span>`}).join('')}</div><div class="production-route-add">${productionStageDefinitions.filter(stage=>!flow.includes(stage.id)&&!['category1','esthetic'].includes(stage.id)).map(stage=>`<button type="button" class="btn outline" data-production-route-action="toggle" data-category="${categoryIndex}" data-option="${optionIndex}" data-stage="${stage.id}">+ ${safe(stage.label)}</button>`).join('')}</div>`;
     };
     const entries=state.productionRouteDraft.flatMap((category,categoryIndex)=>(category.options||[]).map((option,optionIndex)=>({category,categoryIndex,option,optionIndex,key:`${categoryIndex}:${optionIndex}`})));
     const query=String(state.productionRouteSearch||'').trim().toLocaleLowerCase('ru');
@@ -2039,18 +2039,19 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const context=state.productionRouteContext||'digital';
       const fallback=defaultProductionFlowForService(category.name,option.name,context.toLowerCase().endsWith('analog')?'analog':'digital',{work:category.name,material:option.name,productionType:context.toLowerCase().endsWith('analog')?'analog':'digital'});
       option.productionFlows=option.productionFlows||{};
-      let flow=normalizeProductionFlow(option.productionFlows[context],fallback);
+      let flow=normalizeServiceProductionFlow(option.productionFlows[context],category.name,fallback);
+      if(flow.includes(stage)&&['cam','category1','esthetic','quality','delivery','done'].includes(stage))return;
       if(action==='toggle'&&!requiredProductionStageIds.includes(stage))flow=flow.includes(stage)?flow.filter(id=>id!==stage):[...flow.filter(id=>id!=='done'),stage,'done'];
       if(action==='up'||action==='down'){
         const index=flow.indexOf(stage),next=index+(action==='up'?-1:1);
         if(index>0&&next>=0&&next<flow.length-1&&!requiredProductionStageIds.includes(stage)){[flow[index],flow[next]]=[flow[next],flow[index]]}
       }
-      option.productionFlows[context]=normalizeProductionFlow(flow,fallback);render();return;
+      option.productionFlows[context]=normalizeServiceProductionFlow(flow,category.name,fallback);render();return;
     }
     const productionSave=event.target.closest('[data-tech-production-action]');
     if(productionSave&&productionSave.dataset.techProductionAction==='save'){
       if(!state.productionRouteDraft)return;
-      const next=state.productionRouteDraft.map(category=>({...category,options:(category.options||[]).map(option=>{const productionFlows={};for(const item of productionFlowContexts){const fallback=defaultProductionFlowForService(category.name,option.name,item.id.toLowerCase().endsWith('analog')?'analog':'digital',{work:category.name,material:option.name,productionType:item.id.toLowerCase().endsWith('analog')?'analog':'digital'});productionFlows[item.id]=normalizeProductionFlow(option.productionFlows?.[item.id],fallback)}return {...option,productionFlows}})}));
+      const next=state.productionRouteDraft.map(category=>({...category,options:(category.options||[]).map(option=>{const productionFlows={};for(const item of productionFlowContexts){const fallback=defaultProductionFlowForService(category.name,option.name,item.id.toLowerCase().endsWith('analog')?'analog':'digital',{work:category.name,material:option.name,productionType:item.id.toLowerCase().endsWith('analog')?'analog':'digital'});productionFlows[item.id]=normalizeServiceProductionFlow(option.productionFlows?.[item.id],category.name,fallback)}return {...option,productionFlows}})}));
       state.productionRouteSaving=true;render();
       try{await savePortal('workCatalog',next);workCatalog.splice(0,workCatalog.length,...structuredClone(next));state.productionRouteDraft=null;toast('Маршруты производства сохранены для новых и текущих заказов')}catch(error){toast('Не удалось сохранить маршруты: '+error.message)}finally{state.productionRouteSaving=false;render()}
       return;

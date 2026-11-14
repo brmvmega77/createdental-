@@ -109,15 +109,31 @@ function serviceMatches(item, patterns) {
   return patterns.some(pattern => value.includes(pattern));
 }
 
-// These services are explicitly assigned to a first-category technician after
-// CAM. Restorations keep their existing CAM → aesthetic route.
+// Every non-restoration service finishes with a category-I technician.
+// Restorations finish with an esthetician instead.
 export function requiresCategory1AfterCam(order = {}) {
-  if (isRestorationRoute(order)) return false;
-  return orderServices(order).some(item => serviceMatches(item, [
-    'вкладк', 'балочн', 'капп', 'сплинт', 'ложк', 'прикусн', 'хирургическ',
-    'армирован', 'анодирован', 'силиконов ключ', 'чек трансфер', 'депрограмматор',
-    'заживляющ', 'генги', 'абатмент'
-  ]));
+  return !isRestorationRoute(order);
+}
+
+export function productionFinishingRole(work=''){
+  return category(work)==='реставрации'?'esthetic':'category1';
+}
+
+export function normalizeServiceProductionFlow(flow,work='',fallback=[]){
+  const normalized=normalizeProductionFlow(flow,fallback);
+  const prefix=normalized.filter(id=>!['cam','category1','esthetic','quality','delivery','done'].includes(id));
+  return [...prefix,...(normalized.includes('cam')?['cam']:[]),productionFinishingRole(work),'quality','delivery','done'];
+}
+
+export function normalizeCatalogProductionFlows(catalog=[]){
+  return catalog.map(group=>({...group,options:(group.options||[]).map(option=>{
+    const productionFlows={...option.productionFlows};
+    for(const context of productionFlowContexts){
+      const fallback=defaultProductionFlowForService(group.name,option.name,context.id.toLowerCase().endsWith('analog')?'analog':'digital');
+      productionFlows[context.id]=normalizeServiceProductionFlow(productionFlows[context.id],group.name,fallback);
+    }
+    return {...option,productionFlows};
+  })}));
 }
 
 export function isDirectCategory1(order = {}) {
@@ -145,7 +161,7 @@ function legacyDefaultFlow(order={}){
 
 export function defaultProductionFlowForService(work='',service='',productionType='digital',order={}){
   const sample={...order,work,material:service,productionType};
-  return legacyDefaultFlow(sample);
+  return normalizeServiceProductionFlow(legacyDefaultFlow(sample),work);
 }
 
 export function configuredProductionFlowForService(work='',service='',productionType='digital',catalog=[]){
@@ -157,8 +173,7 @@ export function configuredProductionFlowForService(work='',service='',production
   let flow=normalizeProductionFlow(option?.productionFlows?.[context],fallback).filter(id=>id!=='doctor');
   if(!needsCad)flow=flow.filter(id=>id!=='cad');
   if(flow.includes('cad')&&serviceNeedsDoctorReview(selection.category?.name||work,option?.name||service))flow.splice(flow.indexOf('cad')+1,0,'doctor');
-  if(category(selection.category?.name||work)==='реставрации')return flow.filter(id=>id!=='category1');
-  return flow;
+  return normalizeServiceProductionFlow(flow,selection.category?.name||work);
 }
 
 export function productionFlowForOrder(order={},catalog=[]){

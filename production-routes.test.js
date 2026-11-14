@@ -1,6 +1,8 @@
 import test from 'node:test';
+import {workCatalog} from './work-catalog.js';
+import {afterProductionStep} from './lab-orders.js';
 import assert from 'node:assert/strict';
-import {routeForOrder,requiresCategory1AfterCam,isRestorationRoute,isDirectCategory1,normalizeProductionFlow,requiresDoctorCadApproval,cadReadyForProduction} from './production-routes.js';
+import {routeForOrder,requiresCategory1AfterCam,isRestorationRoute,isDirectCategory1,normalizeProductionFlow,requiresDoctorCadApproval,cadReadyForProduction,normalizeServiceProductionFlow,normalizeCatalogProductionFlows,productionFlowContexts,defaultProductionFlowForService,configuredProductionFlowForService,nextProductionRole} from './production-routes.js';
 
 test('restorations keep the existing CAM and aesthetic route',()=>{
   const route=routeForOrder({work:'Реставрации',material:'PMMA коронка CAD/CAM',productionType:'digital'});
@@ -40,4 +42,50 @@ test('a shared doctor review gates every service without changing the standalone
  assert.equal(cadReadyForProduction(work,{...waiting,cadReview:{...waiting.cadReview,status:'returned'}}),false);
  assert.equal(cadReadyForProduction(work,{...waiting,cadReview:{...waiting.cadReview,status:'approved'}}),true);
  assert(!routeForOrder(work).flow.includes('doctor'),'shared runtime state must not mutate saved route definitions');
+});
+
+
+test('every catalogue service finishes with its category specialist then final QC in every context',()=>{
+ for(const group of workCatalog)for(const option of group.options)for(const context of productionFlowContexts){
+  const type=context.id.toLowerCase().endsWith('analog')?'analog':'digital',specialist=group.name==='Реставрации'?'esthetic':'category1';
+  const flow=defaultProductionFlowForService(group.name,option.name,type);
+  assert.deepEqual(flow.slice(-4),[specialist,'quality','delivery','done'],group.name+' / '+option.name+' / '+context.id);
+  if(flow.includes('cam'))assert.deepEqual(flow.slice(flow.indexOf('cam'),-2),['cam',specialist,'quality']);
+  assert.equal(flow.includes(specialist==='esthetic'?'category1':'esthetic'),false);
+  const order={work:group.name,material:option.name,productionType:type};
+  assert.equal(nextProductionRole(order),specialist);
+  const afterCam=afterProductionStep(order,'cam','2026-11-15T00:00:00Z');
+  assert.equal(afterCam.stage,specialist==='esthetic'?'Изготовление':'Техник первой категории');
+  if(specialist==='esthetic')assert.equal(afterCam.manufacturingStatus,'В работе у Красильщика');
+  assert.equal(afterProductionStep(order,specialist,'2026-11-15T00:00:00Z').qualityRequest.kind,'final');
+ }
+});
+
+test('saved routes are repaired without changing catalogue records or adding manufacturing to direct services',()=>{
+ const input=[{id:'planning',name:'Планирование и диагностика',options:[{id:'wax',name:'Wax up цифровой',price:2000,productionDays:5,camMethod:'manufacturing',productionFlows:{digital:['intake','cad','cam','esthetic','quality','delivery','done'],analog:['intake','preprod','cad','category1','cam','quality','delivery','done']}}]},{name:'Реставрации',options:[{name:'Композитная коронка CAD/CAM',price:7000,productionFlows:{digital:['intake','cad','cam','category1','esthetic','quality','delivery','done']}}]},{name:'Дополнительные работы',options:[{name:'Анодирование',price:1000}]}];
+ const original=structuredClone(input),updated=normalizeCatalogProductionFlows(input);
+ assert.deepEqual(input,original,'normalization must not mutate the caller');
+ for(let i=0;i<input.length;i++)for(const context of productionFlowContexts){
+  const option=updated[i].options[0],flow=option.productionFlows[context.id],specialist=i===1?'esthetic':'category1';
+  assert.deepEqual(flow.slice(-4),[specialist,'quality','delivery','done']);
+  assert.equal(flow.filter(id=>id===specialist).length,1);
+  assert.equal(flow.includes(specialist==='esthetic'?'category1':'esthetic'),false);
+  assert.equal(option.price,input[i].options[0].price);
+ }
+ assert.equal(updated[0].options[0].camMethod,'manufacturing');assert.equal(updated[0].options[0].id,'wax');
+ assert.deepEqual(updated[0].options[0].productionFlows.analog,['intake','preprod','cad','cam','category1','quality','delivery','done']);
+ assert.equal(updated[2].options[0].productionFlows.digital.includes('cam'),false);
+ assert.deepEqual(normalizeCatalogProductionFlows(updated),updated,'startup repair must be idempotent');
+});
+
+test('stored catalogue routes and browser route projection use the same finishing rule',()=>{
+ const saved=structuredClone(workCatalog);
+ try{
+  for(const group of workCatalog)for(const option of group.options)option.productionFlows={digital:['intake','cad','cam','quality','category1','esthetic','delivery','done']};
+  for(const group of workCatalog)for(const option of group.options){
+   const flow=configuredProductionFlowForService(group.name,option.name,'digital'),specialist=group.name==='Реставрации'?'esthetic':'category1';
+   assert.deepEqual(flow.slice(flow.indexOf('cam')),['cam',specialist,'quality','delivery','done']);
+  }
+ }finally{workCatalog.splice(0,workCatalog.length,...saved)}
+ assert.deepEqual(normalizeServiceProductionFlow(['intake','cam','esthetic','cad','delivery'],'Протетика'),['intake','cad','cam','category1','quality','delivery','done']);
 });

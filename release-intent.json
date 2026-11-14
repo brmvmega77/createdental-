@@ -1,16 +1,21 @@
 {
-  "task": "Выбирать файлы заказа в несколько приёмов и загружать только по отдельной кнопке во всех кабинетах",
-  "baseCommit": "1abf83fdd5ce5b590997020a8e56aed8ded40b33",
-  "baseRelease": "20261114T212925Z-1abf83fdd5ce",
+  "task": "Единый завершающий маршрут: после CAM техник I категории и ОТК, для реставраций эстетист и ОТК; обновить сохранённые настройки",
+  "baseCommit": "dea1d1f2b7a6e8c424a8bc0522ae127d671a36da",
+  "baseRelease": "20261114T215424Z-dea1d1f2b7a6",
   "files": [
     "app.js",
+    "index.html",
+    "portal-data.js",
+    "production-routes.js",
+    "production-routes.test.js",
     "technician.js",
     "worker.js",
-    "styles.css",
-    "index.html",
-    "public/assets/order-upload-queue.js",
-    "tools/order-upload-queue.test.mjs",
-    "release-intent.json"
+    "lab-orders.js",
+    "lab-orders.test.js",
+    "tools/feature-smoke.test.mjs",
+    "tools/interface-controls.test.mjs",
+    "release-intent.json",
+    "workflow-edgecases.test.js"
   ],
   "removals": []
 }

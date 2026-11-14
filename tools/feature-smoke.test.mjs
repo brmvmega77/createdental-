@@ -17,8 +17,8 @@ test('history hides internal edits in old and future records while preserving wo
 test('settings render services, analogue context and search and save through the catalogue contract',async()=>{
   const state={productionRouteContext:'restorationAnalog',productionRouteSearch:'',productionRouteCategory:'all',productionRouteSelectedKey:''};
   const catalogue=structuredClone(workCatalog);
-  const names=['state','workCatalog','safe','pathFor','camMethodLabel','productionFlowContexts','defaultProductionFlowForService','normalizeProductionFlow','productionStageById','requiredProductionStageIds','productionStageDefinitions'];
-  const values=[state,catalogue,String,pathFor,camMethodLabel,production.productionFlowContexts,production.defaultProductionFlowForService,production.normalizeProductionFlow,production.productionStageById,production.requiredProductionStageIds,production.productionStageDefinitions];
+  const names=['state','workCatalog','safe','pathFor','camMethodLabel','productionFlowContexts','defaultProductionFlowForService','normalizeProductionFlow','normalizeServiceProductionFlow','productionFinishingRole','productionStageById','requiredProductionStageIds','productionStageDefinitions'];
+  const values=[state,catalogue,String,pathFor,camMethodLabel,production.productionFlowContexts,production.defaultProductionFlowForService,production.normalizeProductionFlow,production.normalizeServiceProductionFlow,production.productionFinishingRole,production.productionStageById,production.requiredProductionStageIds,production.productionStageDefinitions];
   const pages=source.slice(source.indexOf('  function camSettingsPage(){'),source.indexOf('  function profileField('));
   const ui=Function(...names,pages+';return {camSettingsPage,productionSettingsPage}')(...values);
   assert.match(ui.camSettingsPage(),/data-cam-method/);assert.match(ui.productionSettingsPage(),/Конструктор маршрутов/);
@@ -30,5 +30,5 @@ test('settings render services, analogue context and search and save through the
   state.camMethodDraft[0].options[0].camMethod='manufacturing';await run('[data-tech-cam-action]',{techCamAction:'save'});
   assert.equal(writes.at(-1).payload[0].options[0].camMethod,'manufacturing');assert.equal(writes.at(-1).type,'workCatalog');
   await run('[data-tech-production-action]',{techProductionAction:'save'});
-  for(const context of production.productionFlowContexts){const flow=writes.at(-1).payload[0].options[0].productionFlows[context.id];assert.equal(flow[0],'intake');assert.equal(flow.at(-1),'done')}
+  for(const group of writes.at(-1).payload)for(const option of group.options)for(const context of production.productionFlowContexts){const flow=option.productionFlows[context.id],specialist=group.name==='Реставрации'?'esthetic':'category1';assert.equal(flow[0],'intake');assert.deepEqual(flow.slice(-4),[specialist,'quality','delivery','done']);if(flow.includes('cam'))assert.equal(flow[flow.indexOf('cam')+1],specialist)}
 });

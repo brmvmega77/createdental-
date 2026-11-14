@@ -139,3 +139,18 @@ test('common delivery is reopened on rework and removed work numbers cannot be r
  const edited=structuredClone(first);edited.orders.find(o=>o.id==='GROUP').variants.pop();const removedId=parent.labWorkIds.at(-1),second=reconcileLabOrders(edited,first,'orders');assert.equal(second.orders.some(o=>o.id===removedId),false);
  const third=structuredClone(second);third.orders.find(o=>o.id==='GROUP').variants.push(variant('Вкладки','Вкладка культевая'));const added=reconcileLabOrders(third,second,'orders');assert.equal(added.orders.some(o=>o.id===removedId),false);
 });
+
+
+test('changed finishing specialty starts after CAM without restarting CAD or reopening completed work',()=>{
+ const state=reconcileLabOrders(stateFor()),works=state.orders.filter(order=>order.parentOrderId);
+ const restoration=works.find(order=>order.work==='Реставрации'),planning=works.find(order=>order.work==='Планирование и диагностика');
+ state.orderOverrides[restoration.id]={stage:'Техник первой категории',category1Technician:'Old',category1TechnicianStatus:'В работе',cadQualityApprovedAt:'2026-11-14',cadOperatorStatus:'Передал дальше'};
+ state.orderOverrides[planning.id]={stage:'Изготовление',manufacturingStatus:'В работе у Красильщика',painter:'Old',painterStatus:'В работе',cadQualityApprovedAt:'2026-11-14',cadOperatorStatus:'Передал дальше'};
+ const migrated=reconcileLabOrders(state);
+ assert.equal(migrated.orderOverrides[restoration.id].stage,'Изготовление');assert.equal(migrated.orderOverrides[restoration.id].manufacturingStatus,'В работе у Красильщика');assert.equal(migrated.orderOverrides[restoration.id].category1Technician,undefined);
+ assert.equal(migrated.orderOverrides[planning.id].stage,'Техник первой категории');assert.equal(migrated.orderOverrides[planning.id].painter,undefined);assert.equal(migrated.orderOverrides[planning.id].cadOperatorStatus,'Передал дальше');assert.equal(migrated.orderOverrides[planning.id].cadQualityApprovedAt,'2026-11-14');
+ const standalone={...stateFor(),orders:[{...baseOrder,id:'SINGLE',work:'Планирование и диагностика',material:'Wax up цифровой',variants:[variant('Планирование и диагностика','Wax up цифровой')]}],orderOverrides:{SINGLE:state.orderOverrides[planning.id]}};
+ assert.equal(reconcileLabOrders(standalone).orderOverrides.SINGLE.stage,'Техник первой категории');
+ standalone.orderOverrides.SINGLE={stage:'Работа принята',finalQualityApprovedAt:'2026-11-14'};
+ assert.deepEqual(reconcileLabOrders(standalone).orderOverrides.SINGLE,standalone.orderOverrides.SINGLE);
+});

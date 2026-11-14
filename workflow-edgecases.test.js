@@ -5,6 +5,8 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cd-followup-audit-'));const dat
 const at='2026-10-22T12:00:00Z';
 const employees=['cad','cam','esthetic','preprod','cam2','esthetic2','preprod2'].map(id=>({id,name:id,originalName:id,specialty:{cad:'CAD оператор',cam:'CAM оператор',esthetic:'Эстетист',preprod:'Гипсовщик'}[id.replace('2','')],status:'active',rank:1}));
 const orders=['REASSIGN','QCAM','MULTI','DATE','STALE','PRICE','DONE','NOTE'].map(id=>({id,clinicId:'a',clinic:'Test Clinic',patient:'Пациент Тестовый',work:'Вкладки',material:'Вкладка культевая',sum:'4 000 ₽',status:'Новый',date:'30.11.2026',teeth:[11],createdAt:at,variants:[{work:'Вкладки',workOption:'Вкладка культевая',selectedTeeth:[11],toothMode:'Одиночка',unitPrice:4000}]}));
+// Reassignment of an esthetician belongs to a restoration route.
+const restoration=orders.find(o=>o.id==='REASSIGN');Object.assign(restoration,{work:'Реставрации',material:'PMMA коронка CAD/CAM',variants:[{...restoration.variants[0],work:'Реставрации',workOption:'PMMA коронка CAD/CAM'}]});
 const multi=orders.find(o=>o.id==='MULTI');multi.work='Несколько услуг (2)';multi.material='Вкладка культевая · Вкладка культевая';multi.teeth=[11,21];multi.variants.push({...multi.variants[0],selectedTeeth:[21]});
 const note=orders.find(o=>o.id==='NOTE');Object.assign(note,{work:'Планирование и диагностика',material:'Wax up цифровой',sum:'2 500 ₽',servicesTotal:2000,deliveryFee:500,variants:[{work:'Планирование и диагностика',workOption:'Wax up цифровой',selectedTeeth:[11],toothMode:'Одиночка',unitPrice:2000}]});
 const price=orders.find(o=>o.id==='PRICE');Object.assign(price,{sum:'4 000 ₽',servicesTotal:3500,deliveryFee:500});price.variants[0].unitPrice=3500;
