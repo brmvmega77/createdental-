@@ -1,12 +1,10 @@
 {
-  "task": "Вернуть привычный выбор челюсти по зубной схеме и сохранить счётчики корзины",
-  "baseCommit": "7b924770eba78bdb4e90405d340951c870a91a82",
-  "baseRelease": "20261114T141038Z-7b924770eba7",
+  "task": "Убрать значок лупы и его кнопку из выбора работ во всём интерфейсе",
+  "baseCommit": "49e3da7ed0a14dbe402ef289a928c33142131cdc",
+  "baseRelease": "20261114T142253Z-49e3da7ed0a1",
   "files": [
     "index.html",
     "app.js",
-    "styles.css",
-    "catalog-order.test.js",
     "release-intent.json"
   ],
   "removals": []
