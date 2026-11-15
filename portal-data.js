@@ -503,9 +503,12 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     if(key==='clients')next=next.map(client=>{
       const before=(previous||[]).find(item=>item.id===client.id);
       if(!before)return client;
-      if(!Object.hasOwn(client,'doctors'))return {...client,...(before.doctors?{doctors:before.doctors,doctorsRevision:before.doctorsRevision||0}:{})};
+      const includesDoctors=Object.hasOwn(client,'doctors'),doctorsRevision=client.doctorsRevision||0;
+      client={...before,...client,_revision:client._revision||0,telegramCode:before.telegramCode};
+      if(before.originalName||before.name!==client.name)client.originalName=before.originalName||before.name;
+      if(!includesDoctors)return {...client,...(before.doctors?{doctors:before.doctors,doctorsRevision:before.doctorsRevision||0}:{})};
       if(!samePortalValue(client.doctors,before.doctors||[])){
-        if((client.doctorsRevision||0)!==(before.doctorsRevision||0))throw new Error('doctors_conflict');
+        if(doctorsRevision!==(before.doctorsRevision||0))throw new Error('doctors_conflict');
         return {...client,doctorsRevision:(before.doctorsRevision||0)+1};
       }
       return {...client,doctorsRevision:before.doctorsRevision||0};
@@ -582,6 +585,23 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     try {
     state.collectionVersions={...previousVersions,[key]:(previousVersions[key]||0)+1};
     state[key]=key==='payrollSettings'?{...next,revision:(previous?.revision||0)+1,updatedAt:new Date().toISOString()}:next;
+    if(key==='clients'){
+      // Clinic identity is immutable: only refresh its display name on existing orders.
+      const renamed=new Map(next.filter(client=>previousClients.some(before=>before.id===client.id&&before.name!==client.name)).map(client=>[client.id,client.name]));
+      const renamedOrders=previousOrders.map(order=>renamed.has(order.clinicId)?{...order,clinic:renamed.get(order.clinicId)}:order);
+      if(!samePortalValue(renamedOrders,previousOrders)){
+        state.orders=versionCollection('orders',renamedOrders,previousOrders,previousVersions.orders||0,previousVersions.orders||0);
+        state.collectionVersions.orders=(previousVersions.orders||0)+1;
+      }
+      const renamedOverrides=Object.fromEntries(Object.entries(previousOverrides).map(([id,detail])=>{
+        const order=previousOrders.find(order=>order.id===id);
+        return [id,order&&renamed.has(order.clinicId)&&Object.hasOwn(detail,'clinic')?{...detail,clinic:renamed.get(order.clinicId)}:detail];
+      }));
+      if(!samePortalValue(renamedOverrides,previousOverrides)){
+        state.orderOverrides=versionCollection('orderOverrides',renamedOverrides,previousOverrides,previousVersions.orderOverrides||0,previousVersions.orderOverrides||0);
+        state.collectionVersions.orderOverrides=(previousVersions.orderOverrides||0)+1;
+      }
+    }
     if(key==='promoCodes'&&promoClients!==previousClients){state.clients=versionCollection('clients',promoClients,previousClients,previousVersions.clients||0,previousVersions.clients||0);state.collectionVersions.clients=(previousVersions.clients||0)+1;}
     if(key==='workCatalog')workCatalog.splice(0,workCatalog.length,...cloneCatalog(next));
     if(['orders','orderOverrides','workCatalog'].includes(key)){
