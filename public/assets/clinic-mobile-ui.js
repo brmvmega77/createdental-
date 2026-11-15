@@ -7,7 +7,7 @@ const checkIcon = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="
 export const clinicSections = [
   {key:'Основная информация',label:'Данные клиники',description:'Название, реквизиты и адрес'},
   {key:'Врачи',label:'Врачи',description:'Врачи клиники для заказов и нарядов'},
-  {key:'Рабочие настройки',label:'Рабочие настройки',description:'График и инструкции лаборатории'},
+  {key:'Рабочие настройки',label:'Рабочие настройки',description:'Промокод, график и инструкции лаборатории'},
 ];
 
 export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,chooseClinicSection,enabled=()=>true,filterFields=['work','status','month']}) {

@@ -1,12 +1,14 @@
 {
-  "task": "Краткий тип работы с количеством услуг, статусы без точек и выровненная таблица заказов клиники без обрезки ID и сумм",
-  "baseCommit": "ddf639d13b39dfe617e3bc58ef10cfe23f09192e",
-  "baseRelease": "20261114T235008Z-ddf639d13b39",
+  "task": "Перенос необязательного промокода с регистрации в настройки профиля клиники с проверкой и сохранением своего кода",
+  "baseCommit": "ea4c354a549948d35f33287de418d9a74bb44052",
+  "baseRelease": "20261115T000643Z-ea4c354a5499",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/clinic-mobile-ui.css",
-    "tools/clinic-order-table.test.mjs",
+    "server.js",
+    "public/assets/clinic-mobile-ui.js",
+    "promo-codes.test.js",
+    "tools/clinic-profile-promo.test.mjs",
     "release-intent.json"
   ],
   "removals": []

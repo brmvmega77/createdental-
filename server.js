@@ -519,8 +519,13 @@ async function handlePortal(req,res,url){
     if(user.role==='clinic'){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
-        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','_revision']);
+        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','promoCode','_revision']);
         const changes=Object.fromEntries(Object.entries(value[0]).filter(([key])=>allowed.has(key)));
+        if(Object.hasOwn(changes,'promoCode')){
+          const code=normalizePromoCode(changes.promoCode),previous=snapshot.clients.find(item=>item.id===user.subjectId);
+          if(code&&code!==normalizePromoCode(previous?.promoCode)&&!snapshot.promoCodes?.some(rule=>rule.active!==false&&normalizePromoCode(rule.code)===code))return json(res,400,{error:'Промокод не найден или больше не действует'});
+          changes.promoCode=code;
+        }
         value=snapshot.clients.map(item=>item.id===user.subjectId?{...item,...changes,id:item.id,originalName:item.originalName,telegramCode:item.telegramCode}:item);
       }else if(key==='orders'){
         if(!Array.isArray(value))return json(res,400,{error:'Неверные данные'});
@@ -1632,13 +1637,13 @@ async function handleAuth(req,res,url){
   if(req.method==='POST'&&url.pathname==='/api/auth/register'){
     const name=String(body.name||'').trim(),email=String(body.email||'').trim().toLowerCase();
     const phone=String(body.phone||'').trim(),country=String(body.country||'').trim(),city=String(body.city||'').trim(),address=String(body.address||'').trim();
-    const promoCode=String(body.promoCode||'').trim().toUpperCase();
+    const requestedPromo=normalizePromoCode(body.promoCode);
+    const promoCode=portalSnapshot().promoCodes?.some(item=>item.active!==false&&normalizePromoCode(item.code)===requestedPromo)?requestedPromo:'';
     const allowedCountries=new Set(['RU','BY','AM','KZ','UZ','AE']);
     if(body.personalDataConsentVersion!=='1.0')return json(res,400,{error:'Для регистрации необходимо дать отдельное согласие на обработку персональных данных'});
     if(name.length<2||name.length>120||/[<>]/.test(name)||!validEmail(email)||!validPassword(body.password)||hasAccount(email))return json(res,400,{error:'Проверьте название, email и пароль (от 8 символов)'});
     if(!allowedCountries.has(country))return json(res,400,{error:'Выберите страну'});
     if(phone&&!/^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(phone)||city.length>120||address.length>250||/[<>]/.test(city+address))return json(res,400,{error:'Проверьте телефон, город и адрес'});
-    if(promoCode&&!portalSnapshot().promoCodes?.some(item=>item.active!==false&&String(item.code||'').toUpperCase()===promoCode))return json(res,400,{error:'Промокод не найден или больше не действует'});
     const existing=portalSnapshot().clients.find(item=>item.email?.toLowerCase()===email&&!item.deleted);
     const id=existing?.id||'client-'+randomBytes(12).toString('hex');
     const client={...(existing||{}),id,originalName:existing?.originalName||id,name,email,contact:existing?.contact||'',phone,city,address,country,promoCode:promoCode||normalizePromoCode(existing?.promoCode),approved:existing?.approved??false,personalDataConsent:{version:'1.0',acceptedAt:new Date().toISOString()}};

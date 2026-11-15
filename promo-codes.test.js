@@ -64,6 +64,15 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  assert.equal(result.clients.find(c=>c.id==='clinic-a').promoCode,'WELCOME');assert.deepEqual(result.saved[0].clinicIds,['clinic-a']);
  let clinic=await get('clinic-a');assert.equal(clinic.promoCode,'WELCOME');assert.deepEqual(clinic.promoPrices,{});assert.deepEqual(clinic.orders,original);assert.equal(result.saved[0].prices['Реставрации|||PMMA коронка CAD/CAM'],900);
  assert.deepEqual((await get('clinic-b')).promoPrices,{});
+ // A clinic can enter or clear its own active promo from profile settings.
+ const profile=async code=>{const own=(await get('clinic-b')).clients[0];return api('/api/portal/clients','clinic-b',[{...own,promoCode:code}]);};
+ ok(await profile(' welcome '));assert.equal((await get('clinic-b')).clients[0].promoCode,'WELCOME');
+ assert.ok((await get('chief')).promoCodes[0].clinicIds.includes('clinic-b'));
+ assert.deepEqual((await get('clinic-a')).orders,original);
+ assert.equal((await profile('UNKNOWN')).status,400);assert.equal((await get('clinic-b')).clients[0].promoCode,'WELCOME');
+ assert.equal((await api('/api/portal/clients','clinic-b',[{...(await get('clinic-a')).clients[0],promoCode:'WELCOME'}])).status,403);
+ ok(await profile(''));assert.equal((await get('clinic-b')).clients[0].promoCode,'');
+ assert.equal((await get('chief')).promoCodes[0].clinicIds.includes('clinic-b'),false);
  chief=await get('chief');assert.equal((await save([{...chief.promoCodes[0],clinicIds:['missing']}])).status,400);
  assert.equal((await save([{...chief.promoCodes[0],clinicIds:['clinic-a']},rule('OTHER',['clinic-a'])])).status,400);
  assert.equal((await get('clinic-a')).promoCode,'WELCOME');
@@ -79,7 +88,17 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  chief=await get('chief');assert.equal(chief.clients.find(c=>c.email==='new@example.test').promoCode,'RENAMED');assert.ok(chief.promoCodes[0].clinicIds.includes(chief.clients.find(c=>c.email==='new@example.test').id));
  assert.equal((await api('/api/auth/register','',{...registration,email:'b@example.test',promoCode:''},{},'POST')).status,201);
  assert.equal((await get('clinic-b')).promoCode,'RENAMED');
- chief=await get('chief');ok(await save(chief.promoCodes.map(p=>({...p,active:false}))));assert.equal((await api('/api/auth/register','',{...registration,email:'inactive@example.test'},{},'POST')).status,400);assert.deepEqual((await get('clinic-b')).promoPrices,{});
+ chief=await get('chief');ok(await save(chief.promoCodes.map(p=>({...p,active:false}))));
+ assert.equal((await api('/api/auth/register','',{...registration,email:'inactive@example.test'},{},'POST')).status,201);
+ assert.equal((await get('chief')).clients.find(client=>client.email==='inactive@example.test').promoCode,'');
+ const noCode={...registration,email:'no-code@example.test'};delete noCode.promoCode;
+ assert.equal((await api('/api/auth/register','',noCode,{},'POST')).status,201);
+ assert.equal((await get('chief')).clients.find(client=>client.email==='no-code@example.test').promoCode,'');
+ const clinicA=(await get('clinic-a')).clients[0];
+ assert.equal((await api('/api/portal/clients','clinic-a',[{...clinicA,promoCode:'RENAMED'}])).status,400);
+ assert.equal((await get('clinic-a')).clients[0].promoCode,'');
+ ok(await profile('RENAMED'));assert.equal((await get('clinic-b')).clients[0].promoCode,'RENAMED');
+ assert.deepEqual((await get('clinic-b')).promoPrices,{});
  await stop();await start();chief=await get('chief');assert.equal(chief.promoCodes[0].active,false);assert.equal(chief.clients.find(c=>c.id==='clinic-b').promoCode,'RENAMED');assert.deepEqual((await get('clinic-a')).orders,original);
  ok(await save([]));assert.equal((await get('clinic-b')).promoCode,'');
 });
