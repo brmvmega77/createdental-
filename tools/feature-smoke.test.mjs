@@ -17,12 +17,13 @@ test('history hides internal edits in old and future records while preserving wo
 test('settings render services, analogue context and search and save through the catalogue contract',async()=>{
   const state={productionRouteContext:'restorationAnalog',productionRouteSearch:'',productionRouteCategory:'all',productionRouteSelectedKey:''};
   const catalogue=structuredClone(workCatalog);
-  const names=['state','workCatalog','safe','pathFor','camMethodLabel','productionFlowContexts','defaultProductionFlowForService','normalizeProductionFlow','normalizeServiceProductionFlow','productionFinishingRole','productionStageById','requiredProductionStageIds','productionStageDefinitions'];
-  const values=[state,catalogue,String,pathFor,camMethodLabel,production.productionFlowContexts,production.defaultProductionFlowForService,production.normalizeProductionFlow,production.normalizeServiceProductionFlow,production.productionFinishingRole,production.productionStageById,production.requiredProductionStageIds,production.productionStageDefinitions];
+  const names=['state','workCatalog','safe','pathFor','camMethodLabel','productionFlowContexts','productionContextForService','defaultProductionFlowForService','normalizeProductionFlow','normalizeServiceProductionFlow','productionFinishingRole','productionStageById','requiredProductionStageIds','productionStageDefinitions'];
+  const values=[state,catalogue,String,pathFor,camMethodLabel,production.productionFlowContexts,production.productionContextForService,production.defaultProductionFlowForService,production.normalizeProductionFlow,production.normalizeServiceProductionFlow,production.productionFinishingRole,production.productionStageById,production.requiredProductionStageIds,production.productionStageDefinitions];
   const pages=source.slice(source.indexOf('  function camSettingsPage(){'),source.indexOf('  function profileField('));
   const ui=Function(...names,pages+';return {camSettingsPage,productionSettingsPage}')(...values);
   assert.match(ui.camSettingsPage(),/data-cam-method/);assert.match(ui.productionSettingsPage(),/Конструктор маршрутов/);
-  assert(state.productionRouteDraft[0].options[0].productionFlows.restorationAnalog.includes('preprod'));
+  assert(state.productionRouteDraft.find(category=>category.name==='Реставрации').options[0].productionFlows.restorationAnalog.includes('preprod'));
+  assert.equal(state.productionRouteDraft[0].options[0].productionFlows?.restorationAnalog,undefined);
   state.productionRouteSearch='NO_MATCH_123';assert.match(ui.productionSettingsPage(),/Услуги не найдены/);state.productionRouteSearch='';
   const start=source.indexOf("    const productionContext=event.target.closest('[data-production-context]');"),end=source.indexOf("    const scope=event.target.closest('[data-production-scope]');",start);assert(start>0&&end>start);
   const handler=Function(...names,'event','savePortal','render','toast','return (async()=>{'+source.slice(start,end)+'})();');
