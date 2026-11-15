@@ -948,13 +948,13 @@ function doctorChoice(){
 function patientStep(){return `<h2>Данные пациента</h2><div class="order-type-choice"><div><h3>Тип работы</h3><p>Выберите, по какому маршруту пойдёт заказ.</p></div><div class="order-type-options"><button type="button" class="${state.form.orderType==='digital'?'selected':''}" data-action="order-type" data-value="digital"><strong>Цифровой</strong><small>Цифровой заказ · нужны STL или сканы</small></button><button type="button" class="${state.form.orderType==='analog'?'selected':''}" data-action="order-type" data-value="analog"><strong>Аналоговый</strong><small>Аналоговый заказ · нужен гипсовый слепок</small></button></div></div><div class="form-grid patient-fields">${field('Фамилия пациента · обязательно',textInput(state.form.surname,'Фамилия','surname'))}${field('Имя пациента · обязательно',textInput(state.form.initials,'Имя · отчество по желанию','initials'))}${doctorChoice()}${field('Дата рождения · необязательно',datePickerControl('birth'))}</div><div class="info-note">Фамилия и имя обязательны. Отчество можно указать по желанию.</div>`}
 function workChooser(){
   const work=selectedWork();
-  if(!work)return `<div class="order-work-grid">${workCatalog.map(item=>`<button data-action="work" data-value="${escapeHtml(item.name)}">${escapeHtml(item.name)}</button>`).join('')}</div>`;
+  if(!work)return `<div class="order-work-grid">${workCatalog.filter(item=>item.name!=='Протетика').map(item=>`<button data-action="work" data-value="${escapeHtml(item.name)}">${escapeHtml(item.name)}</button>`).join('')}</div>`;
   if(!work.options.length)return `<div class="work-detail"><button class="work-back" data-action="work-back">← Все виды работ</button><div class="work-current"><strong>${escapeHtml(work.name)}</strong><small>Категория выбрана</small></div></div>`;
   const prostheticCategory=workCatalog.find(item=>item.name==='Протетика');
   const extraCategory=workCatalog.find(item=>item.name==='Дополнительные работы');
   const planningAddonNames=new Set(['Силиконовый ключ','Прозрачный силиконовый ключ']);
   const planningAddonOptions=(extraCategory?.options||[]).filter(option=>planningAddonNames.has(workOptionName(option)));
-  const showProstheticAddons=work.name==='Реставрации'&&Boolean(state.workOption)&&prostheticCategory?.options.length;
+  const showProstheticAddons=allowsProstheticAddons(currentVariant())&&prostheticCategory?.options.length;
   const showPlanningAddons=work.name==='Планирование и диагностика'&&Boolean(state.workOption)&&planningAddonOptions.length;
   const showSurgicalSocketAddon=isSurgicalTemplate(currentVariant());
   const currentServiceReady=variantIsComplete(currentVariant()),savedServiceCount=orderServiceCount(state.orderVariants||[]),prostheticLimitReached=orderServiceCount(allVariants().filter(variantIsComplete))+1>10,prostheticAddonsReady=currentServiceReady&&!prostheticLimitReached,planningLimitReached=savedServiceCount+2>10,planningAddonsReady=currentServiceReady&&!planningLimitReached;
@@ -1446,13 +1446,17 @@ function chooseOrderWorkOption(option){
 }
 function activeProstheticAddon(){
   const draft=state.prostheticAddonDraft;
-  return draft?.sourceSignature===variantSignature(currentVariant())?draft:null;
+  return allowsProstheticAddons(currentVariant())&&draft?.sourceSignature===variantSignature(currentVariant())?draft:null;
+}
+function allowsProstheticAddons(variant){
+  return variant.work==='Реставрации'&&Boolean(variant.workOption)&&!/рефрактор/iu.test(variant.workOption);
 }
 function prostheticOccupiedTeeth(){
   return new Set(allVariants().filter(variant=>variant.work==='Протетика').flatMap(variant=>variant.selectedTeeth||[]));
 }
 function addProstheticAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Протетика'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
+  if(!allowsProstheticAddons(current))return;
   if(!option)return notify('Не удалось найти выбранную позицию протетики');
   if(!variantIsComplete(current))return notify('Сначала выберите зубы и исполнение текущей услуги');
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');

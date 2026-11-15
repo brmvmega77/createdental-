@@ -242,6 +242,13 @@ test('different restorations keep independent teeth in either selection order',(
   const base=create();base.clickTooth(21);base.clickTooth(26);base.clickTooth(27);base.selectWorkOption(slav);base.addProstheticAddon(name);base.toggleProstheticAddonTooth(21);base.toggleProstheticAddonTooth(27);base.confirmProstheticAddon();
   const item=base.cart()[1];assert.deepEqual(item.selectedTeeth,[21,27]);assert.equal(item.units,2);assert.equal(item.toothMode,'Одиночка');assert.deepEqual(item.bridgeRanges,[]);
  }
+ // Refractory restorations never offer or confirm crown components, including stale drafts.
+ for(const name of ['Реставрация на рефракторе','Коронка, винир на рефракторе']){
+  const refractory=create();refractory.clickTooth(21);refractory.selectWorkOption(name);refractory.addProstheticAddon('Абатмент');
+  assert.equal(refractory.state.prostheticAddonDraft,undefined);assert.equal(refractory.cart().length,1);
+  refractory.state.prostheticAddonDraft={optionName:'Абатмент',sourceSignature:JSON.stringify(refractory.cart()[0]),selectedTeeth:[21]};
+  assert.equal(refractory.activeProstheticAddon(),null);refractory.confirmProstheticAddon();assert.equal(refractory.cart().length,1);
+ }
  const bridgeAddon=create();bridgeAddon.state.toothMode='Мост';bridgeAddon.selectWorkOption(slav);bridgeAddon.clickTooth(21);bridgeAddon.clickTooth(23);bridgeAddon.addProstheticAddon('Абатмент');bridgeAddon.toggleProstheticAddonTooth(21);bridgeAddon.confirmProstheticAddon();
  assert.deepEqual(bridgeAddon.cart()[0].selectedTeeth,[21,22,23]);assert.deepEqual(bridgeAddon.cart()[1].selectedTeeth,[21]);assert.deepEqual(bridgeAddon.cart()[1].bridgeRanges,[]);
  const planning=create();planning.state.work='Планирование и диагностика';planning.clickTooth(21);planning.selectWorkOption('Wax up');planning.addPlanningAddon('Силиконовый ключ');
