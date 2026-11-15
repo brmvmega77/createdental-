@@ -1,13 +1,11 @@
 {
-  "task": "Восстановление дат переписки клиники: разделители Сегодня/Вчера/полная дата, время и полная дата сообщения; начальная загрузка и обновления без потери позиции",
-  "baseCommit": "4801322d4aebb98639dcb8f3b5ff5ce9846e90fb",
-  "baseRelease": "20261115T132507Z-4801322d4aeb",
+  "task": "Убрать фильтры статусов с главной клиники, оставить последние заказы и сохранить фильтры в разделе «Мои заказы». Главная не наследует скрытые фильтры полного списка",
+  "baseCommit": "4222dd118b3e797ba4103474bfaeda52579db79d",
+  "baseRelease": "20261115T190950Z-4222dd118b3e",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chat-ui.css",
-    "tools/clinic-message-dates.test.mjs",
-    "tools/clinic-chat-scroll.test.mjs",
+    "tools/clinic-home-no-filters.test.mjs",
     "release-intent.json"
   ],
   "removals": []
