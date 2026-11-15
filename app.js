@@ -661,14 +661,39 @@ function clinicHasMultipleServices(order){
   if(material.includes(','))return true;
   return work.includes(',')&&!clinicServiceNames.has(work);
 }
+function clinicOrderServiceCount(order){
+  const workIds=Array.isArray(order?.labWorkIds)?new Set(order.labWorkIds.filter(Boolean)):null;
+  if(workIds?.size)return workIds.size;
+  if(Array.isArray(order?.serviceWorks)&&order.serviceWorks.length)return order.serviceWorks.length;
+  const variants=Array.isArray(order?.variants)?order.variants:[];
+  if(variants.length)return new Set(variants.map((variant,index)=>{
+    const work=String(variant.workId||variant.work||'').trim(),service=String(variant.serviceId||variant.workOption||variant.material||'').trim();
+    return service?`${work}|||${service}`:`unknown-${index}`;
+  })).size;
+  const work=String(order?.work||'').trim(),material=String(order?.material||'').trim();
+  const explicit=[work,material].map(value=>value.match(/^Несколько услуг\s*\((\d+)\)$/i)).find(Boolean);
+  if(explicit)return Number(explicit[1]);
+  if(clinicServiceNames.has(work)||clinicServiceNames.has(material))return 1;
+  const parts=material.split(' · ').filter(Boolean);if(parts.length>1)return parts.length;
+  const matches=[...clinicServiceNames].filter(name=>material.includes(name));
+  const specific=matches.filter(name=>!matches.some(other=>other!==name&&other.includes(name)));
+  if(specific.length>1)return specific.length;
+  const types=orderWorkTypes(order).filter(type=>!/^Несколько услуг/i.test(type));
+  if(types.length>1)return types.length;
+  if(work.includes(','))return work.split(',').map(value=>value.trim()).filter(Boolean).length;
+  if(material.includes(','))return material.split(',').map(value=>value.trim()).filter(Boolean).length;
+  return clinicHasMultipleServices(order)?null:1;
+}
 function clinicOrderWorkLabel(order){
+  const count=clinicOrderServiceCount(order);
+  if(count>1)return `Несколько услуг (${count})`;
+  if(count===null)return 'Несколько услуг';
   const types=[...new Set(orderWorkTypes(order).filter(type=>type&&!/^Несколько услуг(?:\s*\(\d+\))?$/i.test(type)))];
   if(types.length)return types.join(', ');
   const work=String(order?.work||'').trim();
-  if(work&&!/^Несколько услуг(?:\s*\(\d+\))?$/i.test(work))return work;
-  return clinicHasMultipleServices(order)?'Несколько услуг':orderWorkLabel(order);
+  return work&&!/^Несколько услуг(?:\s*\(\d+\))?$/i.test(work)?work:orderWorkLabel(order);
 }
-function orderTable(list){const heading=(key,label)=>`<th aria-sort="${state.sortKey===key?(state.sortDirection==='asc'?'ascending':'descending'):'none'}"><button class="order-sort" data-order-sort="${key}">${label}<span aria-hidden="true">${state.sortKey===key?(state.sortDirection==='asc'?'↑':'↓'):'↕'}</span></button></th>`;return `<div class="table-wrap"><table class="orders-table"><thead><tr><th>ID заказа</th><th>Пациент</th>${heading('work','Тип работы')}${heading('createdAt','Создан')}${heading('date','Срок')}${heading('status','Статус')}${heading('sum','Сумма')}</tr></thead><tbody>${list.map(o=>`<tr data-order="${escapeHtml(o.id)}" tabindex="0"><td><strong>${escapeHtml(displayOrderId(o.id))}</strong></td><td>${escapeHtml(o.patient)}</td><td>${escapeHtml(clinicOrderWorkLabel(o))}</td><td>${o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—'}</td><td>${escapeHtml(orderDateLabel(o.date))}</td><td>${badge(escapeHtml(displayClientStatus(o.status)))}</td><td><strong>${escapeHtml(o.sum)}</strong></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Заказы не найдены</td></tr>'}</tbody></table></div>`}
+function orderTable(list){const heading=(key,label)=>`<th aria-sort="${state.sortKey===key?(state.sortDirection==='asc'?'ascending':'descending'):'none'}"><button class="order-sort" data-order-sort="${key}">${label}<span aria-hidden="true">${state.sortKey===key?(state.sortDirection==='asc'?'↑':'↓'):'↕'}</span></button></th>`;return `<div class="table-wrap"><table class="orders-table clinic-order-list-table"><thead><tr><th>ID заказа</th><th>Пациент</th>${heading('work','Тип работы')}${heading('createdAt','Создан')}${heading('date','Срок')}${heading('status','Статус')}${heading('sum','Сумма')}</tr></thead><tbody>${list.map(o=>`<tr data-order="${escapeHtml(o.id)}" tabindex="0"><td><strong>${escapeHtml(displayOrderId(o.id))}</strong></td><td>${escapeHtml(o.patient)}</td><td>${escapeHtml(clinicOrderWorkLabel(o))}</td><td>${o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—'}</td><td>${escapeHtml(orderDateLabel(o.date))}</td><td>${badge(escapeHtml(displayClientStatus(o.status)))}</td><td><strong>${escapeHtml(o.sum)}</strong></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Заказы не найдены</td></tr>'}</tbody></table></div>`}
 function orderDate(order){if(!/^\d{2}\.\d{2}\.\d{4}$/.test(String(order.date||'')))return new Date(Number.NaN);const [day,month,year]=order.date.split('.').map(Number);return new Date(year,month-1,day)}
 function deadlineCalendar(){
   const month=state.calendarMonth;

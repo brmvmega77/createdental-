@@ -67,76 +67,30 @@
   .clinic-sheet-footer { padding-block:8px calc(8px + env(safe-area-inset-bottom)); }
 }
 
-/* Quiet, readable statuses in clinic order tables and their mobile cards. */
-.shell .orders-table td:nth-child(6),
-.clinic-orders-panel>.table-wrap>.orders-table td:nth-child(6){
-  white-space:normal!important;
-  overflow:visible!important;
-  text-overflow:clip!important;
+/* Clinic order lists share plain statuses and one consistent column rhythm. */
+.shell table.clinic-order-list-table td:nth-child(6) .badge{
+  display:inline-block;min-width:0;max-width:100%;min-height:0;padding:0;border:0;border-radius:0;
+  background:transparent;color:#555;font-size:12px;font-weight:500;line-height:1.4;
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:normal;word-break:normal;
 }
-.shell .orders-table td:nth-child(6) .badge,
-.clinic-orders-panel>.table-wrap>.orders-table td:nth-child(6) .badge{
-  display:inline-flex;
-  align-items:flex-start;
-  gap:7px;
-  min-width:0;
-  max-width:100%;
-  min-height:24px;
-  padding:3px 0;
-  border:0;
-  border-radius:0;
-  background:transparent;
-  color:#555;
-  font-size:12px;
-  font-weight:500;
-  line-height:18px;
-  white-space:normal!important;
-  overflow:visible;
-  text-overflow:clip;
-  overflow-wrap:anywhere;
-  word-break:normal;
-}
-.shell .orders-table td:nth-child(6) .badge::before{
-  content:"";
-  display:block;
-  flex:0 0 5px;
-  width:5px;
-  height:5px;
-  margin-top:6.5px;
-  border-radius:50%;
-  background:#b0b0b0;
-}
-.shell .orders-table td:nth-child(6) .badge.green::before{background:#666}
-.shell .orders-table td:nth-child(6) .badge.orange::before{background:#444}
+.shell table.clinic-order-list-table td:nth-child(6) .badge::before{content:none!important;display:none!important}
 @media(min-width:901px){
-  .shell .orders-table th:nth-child(6),
-  .shell .orders-table td:nth-child(6),
-  .clinic-orders-panel>.table-wrap>.orders-table th:nth-child(6),
-  .clinic-orders-panel>.table-wrap>.orders-table td:nth-child(6){
-    width:144px!important;
-    min-width:144px!important;
-    max-width:none!important;
+  .shell .table-wrap>table.orders-table.clinic-order-list-table{width:100%!important;min-width:880px!important;table-layout:auto!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(n){
+    box-sizing:border-box;width:auto!important;min-width:0!important;max-width:none!important;
+    padding:16px 12px!important;text-align:left!important;vertical-align:middle!important;
+    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word!important;line-height:1.4;
   }
-  .shell .orders-table td:nth-child(6) .badge{overflow-wrap:normal}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table th:nth-child(n){height:44px;padding-top:12px!important;padding-bottom:12px!important;white-space:nowrap!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table td:nth-child(n){height:64px}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(1){width:16%!important;white-space:nowrap!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(2){width:22%!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(3){width:20%!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(4),
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(5){width:11%!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(6){width:14%!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(7){width:1%!important;white-space:nowrap!important;text-align:right!important;font-variant-numeric:tabular-nums}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table td>strong{white-space:nowrap;overflow:visible;text-overflow:clip}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table th .order-sort{justify-content:flex-start!important;text-align:left!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table th:nth-child(7) .order-sort{justify-content:flex-end!important;text-align:right!important;width:100%}
 }
-@media(min-width:901px){
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(1){width:14%!important}
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(2){width:18%!important}
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(3){width:21%!important}
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(4),
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(5){width:11%!important}
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(7){width:9%!important}
-}
-/* Tighten desktop order-table spacing; this file loads after styles.css. */
-@media(min-width:901px){
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td){
-    padding-left:8px!important;
-    padding-right:8px!important;
-  }
-  :is(.shell .orders-table,.clinic-orders-panel>.table-wrap>.orders-table) :is(th,td):nth-child(6){
-    width:72px!important;
-    min-width:72px!important;
-  }
-}
-
-
