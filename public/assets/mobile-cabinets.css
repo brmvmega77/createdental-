@@ -965,3 +965,9 @@
     paint-order: stroke;
   }
 }
+
+/* Native SVG fill keeps service tooth selections visible without image filters. */
+.tooth-mobile-highlight{display:none;pointer-events:none}
+@media (max-width:900px), ((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px)){
+  :is(.order-service-chart,.tech-order-service-chart) .tooth.selected .tooth-mobile-highlight{display:block;fill:#666;opacity:.88;pointer-events:none}
+}

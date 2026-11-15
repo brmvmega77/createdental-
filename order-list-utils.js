@@ -13,8 +13,9 @@ export function displayOrderId(value) {
 export function resolveOrderId(value, orders = []) {
   const raw = clean(value);
   if (!raw) return '';
-  const match = (Array.isArray(orders) ? orders : []).find(order =>
-    clean(order?.id) === raw || displayOrderId(order) === raw || clean(order?.clinicOrder?.id) === raw
+  const list = Array.isArray(orders) ? orders : [], normalized = displayOrderId(raw);
+  const match = list.find(order => clean(order?.id) === raw) || list.find(order =>
+    displayOrderId(order) === normalized || displayOrderId(order?.clinicOrder?.id) === normalized
   );
   return match?.id || raw;
 }

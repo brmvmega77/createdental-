@@ -1,12 +1,15 @@
 {
-  "task": "Сообщения клиники как мессенджер: один экран с прокруткой только переписки, закреплённые шапка и ввод, сохранение позиции при обновлении",
-  "baseCommit": "b0d04c8f4518da74f5ab14bf1e57f2c5d2071f0c",
-  "baseRelease": "20261115T115150Z-b0d04c8f4518",
+  "task": "Мобильные переходы из сообщений в заказ через полноценную ссылку и восстановление надёжного SVG-выделения зубов услуг и подуслуг",
+  "baseCommit": "a922f0b4f1e75ed5b5bcc474c97f4ed573cb59cb",
+  "baseRelease": "20261115T120146Z-a922f0b4f1e7",
   "files": [
     "app.js",
     "index.html",
+    "order-list-utils.js",
+    "public/assets/chat-ui.js",
     "public/assets/chat-ui.css",
-    "tools/clinic-chat-scroll.test.mjs",
+    "public/assets/mobile-cabinets.css",
+    "tools/mobile-order-links-teeth.test.mjs",
     "release-intent.json"
   ],
   "removals": []

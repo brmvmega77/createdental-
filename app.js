@@ -1,5 +1,5 @@
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=staged-20261115-1');
-import {orderMessageReference} from '/assets/chat-ui.js?v=shared-design-1';
+import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
 import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=profile-promo-20261115-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=load-timeout-20261115-1';
@@ -7,7 +7,7 @@ import {routeFromPath,pathFor,navigate} from './routes.js?v=restore-settings-202
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=reliability-retry-1';
 import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
-import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
+import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=mobile-order-links-20261115-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
 import {routeForOrder} from './production-routes.js?v=finishing-roles-20261115-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
@@ -837,6 +837,7 @@ function toothChart(interactive=true, selectedTeeth=state.selectedTeeth, bridgeR
     [41,228,707,38,45,223.922,702.858,45.971,53.096],[31,268,708,38,44,263.922,703.950,45.971,51.916]
   ];
   const selectedSet=new Set((Array.isArray(selectedTeeth)?selectedTeeth:[]).map(value=>Number(value)).filter(Number.isFinite));
+  const chartKey=`tooth-view-${toothChart.sequence=(toothChart.sequence||0)+1}`;
   const centers=new Map(teeth.map(([number,x,y,width,height])=>[number,[x+width/2,y+height/2]]));
   const bridgeMarkup=(Array.isArray(bridgeRanges)?bridgeRanges:[]).map(range=>{const points=(Array.isArray(range)?range:[]).map(number=>centers.get(Number(number))).filter(Boolean);if(points.length<2)return '';return `<polyline class="tooth-bridge-line" points="${points.map(point=>point.join(',')).join(' ')}"/>${points.map(point=>`<circle class="tooth-bridge-point" cx="${point[0]}" cy="${point[1]}" r="5"/>`).join('')}`}).join('');
   return `<div class="tooth-chart"><svg viewBox="0 0 509 772" role="img" aria-label="Схема зубов верхней и нижней челюсти">
@@ -846,6 +847,7 @@ function toothChart(interactive=true, selectedTeeth=state.selectedTeeth, bridgeR
         <rect class="tooth-hitbox" x="${x}" y="${y}" width="${width}" height="${height}" rx="10"/>
         <image class="tooth-image" href="${assets}teeth/${n}.png?v=3" x="${imageX}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" preserveAspectRatio="none"/>
         ${selected?`<rect class="tooth-selection-overlay" x="${x+2}" y="${y+2}" width="${Math.max(1,width-4)}" height="${Math.max(1,height-4)}" rx="${Math.min(14,Math.round(Math.min(width,height)*.24))}" aria-hidden="true"/>`:''}
+        ${selected&&!interactive?`<defs><mask id="${chartKey}-${n}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="${imageX}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" style="mask-type:alpha"><image href="${assets}teeth/${n}.png?v=3" x="${imageX}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" preserveAspectRatio="none"/></mask></defs><rect class="tooth-mobile-highlight" x="${imageX}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" mask="url(#${chartKey}-${n})" aria-hidden="true"/>`:''}
         <text x="${x+width/2}" y="${y+height/2}" text-anchor="middle" dominant-baseline="middle">${n}</text>
       </g>`;
     }).join('')}${bridgeMarkup}</svg></div>`;
@@ -1709,6 +1711,17 @@ document.addEventListener('click',event=>{
   }
   state.mobileQuadrant=control.dataset.value;
   render();
+},true);
+document.addEventListener('click',event=>{
+  const target=event.target instanceof Element?event.target.closest('.clinic-message-order a[data-order]'):null;
+  if(!target||portalUser?.role!=='clinic')return;
+  event.stopImmediatePropagation();
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button>0)return;
+  event.preventDefault();
+  const ownOrders=currentOrders(),orderId=resolveOrderId(target.dataset.order,ownOrders);
+  if(!ownOrders.some(order=>order.id===orderId)){notify('Заказ не найден или больше недоступен');return}
+  state.orderId=orderId;state.page='detail';state.detailTab='Обзор';state.filesFor='';
+  navigate(pathFor('clinic','detail',orderId));render();window.scrollTo(0,0);
 },true);
 document.addEventListener('click',event=>{
   const target=event.target instanceof Element?event.target.closest('[data-action="open-messages"],[data-action="chat-order-clear"],[data-action="chat-order-reply"]'):null;
