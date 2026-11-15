@@ -52,16 +52,18 @@ html[data-theme="dark"] .portal-footer-legal a:hover, html[data-theme="dark"] .p
   .portal-footer-legal a { max-width: 100%; padding-block: 5px; }
 }
 
-/* Keep short portal pages bottom-aligned while the sign-in card stays centered. */
+/* Keep the footer separated from content even when a page fills the viewport. */
+:root { --portal-footer-gap: 64px; }
 .shell { display: flex; flex-direction: column; }
 .shell > .content { flex: 1 0 auto; width: 100%; margin-block: 0; }
-.shell > .portal-footer { margin-top: auto; }
+.shell > .portal-footer { flex-shrink: 0; margin-top: var(--portal-footer-gap); }
 .portal-login { min-height: 100vh; min-height: 100svh; justify-content: flex-start; padding: 24px 24px 0; }
 .portal-login > section { margin-block: auto; }
-.portal-login > .portal-footer { flex: 0 0 auto; width: 100%; margin: 24px auto 0; }
+.portal-login > footer.portal-footer { flex: 0 0 auto; width: 100%; margin: var(--portal-footer-gap) auto 0; }
 .tooth-chart { width: min(300px, 100%); }
 .tooth-chart svg { width: 100%; height: auto; aspect-ratio: 509 / 772; object-fit: contain; }
 @media ((max-width: 760px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 760px))) {
+  :root { --portal-footer-gap: 40px; }
   .portal-login { padding: 76px 14px 0; }
   .portal-login > section { margin-block: auto; }
 }

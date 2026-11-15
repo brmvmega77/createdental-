@@ -1,11 +1,11 @@
 {
-  "task": "Сохранение страницы заказа клиники при возвращении во вкладку и обновлении данных: сопоставление компактного номера URL с внутренним ID",
-  "baseCommit": "9d93b7dde7148fbf1f2b1204c0fe8f452830364f",
-  "baseRelease": "20261115T103628Z-9d93b7dde714",
+  "task": "Общий постоянный отступ между содержимым страниц и футером во всех кабинетах и на входе: 64 px на компьютере, 40 px на телефоне",
+  "baseCommit": "5dc51f1eabb5884056859340907656785575ab55",
+  "baseRelease": "20261115T105057Z-5dc51f1eabb5",
   "files": [
-    "app.js",
+    "public/assets/auth-layout.css",
     "index.html",
-    "tools/clinic-order-route.test.mjs",
+    "owner.html",
     "release-intent.json"
   ],
   "removals": []
