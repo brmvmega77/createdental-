@@ -1,12 +1,10 @@
 {
-  "task": "Только таблица заказов на главной клиники: пять колонок без горизонтальной прокрутки; количество услуг под пациентом; полный список и другие страницы без изменений",
-  "baseCommit": "199fb07a45b72709a1cb5602c8ec16aff862be68",
-  "baseRelease": "20261115T105659Z-199fb07a45b7",
+  "task": "Только таблица на главной клиники: одинаковая ширина четырёх колонок, чуть более широкая колонка пациента и выравнивание суммы слева",
+  "baseCommit": "f4baa201e08982cec5f63a15400684cc583405cb",
+  "baseRelease": "20261115T112609Z-f4baa201e089",
   "files": [
-    "app.js",
-    "index.html",
     "public/assets/clinic-mobile-ui.css",
-    "tools/clinic-order-table.test.mjs",
+    "index.html",
     "release-intent.json"
   ],
   "removals": []
