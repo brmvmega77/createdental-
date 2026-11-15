@@ -83,7 +83,7 @@ function repairFinishingDetail(work,detail){
  if(!detail)return detail;
  const flow=productionFlowForOrder(work).flow,step=productionStep(work,detail);
  if(!['esthetic','category1'].includes(step)||flow.includes(step))return detail;
- const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':'category1',new Date().toISOString()),reworkKind:'',reworkNeedsAssignment:false};
+ const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':flow.includes('category1')?'category1':'quality',new Date().toISOString()),reworkKind:'',reworkNeedsAssignment:false};
  for(const field of roleFields[step])delete next[field];
  return next;
 }

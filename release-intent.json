@@ -1,14 +1,15 @@
 {
-  "task": "Конструктор маршрутов: фильтровать услуги, разделы прайса и счётчики по вкладке производства. Во вкладках реставраций показывать только реставрации, в общих цифровых и аналоговых — остальные услуги. Сохранять маршруты и исходные индексы услуг",
-  "baseCommit": "d37a1ca01acffbf15871d7d097fb17fe9a1844ca",
-  "baseRelease": "20261115T195510Z-d37a1ca01acf",
+  "task": "Конструктор маршрутов: обязательны только Приём, ОТК, Доставка и Готово. Разрешить перемещение и редактирование остальных этапов, сохранять пользовательский порядок при сохранении и перезапуске. Сохранить прежние маршруты по умолчанию и общее согласование CAD",
+  "baseCommit": "f65054cfe7e59400b494c5a923a0688b66847878",
+  "baseRelease": "20261115T213618Z-f65054cfe7e5",
   "files": [
+    "production-routes.js",
+    "production-routes.test.js",
     "technician.js",
+    "lab-orders.js",
     "app.js",
     "index.html",
-    "tools/production-context-filter.test.mjs",
-    "tools/feature-smoke.test.mjs",
-    "tools/interface-controls.test.mjs",
+    "tools/production-flexible-stages.test.mjs",
     "release-intent.json"
   ],
   "removals": []

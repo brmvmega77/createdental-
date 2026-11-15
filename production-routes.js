@@ -27,7 +27,7 @@ export const productionFlowContexts = [
   {id:'restorationDigital',label:'Реставрации · цифра',shortLabel:'Реставрации · цифра'},
   {id:'restorationAnalog',label:'Реставрации · аналог',shortLabel:'Реставрации · аналог'}
 ];
-export const requiredProductionStageIds = ['intake','delivery','done'];
+export const requiredProductionStageIds = ['intake','quality','delivery','done'];
 export const optionalProductionStageIds = productionStageDefinitions.map(stage=>stage.id).filter(id=>!requiredProductionStageIds.includes(id));
 
 const contextIsRestoration = context => String(context||'').startsWith('restoration');
@@ -51,12 +51,7 @@ export function normalizeProductionFlow(flow, fallback=[]){
   const allowed=new Set(productionStageDefinitions.map(stage=>stage.id));
   const unique=[];
   for(const id of source){const value=String(id||'');if(allowed.has(value)&&!unique.includes(value))unique.push(value)}
-  for(const required of requiredProductionStageIds)if(!unique.includes(required))unique.push(required);
-  unique.splice(unique.indexOf('intake'),1);unique.unshift('intake');
-  unique.splice(unique.indexOf('done'),1);unique.push('done');
-  const deliveryIndex=unique.indexOf('delivery'),doneIndex=unique.indexOf('done');
-  if(deliveryIndex>doneIndex){unique.splice(deliveryIndex,1);unique.splice(unique.indexOf('done'),0,'delivery')}
-  return unique;
+  return ['intake',...unique.filter(id=>!requiredProductionStageIds.includes(id)),'quality','delivery','done'];
 }
 
 export function orderServices(order = {}) {
@@ -88,7 +83,7 @@ function serviceNeedsDoctorReview(work='',service=''){
 export function requiresDoctorCadApproval(order={}){
   if(order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status))return true;
   const services=orderServices(order);
-  if(services.some(item=>serviceNeedsDoctorReview(item.work,item.service)))return true;
+  if(services.some(item=>configuredProductionFlowForService(item.work,item.service,order.productionType==='analog'?'analog':'digital').includes('doctor')))return true;
   // Keep already-started historical CAD orders reviewable after the route rule
   // changes, while new non-CAD services never acquire a CAD stage.
   const hasUnknownService=services.some(item=>!resolveWorkSelection(item.work,item.service).category);
@@ -120,9 +115,7 @@ export function productionFinishingRole(work=''){
 }
 
 export function normalizeServiceProductionFlow(flow,work='',fallback=[]){
-  const normalized=normalizeProductionFlow(flow,fallback);
-  const prefix=normalized.filter(id=>!['cam','category1','esthetic','quality','delivery','done'].includes(id));
-  return [...prefix,...(normalized.includes('cam')?['cam']:[]),productionFinishingRole(work),'quality','delivery','done'];
+  return normalizeProductionFlow(flow,fallback);
 }
 
 export function normalizeCatalogProductionFlows(catalog=[]){
@@ -148,7 +141,7 @@ function legacyDefaultFlow(order={}){
   const category1=requiresCategory1AfterCam(order);
   const direct=isDirectCategory1(order);
   const cadRequired=orderServices(order).some(item=>requiresCadForService(item.work,item.service));
-  const doctorRequired=requiresDoctorCadApproval(order);
+  const doctorRequired=orderServices(order).some(item=>serviceNeedsDoctorReview(item.work,item.service));
   const flow=['intake'];
   if(analog)flow.push('preprod');
   if(!direct){if(cadRequired){flow.push('cad');if(doctorRequired)flow.push('doctor');}flow.push('cam');}
@@ -169,11 +162,7 @@ export function configuredProductionFlowForService(work='',service='',production
   const option=selection.option;
   const context=productionContextForService(selection.category?.name||work,option?.name||service,productionType);
   const fallback=defaultProductionFlowForService(selection.category?.name||work,option?.name||service,productionType);
-  const needsCad=requiresCadForService(selection.category?.name||work,option?.name||service);
-  let flow=normalizeProductionFlow(option?.productionFlows?.[context],fallback).filter(id=>id!=='doctor');
-  if(!needsCad)flow=flow.filter(id=>id!=='cad');
-  if(flow.includes('cad')&&serviceNeedsDoctorReview(selection.category?.name||work,option?.name||service))flow.splice(flow.indexOf('cad')+1,0,'doctor');
-  return normalizeServiceProductionFlow(flow,selection.category?.name||work);
+  return normalizeServiceProductionFlow(option?.productionFlows?.[context],selection.category?.name||work,fallback);
 }
 
 export function productionFlowForOrder(order={},catalog=[]){
