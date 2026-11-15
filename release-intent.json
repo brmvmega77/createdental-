@@ -1,14 +1,11 @@
 {
-  "task": "Перенос необязательного промокода с регистрации в настройки профиля клиники с проверкой и сохранением своего кода",
-  "baseCommit": "ea4c354a549948d35f33287de418d9a74bb44052",
-  "baseRelease": "20261115T000643Z-ea4c354a5499",
+  "task": "Сохранение страницы заказа клиники при возвращении во вкладку и обновлении данных: сопоставление компактного номера URL с внутренним ID",
+  "baseCommit": "9d93b7dde7148fbf1f2b1204c0fe8f452830364f",
+  "baseRelease": "20261115T103628Z-9d93b7dde714",
   "files": [
     "app.js",
     "index.html",
-    "server.js",
-    "public/assets/clinic-mobile-ui.js",
-    "promo-codes.test.js",
-    "tools/clinic-profile-promo.test.mjs",
+    "tools/clinic-order-route.test.mjs",
     "release-intent.json"
   ],
   "removals": []
