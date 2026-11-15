@@ -1,11 +1,12 @@
 {
-  "task": "Общий постоянный отступ между содержимым страниц и футером во всех кабинетах и на входе: 64 px на компьютере, 40 px на телефоне",
-  "baseCommit": "5dc51f1eabb5884056859340907656785575ab55",
-  "baseRelease": "20261115T105057Z-5dc51f1eabb5",
+  "task": "Только таблица заказов на главной клиники: пять колонок без горизонтальной прокрутки; количество услуг под пациентом; полный список и другие страницы без изменений",
+  "baseCommit": "199fb07a45b72709a1cb5602c8ec16aff862be68",
+  "baseRelease": "20261115T105659Z-199fb07a45b7",
   "files": [
-    "public/assets/auth-layout.css",
+    "app.js",
     "index.html",
-    "owner.html",
+    "public/assets/clinic-mobile-ui.css",
+    "tools/clinic-order-table.test.mjs",
     "release-intent.json"
   ],
   "removals": []

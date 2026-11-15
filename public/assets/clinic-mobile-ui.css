@@ -94,3 +94,37 @@
   .shell .table-wrap>table.orders-table.clinic-order-list-table th .order-sort{justify-content:flex-start!important;text-align:left!important}
   .shell .table-wrap>table.orders-table.clinic-order-list-table th:nth-child(7) .order-sort{justify-content:flex-end!important;text-align:right!important;width:100%}
 }
+
+/* Only the clinic home preview uses this five-column layout. */
+.shell table.clinic-dashboard-order-table .badge{
+  display:inline-block;min-width:0;max-width:100%;padding:0;border:0;border-radius:0;
+  background:transparent;color:#555;font-size:12px;font-weight:500;line-height:1.4;
+  white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere;
+}
+.shell table.clinic-dashboard-order-table .badge::before{content:none!important;display:none!important}
+.clinic-dashboard-patient{display:grid;gap:4px;min-width:0}
+.clinic-dashboard-patient small{color:#808080;font-size:11px;font-weight:400;line-height:1.4}
+@media(min-width:901px){
+  .shell .dashboard-main .table-wrap>table.orders-table.clinic-dashboard-order-table{width:100%!important;min-width:0!important;max-width:100%;table-layout:fixed!important}
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(n){
+    width:auto!important;min-width:0!important;max-width:none!important;padding:16px 12px!important;
+    text-align:left!important;vertical-align:middle;line-height:1.4;
+    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;
+  }
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(1){width:22%!important}
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(2){width:29%!important}
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(3){width:16%!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(4){width:17%!important}
+  .shell .dashboard-main table.clinic-dashboard-order-table :is(th,td):nth-child(5){width:16%!important;text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
+  .shell .dashboard-main table.clinic-dashboard-order-table th .order-sort{justify-content:flex-start;width:100%}
+  .shell .dashboard-main table.clinic-dashboard-order-table th:last-child .order-sort{justify-content:flex-end}
+  .shell .dashboard-main table.clinic-dashboard-order-table td>strong{white-space:inherit;overflow:visible;text-overflow:clip}
+}
+@media(max-width:900px){
+  .shell table.clinic-dashboard-order-table td:nth-child(3)::before{content:'Срок'}
+  .shell table.clinic-dashboard-order-table td:nth-child(4)::before{content:'Статус'}
+  .shell table.clinic-dashboard-order-table td:nth-child(5)::before{content:'Сумма'}
+  .shell table.clinic-dashboard-order-table td:nth-child(3){grid-column:1 / -1}
+  .shell table.clinic-dashboard-order-table td:nth-child(4){grid-column:1}
+  .shell table.clinic-dashboard-order-table td:nth-child(5){grid-column:2}
+}

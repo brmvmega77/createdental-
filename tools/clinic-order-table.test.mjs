@@ -21,3 +21,14 @@ test('table preserves complete IDs, amounts, status labels and order navigation 
  const h=harness(),order={id:'CD-MWGTKP1F-CBD5',patient:'Пациент <Тест>',variants:lines(),sum:'135 500 ₽',status:'В работе',createdAt:'2026-11-14T00:00:00Z',date:'30.11.2026'},before=structuredClone(order),html=h.orderTable([order]);
  assert.match(html,/class="orders-table clinic-order-list-table"/);assert.match(html,/data-order="CD-MWGTKP1F-CBD5" tabindex="0"/);assert.match(html,/<strong>MWGTKP1F-CBD5<\/strong>/);assert.match(html,/135 500 ₽/);assert.match(html,/Пациент &lt;Тест&gt;/);assert.match(html,/Несколько услуг \(6\)/);assert.match(html,/<span class="badge">В работе<\/span>/);assert.equal((html.match(/data-order-sort=/g)||[]).length,5);assert.deepEqual(order,before);
 });
+test('home preview has five columns with a service count under the patient; the full list keeps seven',()=>{
+ const h=harness(),order={id:'CD-MWGTKP1F-CBD5',patient:'Пациент <Тест>',variants:lines(),sum:'135 500 ₽',status:'В работе',createdAt:'2026-11-14T00:00:00Z',date:'30.11.2026'},before=structuredClone(order);
+ const compact=h.orderTable([order],{compact:true});assert.match(compact,/orders-table clinic-dashboard-order-table/);assert.equal((compact.match(/<th(?: |>)/g)||[]).length,5);assert.doesNotMatch(compact,/Тип работы|Создан|14\.11\.2026/);assert.match(compact,/<span>Пациент &lt;Тест&gt;<\/span><small>6 услуг<\/small>/);assert.match(compact,/data-order="CD-MWGTKP1F-CBD5"/);assert.match(compact,/135 500 ₽/);assert.match(h.orderTable([],{compact:true}),/colspan="5"/);
+ for(const [count,label] of [[1,'1 услуга'],[2,'2 услуги'],[5,'5 услуг'],[11,'11 услуг'],[21,'21 услуга']])assert.equal(h.clinicOrderServiceSummary({labWorkIds:Array.from({length:count},(_,i)=>String(i))}),label);
+ const full=h.orderTable([order]);assert.equal((full.match(/<th(?: |>)/g)||[]).length,7);assert.match(full,/Тип работы/);assert.match(full,/Создан/);assert.doesNotMatch(full,/clinic-dashboard-patient/);assert.deepEqual(order,before);
+ // Exercise the actual delegated sort handler: the compact preview survives a redraw.
+ let handler;const table={outerHTML:''};Object.assign(h,{document:{addEventListener:(_,fn)=>handler=fn},$:()=>table,filteredOrders:()=>[order]});h.state.role='clinic';h.state.page='home';
+ vm.runInContext(source.split('\n').find(line=>line.startsWith("document.addEventListener('click',event=>{const sort=")),h);
+ handler({target:{closest:()=>({dataset:{orderSort:'sum'}})}});assert.match(table.outerHTML,/clinic-dashboard-order-table/);assert.equal((table.outerHTML.match(/<th(?: |>)/g)||[]).length,5);
+ h.state.page='orders';handler({target:{closest:()=>({dataset:{orderSort:'date'}})}});assert.match(table.outerHTML,/clinic-order-list-table/);assert.equal((table.outerHTML.match(/<th(?: |>)/g)||[]).length,7);
+});
