@@ -1,15 +1,13 @@
 {
-  "task": "Мобильные переходы из сообщений в заказ через полноценную ссылку и восстановление надёжного SVG-выделения зубов услуг и подуслуг",
-  "baseCommit": "a922f0b4f1e75ed5b5bcc474c97f4ed573cb59cb",
-  "baseRelease": "20261115T120146Z-a922f0b4f1e7",
+  "task": "Восстановление дат переписки клиники: разделители Сегодня/Вчера/полная дата, время и полная дата сообщения; начальная загрузка и обновления без потери позиции",
+  "baseCommit": "4801322d4aebb98639dcb8f3b5ff5ce9846e90fb",
+  "baseRelease": "20261115T132507Z-4801322d4aeb",
   "files": [
     "app.js",
     "index.html",
-    "order-list-utils.js",
-    "public/assets/chat-ui.js",
     "public/assets/chat-ui.css",
-    "public/assets/mobile-cabinets.css",
-    "tools/mobile-order-links-teeth.test.mjs",
+    "tools/clinic-message-dates.test.mjs",
+    "tools/clinic-chat-scroll.test.mjs",
     "release-intent.json"
   ],
   "removals": []

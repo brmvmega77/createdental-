@@ -28,7 +28,7 @@
 .messages-layout .conversation .chat-attachment img,.messages-layout .conversation .chat-file-icon{width:36px;height:40px;border-radius:6px;object-fit:cover;background:#f5f5f5}
 .messages-layout .conversation .chat-file-icon{display:grid;place-items:center;font-size:0}
 .messages-layout .conversation .chat-file-icon::before{content:'';width:20px;height:24px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28' fill='none' stroke='%23777777' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M5 2h9l5 5v19H5zM14 2v6h5M8 14h8M8 18h8M8 22h5'/%3E%3C/svg%3E")}
-.messages-layout .conversation .chat-date-divider{margin:4px auto;padding:4px 10px;border:0;background:transparent;color:var(--chat-muted);font-size:10px;font-weight:500}
+.messages-layout .conversation .chat-date-divider{flex:0 0 auto;line-height:1.5;margin:4px auto;padding:4px 10px;border:0;background:transparent;color:var(--chat-muted);font-size:10px;font-weight:500}
 .messages-layout .conversation .chat-compose-files{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px;height:auto;min-height:56px;margin:0 16px 16px;padding:8px;border:1px solid var(--chat-line);border-radius:12px;background:#fff}
 .messages-layout .conversation .chat-compose-files>.clinic-chat-order-context{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 10px;background:var(--chat-surface);border:0;border-radius:7px}
 .messages-layout .conversation .clinic-chat-order-context>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;min-width:0;flex:1}
