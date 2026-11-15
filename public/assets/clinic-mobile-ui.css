@@ -75,24 +75,19 @@
 }
 .shell table.clinic-order-list-table td:nth-child(6) .badge::before{content:none!important;display:none!important}
 @media(min-width:901px){
-  .shell .table-wrap>table.orders-table.clinic-order-list-table{width:100%!important;min-width:880px!important;table-layout:auto!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table{width:100%!important;min-width:880px!important;table-layout:fixed!important}
   .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(n){
-    box-sizing:border-box;width:auto!important;min-width:0!important;max-width:none!important;
+    box-sizing:border-box;width:13.5%!important;min-width:0!important;max-width:none!important;
     padding:16px 12px!important;text-align:left!important;vertical-align:middle!important;
-    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word!important;line-height:1.4;
+    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;line-height:1.4;
   }
-  .shell .table-wrap>table.orders-table.clinic-order-list-table th:nth-child(n){height:44px;padding-top:12px!important;padding-bottom:12px!important;white-space:nowrap!important}
   .shell .table-wrap>table.orders-table.clinic-order-list-table td:nth-child(n){height:64px}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(1){width:16%!important;white-space:nowrap!important}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(2){width:22%!important}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(3){width:20%!important}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(2){width:19%!important}
   .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(4),
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(5){width:11%!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(6){width:14%!important}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(7){width:1%!important;white-space:nowrap!important;text-align:right!important;font-variant-numeric:tabular-nums}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table td>strong{white-space:nowrap;overflow:visible;text-overflow:clip}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table th .order-sort{justify-content:flex-start!important;text-align:left!important}
-  .shell .table-wrap>table.orders-table.clinic-order-list-table th:nth-child(7) .order-sort{justify-content:flex-end!important;text-align:right!important;width:100%}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(5),
+  .shell .table-wrap>table.orders-table.clinic-order-list-table :is(th,td):nth-child(7){white-space:nowrap!important;font-variant-numeric:tabular-nums}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table td>strong{white-space:inherit;overflow:visible;text-overflow:clip}
+  .shell .table-wrap>table.orders-table.clinic-order-list-table th .order-sort{justify-content:flex-start!important;text-align:left!important;width:100%}
 }
 
 /* Only the clinic home preview uses this five-column layout. */
