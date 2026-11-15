@@ -49,3 +49,32 @@
 .messages-layout .conversation .chat-compose-files:focus-within{border-color:#aaa}
 .messages-layout .conversation .chat-compose-files>input:focus-visible{outline:none}
 @media(max-width:760px){.messages-layout .conversation .chat-bubbles{padding:16px;gap:10px}.messages-layout .conversation .chat-bubbles .bubble{max-width:92%}.messages-layout .conversation .chat-compose-files{grid-template-columns:44px minmax(0,1fr) 44px;margin:0 8px 8px;padding:6px;gap:4px}.messages-layout .conversation .chat-compose-files>input{font-size:16px;min-height:44px}.messages-layout .conversation .chat-compose-files>.chat-attach-button,.messages-layout .conversation .chat-compose-files>.send-btn{width:44px;height:44px}.messages-layout .conversation .clinic-chat-order-context>button{flex-basis:36px;width:36px;min-height:36px}.messages-layout .conversation .clinic-message-order button:last-child{flex-basis:36px;min-height:36px}}
+
+/* Clinic messages occupy one viewport; only the conversation log scrolls. */
+html:has(.clinic-messages-layout),body:has(.clinic-messages-layout){height:100%;overflow:hidden!important;overscroll-behavior:none}
+#app:has(.clinic-messages-layout){height:100dvh;min-height:0!important;overflow:hidden!important}
+.shell:has(.clinic-messages-layout){height:100dvh;min-height:0!important;overflow:hidden!important;padding-bottom:20px}
+.shell:has(.clinic-messages-layout)>.topbar{flex:0 0 auto}
+.shell:has(.clinic-messages-layout)>main.content{
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;padding-bottom:0;
+}
+.shell:has(.clinic-messages-layout)>main.content>.page-title{flex:0 0 auto}
+.shell:has(.clinic-messages-layout)>.portal-footer{display:none}
+.shell main.content>.clinic-messages-layout{
+  flex:1 1 0;height:auto;min-height:0;max-height:none;overflow:hidden;
+}
+.shell .clinic-messages-layout>.contacts{min-height:0;overflow:hidden}
+.shell .clinic-messages-layout>.conversation{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+.shell .clinic-messages-layout .conversation-head{position:static;flex:0 0 auto}
+.shell .clinic-messages-layout .chat-bubbles{
+  flex:1 1 0;height:auto;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+}
+.shell .clinic-messages-layout .chat-compose{position:static;flex:0 0 auto}
+@media ((max-width:900px) or ((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px))){
+  .shell:has(.clinic-messages-layout){padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .shell:has(.clinic-messages-layout)>main.content>.page-title{display:none}
+}
+@media (max-height:560px) and (orientation:landscape){
+  .shell:has(.clinic-messages-layout){padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+}

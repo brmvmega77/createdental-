@@ -1143,27 +1143,16 @@ function clinicMessageOrderContext(message){
   if(!message.orderId)return '';
   return orderMessageReference(message);
 }
-function clinicChatScrollElement(){
-  return window.matchMedia('(max-width: 900px)').matches?document.scrollingElement:$('#chat-bubbles');
-}
+function clinicChatScrollElement(){return $('#chat-bubbles')}
 function scrollClinicChatToEnd(){
-  const bubbles=$('#chat-bubbles');
-  if(!bubbles)return;
-  if(window.matchMedia('(max-width: 900px)').matches){
-    const form=$('#chat-form'),nav=document.querySelector('.mobile-bottom-nav');
-    if(form)window.scrollBy({top:bubbles.getBoundingClientRect().bottom+form.offsetHeight-window.innerHeight+(nav?.getBoundingClientRect().height||0)});
-  }else bubbles.scrollTop=bubbles.scrollHeight;
+  const bubbles=clinicChatScrollElement();
+  if(bubbles)bubbles.scrollTop=bubbles.scrollHeight;
 }
 function clinicChatNearEnd(){
-  const bubbles=$('#chat-bubbles');
-  if(!bubbles)return false;
-  if(window.matchMedia('(max-width: 900px)').matches){
-    const form=$('#chat-form'),nav=document.querySelector('.mobile-bottom-nav');
-    return Boolean(form&&bubbles.getBoundingClientRect().bottom<=window.innerHeight-form.offsetHeight-(nav?.getBoundingClientRect().height||0)+64);
-  }
-  return bubbles.scrollHeight-bubbles.scrollTop-bubbles.clientHeight<64;
+  const bubbles=clinicChatScrollElement();
+  return Boolean(bubbles&&bubbles.scrollHeight-bubbles.scrollTop-bubbles.clientHeight<64);
 }
-function messagesPage(){const previous=clinicChatScrollElement(),scrollTop=$('#chat-bubbles')?previous?.scrollTop:null;shell(`${title('Сообщения')}<div class="messages-layout"><div class="contacts"><button class="contact active"><span class="contact-avatar">CD</span><span><strong>Поддержка Create Dental</strong><small>Ваш диалог со службой поддержки</small></span></button></div><div class="conversation"><div class="conversation-head"><span class="contact-avatar">CD</span><span><strong>Поддержка Create Dental</strong><small id="chat-status">${escapeHtml(state.chatStatus)}</small></span></div><div class="chat-bubbles" id="chat-bubbles">${state.messages.length?state.messages.map(chatMessageMarkup).join(''):'<p class="chat-empty">Напишите сообщение, и оператор увидит его в своей панели.</p>'}</div><form id="chat-form" class="chat-compose chat-compose-files">${clinicChatOrderContext()}${state.chatAttachment?`<div class="chat-pending-file">${chatAttachmentMarkup(state.chatAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="clinic-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.ply,.constructionInfo,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input id="chat-input" maxlength="2000" placeholder="${clinicChatOrder()?'Сообщение по этому заказу...':'Напишите сообщение...'}" value="${escapeHtml(state.chatText)}" autocomplete="off"><button class="send-btn" aria-label="Отправить сообщение">➤</button></form></div></div>`);requestAnimationFrame(()=>{if(state.page!=='messages')return;if(scrollTop===null)scrollClinicChatToEnd();else{const scroller=clinicChatScrollElement();if(scroller)scroller.scrollTop=scrollTop}})}
+function messagesPage(){const previous=clinicChatScrollElement(),scrollTop=$('#chat-bubbles')?previous?.scrollTop:null;shell(`${title('Сообщения')}<div class="messages-layout clinic-messages-layout"><div class="contacts"><button class="contact active"><span class="contact-avatar">CD</span><span><strong>Поддержка Create Dental</strong><small>Ваш диалог со службой поддержки</small></span></button></div><div class="conversation"><div class="conversation-head"><span class="contact-avatar">CD</span><span><strong>Поддержка Create Dental</strong><small id="chat-status">${escapeHtml(state.chatStatus)}</small></span></div><div class="chat-bubbles" id="chat-bubbles" role="log" aria-label="Переписка с лабораторией" tabindex="0">${state.messages.length?state.messages.map(chatMessageMarkup).join(''):'<p class="chat-empty">Напишите сообщение, и оператор увидит его в своей панели.</p>'}</div><form id="chat-form" class="chat-compose chat-compose-files">${clinicChatOrderContext()}${state.chatAttachment?`<div class="chat-pending-file">${chatAttachmentMarkup(state.chatAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="clinic-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.ply,.constructionInfo,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input id="chat-input" maxlength="2000" placeholder="${clinicChatOrder()?'Сообщение по этому заказу...':'Напишите сообщение...'}" value="${escapeHtml(state.chatText)}" autocomplete="off"><button class="send-btn" aria-label="Отправить сообщение">➤</button></form></div></div>`);requestAnimationFrame(()=>{if(state.page!=='messages')return;if(scrollTop===null)scrollClinicChatToEnd();else{const scroller=clinicChatScrollElement();if(scroller)scroller.scrollTop=scrollTop}})}
 function imageChatPreview(file){return new Promise((resolve,reject)=>{if(!file.type.startsWith('image/'))return resolve('');const image=new Image(),url=URL.createObjectURL(file);image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Не удалось открыть изображение'))};image.onload=()=>{const scale=Math.min(1,240/image.width,180/image.height),canvas=document.createElement('canvas'),context=canvas.getContext('2d');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));context.drawImage(image,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);resolve(canvas.toDataURL('image/jpeg',.72))};image.src=url})}
 async function selectChatAttachment(file){if(!file)return;const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;if(!allowed.test(file.name))return notify('Выберите изображение, PDF, 3D-файл, архив, Word, Excel или текстовый документ');if(file.size>200*1024*1024)return notify('Файл должен быть не больше 200 МБ');try{state.chatAttachment={file,name:file.name,size:file.size,type:file.type||'application/octet-stream',preview:await imageChatPreview(file)};messagesPage()}catch(error){notify(error.message)}}
 async function loadMessages(){
