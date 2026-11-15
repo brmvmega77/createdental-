@@ -2,7 +2,7 @@ const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(impo
 import {orderMessageReference} from '/assets/chat-ui.js?v=shared-design-1';
 import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=profile-promo-20261115-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
-import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=chief-cad-preview-20261112-5';
+import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=load-timeout-20261115-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=restore-settings-20261114-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=reliability-retry-1';
 import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled} from './work-catalog.js';
@@ -1333,7 +1333,7 @@ function loginView(){
   $('#app').innerHTML=`<main class="portal-login"><div class="portal-login-tools">${languageSwitcherMarkup()}${themeToggleMarkup()}</div><section><img class="portal-logo" src="${logo}" alt="Create Dental"><h1>${authMode==='register'?labels.register:authMode==='recover'?labels.recover:labels.login}</h1>${authMode==='recover'?'':`<p>${labels.subtitle}</p>`}${content}${links}${authNotice?`<p class="portal-login-success">${escapeHtml(authNotice)}</p>`:''}${portalError?`<p class="portal-login-error">${escapeHtml(portalError)}</p>`:''}</section>${portalFooter()}</main>`;
   localizeAuth();
 }
-function render(){if(!portalReady){if(portalToken()){$('#app').innerHTML='<div class="startup-notice">Загрузка кабинета...</div>';return}loginView();return}state.role=portalUser.role;if(state.role==='technician'){technicianCabinet.render();return}if(state.role==='worker'){workerCabinet.render();return}const page=state.page;({home:dashboard,new:newOrder,orders:ordersPage,detail,files:filesPage,messages:messagesPage,clinic:clinicPage,reference:referencePage}[page]||dashboard)();if(state.datePickerOpen)queueMicrotask(positionDatePicker);if(page==='messages'||page==='home')queueMicrotask(loadMessages)}
+function render(){if(!portalReady){if(portalToken()){$('#app').innerHTML=portalError?`<div class="startup-notice"><div role="alert"><h2>Не удалось загрузить кабинет</h2><p>${escapeHtml(portalError)}</p><button type="button" class="btn primary" data-startup-retry>Повторить загрузку</button></div></div>`:'<div class="startup-notice">Загрузка кабинета...</div>';return}loginView();return}state.role=portalUser.role;if(state.role==='technician'){technicianCabinet.render();return}if(state.role==='worker'){workerCabinet.render();return}const page=state.page;({home:dashboard,new:newOrder,orders:ordersPage,detail,files:filesPage,messages:messagesPage,clinic:clinicPage,reference:referencePage}[page]||dashboard)();if(state.datePickerOpen)queueMicrotask(positionDatePicker);if(page==='messages'||page==='home')queueMicrotask(loadMessages)}
 function syncRoute(){
   const route=routeFromPath(location.pathname);
   if(!portalReady){authMode=route.mode||'login';render();return}
@@ -1936,6 +1936,7 @@ document.addEventListener('submit',async event=>{
   try{const data=await authRequest(action,body);if(data.pendingApproval){clearPortalToken();authDraft={name:'',phone:'',email:'',country:'RU',city:'',address:'',password:'',promoCode:''};authNotice='Спасибо за регистрация. Мы с вами свяжемся в ближайшее время.';authMode='login';navigate(pathFor(null,'login',null,currentAuthLocale()),{replace:true});render();return}await hydratePortal()}
   catch(error){clearPortalToken();portalError=error.message;render()}
 });
+document.addEventListener('click',event=>{if(event.target.closest('[data-startup-retry]'))location.reload()});
 window.addEventListener('popstate',syncRoute);
 setInterval(()=>{if(document.visibilityState!=='visible')return;loadMessages();technicianCabinet?.refreshMessages();technicianCabinet?.refreshClientRequests?.();technicianCabinet?.refreshProduction?.()},3000);
 setInterval(()=>{if(document.visibilityState!=='visible'||!portalReady)return;refreshNotificationCenter().then(()=>{const center=document.querySelector('.notification-center');if(center)center.outerHTML=notificationCenterMarkup()}).catch(()=>{})},20000);

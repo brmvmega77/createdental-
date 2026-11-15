@@ -1,10 +1,12 @@
 {
-  "task": "Дизайн таблицы раздела «Мои заказы» клиники как на главной: равные колонки кроме пациента, одинаковые отступы и суммы слева. Все семь колонок и содержимое сохранены",
-  "baseCommit": "12159650c83bcae8ef50fefbcde974c30b2ba5b2",
-  "baseRelease": "20261115T112931Z-12159650c83b",
+  "task": "Устранение бесконечного ожидания загрузки кабинета при оборванном соединении: таймаут чтения GET, одна повторная попытка и кнопка повторной загрузки при ошибке",
+  "baseCommit": "ddb6f6968872fa5265c9b7e714760ee98578414b",
+  "baseRelease": "20261115T114229Z-ddb6f6968872",
   "files": [
-    "public/assets/clinic-mobile-ui.css",
+    "portal-client.js",
+    "app.js",
     "index.html",
+    "tools/portal-loading.test.mjs",
     "release-intent.json"
   ],
   "removals": []

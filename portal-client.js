@@ -10,28 +10,32 @@ export function setPortalToken(token){localStorage.setItem(key,token.trim());ses
 export function clearPortalToken(){localStorage.removeItem(key);sessionStorage.removeItem(key)}
 
 async function request(path,options={}){
-  const method=String(options.method||'GET').toUpperCase();
-  const retryable=method==='GET';
-  let response;
+  const method=String(options.method||'GET').toUpperCase(),retryable=method==='GET';
   for(let attempt=0;attempt<(retryable?2:1);attempt++){
+    const controller=new AbortController();
+    const cancel=()=>controller.abort(options.signal?.reason);
+    if(options.signal?.aborted)cancel();else options.signal?.addEventListener('abort',cancel,{once:true});
+    let timedOut=false;
+    // Cover both response headers and the JSON body: either can stall on a broken connection.
+    const timer=retryable?setTimeout(()=>{timedOut=true;controller.abort()},15000):null;
     try{
-      response=await fetch(path,{...options,headers:{'X-Portal-Token':portalToken(),...(options.headers||{})}});
-      if(retryable&&attempt===0&&[502,503,504].includes(response.status)){
-        await new Promise(resolve=>setTimeout(resolve,250));
-        continue;
-      }
-      break;
+      const response=await fetch(path,{...options,signal:controller.signal,headers:{'X-Portal-Token':portalToken(),...(options.headers||{})}});
+      if(retryable&&[502,503,504].includes(response.status)){const error=new Error('Сервер временно недоступен');error.status=response.status;throw error}
+      let data;
+      try{data=await response.json()}catch(error){if(controller.signal.aborted)throw error;throw new Error('Сервер вернул неверный ответ')}
+      if(!response.ok){const error=new Error(data.error||'Ошибка связи с сервером');error.status=response.status;throw error}
+      if(data.collectionVersions)versionsByToken.set(portalToken(),data.collectionVersions);
+      return data;
     }catch(error){
-      if(error?.name==='AbortError')throw error;
-      if(!retryable||attempt===1)throw error;
-      await new Promise(resolve=>setTimeout(resolve,250));
+      if(options.signal?.aborted)throw error;
+      if(timedOut)error=new Error('Сервер не ответил вовремя. Повторите загрузку.');
+      if(!retryable||attempt===1||error.status&&![502,503,504].includes(error.status))throw error;
+    }finally{
+      if(timer!==null)clearTimeout(timer);
+      options.signal?.removeEventListener('abort',cancel);
     }
+    await new Promise(resolve=>setTimeout(resolve,250));
   }
-  let data;
-  try {data=await response.json()} catch {throw new Error('Сервер вернул неверный ответ')}
-  if(!response.ok){const error=new Error(data.error||'Ошибка связи с сервером');error.status=response.status;throw error}
-  if(data.collectionVersions)versionsByToken.set(portalToken(),data.collectionVersions);
-  return data;
 }
 
 export const loadPortal=(view='')=>request(view?`/api/portal?view=${encodeURIComponent(view)}`:'/api/portal');
