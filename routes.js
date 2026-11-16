@@ -1,7 +1,7 @@
 const pages={
   clinic:new Set(['home','new','orders','messages','clinic']),
-  technician:new Set(['overview','orders','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','messages','analytics','team','quality','pricing','salary','profile']),
-  worker:new Set(['overview','orders','tasks','salary','profile'])
+  technician:new Set(['overview','orders','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','messages','staff-messages','analytics','team','quality','pricing','salary','profile']),
+  worker:new Set(['overview','orders','tasks','staff-messages','salary','profile'])
 };
 const localeSlugs={ru:'ru',am:'am',uz:'uz',kk:'kz',ar:'uea'};
 const slugLocales=Object.fromEntries(Object.entries(localeSlugs).map(([locale,slug])=>[slug,locale]));slugLocales.uae='ar';

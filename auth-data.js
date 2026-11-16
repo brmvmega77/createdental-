@@ -63,6 +63,11 @@ export async function upsertWorkerAccount({employeeId,email,password}){
   await save();
   return account;
 }
+// Public directory for internal correspondence; credentials and emails stay private.
+export function chiefMessageRecipients(){
+  const seen=new Set();
+  return accounts.filter(account=>account.role==='technician'&&!account.deleted&&!account.disabled&&account.subjectId&&!seen.has(account.subjectId)&&seen.add(account.subjectId)).map(account=>({id:account.subjectId,name:account.displayName||account.username||'Главный техник',avatar:account.avatar||''}));
+}
 export function chiefAccountProfile(){
   const account=accounts.find(item=>item.role==='technician'&&item.subjectId==='chief');
   return {

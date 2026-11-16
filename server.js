@@ -1,3 +1,4 @@
+import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
@@ -19,7 +20,7 @@ import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
 import {removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee} from './portal-data.js';
-import {validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,revokeOtherSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
+import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,revokeOtherSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
@@ -1482,6 +1483,23 @@ async function persistNotificationReads(){
   });
   await notificationReadQueue;
 }
+const staffChats=createStaffChatStore({file:path.join(root,'.data','staff-chats.json'),snapshot:portalSnapshot,chiefs:chiefMessageRecipients,canAccessOrder});
+async function handleStaffChats(req,res,url){
+ const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
+ if(!['worker','technician'].includes(user.role))return json(res,403,{error:'Внутренняя переписка доступна только сотрудникам'});
+ try{
+  if(req.method==='GET'&&url.pathname==='/api/staff-chat/people')return json(res,200,{people:staffChats.directory(user,String(url.searchParams.get('orderId')||''))});
+  if(req.method==='GET'&&url.pathname==='/api/staff-chat/conversations')return json(res,200,{conversations:staffChats.conversations(user)});
+  if(req.method==='GET'&&url.pathname==='/api/staff-chat/thread'){
+   const before=url.searchParams.has('before')?Number(url.searchParams.get('before')):Infinity,after=Number(url.searchParams.get('after')||0);
+   if(before!==Infinity&&(!Number.isSafeInteger(before)||before<1)||!Number.isSafeInteger(after)||after<0)return json(res,400,{error:'Неверная страница переписки'});
+   return json(res,200,staffChats.thread(user,String(url.searchParams.get('peerId')||''),{before,after}));
+  }
+  if(req.method==='POST'&&url.pathname==='/api/staff-chat/messages'){const body=await readBody(req,20000);return json(res,200,{message:await staffChats.send(user,body||{})})}
+  if(req.method==='POST'&&url.pathname==='/api/staff-chat/read'){const body=await readBody(req,2000);return json(res,200,await staffChats.markRead(user,body?.peerId,body?.messageId))}
+  return json(res,404,{error:'Не найдено'});
+ }catch(error){return json(res,error.status||500,{error:error.status?error.message:'Не удалось обработать внутреннюю переписку'})}
+}
 async function handleNotifications(req,res){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
   const key=`${user.role}:${user.subjectId}`,snapshot=portalSnapshot();
@@ -2119,6 +2137,7 @@ const requestHandler=async (req,res) => {
     try{return url.pathname.endsWith('/delivery')?await handleGroupDelivery(req,res,url):url.pathname.endsWith('/client-request')?await handleClientRequestCreate(req,res,url):url.pathname.endsWith('/cad-review')?await handleCadReview(req,res,url):url.pathname.endsWith('/rework')?await handleOrderRework(req,res,url):url.pathname.endsWith('/milling')?await handleOrderMilling(req,res,url):await handleOrderFiles(req,res,url)}catch(error){console.error('Order request failed:',error.message);return json(res,500,{error:'Ошибка обработки заказа'})}
   }
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}$/.test(url.pathname))return handleOrderResource(req,res,url);
+  if(url.pathname.startsWith('/api/staff-chat/'))return handleStaffChats(req,res,url);
   if(url.pathname==='/api/notifications')return handleNotifications(req,res);
   if(url.pathname==='/api/integrations/telegram')return handleTelegramIntegration(req,res);
   if(url.pathname==='/api/employee-telegram/pair')return handleEmployeeTelegramPair(req,res);

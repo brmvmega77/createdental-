@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createStaffChatStore} from '../staff-chat-store.js';
+import {staffMessageDate,staffMessagesMarkup} from '../public/assets/staff-chat-ui.js';
+import {pathFor,routeFromPath} from '../routes.js';
+function fixture(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'staff-chat-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const data={employees:[{id:'w1',name:'Сотрудник 1',status:'active'},{id:'w2',name:'Сотрудник 2',status:'active'}],orders:[{id:'P',labWorkIds:['P_W1']},{id:'P_W1',parentOrderId:'P',employee:'w1'},{id:'OTHER',employee:'w2'}]};
+ const options={file:path.join(dir,'chat.json'),snapshot:()=>data,chiefs:()=>[{id:'c1',name:'Главный 1'},{id:'c2',name:'Главный 2'}],canAccessOrder:(user,order)=>order.employee===user.subjectId};
+ return {data,options,store:createStaffChatStore(options),w1:{role:'worker',subjectId:'w1'},w2:{role:'worker',subjectId:'w2'},c1:{role:'technician',subjectId:'c1'},c2:{role:'technician',subjectId:'c2'}};
+}
+test('private pairs, order authorization, safe parent links and read markers survive restart',async t=>{
+ const {data,options,store,w1,w2,c1,c2}=fixture(t);
+ assert.deepEqual(store.directory(w1).map(p=>p.id),['c1','c2']);assert.deepEqual(store.directory(c1,'P').map(p=>p.id),['w1']);
+ assert.throws(()=>store.directory({role:'clinic',subjectId:'w1'}),/только сотрудникам/);
+ await assert.rejects(store.send(w1,{peerId:'c1',text:'Чужой заказ',orderId:'OTHER'}),/недоступен/);
+ const first=await store.send(w1,{peerId:'c1',text:'Проверьте заказ',orderId:'P',requestId:'same'});
+ assert.equal(first.openOrderId,'P_W1');assert.equal(store.thread(c1,'w1').messages[0].openOrderId,'P');
+ assert.equal(store.thread(c2,'w1').messages.length,0);assert.equal(store.thread(w2,'c1').messages.length,0);assert.equal(store.conversations(c2).length,0);
+ const duplicate=await store.send(w1,{peerId:'c1',text:'Проверьте заказ',orderId:'P',requestId:'same'});assert.equal(duplicate.id,first.id);
+ assert.equal(store.conversations(c1)[0].unreadCount,1);await store.markRead(c1,'w1',first.id);assert.equal(store.conversations(c1)[0].unreadCount,0);
+ await assert.rejects(store.markRead(c2,'w1',first.id),/Диалог не найден/);
+ const reply=await store.send(c1,{peerId:'w1',text:'Готово',orderId:'P_W1',fromRole:'worker',fromId:'w2'});assert.equal(reply.fromRole,'technician');assert.equal(reply.fromId,'c1');
+ assert.equal(store.conversations(w1)[0].unreadCount,1);const restored=createStaffChatStore(options);assert.equal(restored.thread(w1,'c1').messages.length,2);
+ assert.equal(restored.conversations(w1)[0].unreadCount,1);
+ data.orders=[];assert.equal(restored.thread(w1,'c1').messages[0].orderAvailable,false);assert.equal(restored.thread(c1,'w1').messages[0].orderAvailable,false);
+ data.employees[0].status='fired';assert.throws(()=>restored.thread(w1,'c1'),/отключён/);assert.equal(restored.thread(c1,'w1').peer.inactive,true);await assert.rejects(restored.send(c1,{peerId:'w1',text:'test'}),/Получатель не найден/);
+});
+test('concurrent sends have unique sequences, pagination is complete and failed writes do not publish messages',async t=>{
+ const {options,store,w1,c1}=fixture(t);
+ await Promise.all(Array.from({length:105},(_,i)=>store.send(w1,{peerId:'c1',text:'Сообщение '+i,requestId:'n'+i})));
+ const last=store.thread(c1,'w1');assert.equal(last.messages.length,100);assert.equal(last.hasEarlier,true);assert.equal(last.messages[0].sequence,6);
+ const earlier=store.thread(c1,'w1',{before:6});assert.equal(earlier.messages.length,5);assert.equal(earlier.hasEarlier,false);assert.equal(store.thread(c1,'w1',{after:103}).messages.length,2);
+ fs.mkdirSync(options.file+'.tmp');await assert.rejects(store.send(w1,{peerId:'c1',text:'Не сохранено'}));assert.equal(store.thread(w1,'c1').messages.at(-1).sequence,105);
+ fs.rmdirSync(options.file+'.tmp');await store.send(w1,{peerId:'c1',text:'Сохранено'});assert.equal(store.thread(w1,'c1').messages.at(-1).sequence,106);
+});
+test('messages escape content and show dates, role-specific order URLs and inactive links',()=>{
+ const base={id:'m',time:'2026-11-16T12:00:00Z',fromRole:'worker',author:'<script>',text:'<img src=x onerror=alert(1)>',orderId:'P',openOrderId:'P_W1',orderLabel:'P',orderAvailable:true};
+ const html=staffMessagesMarkup([base,{...base,id:'m2',time:'2026-11-17T12:00:00Z'}],'worker');assert.ok(!html.includes('<script>'));assert.match(html,/&lt;img/);assert.equal((html.match(/chat-date-divider/g)||[]).length,2);assert.ok(html.includes(pathFor('worker','detail','P_W1')));
+ assert.ok(!staffMessagesMarkup([{...base,orderAvailable:false}],'worker').includes('data-staff-order='));
+ assert.equal(staffMessageDate('2026-11-16T10:00:00',new Date('2026-11-16T20:00:00')),'Сегодня');
+ for(const role of ['worker','technician'])assert.equal(routeFromPath(pathFor(role,'staff-messages')).page,'staff-messages');
+});
