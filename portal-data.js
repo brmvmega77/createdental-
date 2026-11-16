@@ -422,6 +422,13 @@ export function portalSnapshotFor(role,subjectId,view=''){
   }
   return portalSnapshot();
 }
+// A small read-only view for open clinic tabs; never includes other clinics or orders.
+export function portalPricingForClinic(id){
+  const clinic=portalClient(id),code=String(clinic?.promoCode||'').trim().toUpperCase();
+  const promo=(state.promoCodes||[]).find(rule=>rule.active!==false&&String(rule.code||'').trim().toUpperCase()===code);
+  return structuredClone({clinicId:id,workCatalog:state.workCatalog,deliverySettings:state.deliverySettings,promoCode:promoPricingEnabled&&promo?code:'',promoPrices:promoPricingEnabled?promo?.prices||{}:{}});
+}
+
 export function portalClient(id){return state.clients.find(client=>client.id===id&&!client.deleted)}
 export function portalEmployee(id){return state.employees.find(employee=>employee.id===id)}
 

@@ -76,6 +76,7 @@ const defaultDeliverySettings={freeThreshold:4000,fee:500};
 let deliverySettings={...defaultDeliverySettings};
 let activePromoCode='';
 let promoPrices={};
+let clinicPricingRequest=null,clinicPricingUpdatedAt=0,clinicPricingMarkupPending=false,clinicPricingGeneration=0;
 const selectedWork=()=>workCatalog.find(item=>item.name===state.work);
 const workOptionName=option=>typeof option==='string'?option:option.name;
 const selectedWorkOption=()=>selectedWork()?.options.find(option=>workOptionName(option)===state.workOption);
@@ -1037,6 +1038,7 @@ function confirmStep(){
   return `<h2>Проверьте данные заказа</h2><div class="confirmation"><div>${allTeeth.length?toothChart(false,allTeeth,[]):`<div class="no-teeth-confirmation">Номера зубов не требуются</div>`}</div><div class="summary-list"><div><span>Пациент</span><strong>${escapeHtml(`${state.form.surname} ${state.form.initials}`)}</strong></div><div><span>Врач</span><strong>${escapeHtml(activeClinicDoctors().find(item=>item.id===state.form.doctorId)?.name||'Не указан')}</strong></div>${state.form.birth?`<div><span>Дата рождения</span><strong>${escapeHtml(state.form.birth.split('-').reverse().join('.'))}</strong></div>`:''}<div><span>Тип работы</span><strong>${state.form.orderType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Заказы</span><strong>${orderCount}</strong></div><div><span>Услуги</span><strong>${groups.length}</strong></div><div><span>Зубы</span><strong>${escapeHtml(allTeeth.join(', ')||'Не выбираются')}</strong></div>${serviceRows}${activePromoCode?`<div><span>Промокод</span><strong>${escapeHtml(activePromoCode)}</strong></div>`:''}<div><span>Желаемый срок</span><strong>${escapeHtml(state.form.due?state.form.due.split('-').reverse().join('.'):orderDateLabel(''))}</strong></div>${promoSummaryMarkup()}<div><span>Услуги без доставки</span><strong>${escapeHtml(serviceSubtotalText())}</strong></div><div><span>Доставка</span><strong>${escapeHtml(deliveryFeeText())}</strong></div>${urgencySummaryMarkup()}<div><span>Итого с доставкой</span><strong>${escapeHtml(totalOrderEstimateText())}</strong></div><div><span>Цвет</span><strong>${escapeHtml(state.form.shade)}</strong></div><div><span>Комментарий</span><strong>${escapeHtml(state.form.comment||'—')}</strong></div><div><span>Файлы</span><strong>${state.uploaded.length} файла</strong></div>${attachmentTiles()}</div></div>`;
 }
 function newOrder(){
+  clinicPricingMarkupPending=false;
   const previousBuilder=state.step===1?document.querySelector('.order-builder-wizard'):null;
   const scrollPosition=previousBuilder?{left:window.scrollX,top:window.scrollY}:null;
   // Keep enough page height to preserve the viewport when a long service list closes.
@@ -1045,6 +1047,7 @@ function newOrder(){
   const subtitle=`Добавлено услуг: <span class="order-service-count">${orderServiceCount(allVariants().filter(variantIsComplete))}</span>. Можно добавить до 10 услуг для одного пациента.`;
   shell(`<div class="order-flow-heading">${title(state.step===1?'Зубы и работа':state.step===2?'Дополнительные параметры':state.step===3?'Подтверждение':'Новый заказ',subtitle)}</div>${stepper()}<section class="wizard order-flow ${state.step===1?'order-builder-wizard':''}" ${builderHeight?`style="min-height:${builderHeight}px"`:''}>${body}<div class="wizard-actions">${state.step>0?button('Назад','previous','outline'):''}${button(final?'Создать заказ':'Далее →','next')}</div></section>`);
   if(scrollPosition)window.scrollTo({...scrollPosition,behavior:'instant'});
+  refreshClinicPricing();
 }
 function isoDate(value){const match=String(value||'').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);return match?`${match[3]}-${match[2]}-${match[1]}`:''}
 function clientRequestControl(order,field){
@@ -1366,8 +1369,10 @@ function syncRoute(){
   if(route.role!==portalUser.role){navigate(pathFor(portalUser.role,portalUser.role==='clinic'?'home':'overview'),{replace:true});state.page='home'}
   else if(portalUser.role==='clinic'){state.page=route.page;state.orderId=route.orderId?resolveOrderId(route.orderId,currentOrders()):state.orderId}
   render();
+  refreshClinicPricing();
 }
 function applyPortalData(data){
+  clinicPricingGeneration++;clinicPricingUpdatedAt=0;
   if(portalUser?.subjectId!==data.user.subjectId){state.messages=[];clinicDoctorEditId='';doctorReturnToOrder=false;}
   portalUser=data.user;
   activePromoCode=promoPricingEnabled?String(data.promoCode||'').toUpperCase():'';
@@ -1382,6 +1387,45 @@ function applyPortalData(data){
   localStorage.setItem('create-dental-tech-orders',JSON.stringify(data.orderOverrides));
   localStorage.setItem('create-dental-tech-clients',JSON.stringify(data.clients));
   localStorage.setItem('create-dental-employees',JSON.stringify(data.employees));
+}
+function refreshClinicPricingMarkup(){
+  if(!clinicPricingMarkupPending||state.page!=='new'||orderCreationInFlight)return;
+  // Never rebuild patient/file forms or interrupt an input in the basket.
+  if(state.step!==1&&state.step!==3)return;
+  const editing=document.activeElement;
+  if(editing?.matches('input,textarea,select'))return;
+  clinicPricingMarkupPending=false;
+  if(state.step===3){newOrder();return;}
+  const choices=document.querySelector('.work-picker > .work-detail,.work-picker > .order-work-grid'),cart=document.querySelector('.order-draft');
+  const focused=editing?.closest('.work-picker,.order-draft')?{action:editing.dataset.action,value:editing.dataset.value}:null;
+  const expanded=cart?.classList.contains('expanded'),scroll={left:window.scrollX,top:window.scrollY};
+  if(choices)choices.outerHTML=workChooser();
+  if(cart){cart.outerHTML=orderDraft();if(expanded){document.querySelector('.order-draft')?.classList.add('expanded');document.querySelector('.mobile-order-summary')?.setAttribute('aria-expanded','true');}}
+  if(focused?.action)Array.from(document.querySelectorAll('.work-picker [data-action],.order-draft [data-action]')).find(node=>node.dataset.action===focused.action&&node.dataset.value===focused.value)?.focus({preventScroll:true});
+  window.scrollTo({...scroll,behavior:'instant'});
+}
+async function refreshClinicPricing(){
+  if(!portalReady||portalUser?.role!=='clinic'||document.visibilityState!=='visible')return;
+  const token=portalToken(),clinicId=portalUser.subjectId,generation=clinicPricingGeneration;
+  if(clinicPricingRequest?.token===token)return clinicPricingRequest.promise;
+  if(Date.now()-clinicPricingUpdatedAt<10000){refreshClinicPricingMarkup();return;}
+  const request={token,promise:null};clinicPricingRequest=request;
+  request.promise=(async()=>{
+    try{
+      const data=await loadPortalSection('clinic-pricing');
+      if(generation!==clinicPricingGeneration||portalToken()!==token||!portalReady||portalUser?.role!=='clinic'||portalUser.subjectId!==clinicId||data.clinicId!==clinicId)return;
+      if(!Array.isArray(data.workCatalog)||!data.promoPrices||typeof data.promoPrices!=='object'||!data.deliverySettings)return;
+      clinicPricingUpdatedAt=Date.now();
+      const code=promoPricingEnabled?String(data.promoCode||'').toUpperCase():'',prices=promoPricingEnabled?data.promoPrices:{};
+      const changed=JSON.stringify([activePromoCode,promoPrices,workCatalog,deliverySettings])!==JSON.stringify([code,prices,data.workCatalog,data.deliverySettings]);
+      if(!changed)return;
+      activePromoCode=code;promoPrices=prices;
+      workCatalog.splice(0,workCatalog.length,...structuredClone(data.workCatalog));deliverySettings=structuredClone(data.deliverySettings);
+      clinicPricingMarkupPending=true;refreshClinicPricingMarkup();
+    }catch{/* Keep the current draft and prices on a temporary connection failure. */}
+    finally{if(clinicPricingRequest===request)clinicPricingRequest=null;}
+  })();
+  return request.promise;
 }
 async function hydratePortal(){
   // Start the technician cabinet from a compact response. The complete
@@ -1980,7 +2024,7 @@ document.addEventListener('submit',async event=>{
 });
 document.addEventListener('click',event=>{if(event.target.closest('[data-startup-retry]'))location.reload()});
 window.addEventListener('popstate',syncRoute);
-setInterval(()=>{if(document.visibilityState!=='visible')return;loadMessages();technicianCabinet?.refreshMessages();technicianCabinet?.refreshClientRequests?.();technicianCabinet?.refreshProduction?.()},3000);
+setInterval(()=>{if(document.visibilityState!=='visible')return;refreshClinicPricing();loadMessages();technicianCabinet?.refreshMessages();technicianCabinet?.refreshClientRequests?.();technicianCabinet?.refreshProduction?.()},3000);
 setInterval(()=>{if(document.visibilityState!=='visible'||!portalReady)return;refreshNotificationCenter().then(()=>{const center=document.querySelector('.notification-center');if(center)center.outerHTML=notificationCenterMarkup()}).catch(()=>{})},20000);
 render();
 if(portalToken())hydratePortal().catch(error=>{
@@ -1988,7 +2032,10 @@ if(portalToken())hydratePortal().catch(error=>{
   portalError=error.message;
   render();
 });
+document.addEventListener('focusout',()=>queueMicrotask(refreshClinicPricingMarkup));
+window.addEventListener('focus',()=>{clinicPricingUpdatedAt=0;refreshClinicPricing()});
 document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&portalReady&&portalUser?.role==='clinic'){clinicPricingUpdatedAt=0;refreshClinicPricing();if(state.page==='new')return;}
   if(document.visibilityState==='visible'&&portalReady&&!document.querySelector('input:focus,textarea:focus,select:focus')){
     hydratePortal().catch(error=>{portalError=error.message;notify('Не удалось обновить данные: '+error.message)});
   }

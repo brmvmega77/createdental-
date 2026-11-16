@@ -19,7 +19,7 @@ import {spawn} from 'node:child_process';
 import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
-import {removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee} from './portal-data.js';
+import {removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
 import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,revokeOtherSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
@@ -509,6 +509,13 @@ async function portalViewForUser(user,view=''){
 async function handlePortal(req,res,url){
   const user=session(req);
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(url.pathname==='/api/portal/clinic-pricing'){
+    if(user.role!=='clinic')return json(res,403,{error:'Доступ запрещён'});
+    if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
+    const pricing=portalPricingForClinic(user.subjectId);
+    pricing.deliverySettings=clinicDeliverySettings(pricing.deliverySettings,user.subjectId);
+    return json(res,200,pricing);
+  }
   const snapshot=req.method==='GET'?await portalViewForUser(user,url.searchParams.get('view')||''):portalSnapshot();
   if(req.method==='PUT'&&url.pathname==='/api/portal/tasks')return handleTaskUpdate(req,res,user,snapshot);
   if(req.method==='GET'&&url.pathname==='/api/portal'){
