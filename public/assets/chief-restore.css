@@ -1949,3 +1949,6 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-pricing-restored] .tech-pricing-deadline-editor input{padding-right:76px;background:#fff;border:1px solid #d9d9d9;color:#333;min-height:44px}
 #app[data-tech-pricing-restored] .tech-pricing-deadline-editor .tech-pricing-input i{font-size:11px;white-space:nowrap}
 #app[data-tech-pricing-restored] .tech-pricing-deadline-editor>small{font-size:10px;line-height:1.45;color:#666;font-weight:400}
+
+/* The select replacement is also a span; only the field caption stays hidden. */
+#app[data-tech-pricing-restored] .tech-pricing-deadline-editor>.down-select{display:block}
