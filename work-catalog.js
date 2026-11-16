@@ -1,7 +1,6 @@
 const jawPricedNames=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
-// Temporary product policy: saved promo assignments and rates stay intact,
-// while every newly priced service uses the common catalogue price.
-export const promoPricingEnabled=false;
+// Clinic-specific promo prices apply to newly priced services.
+export const promoPricingEnabled=true;
 // Keep the planning add-ons available even when an older persisted catalogue
 // has an empty "Дополнительные работы" section.
 const builtInAdditionalWorkOptions=[
@@ -192,6 +191,14 @@ export function resolveWorkSelection(workValue,optionValue=''){
   }
  }
  return {category,option,price:option?.price??category?.price??null};
+}
+
+export function promoPriceForSelection(prices,workValue,optionValue=''){
+ if(!promoPricingEnabled||!prices||typeof prices!=='object')return null;
+ const selection=resolveWorkSelection(workValue,optionValue),canonical=`${selection.category?.name||workValue}|||${selection.option?.name||optionValue}`,raw=`${workValue}|||${optionValue}`;
+ const value=prices[Object.hasOwn(prices,canonical)?canonical:raw];
+ if(!['number','string'].includes(typeof value)||typeof value==='string'&&!value.trim())return null;
+ const price=Number(value);return Number.isFinite(price)&&price>=0&&price<=100000000?price:null;
 }
 
 // Existing services used the milling handoff before CAM methods became configurable.

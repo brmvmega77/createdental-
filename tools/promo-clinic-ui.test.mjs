@@ -23,15 +23,17 @@ test('clinic picker shows saved selection, clinic names and search controls with
   assert(!html.includes('Удалена'));assert(!html.includes('<script>'));assert.match(html,/&lt;script&gt;/);
   assert.match(promoClinicPickerMarkup(draft[0],0,[],draft),/Клиник пока нет/);
 });
-test('actual save handler submits clinic selections and preserves disabled special prices through assignment and rename',async()=>{
+test('actual save handler submits clinic selections and preserves special prices and record revisions through assignment and rename',async()=>{
   const start=source.indexOf("    if(pricingAction&&pricingAction.dataset.techPricingAction==='save-promos'){"),end=source.indexOf("    if(pricingAction&&pricingAction.dataset.techPricingAction==='add-category'){",start);
   assert(start>0&&end>start);
-  const draft=preparePromoDraft(rules,clinics);setPromoClinic(draft,1,'a',true);draft[1].code='RENAMED';
+  const draft=preparePromoDraft(rules,clinics);draft[0]._revision=3;draft[1]._revision=7;setPromoClinic(draft,1,'a',true);draft[1].code='RENAMED';
   const state={promoCodesDraft:draft,promoCodesSaving:false};let payload,saved,notice;
+  const inputStart=source.lastIndexOf("    if(event.target.matches('[data-promo-price]')){"),inputEnd=source.indexOf("    if(event.target.matches('[data-pricing-field]')){",inputStart);
+  Function('state','event',source.slice(inputStart,inputEnd))(state,{target:{matches:()=>true,dataset:{promoIndex:1,promoKey:'Реставрации|||Стандарт'},value:'2500'}});
   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
   const run=AsyncFunction('pricingAction','state','savePortal','onPromoCodesUpdate','render','toast',source.slice(start,end));
   await run({dataset:{techPricingAction:'save-promos'}},state,async(collection,value)=>{assert.equal(collection,'promoCodes');payload=value},value=>saved=value,()=>{},value=>notice=value);
-  assert.equal(saved,payload);assert.deepEqual(payload[0].clinicIds,[]);assert.deepEqual(payload[1].clinicIds,['a']);
+  assert.equal(saved,payload);assert.equal(payload[0]._revision,3);assert.equal(payload[1]._revision,7);assert.equal(payload[1].prices['Реставрации|||Стандарт'],2500);assert.deepEqual(payload[0].clinicIds,[]);assert.deepEqual(payload[1].clinicIds,['a']);
   assert.deepEqual(payload[0].prices,rules[0].prices);assert.equal(applyPromoAssignments(clinics,rules,payload)[0].promoCode,'RENAMED');
   assert.equal(state.promoCodesDraft,null);assert.equal(state.promoCodesSaving,false);assert.match(notice,/сохранены/);
   assert.match(source,/setPromoClinic\(state\.promoCodesDraft,Number\(event\.target\.dataset\.promoIndex\),event\.target\.value,event\.target\.checked\)/);

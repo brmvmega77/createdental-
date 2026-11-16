@@ -13,7 +13,7 @@ import pg from 'pg';
 import {seedOrders} from './seed-orders.js';
 import {seedClients,seedEmployees} from './technician.js';
 import {orderWorkLabel} from './order-list-utils.js';
-import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate,promoPricingEnabled} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 
 const file=process.env.PORTAL_DATA_FILE||path.join(process.cwd(),'.data','portal.json');
 const {Pool}=pg;
@@ -521,8 +521,8 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       if(order.variants?.length)order={...order,variants:order.variants.map(variant=>{
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
-        const promo=promoPricingEnabled?state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices?.[`${selection.category.name}|||${selection.option.name}`]:undefined;
-        return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice:Number.isFinite(Number(promo))?Number(promo):Number(selection.option.price)};
+        const promo=promoPriceForSelection(state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices,selection.category.id,selection.option.id);
+        return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice:promo??Number(selection.option.price)};
       })};
 
       if((previous||[]).some(item=>item.id===order.id)||!Object.hasOwn(order,'doctorId'))return order;

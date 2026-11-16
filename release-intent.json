@@ -1,11 +1,22 @@
 {
-  "task": "В карточке заказа главного техника расположить действия в порядке: «Написать в клинику», «Написать сотруднику», «Распечатать наряд». Сохранить названия и обработчики всех действий.",
-  "baseCommit": "662e5ba47ab579dc6242b5e90ec1814b22ce363e",
-  "baseRelease": "20261116T211944Z-662e5ba47ab5",
+  "task": "Восстановить применение специальных цен промокода к выбранной клинике: единый расчёт в корзине и на сервере, корректное повторное сохранение версии промокода, активность и назначения, сохранение согласованных цен. Вернуть постоянное поле срока производства для каждой услуги в прайсе (0–365 рабочих дней или без фиксированного срока) и проверять сохранение и календарные ограничения.",
+  "baseCommit": "7a9e2fed94c6a1338c6a896f4b18a7925bf7cf6c",
+  "baseRelease": "20261116T212555Z-7a9e2fed94c6",
   "files": [
-    "technician.js",
     "app.js",
     "index.html",
+    "order-revision.js",
+    "order-revision.test.js",
+    "portal-data.js",
+    "promo-codes.js",
+    "promo-codes.test.js",
+    "public/assets/chief-restore.css",
+    "technician.js",
+    "tools/interface-controls.test.mjs",
+    "tools/promo-clinic-ui.test.mjs",
+    "tools/pricing-sync-api.test.mjs",
+    "tools/pricing-sync.test.mjs",
+    "work-catalog.js",
     "release-intent.json"
   ],
   "removals": []

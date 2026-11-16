@@ -23,7 +23,8 @@ test('actual pricing page uses accordion bodies without losing code, active stat
   const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();');
   const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
-  assert.match(html,/data-promo-price disabled/);assert.match(html,/Специальные цены временно отключены/);
+  assert.ok(!/data-promo-price disabled/.test(html));assert.match(html,/Выберите клиники и задайте для них специальные цены/);assert.ok(!html.includes('Специальные цены временно отключены'));
+  assert.equal((html.match(/data-pricing-field="days"/g)||[]).length,workCatalog.reduce((sum,category)=>sum+category.options.length,0));assert.match(html,/min="0" max="365" step="1"/);
 });
 test('clinic, chief, staff and print modules resolve one live catalogue including standard and master',async()=>{
  const consumers=['app.js','technician.js','worker.js','order-print.js','price-print.js','production-routes.js','promo-codes.js','order-revision.js','portal-data.js','telegram-bot.js','server.js'];

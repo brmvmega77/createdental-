@@ -6,7 +6,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=load-timeout-20261115-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=reliability-retry-1';
-import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled} from './work-catalog.js';
+import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=mobile-order-links-20261115-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
@@ -97,7 +97,7 @@ const variantJawCount=variant=>variantUsesJawSplit(variant)?[upperTeeth.every(to
 const variantUnits=variant=>surgicalVariantUnits(variant)??(variantQuantityOnly(variant)?Math.max(1,Number(variant?.units)||1):variantNeedsNoTeeth(variant)?1:priceUnitsForSelection(variant?.work,variant?.selectedTeeth,variant?.units,variant?.pricingUnit,variant?.workOption));
 const orderServiceCount=variants=>groupSurgicalSockets(variants).length;
 const orderUnits=()=>variantUnits(currentVariant());
-const promoPriceFor=(work,option)=>{if(!promoPricingEnabled)return null;const value=promoPrices?.[`${work}|||${option}`];return Number.isFinite(Number(value))?Number(value):null};
+const promoPriceFor=(work,option)=>promoPriceForSelection(promoPrices,work,option);
 const estimateWithPromo=variant=>{const base=estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth,units:variantQuantityOnly(variant)?variant.units:surgicalVariantUnits(variant)}),special=promoPriceFor(variant.work,variant.workOption),amount=Number.isFinite(special)?special*base.units:base.amount;return {...base,amount,baseAmount:base.amount,promoPrice:special}};
 const orderEstimate = () => estimateWithPromo(currentVariant()).amount;
 const orderEstimateText = () => orderEstimate()===null?'Стоимость уточняется':rubles(orderEstimate());
@@ -1388,7 +1388,7 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=clinic-actions-20261117-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=promo-deadlines-20261117-2');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
