@@ -44,3 +44,16 @@ test('messages escape content and show dates, role-specific order URLs and inact
  assert.equal(staffMessageDate('2026-11-16T10:00:00',new Date('2026-11-16T20:00:00')),'Сегодня');
  for(const role of ['worker','technician'])assert.equal(routeFromPath(pathFor(role,'staff-messages')).page,'staff-messages');
 });
+test('attachments are private to their pair, cannot be forged or stolen and persist with file-only messages',async t=>{
+ const {store,options,w1,w2,c1,c2}=fixture(t),record={id:'a'.repeat(36),name:'снимок.txt',size:5,type:'text/plain',diskPath:'/private/test-file'};
+ const uploaded=await store.registerFile(w1,'c1',record);assert.equal(uploaded.diskPath,undefined);assert.equal(store.file(w1,record.id).diskPath,record.diskPath);
+ assert.throws(()=>store.file(c1,record.id),/Файл не найден/);assert.throws(()=>store.file(w2,record.id),/Файл не найден/);assert.throws(()=>store.file(c2,record.id),/Файл не найден/);
+ await assert.rejects(store.send(w1,{peerId:'c2',attachments:[record.id]}),/недоступен/);await assert.rejects(store.send(w2,{peerId:'c1',attachments:[record.id]}),/недоступен/);await assert.rejects(store.send(c1,{peerId:'w1',attachments:[record.id]}),/недоступен/);
+ const message=await store.send(w1,{peerId:'c1',attachments:[record.id],requestId:'file-only'});assert.equal(message.text,'');assert.deepEqual(message.attachments,[uploaded]);assert.equal(store.conversations(c1)[0].lastMessage,'Файл: снимок.txt');assert.equal(store.file(c1,record.id).size,5);
+ const restored=createStaffChatStore(options);assert.equal(restored.thread(c1,'w1').messages[0].attachments[0].name,record.name);assert.equal(restored.file(c1,record.id).diskPath,record.diskPath);assert.throws(()=>restored.file(c2,record.id),/Файл не найден/);
+ const html=staffMessagesMarkup([message],'technician');assert.match(html,/data-staff-file=/);assert.match(html,/Скачать снимок.txt/);assert.ok(!html.includes('/private/'));
+});
+test('all cabinet entry points use the same fresh route module, including an already cached worker cabinet',()=>{
+ const imports=['app.js','worker.js','technician.js','public/assets/staff-chat-ui.js'].map(name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8').match(/from ['"](?:\.\.\/\.\.\/|\.\/)routes\.js\?v=([^'"]+)/)?.[1]);
+ assert.ok(imports.every(Boolean));assert.equal(new Set(imports).size,1);assert.ok(!imports.includes('order-route-1'));
+});

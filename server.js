@@ -1488,6 +1488,23 @@ async function handleStaffChats(req,res,url){
  const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
  if(!['worker','technician'].includes(user.role))return json(res,403,{error:'Внутренняя переписка доступна только сотрудникам'});
  try{
+  if(req.method==='POST'&&url.pathname==='/api/staff-chat/files/init'){
+   const body=await readBody(req,12000),target=staffChats.uploadPair(user,body.peerId);let description;
+   try{description=validateUploadDescription({...body,purpose:'message-file'})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
+   const token=readIntegrationSecret('yandexDiskToken');if(!token)return json(res,503,{error:'Хранилище файлов пока недоступно. Попробуйте позже.'});
+   const diskPath=`/Сотрудники/Рабочие диалоги/${safeDiskSegment(target.chiefId)}/${safeDiskSegment(target.employeeId)}/${randomBytes(18).toString('hex')}-${description.name}`,upload=await createDiskUpload(token,diskPath),id=randomBytes(18).toString('hex');
+   diskUploadSessions.set(id,{...description,...target,id,peerId:body.peerId,target:'staff-message',owner:uploadOwner(user),diskPath,expiresAt:Date.now()+uploadSessionLifetime});
+   return json(res,200,{uploadId:id,href:upload.href,method:upload.method||'PUT'});
+  }
+  if(req.method==='POST'&&url.pathname==='/api/staff-chat/files/complete'){
+   const body=await readBody(req,2000),item=diskUploadSessions.get(String(body.uploadId||''));
+   if(!item||item.target!=='staff-message'||item.owner!==uploadOwner(user)||item.expiresAt<Date.now())return json(res,404,{error:'Загрузка не найдена. Выберите файл снова.'});
+   staffChats.uploadPair(user,item.peerId);const metadata=await diskMetadata(readIntegrationSecret('yandexDiskToken'),item.diskPath);
+   if(Number(metadata.size)!==item.size)return json(res,400,{error:'Файл загрузился не полностью. Повторите отправку.'});
+   const attachment=await staffChats.registerFile(user,item.peerId,item);item.completed=true;return json(res,200,{attachment});
+  }
+  const fileMatch=url.pathname.match(/^\/api\/staff-chat\/files\/([a-f0-9]{36})$/);
+  if(req.method==='GET'&&fileMatch){const file=staffChats.file(user,fileMatch[1]);try{return await streamDiskRecord(res,file)}catch{return json(res,404,{error:'Не удалось скачать файл. Попробуйте ещё раз.'})}}
   if(req.method==='GET'&&url.pathname==='/api/staff-chat/people')return json(res,200,{people:staffChats.directory(user,String(url.searchParams.get('orderId')||''))});
   if(req.method==='GET'&&url.pathname==='/api/staff-chat/conversations')return json(res,200,{conversations:staffChats.conversations(user)});
   if(req.method==='GET'&&url.pathname==='/api/staff-chat/thread'){
@@ -2179,7 +2196,7 @@ server.listen(port,host,()=>{
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
   const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if(message.from==='support'&&message.deliveryStatus==='error'&&(Number(message.deliveryAttempts)||0)<5)void deliverSupportMessage(clinicId,message)},60*1000);deliveryTimer.unref();
   void cleanupOrphanMessageFiles();const cleanupTimer=setInterval(()=>void cleanupOrphanMessageFiles(),6*60*60*1000);cleanupTimer.unref();
-  const uploadCleanupTimer=setInterval(()=>{const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
+  const uploadCleanupTimer=setInterval(()=>{const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(item.target!=='staff-message'||!item.completed)void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
   void (async()=>{
     for(const order of portalSnapshot().orders){
       await ensureOrderFilesOnDisk(order.id).catch(error=>console.error('Legacy order file migration failed:',error.message));

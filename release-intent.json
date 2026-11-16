@@ -1,20 +1,18 @@
 {
-  "task": "Добавить отдельную внутреннюю переписку «Рабочие диалоги» в кабинеты сотрудников и главных техников: выбор конкретного главного техника, сообщения по заказу, отдельные личные диалоги, история, непрочитанные и мобильные переходы. Сохранить переписку с клиниками и остальные возможности.",
-  "baseCommit": "855f47ee2bbcada952aaa66894feeeba6894d02f",
-  "baseRelease": "20261116T201441Z-855f47ee2bbc",
+  "task": "Исправить открытие рабочих диалогов в кабинете техника при кэшированной навигации. Добавить вложения в рабочие диалоги с обеих сторон: выбор до отправки, удаление из черновика, прогресс, до 10 файлов по 200 МБ, отправка без текста, приватное скачивание и сохранение на Яндекс Диске. Сохранить действующие вложения клиники и главного техника, историю и права доступа.",
+  "baseCommit": "09244f321f4e5a0bc85f4cbf40dffabc812e91ab",
+  "baseRelease": "20261116T204552Z-09244f321f4e",
   "files": [
     "app.js",
-    "auth-data.js",
     "index.html",
-    "routes.js",
-    "server.js",
-    "technician.js",
-    "worker.js",
-    "staff-chat-store.js",
     "public/assets/staff-chat-ui.js",
     "public/assets/staff-chat.css",
-    "tools/staff-chat.test.mjs",
+    "server.js",
+    "staff-chat-store.js",
+    "technician.js",
     "tools/staff-chat-api.test.mjs",
+    "tools/staff-chat.test.mjs",
+    "worker.js",
     "release-intent.json"
   ],
   "removals": []
