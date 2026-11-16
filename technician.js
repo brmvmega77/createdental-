@@ -1236,7 +1236,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(order){
         const addButton=container=>{
           if(!container||container.querySelector('[data-tech-order-action="message-clinic"]'))return;
-          const button=document.createElement('button');button.type='button';button.className=container.classList.contains('parent-card-actions')?'btn outline':'order-detail-action';button.dataset.techOrderAction='message-clinic';button.dataset.id=order.id;button.innerHTML=`${icon('message',16)}<span>Написать по заказу</span>`;container.prepend(button);
+          const button=document.createElement('button');button.type='button';button.className=container.classList.contains('parent-card-actions')?'btn outline':'order-detail-action';button.dataset.techOrderAction='message-clinic';button.dataset.id=order.id;button.innerHTML=`${icon('message',16)}<span>Написать в клинику</span>`;container.prepend(button);
         };
         addButton(root().querySelector('.parent-card-actions'));addButton(root().querySelector('.order-detail-header-actions'));
         const actions=root().querySelector('.parent-card-actions')||root().querySelector('.order-detail-header-actions');
