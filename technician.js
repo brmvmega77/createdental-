@@ -1240,7 +1240,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         };
         addButton(root().querySelector('.parent-card-actions'));addButton(root().querySelector('.order-detail-header-actions'));
         const actions=root().querySelector('.parent-card-actions')||root().querySelector('.order-detail-header-actions');
-        if(actions&&!actions.querySelector('[data-tech-contact-worker]')){const button=document.createElement('button');button.type='button';button.className=actions.classList.contains('parent-card-actions')?'btn outline':'order-detail-action';button.dataset.techContactWorker=order.id;button.innerHTML=`${icon('message',16)}<span>Написать сотруднику</span>`;actions.append(button)}
+        if(actions&&!actions.querySelector('[data-tech-contact-worker]')){const button=document.createElement('button');button.type='button';button.className=actions.classList.contains('parent-card-actions')?'btn outline':'order-detail-action';button.dataset.techContactWorker=order.id;button.innerHTML=`${icon('message',16)}<span>Написать сотруднику</span>`;actions.querySelector('[data-tech-order-action="message-clinic"]').after(button)}
       }
     }
     if(state.page==='messages'&&state.messageOrderId){
