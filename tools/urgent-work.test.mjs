@@ -17,7 +17,7 @@ test('urgent pricing defaults to 30%, supports clinic overrides including zero, 
 });
 test('urgent calendar dates and chief overrides bypass production limits but never accept impossible dates',()=>{
  const order={work:category.name,material:service.name,createdAt:'2026-11-16T00:00:00Z'};
- assert.ok(orderDeadlineError(order,'02.01.2000'));assert.equal(orderDeadlineError({...order,urgent:true},'02.01.2000'),'');assert.equal(orderDeadlineError({...order,deadlineOverride:true},'02.01.2000'),'');assert.ok(orderDeadlineError({...order,urgent:true},'31.02.2026'));
+ assert.ok(orderDeadlineError(order,'02.01.2000'));assert.equal(orderDeadlineError({...order,urgent:true},'02.01.2000'),'');assert.equal(orderDeadlineError({...order,urgent:true},'02.01.2000',{notBefore:new Date('2026-11-16T12:00:00')}),'Срок заказа не может быть в прошлом');assert.equal(orderDeadlineError({...order,deadlineOverride:true},'02.01.2000'),'');assert.ok(orderDeadlineError({...order,urgent:true},'31.02.2026'));
 });
 test('service edits retain agreed urgency rate and recalculate its amount without double charging',()=>{
  const original=withUrgencyPrice({id:'U',clinicId:'a',date:'02.01.2000',urgent:true,variants:[variant],servicesTotal:2000,deliveryFee:500},{},true);

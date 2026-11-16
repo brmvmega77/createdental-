@@ -300,9 +300,9 @@ export function orderDeadlineError(order,dateValue=order.date,{referenceDate=ord
  if(parts.length!==3)return 'Укажите корректную дату срока';
  const due=new Date(parts[0],parts[1]-1,parts[2]);
  if(due.getFullYear()!==parts[0]||due.getMonth()!==parts[1]-1||due.getDate()!==parts[2])return 'Укажите корректную дату срока';
+ if(notBefore&&isoDateLocal(due)<isoDateLocal(notBefore))return 'Срок заказа не может быть в прошлом';
  if(unrestricted)return '';
  if(!isWorkingDay(due))return 'Срок заказа должен приходиться на рабочий день';
- if(notBefore&&isoDateLocal(due)<isoDateLocal(notBefore))return 'Срок заказа не может быть в прошлом';
  const minimum=earliestDueDateForOrder(order,referenceDate);
  return minimum&&isoDateLocal(due)<isoDateLocal(minimum)?`Минимальный срок для выбранных услуг — ${isoDateLocal(minimum).split('-').reverse().join('.')}`:'';
 }

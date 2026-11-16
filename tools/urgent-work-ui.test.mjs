@@ -5,14 +5,19 @@ import vm from 'node:vm';
 import {urgencyPercent,urgencyAmount} from '../urgent-work.js';
 import {isoDateLocal,rubles,workCatalog,camMethodLabel} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+class FixedDate extends Date{constructor(...args){super(...(args.length?args:['2026-11-16T12:00:00']))}}
 function calendar(){
- const state={form:{},datePickerOpen:true,datePickerField:'due',datePickerMonth:'2026-11'},context={state,dateValueParts:value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?new Date(value+'T12:00:00'):null,isoDateLocal,currentEarliestDueIso:()=> '2026-12-31',clinicIntlLocale:()=> 'ru-RU',isWorkingDay:date=>![0,6].includes(date.getDay()),displayIsoDate:value=>value,icon:()=>'',currentUrgencyPercent:()=>30,render:()=>{},document:{addEventListener(){}}};vm.createContext(context);
+ const state={form:{},datePickerOpen:true,datePickerField:'due',datePickerMonth:'2026-11'},context={state,Date:FixedDate,dateValueParts:value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?new Date(value+'T12:00:00'):null,isoDateLocal,currentEarliestDueIso:()=> '2026-12-31',clinicIntlLocale:()=> 'ru-RU',isWorkingDay:date=>![0,6].includes(date.getDay()),displayIsoDate:value=>value,icon:()=>'',currentUrgencyPercent:()=>30,render:()=>{},document:{addEventListener(){}}};vm.createContext(context);
  vm.runInContext(source.slice(source.indexOf("function datePickerControl(field='due'){"),source.indexOf('function positionDatePicker(){')),context);return context;
 }
-test('urgent calendar unlocks all dates while the ordinary calendar retains its minimum and working days',()=>{
+test('urgent calendar enables today and future weekends but disables past dates, months and years',()=>{
  const context=calendar(),normal=context.datePickerControl('due');assert.match(normal,/disabled title="Недоступно для выбранной услуги"/);
- context.state.datePickerField='urgentDue';const urgent=context.datePickerControl('urgentDue');assert.equal((urgent.match(/data-action="date-select"/g)||[]).length,30);assert.doesNotMatch(urgent,/disabled title="Недоступно/);
- context.state.form.urgent=true;context.state.datePickerField='due';assert.equal((context.datePickerControl('due').match(/data-action="date-select"/g)||[]).length,30);
+ context.state.datePickerField='urgentDue';const urgent=context.datePickerControl('urgentDue');assert.equal((urgent.match(/data-action="date-select"/g)||[]).length,15);assert.equal((urgent.match(/disabled title="Дата не может быть в прошлом"/g)||[]).length,15);
+ assert.match(urgent,/data-action="date-select" data-value="2026-11-16"/);assert.match(urgent,/data-action="date-select" data-value="2026-11-22"/);assert.match(urgent,/data-action="date-nav" data-value="-1"[^>]*disabled/);
+ context.state.datePickerMonth='2000-01';assert.match(context.datePickerControl('urgentDue'),/Ноябрь/);
+ context.state.datePickerYearOpen=true;assert.match(context.datePickerControl('urgentDue'),/data-action="date-year-select" data-value="2025"[^>]*disabled/);
+ context.state.datePickerYearOpen=false;context.state.form.urgent=true;context.state.datePickerField='due';assert.equal((context.datePickerControl('due').match(/data-action="date-select"/g)||[]).length,15);
+ context.state.datePickerField='birth';context.state.form.birth='2000-01-02';const birth=context.datePickerControl('birth');assert.match(birth,/data-action="date-select" data-value="2000-01-01"/);
 });
 test('urgent modal applies only a selected date; cancel preserves the order and removal returns to a normal date flow',()=>{
  const context=calendar(),handlers={};context.document.addEventListener=(type,handler)=>handlers[type]=handler;
@@ -20,7 +25,7 @@ test('urgent modal applies only a selected date; cancel preserves the order and 
  const click=action=>handlers.click({preventDefault(){},stopImmediatePropagation(){},target:{closest:()=>({dataset:{action}})}});
  context.state.form.due='2026-12-31';click('urgent-open');assert.equal(context.state.urgentDialog,true);assert.match(context.urgentWorkDialog(),/\+30%/);
  context.state.form.urgentDue='2000-01-02';click('urgent-cancel');assert.equal(context.state.form.due,'2026-12-31');assert.equal(context.state.form.urgent,undefined);
- click('urgent-open');context.state.form.urgentDue='2000-01-02';click('urgent-apply');assert.equal(context.state.form.due,'2000-01-02');assert.equal(context.state.form.urgent,true);assert.equal(context.state.urgentDialog,false);
+ click('urgent-open');context.state.form.urgentDue='2000-01-02';click('urgent-apply');assert.equal(context.state.urgentDialog,true);assert.equal(context.state.form.due,'2026-12-31');context.state.form.urgentDue='2026-11-22';click('urgent-apply');assert.equal(context.state.form.due,'2026-11-22');assert.equal(context.state.form.urgent,true);assert.equal(context.state.urgentDialog,false);
  click('urgent-open');click('urgent-remove');assert.equal(context.state.form.urgent,false);assert.equal(context.state.form.due,'');
 });
 test('checkout displays the same urgency percentage and amount as shared pricing, including clinic overrides',()=>{
