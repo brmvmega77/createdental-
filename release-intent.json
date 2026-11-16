@@ -1,11 +1,32 @@
 {
-  "task": "Сохранить прежний дизайн выбора цифрового/аналогового заказа. В подписи аналогового заказа заменить гипсовый слепок на силиконовый, включая переводы",
-  "baseCommit": "44c55124ef09b5ba01a35341bb5ea754f5ff0994",
-  "baseRelease": "20261116T103800Z-44c55124ef09",
+  "task": "Срочные заказы клиники: выбор любой даты в отдельном окне, подтверждение срока главным техником, серверная наценка по умолчанию 30% и индивидуальные проценты клиник внизу прайса. Сохранить ставку старых заказов при изменении настроек. Снять производственные ограничения на редактирование даты главным техником. Добавить глазик ко всем парольным полям. Скрыть суммы заказов из интерфейса и API техников, сохранив цвет и производственные данные",
+  "baseCommit": "ade18247d4a8214b406bc8b8c20e670ab67a62dc",
+  "baseRelease": "20261116T105846Z-ade18247d4a8",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json"
+    "lab-orders.js",
+    "order-revision.js",
+    "owner.html",
+    "portal-data.js",
+    "promo-codes.js",
+    "public/assets/interface-controls.css",
+    "public/assets/interface-controls.js",
+    "public/assets/password-visibility.js",
+    "public/assets/worker-mobile-ui.js",
+    "release-intent.json",
+    "server.js",
+    "styles.css",
+    "support.html",
+    "technician.js",
+    "tools/date-picker-direction.test.mjs",
+    "tools/password-visibility.test.mjs",
+    "tools/urgent-work-api.test.mjs",
+    "tools/urgent-work-ui.test.mjs",
+    "tools/urgent-work.test.mjs",
+    "urgent-work.js",
+    "work-catalog.js",
+    "worker.js"
   ],
   "removals": []
 }

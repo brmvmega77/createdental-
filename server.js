@@ -1,3 +1,4 @@
+import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
@@ -152,7 +153,7 @@ const integrationSecretFiles={
 const tlsKeyFile=process.env.TLS_KEY_FILE||'';
 const tlsCertFile=process.env.TLS_CERT_FILE||'';
 const httpsRedirect=process.env.HTTPS_REDIRECT==='1';
-const publicFiles = new Set(['/promo-clinic-ui.js','/promo-codes.js','/lab-orders.js','/flow-rules.js','/collection-concurrency.js','/clinic-doctors.js','/order-revision.js','/payroll.js','/payroll-ui.js','/owner.js','/owner.css','/','/index.html','/index-boot.js','/app.js','/work-catalog.js','/money.js','/technician.js','/production-stages.js','/production-routes.js','/tasks.js','/cam-workflow.js','/company-pulse.js','/order-list-utils.js','/worker.js','/seed-orders.js','/portal-client.js','/routes.js','/location-assist.js','/notification-center.js','/theme.js','/order-print.js','/price-print.js','/styles.css','/orders-overrides.css','/public/assets/surgical-template-utils.js','/support.html','/support.js','/large-upload.html','/large-upload.js','/cad-preview.html','/cad-preview-boot.js','/yandex_a7db0249ed96373e.html','/landing.html','/landing.css','/landing-boot.js','/landing.js']);
+const publicFiles = new Set(['/urgent-work.js','/promo-clinic-ui.js','/promo-codes.js','/lab-orders.js','/flow-rules.js','/collection-concurrency.js','/clinic-doctors.js','/order-revision.js','/payroll.js','/payroll-ui.js','/owner.js','/owner.css','/','/index.html','/index-boot.js','/app.js','/work-catalog.js','/money.js','/technician.js','/production-stages.js','/production-routes.js','/tasks.js','/cam-workflow.js','/company-pulse.js','/order-list-utils.js','/worker.js','/seed-orders.js','/portal-client.js','/routes.js','/location-assist.js','/notification-center.js','/theme.js','/order-print.js','/price-print.js','/styles.css','/orders-overrides.css','/public/assets/surgical-template-utils.js','/support.html','/support.js','/large-upload.html','/large-upload.js','/cad-preview.html','/cad-preview-boot.js','/yandex_a7db0249ed96373e.html','/landing.html','/landing.css','/landing-boot.js','/landing.js']);
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
 const sharedAttachmentTypes={
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.pdf':'application/pdf','.stl':'model/stl','.ply':'application/octet-stream',
@@ -470,6 +471,7 @@ const portalSectionAliases={
   promoCodes:'promoCodes','promo-codes':'promoCodes'
 };
 
+const workerPriceFields=new Set(['sum','amount','price','unitPrice','servicesTotal','deliveryFee','paidAmount','paidAt','paymentStatus','paymentDueDate','prices','baseAmount','promoPrice']);
 async function portalViewForUser(user,view=''){
   const snapshot=projectLabSnapshot(await portalSnapshotForDatabase(user.role,user.subjectId,view),user.role);
   if(user.role==='technician')snapshot.promoCodes=promoRulesWithClients(snapshot.promoCodes,snapshot.clients);
@@ -477,6 +479,7 @@ async function portalViewForUser(user,view=''){
     snapshot.clients=snapshot.clients.filter(item=>item.id===user.subjectId);
     snapshot.orders=snapshot.orders.filter(item=>item.clinicId===user.subjectId);
     snapshot.employees=[];
+    snapshot.deliverySettings=clinicDeliverySettings(snapshot.deliverySettings,user.subjectId);
     snapshot.orderOverrides=Object.fromEntries(Object.entries(snapshot.orderOverrides).filter(([id])=>snapshot.orders.some(order=>order.id===id)).map(([id,detail])=>{const visible=publicClinicOverride(detail);if(detail.qualityRequest?.kind==='cad')delete visible.cadReview;return [id,visible]}));
     snapshot.orderHistory=snapshot.orderHistory.filter(event=>event.clinicId===user.subjectId||snapshot.orders.some(order=>order.id===event.orderId)).map(publicClinicHistoryEvent);
     snapshot.clientRequests=snapshot.clientRequests.filter(item=>item.clinicId===user.subjectId);
@@ -493,6 +496,10 @@ async function portalViewForUser(user,view=''){
     snapshot.orderHistory=snapshot.orderHistory.filter(event=>snapshot.orders.some(order=>order.id===event.orderId));
     snapshot.clientRequests=[];
     snapshot.tasks=snapshot.tasks.filter(task=>task.assigneeId===user.subjectId);
+  }
+  if(user.role==='worker'){
+    const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!workerPriceFields.has(key)).map(([key,item])=>[key,strip(item)])):value;
+    snapshot.orders=strip(snapshot.orders);snapshot.orderOverrides=strip(snapshot.orderOverrides);snapshot.orderHistory=strip(snapshot.orderHistory);snapshot.workCatalog=strip(snapshot.workCatalog);snapshot.deliverySettings={};snapshot.promoCodes=[];
   }
   snapshot.collectionVersions=portalSnapshot().collectionVersions||{};
   return snapshot;
@@ -537,14 +544,14 @@ async function handlePortal(req,res,url){
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});
-        const invalidDeadline=additions.map(order=>orderDeadlineValidation(order)).find(Boolean);
+        const invalidDeadline=additions.map(order=>orderDeadlineError(order,order.date,{unrestricted:order.urgent===true})).find(Boolean);
         if(invalidDeadline)return json(res,400,{error:invalidDeadline});
         // Keep the delivery rule authoritative on the server as well. The
         // clinic UI sends the service subtotal, but the API recomputes the
         // delivery amount before persisting a new order so stale clients
         // cannot save a mismatched total.
         const normalizedAdditions=additions.map(raw=>{
-          const order=stripLabProjection(raw);delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
+          const order=stripLabProjection(raw);delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===user.subjectId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
             priced.variants=priced.variants.map(variant=>isSiliconeKeySelection(variant.work,variant.workOption)?{...variant,units:siliconeKeyJaws(variant).length,pricingUnit:'jaw',toothMode:'Челюсть',bridgeRanges:[]}:variant);
@@ -567,6 +574,9 @@ async function handlePortal(req,res,url){
         value={...snapshot.orderOverrides,[id]:{...old,stage:'Принято доктором',doctorAcceptedAt:new Date().toISOString()}};
       }else return json(res,403,{error:'Доступ запрещён'});
     }else if(user.role==='worker'&&key==='orderOverrides'){
+      // Hidden commercial fields remain server-owned during staff status updates.
+      const restore=(next,old)=>{if(!next||typeof next!=='object'||Array.isArray(next))return next;const result={...next};for(const field of workerPriceFields){if(Object.hasOwn(old||{},field))result[field]=old[field];else delete result[field]}for(const field of Object.keys(result))if(!workerPriceFields.has(field)&&result[field]&&typeof result[field]==='object')result[field]=restore(result[field],old?.[field]);return result;};
+      if(value&&typeof value==='object')value=Object.fromEntries(Object.entries(value).map(([id,detail])=>[id,restore(detail,snapshot.orderOverrides[id])]));
       if(key!=='orderOverrides'||!value||typeof value!=='object')return json(res,403,{error:'Доступ запрещён'});
       const employee=portalEmployee(user.subjectId);
       const changes=Object.entries(value).filter(([id,detail])=>!samePortalValue(detail,snapshot.orderOverrides[id]));
@@ -587,7 +597,7 @@ async function handlePortal(req,res,url){
       if(!value||typeof value!=='object'||Array.isArray(value))return json(res,400,{error:'Неверные условия доставки'});
       const freeThreshold=Number(value.freeThreshold),fee=Number(value.fee);
       if(!Number.isFinite(freeThreshold)||freeThreshold<0||freeThreshold>100000000||!Number.isFinite(fee)||fee<0||fee>100000000)return json(res,400,{error:'Порог и стоимость доставки должны быть корректными суммами'});
-      value={freeThreshold,fee};
+      value={...snapshot.deliverySettings,freeThreshold,fee,...(Object.hasOwn(value,'urgency')?{urgency:value.urgency}:{})};
     }else if(user.role==='technician'&&key==='promoCodes'){
       if(!Array.isArray(value))return json(res,400,{error:'Неверные промокоды'});
       value=value.map(item=>({...item,code:String(item.code||'').trim().toUpperCase()}));
@@ -687,7 +697,7 @@ async function handlePortal(req,res,url){
         if(before.parentOrderId!==order.parentOrderId||before.serviceKey!==order.serviceKey||JSON.stringify(before.labWorkIds)!==JSON.stringify(order.labWorkIds))throw new Error('Связь производственной работы с заказом изменять нельзя');
         const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
         const serviceChanged=JSON.stringify(before.variants||[])!==JSON.stringify(updated.variants||[]);
-        if(updated.date!==before.date||serviceChanged){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:new Date()});if(issue)throw new Error(issue);}
+        if(updated.date!==before.date){const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});if(issue)throw new Error(issue);updated.deadlineOverride=true;}else if(serviceChanged){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:new Date()});if(issue)throw new Error(issue);}
         return updated;
       });
         // A production work can be edited separately from its sibling key.
@@ -830,7 +840,7 @@ async function handleClientRequestCreate(req,res,url){
     const promoRule=snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode);
     try{changes=reviseOrderServices(order,changes,{variantIndex:body.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:promoRule?.prices||{}})}catch(error){return json(res,400,{error:error.message})}
   }
-  if(changes.date||changes.variants){const issue=orderDeadlineError({...order,...changes},changes.date||order.date,{referenceDate:new Date(),notBefore:new Date()});if(issue)return json(res,400,{error:issue});}
+  if(changes.date||changes.variants){const issue=orderDeadlineError({...order,...changes},changes.date||order.date,{referenceDate:new Date(),notBefore:new Date(),unrestricted:order.urgent===true});if(issue)return json(res,400,{error:issue});}
   if(snapshot.clientRequests.some(item=>item.orderId===order.id&&item.type===requestType&&item.status==='pending'))return json(res,409,{error:requestType==='cancel'?'Запрос на отмену уже ожидает решения':requestType==='deadline'?'Запрос на изменение срока уже ожидает решения':'По заказу уже есть правка, ожидающая решения'});
   const before=Object.fromEntries(Object.keys(changes).map(key=>[key,order[key]??'']));
   const request={id:`cr-${randomBytes(10).toString('hex')}`,baseOrderRevision:order._revision||0,...(manual?{manual:true}:{}),...(body.variantIndex!==undefined?{variantIndex:Number(body.variantIndex)}:{}),orderId:order.id,clinicId:order.clinicId,type:requestType,status:'pending',requestedBy,confirmedBy:requestedBy,summary,reason,changes,before,createdAt,source:'portal'};
@@ -869,8 +879,8 @@ async function handleClientRequestDecision(req,res,url){
         const allowed=new Set(['patient','birth','work','material','teeth','quantity','toothMode','date','shade','comment','sum','bridgeRanges','variants','servicesTotal','deliveryFee']);
         const changes=Object.fromEntries(Object.entries(request.changes||{}).filter(([key])=>allowed.has(key)));
         if(!changes.variants&&['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const revised=reviseOrderServices(order,changes,{variantIndex:request.variantIndex??decisionBody.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices||{}});Object.assign(changes,revised);}
-        const updated=reconcilePayment(order,{...order,...changes,id:order.id,clinicId:order.clinicId,createdAt:order.createdAt,updatedAt:reviewedAt});
-        if(changes.date||changes.variants||['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:new Date()});if(issue)return json(res,400,{error:issue});}
+        const updated=reconcilePayment(order,withUrgencyPrice({...order,...changes,id:order.id,clinicId:order.clinicId,createdAt:order.createdAt,updatedAt:reviewedAt}));
+        if(changes.date||changes.variants||['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:new Date(),unrestricted:Boolean(changes.date)||updated.urgent===true||updated.deadlineOverride===true});if(issue)return json(res,400,{error:issue});if(changes.date)updated.deadlineOverride=true;}
         await replacePortalCollection('orders',snapshot.orders.map(item=>item.id===order.id?updated:item),{role:'technician',name:reviewedBy});
       }
     }
@@ -1319,7 +1329,7 @@ async function handleOrderConfirmation(req,res,url){
  for(const work of pending){const issue=orderDeadlineValidation({...work,acceptedAt:new Date()});if(issue)return json(res,409,{error:issue});}
  const at=new Date().toISOString(),overrides={...snapshot.orderOverrides};
  for(const work of pending)overrides[work.id]={...overrides[work.id],stage:'Подготовка',confirmedAt:at};
- overrides[id]={...overrides[id],confirmedAt:at,...(!isLabGroup(order)?{stage:'Подготовка'}:{})};
+ overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{}),...(!isLabGroup(order)?{stage:'Подготовка'}:{})};
  try{
   await replacePortalCollection('orderOverrides',overrides,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
   return json(res,200,{ok:true});

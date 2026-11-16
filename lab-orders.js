@@ -1,3 +1,4 @@
+import {withUrgencyPrice} from './urgent-work.js';
 import {reconcilePayment} from './order-revision.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {groupSurgicalSockets} from './public/assets/surgical-template-utils.js';
@@ -111,6 +112,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    if(changed.length){parent.variants=variantsOf(parent).filter(v=>!changed.includes(v.labWorkId));for(const id of changed)parent.variants.push(...clone(incomingById.get(id).variants).map(v=>({...v,labWorkId:id})));}
   }
   if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field]));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
+  if(changedKey==='orders'&&state.orders.some(work=>work.parentOrderId===parent.id&&work.deadlineOverride&&oldById.has(work.id)&&work.date!==oldById.get(work.id).date))parent.deadlineOverride=true;
   if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
   if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id]);if(detail)overrides[parent.id]=detail;
@@ -129,7 +131,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    const first=variants[0],teeth=[...new Set(variants.flatMap(v=>v.selectedTeeth||v.teeth||[]))].sort((a,b)=>a-b);
    const child={...parent,...(existing||{}),id,_revision:existing?._revision||0,parentOrderId:parent.id,serviceKey:group.key,variants,work:first.work,material:first.workOption,teeth,bridgeRanges:variants.flatMap(v=>v.bridgeRanges||[]),quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||[],v.units,v.pricingUnit,v.serviceId||v.workOption),0),servicesTotal:total,deliveryFee:0,sum:rubles(total)};
    for(const key of ['labWorkIds','nextLabWorkNumber','clinicOrder','groupSummary','serviceWorks','paidAt','paidAmount','paymentStatus'])delete child[key];
-   for(const key of ['patient','doctor','doctorId','birth','clinic','clinicId','productionType','date','shade','comment','priority','createdAt','promoCode'])if(parent[key]!==undefined&&(key!=='comment'||!existing||!oldParent||parent.comment!==oldParent.comment))child[key]=parent[key];
+   for(const key of ['patient','doctor','doctorId','birth','clinic','clinicId','productionType','date','shade','comment','priority','createdAt','promoCode','deadlineOverride'])if(parent[key]!==undefined&&(key!=='comment'||!existing||!oldParent||parent.comment!==oldParent.comment))child[key]=parent[key];
    if(!existing){overrides[id]=inheritedDetail(parent,child,overrides[parent.id],state);}
    else if(!overrides[id])overrides[id]={stage:'Ожидает распределения'};
    if(overrides[parent.id]?.confirmedAt){
@@ -141,7 +143,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   parent={...parent,variants:annotated,labWorkIds:childIds,nextLabWorkNumber:nextWorkNumber};
   if(changedKey==='orders'&&oldParent&&(!equal(parent.variants,oldParent.variants))){parent.servicesTotal=Math.round(subtotal*100)/100;
    if(parent.servicesTotal!==oldParent.servicesTotal){const settings=state.deliverySettings||{freeThreshold:4000,fee:500};parent.deliveryFee=parent.servicesTotal<Number(settings.freeThreshold)?Number(settings.fee):0;}
-   parent.sum=rubles(parent.servicesTotal+(Number(parent.deliveryFee)||0));
+   parent.sum=parent.urgent?withUrgencyPrice(parent).sum:rubles(parent.servicesTotal+(Number(parent.deliveryFee)||0));
    parent.teeth=[...new Set(annotated.flatMap(v=>v.selectedTeeth||v.teeth||[]))].sort((a,b)=>a-b);parent.bridgeRanges=annotated.flatMap(v=>v.bridgeRanges||[]);parent.work=groups.length>1?`Несколько услуг (${groups.length})`:annotated[0].work;parent.material=annotated.map(v=>v.workOption).join(' · ');parent=reconcilePayment(oldParent,parent);}
   const old={...(overrides[parent.id]||{})},previousDetail=previous.orderOverrides?.[parent.id]||{};
   if(changedKey==='orderOverrides'&&old.stage==='Принято доктором'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'Принято доктором',doctorAcceptedAt:old.doctorAcceptedAt};

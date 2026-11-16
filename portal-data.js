@@ -1,3 +1,4 @@
+import {validUrgencySettings} from './urgent-work.js';
 import {normalizeCatalogProductionFlows} from './production-routes.js';
 import {applyPromoAssignments} from './promo-codes.js';
 import {reconcileLabOrders,isLabWork,isLabGroup,stripLabProjection} from './lab-orders.js';
@@ -59,7 +60,7 @@ try {
     if(stored&&typeof stored==='object'){
     for(const key of ['orders','clients','employees','clientRequests','tasks'])if(Array.isArray(stored[key]))state[key]=stored[key];
     if(Array.isArray(stored.workCatalog)){state.workCatalog=restoreBuiltInAdditionalWorkOptions(cloneCatalog(stored.workCatalog));workCatalog.splice(0,workCatalog.length,...cloneCatalog(state.workCatalog))}
-    if(stored.deliverySettings&&typeof stored.deliverySettings==='object'&&!Array.isArray(stored.deliverySettings)){const freeThreshold=Number(stored.deliverySettings.freeThreshold),fee=Number(stored.deliverySettings.fee);state.deliverySettings={freeThreshold:Number.isFinite(freeThreshold)&&freeThreshold>=0?freeThreshold:4000,fee:Number.isFinite(fee)&&fee>=0?fee:500};}
+    if(stored.deliverySettings&&typeof stored.deliverySettings==='object'&&!Array.isArray(stored.deliverySettings)){const freeThreshold=Number(stored.deliverySettings.freeThreshold),fee=Number(stored.deliverySettings.fee);state.deliverySettings={...stored.deliverySettings,freeThreshold:Number.isFinite(freeThreshold)&&freeThreshold>=0?freeThreshold:4000,fee:Number.isFinite(fee)&&fee>=0?fee:500};}
     if(Array.isArray(stored.promoCodes))state.promoCodes=stored.promoCodes;
     if(stored.collectionVersions)state.collectionVersions=stored.collectionVersions;
     if(stored.flowIntegrityVersion===1)state.flowIntegrityVersion=1;
@@ -470,7 +471,7 @@ function validCollection(key,value){
       new Set(category.options.map(option=>catalogText(option?.name))).size===category.options.length&&category.options.every(validOption);
     return Array.isArray(value)&&value.length<=100&&new Set(value.map(category=>catalogText(category?.name))).size===value.length&&value.every(validCategory);
   }
-  if(key==='deliverySettings')return value&&typeof value==='object'&&!Array.isArray(value)&&Number.isFinite(Number(value.freeThreshold))&&Number(value.freeThreshold)>=0&&Number(value.freeThreshold)<=100000000&&Number.isFinite(Number(value.fee))&&Number(value.fee)>=0&&Number(value.fee)<=100000000;
+  if(key==='deliverySettings')return validUrgencySettings(value?.urgency)&&value&&typeof value==='object'&&!Array.isArray(value)&&Number.isFinite(Number(value.freeThreshold))&&Number(value.freeThreshold)>=0&&Number(value.freeThreshold)<=100000000&&Number.isFinite(Number(value.fee))&&Number(value.fee)>=0&&Number(value.fee)<=100000000;
   if(key==='promoCodes')return Array.isArray(value)&&value.length<=500&&new Set(value.map(item=>String(item?.code||'').toUpperCase())).size===value.length&&value.every(item=>item&&/^[A-Z0-9_-]{2,40}$/.test(String(item.code||'').toUpperCase())&&text(item.name||'',120)&&typeof item.active==='boolean'&&item.prices&&typeof item.prices==='object'&&!Array.isArray(item.prices)&&Object.values(item.prices).every(price=>Number.isFinite(Number(price))&&Number(price)>=0&&Number(price)<=100000000));
   return false;
 }

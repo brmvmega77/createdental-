@@ -1,3 +1,4 @@
+import {withUrgencyPrice} from './urgent-work.js';
 import {estimateWork,rubles,promoPricingEnabled} from './work-catalog.js';
 export const normalizePromoCode=value=>String(value||'').trim().toUpperCase();
 export const validPromoCode=value=>/^[A-Z0-9_-]{2,40}$/.test(normalizePromoCode(value));
@@ -39,5 +40,5 @@ export function priceNewClinicOrder(order,clinic,rules=[],delivery={freeThreshol
   });
   if(!variants.every(variant=>Number.isFinite(variant.amount)))throw new Error('invalid_order_service');
   const servicesTotal=variants.reduce((sum,variant)=>sum+variant.amount,0),threshold=Number(delivery?.freeThreshold??4000),fee=Number(delivery?.fee??500),deliveryFee=servicesTotal<threshold?fee:0;
-  return {...order,variants,servicesTotal,deliveryFee,promoCode:rule?code:'',sum:rubles(servicesTotal+deliveryFee)};
+  return withUrgencyPrice({...order,variants,servicesTotal,deliveryFee,promoCode:rule?code:'',sum:rubles(servicesTotal+deliveryFee)},delivery,true);
 }

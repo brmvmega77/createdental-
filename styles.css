@@ -3416,3 +3416,16 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 @media ((max-width:760px) or (((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px)) and (max-height:760px))){
  #worker-sidebar ~ .shell,#worker-sidebar.sidebar-collapsed ~ .shell{margin-left:0}
 }
+
+/* Urgent orders share the existing order controls and dialog palette. */
+.order-deadline-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.urgency-choice{height:44px;white-space:nowrap}.urgency-choice.selected{background:#f4f4f4;border-color:#555}
+.order-urgency-row,.urgent-work-price{display:flex;justify-content:space-between;gap:16px;padding:12px 0;color:inherit}
+.urgent-work-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(25,25,25,.4);display:flex;align-items:center;justify-content:center;padding:20px}
+.urgent-work-dialog{width:min(100%,460px);max-height:calc(100dvh - 40px);overflow:auto;padding:24px;background:#fff;color:#333;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.18)}
+.urgent-work-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px}.urgent-work-dialog h2{margin:0;font-size:22px}.urgent-work-dialog p{font-size:14px;line-height:1.5;color:#666}
+.urgent-work-close{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;border:0;border-radius:50%;background:#f4f4f4;color:#555}
+.urgent-work-dialog .date-picker-popover{position:static;width:100%;max-height:none;margin-top:12px;box-shadow:none;transform:none}
+.urgent-work-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}.urgent-work-actions .btn{min-height:44px}
+.urgent-order-review{margin-bottom:24px}.urgent-order-review p{line-height:1.5}
+@media(max-width:600px){.order-deadline-choice{grid-template-columns:minmax(0,1fr)}.urgency-choice{width:100%}.urgent-work-dialog{padding:20px}.urgent-work-actions .btn{flex:1}}

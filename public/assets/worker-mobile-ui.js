@@ -50,7 +50,7 @@ export function createWorkerMobileUI({root,enabled,getSnapshot,applyFilters,choo
       heading.insertAdjacentHTML('beforebegin','<button type="button" class="clinic-mobile-back worker-profile-back" data-worker-profile-section="">← Мои данные</button>');
       heading.insertAdjacentHTML('afterend',`<nav class="clinic-mobile-sections worker-profile-sections" aria-label="Разделы профиля">${sections.map(([key,label,description])=>`<button type="button" data-worker-profile-section="${key}"><span><strong>${label}</strong><small>${description}</small></span>${arrow}</button>`).join('')}</nav>`);
       for(const el of main.querySelectorAll('.tech-profile-avatar,.tech-profile-note,.worker-rate-note'))el.dataset.workerProfilePart='info';
-      for(const label of main.querySelectorAll('#worker-profile-form>label'))label.dataset.workerProfilePart=label.querySelector('input[type="password"]')?'security':'info';
+      for(const label of main.querySelectorAll('#worker-profile-form>label'))label.dataset.workerProfilePart=label.querySelector('input[type="password"],input[data-password-input]')?'security':'info';
       const actions=main.querySelector('#worker-profile-form .tech-client-form-actions');if(actions)actions.dataset.workerProfilePart='security';
       paintProfile();
     },

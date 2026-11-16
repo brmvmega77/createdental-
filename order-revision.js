@@ -1,3 +1,4 @@
+import {withUrgencyPrice} from './urgent-work.js';
 import {resolveWorkSelection,priceUnitsForSelection,rubles,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,promoPricingEnabled} from './work-catalog.js';
 import {samePortalValue} from './collection-concurrency.js';
 export class OrderRevisionError extends Error{constructor(message,code='invalid_revision'){super(message);this.code=code;this.status=400;}}
@@ -72,7 +73,9 @@ export function reviseOrderVariants(order,incoming,{deliverySettings={freeThresh
  const oldSubtotal=Number.isFinite(order.servicesTotal)?order.servicesTotal:order.sum?money(order.sum)-(Number(order.deliveryFee)||0):NaN;
  const deliveryFee=servicesTotal===oldSubtotal&&Number.isFinite(order.deliveryFee)?order.deliveryFee:servicesTotal<Number(deliverySettings.freeThreshold??4000)?Number(deliverySettings.fee??500):0;
  const first=variants[0],teeth=[...new Set(variants.flatMap(v=>v.selectedTeeth))].sort((a,b)=>a-b);
- return {variants,work:variants.length>1?`Несколько услуг (${variants.length})`:first.work,material:variants.map(v=>v.workOption).join(' · '),teeth,quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth,v.units,v.pricingUnit,v.serviceId||v.workOption),0),toothMode:variants.length>1?'Несколько услуг':first.toothMode,bridgeRanges:variants.flatMap(v=>v.bridgeRanges),servicesTotal,deliveryFee,sum:rubles(servicesTotal+deliveryFee)};
+ const revised={variants,work:variants.length>1?`Несколько услуг (${variants.length})`:first.work,material:variants.map(v=>v.workOption).join(' · '),teeth,quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth,v.units,v.pricingUnit,v.serviceId||v.workOption),0),toothMode:variants.length>1?'Несколько услуг':first.toothMode,bridgeRanges:variants.flatMap(v=>v.bridgeRanges),servicesTotal,deliveryFee,sum:rubles(servicesTotal+deliveryFee)};
+ const priced=withUrgencyPrice({...order,...revised});
+ return {...revised,...(order.urgent?{sum:priced.sum,urgency:priced.urgency}:{})};
 }
 export function reviseOrderServices(order,changes,options={}){
  const variants=orderVariants(order),position=options.variantIndex===undefined?(variants.length===1?0:-1):Number(options.variantIndex);
