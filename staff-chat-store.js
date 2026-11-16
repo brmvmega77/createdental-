@@ -9,11 +9,11 @@ const participant=(user,thread)=>user.role==='worker'?thread.employeeId===user.s
 export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()=>new Date().toISOString()}){
  let state={threads:[]},queue=Promise.resolve();
  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(saved.threads))throw Error('Invalid staff chat storage');state=saved}catch(error){if(error.code!=='ENOENT')throw error}
- const workers=()=>snapshot().employees.filter(employee=>employee.status==='active'&&!employee.deleted).map(employee=>({id:employee.id,name:employee.name||employee.originalName||'Сотрудник',specialty:employee.specialty||'',avatar:employee.avatar||''}));
+ const workers=(data=snapshot())=>data.employees.filter(employee=>employee.status==='active'&&!employee.deleted).map(employee=>({id:employee.id,name:employee.name||employee.originalName||'Сотрудник',specialty:employee.specialty||'',avatar:employee.avatar||''}));
  function authorize(user){if(!user||!['worker','technician'].includes(user.role))throw new StaffChatError('Внутренняя переписка доступна только сотрудникам',403);if(user.role==='worker'&&!workers().some(worker=>worker.id===user.subjectId))throw new StaffChatError('Доступ сотрудника отключён',403);if(user.role==='technician'&&!chiefs().some(chief=>chief.id===user.subjectId))throw new StaffChatError('Личный кабинет главного техника не найден',403)}
  function person(user,id){return (user.role==='worker'?chiefs():workers()).find(person=>person.id===id)}
- function orderForWorker(orderId,employeeId){
-  const data=snapshot(),order=data.orders.find(order=>order.id===orderId);if(!order)return null;
+ function orderForWorker(orderId,employeeId,data=snapshot()){
+  const order=data.orders.find(order=>order.id===orderId);if(!order)return null;
   const user={role:'worker',subjectId:employeeId};
   if(canAccessOrder(user,order,data))return order;
   if(order.labWorkIds?.length&&data.orders.some(work=>work.parentOrderId===order.id&&canAccessOrder(user,work,data)))return order;
@@ -23,9 +23,9 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()
   authorize(user);const existing=state.threads.some(thread=>participant(user,thread)&&counterpart(user,thread)===peerId);if(!idPattern.test(String(peerId||''))||!person(user,peerId)&&!(allowExisting&&existing))throw new StaffChatError('Получатель не найден',404);
   return user.role==='worker'?{employeeId:user.subjectId,chiefId:peerId}:{employeeId:peerId,chiefId:user.subjectId};
  }
- function publicMessage(user,thread,message){
+ function publicMessage(user,thread,message,data=snapshot()){
   if(!message.orderId)return {...message};
-  const data=snapshot(),order=data.orders.find(order=>order.id===message.orderId),allowed=orderForWorker(message.orderId,thread.employeeId);
+  const order=data.orders.find(order=>order.id===message.orderId),allowed=orderForWorker(message.orderId,thread.employeeId,data);
   const target=user.role==='technician'?order:allowed&&(canAccessOrder(user,allowed,data)?allowed:data.orders.find(work=>work.parentOrderId===allowed.id&&canAccessOrder(user,work,data)));
   return {...message,orderAvailable:Boolean(target),...(target?{openOrderId:target.id}:{})};
  }
@@ -33,8 +33,8 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()
   let result;const run=queue.catch(()=>{}).then(async()=>{const next=structuredClone(state);result=action(next);await fs.promises.mkdir(path.dirname(file),{recursive:true,mode:0o700});const temp=file+'.tmp';await fs.promises.writeFile(temp,JSON.stringify(next),{mode:0o600});await fs.promises.rename(temp,file);state=next;});queue=run;await run;return result;
  }
  function directory(user,orderId=''){
-  authorize(user);let people=user.role==='worker'?chiefs():workers();
-  if(orderId){if(user.role==='worker'&&!orderForWorker(orderId,user.subjectId))throw new StaffChatError('Заказ недоступен',403);if(user.role==='technician')people=people.filter(worker=>orderForWorker(orderId,worker.id));}
+  authorize(user);const data=snapshot();let people=user.role==='worker'?chiefs():workers(data);
+  if(orderId){if(user.role==='worker'&&!orderForWorker(orderId,user.subjectId,data))throw new StaffChatError('Заказ недоступен',403);if(user.role==='technician')people=people.filter(worker=>orderForWorker(orderId,worker.id,data));}
   return people;
  }
  function conversations(user){
@@ -46,8 +46,8 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()
  }
  function thread(user,peerId,{before=Infinity,after=0}={}){
   const pairValue=pair(user,peerId,true),thread=state.threads.find(thread=>thread.employeeId===pairValue.employeeId&&thread.chiefId===pairValue.chiefId);
-  const all=thread?.messages||[],messages=all.filter(message=>message.sequence<before&&message.sequence>after).slice(after?0:-100,after?100:undefined);
-  return {id:thread?.id||'',peer:person(user,peerId)||{id:peerId,name:user.role==='worker'?'Главный техник':'Бывший сотрудник',inactive:true},messages:messages.map(message=>publicMessage(user,thread,message)),hasEarlier:messages.length>0&&all[0].sequence<messages[0].sequence,hasLater:messages.length>0&&all.at(-1).sequence>messages.at(-1).sequence};
+  const data=snapshot(),all=thread?.messages||[],messages=all.filter(message=>message.sequence<before&&message.sequence>after).slice(after?0:-100,after?100:undefined);
+  return {id:thread?.id||'',peer:person(user,peerId)||{id:peerId,name:user.role==='worker'?'Главный техник':'Бывший сотрудник',inactive:true},messages:messages.map(message=>publicMessage(user,thread,message,data)),hasEarlier:messages.length>0&&all[0].sequence<messages[0].sequence,hasLater:messages.length>0&&all.at(-1).sequence>messages.at(-1).sequence};
  }
  async function send(user,{peerId,text,orderId='',requestId=''}){
   if(typeof text!=='string'||!text.trim()||text.trim().length>4000)throw new StaffChatError('Введите сообщение до 4000 символов');
