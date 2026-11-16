@@ -1492,7 +1492,7 @@ async function handleStaffChats(req,res,url){
    const body=await readBody(req,12000),target=staffChats.uploadPair(user,body.peerId);let description;
    try{description=validateUploadDescription({...body,purpose:'message-file'})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
    const token=readIntegrationSecret('yandexDiskToken');if(!token)return json(res,503,{error:'Хранилище файлов пока недоступно. Попробуйте позже.'});
-   const diskPath=`/Сотрудники/Рабочие диалоги/${safeDiskSegment(target.chiefId)}/${safeDiskSegment(target.employeeId)}/${randomBytes(18).toString('hex')}-${description.name}`,upload=await createDiskUpload(token,diskPath),id=randomBytes(18).toString('hex');
+   const diskPath=`/Сотрудники/Рабочие диалоги/${target.participants.map(safeDiskSegment).join('/')}/${randomBytes(18).toString('hex')}-${description.name}`,upload=await createDiskUpload(token,diskPath),id=randomBytes(18).toString('hex');
    diskUploadSessions.set(id,{...description,...target,id,peerId:body.peerId,target:'staff-message',owner:uploadOwner(user),diskPath,expiresAt:Date.now()+uploadSessionLifetime});
    return json(res,200,{uploadId:id,href:upload.href,method:upload.method||'PUT'});
   }

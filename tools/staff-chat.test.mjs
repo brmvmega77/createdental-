@@ -9,12 +9,12 @@ import {pathFor,routeFromPath} from '../routes.js';
 function fixture(t){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'staff-chat-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const data={employees:[{id:'w1',name:'Сотрудник 1',status:'active'},{id:'w2',name:'Сотрудник 2',status:'active'}],orders:[{id:'P',labWorkIds:['P_W1']},{id:'P_W1',parentOrderId:'P',employee:'w1'},{id:'OTHER',employee:'w2'}]};
- const options={file:path.join(dir,'chat.json'),snapshot:()=>data,chiefs:()=>[{id:'c1',name:'Главный 1'},{id:'c2',name:'Главный 2'}],canAccessOrder:(user,order)=>order.employee===user.subjectId};
+ const options={file:path.join(dir,'chat.json'),snapshot:()=>data,chiefs:()=>[{id:'c1',name:'Главный 1'},{id:'c2',name:'Главный 2'}],canAccessOrder:(user,order)=>order.employee===user.subjectId||order.employees?.includes(user.subjectId)};
  return {data,options,store:createStaffChatStore(options),w1:{role:'worker',subjectId:'w1'},w2:{role:'worker',subjectId:'w2'},c1:{role:'technician',subjectId:'c1'},c2:{role:'technician',subjectId:'c2'}};
 }
 test('private pairs, order authorization, safe parent links and read markers survive restart',async t=>{
  const {data,options,store,w1,w2,c1,c2}=fixture(t);
- assert.deepEqual(store.directory(w1).map(p=>p.id),['c1','c2']);assert.deepEqual(store.directory(c1,'P').map(p=>p.id),['w1']);
+ assert.deepEqual(store.directory(w1).map(p=>p.id),['technician:c1','technician:c2','worker:w2']);assert.deepEqual(store.directory(c1,'P').map(p=>p.id),['technician:c2','worker:w1','worker:w2']);
  assert.throws(()=>store.directory({role:'clinic',subjectId:'w1'}),/только сотрудникам/);
  await assert.rejects(store.send(w1,{peerId:'c1',text:'Чужой заказ',orderId:'OTHER'}),/недоступен/);
  const first=await store.send(w1,{peerId:'c1',text:'Проверьте заказ',orderId:'P',requestId:'same'});
@@ -56,4 +56,30 @@ test('attachments are private to their pair, cannot be forged or stolen and pers
 test('all cabinet entry points use the same fresh route module, including an already cached worker cabinet',()=>{
  const imports=['app.js','worker.js','technician.js','public/assets/staff-chat-ui.js'].map(name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8').match(/from ['"](?:\.\.\/\.\.\/|\.\/)routes\.js\?v=([^'"]+)/)?.[1]);
  assert.ok(imports.every(Boolean));assert.equal(new Set(imports).size,1);assert.ok(!imports.includes('order-route-1'));
+});
+test('any colleague can message another colleague; same-role replies, unread counts and attachments stay private',async t=>{
+ const {data,store,options,w1,w2,c1}=fixture(t);data.employees.push({id:'w3',name:'Третий',status:'active'});const w3={role:'worker',subjectId:'w3'};
+ assert.ok(store.directory(w1).some(peer=>peer.id==='worker:w2'));assert.ok(!store.directory(w1).some(peer=>peer.id==='worker:w1'));
+ await assert.rejects(store.send(w1,{peerId:'worker:w1',text:'self'}),/Получатель не найден/);
+ const first=await store.send(w1,{peerId:'worker:w2',text:'Привет, коллега',requestId:'same'});assert.equal(first.isOwn,true);
+ const incoming=store.thread(w2,'worker:w1');assert.equal(incoming.messages[0].isOwn,false);assert.equal(store.conversations(w2)[0].unreadCount,1);assert.equal(store.conversations(w1)[0].unreadCount,0);
+ const reply=await store.send(w2,{peerId:'worker:w1',text:'Привет',requestId:'same'});assert.notEqual(reply.id,first.id);assert.equal(store.thread(w1,'worker:w2').id,incoming.id);assert.equal(store.thread(w1,'worker:w2').messages.length,2);assert.equal(store.conversations(w1)[0].unreadCount,1);assert.equal(store.conversations(w2)[0].unreadCount,0);
+ await store.markRead(w1,'worker:w2',reply.id);assert.equal(store.conversations(w1)[0].unreadCount,0);
+ assert.equal(store.conversations(c1).length,0);assert.equal(store.thread(c1,'worker:w1').messages.length,0);assert.equal(store.thread(w3,'worker:w1').messages.length,0);
+ await store.send(w1,{peerId:'worker:w2',text:'Вопрос по заказу',orderId:'P'});assert.equal(store.thread(w2,'worker:w1').messages.at(-1).orderAvailable,false);await assert.rejects(store.send(w2,{peerId:'worker:w1',text:'Недоступный отправителю заказ',orderId:'P'}),/недоступен/);
+ data.orders.push({id:'SHARED',employee:'w1',employees:['w2']});await store.send(w1,{peerId:'worker:w2',text:'Общий заказ',orderId:'SHARED'});assert.equal(store.thread(w2,'worker:w1').messages.at(-1).orderAvailable,true);
+ const file={id:'b'.repeat(36),name:'коллеге.txt',size:4,type:'text/plain',diskPath:'/staff/private'};await store.registerFile(w2,'worker:w1',file);await store.send(w2,{peerId:'worker:w1',attachments:[file.id]});assert.equal(store.file(w1,file.id).size,4);assert.throws(()=>store.file(c1,file.id),/не найден/);assert.throws(()=>store.file(w3,file.id),/не найден/);
+ const restored=createStaffChatStore(options);assert.equal(restored.thread(w1,'worker:w2').messages.length,5);assert.equal(restored.file(w1,file.id).name,file.name);
+ const html=staffMessagesMarkup(store.thread(w1,'worker:w2').messages,'worker');assert.equal((html.match(/staff-bubble is-own/g)||[]).length,3);assert.equal((html.match(/staff-bubble  from-worker/g)||[]).length,2);
+});
+test('old employee/chief conversations and files keep their identifiers, history and read markers',async t=>{
+ const {options,w1,c1}=fixture(t),fileId='c'.repeat(36),message={id:'old',sequence:1,fromRole:'worker',fromId:'w1',author:'Сотрудник 1',text:'Старое сообщение',time:'2026-11-16T20:00:00Z',attachments:[{id:fileId,name:'старый.txt',size:5,type:'text/plain'}]};
+ fs.writeFileSync(options.file,JSON.stringify({threads:[{id:'legacy',employeeId:'w1',chiefId:'c1',messages:[message],reads:{'technician:c1':1}}],files:[{id:fileId,employeeId:'w1',chiefId:'c1',owner:'worker:w1',name:'старый.txt',size:5,type:'text/plain',diskPath:'/old/private'}]}));
+ const store=createStaffChatStore(options);assert.equal(store.thread(w1,'technician:c1').id,'legacy');assert.equal(store.thread(c1,'worker:w1').messages[0].id,'old');assert.equal(store.conversations(c1)[0].unreadCount,0);assert.equal(store.file(c1,fileId).diskPath,'/old/private');
+ await store.send(c1,{peerId:'worker:w1',text:'Ответ в прежний диалог'});assert.equal(store.thread(w1,'technician:c1').messages.length,2);assert.equal(store.conversations(w1).length,1);assert.equal(store.conversations(c1)[0].id,'legacy');
+});
+test('chief-to-chief dialogues work and matching subject IDs in different roles do not collide',async t=>{
+ const {data,store,w1,c1,c2}=fixture(t);data.employees.push({id:'c1',name:'Техник с совпавшим ID',status:'active'});
+ const message=await store.send(c1,{peerId:'technician:c2',text:'Коллега'});assert.equal(store.thread(c2,'technician:c1').messages[0].id,message.id);assert.equal(store.conversations({role:'worker',subjectId:'c1'}).length,0);
+ await store.send(w1,{peerId:'worker:c1',text:'Сотруднику'});assert.equal(store.thread({role:'worker',subjectId:'c1'},'worker:w1').messages.length,1);assert.equal(store.thread(c1,'worker:w1').messages.length,0);
 });
