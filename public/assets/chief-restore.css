@@ -1952,3 +1952,8 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 
 /* The select replacement is also a span; only the field caption stays hidden. */
 #app[data-tech-pricing-restored] .tech-pricing-deadline-editor>.down-select{display:block}
+
+/* Keep the deadline and row actions on one line; its hint occupies a separate row. */
+#app[data-tech-pricing-restored] .tech-pricing-list .tech-catalog-row{row-gap:7px}
+#app[data-tech-pricing-restored] .tech-pricing-list .tech-pricing-deadline-note{grid-column:3;grid-row:2;font-size:10px;line-height:1.45;color:#666;font-weight:400}
+@media(max-width:760px){#app[data-tech-pricing-restored] .tech-pricing-list .tech-pricing-deadline-note{grid-column:2;grid-row:3}}
