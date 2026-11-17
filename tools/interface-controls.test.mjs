@@ -25,6 +25,11 @@ test('actual pricing page uses accordion bodies without losing code, active stat
   assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
   assert.ok(!/data-promo-price disabled/.test(html));assert.match(html,/Выберите клиники и задайте для них специальные цены/);assert.ok(!html.includes('Специальные цены временно отключены'));
   assert.equal((html.match(/data-pricing-field="days"/g)||[]).length,workCatalog.reduce((sum,category)=>sum+category.options.length,0));const deadlines=[...html.matchAll(/<select[^>]*data-pricing-field="days"[^>]*>([\s\S]*?)<\/select>/g)];assert.equal(deadlines.length,workCatalog.reduce((sum,category)=>sum+category.options.length,0));
+  assert.ok(deadlines.every(([select])=>/ disabled(?:\s|>)/.test(select)));
+  state.pricingEditingRows['0:0']=true;
+  const edited=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
+  const editedSelects=[...edited.matchAll(/<select[^>]*data-pricing-field="days"[^>]*>/g)];
+  assert.equal(editedSelects.filter(([select])=>!select.includes('disabled')).length,1);
   const css=fs.readFileSync(new URL('../public/assets/chief-restore.css',import.meta.url),'utf8');assert.match(css,/\.tech-pricing-deadline-editor>\.down-select\{display:block\}/);
   for(const [,options] of deadlines){assert.equal((options.match(/<option /g)||[]).length,367);assert.match(options,/<option value="45"[^>]*>45 рабочих дней<\/option>/);assert.match(options,/<option value="365"[^>]*>365 рабочих дней<\/option>/);assert.equal((options.match(/ selected/g)||[]).length,1);}
 });

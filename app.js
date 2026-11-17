@@ -1,3 +1,4 @@
+import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=clinic-price-download-20261117-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=staged-20261115-1');
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
@@ -31,6 +32,7 @@ const icons = {
   bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
   chevron:'<path d="m9 18 6-6-6-6"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
+  download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   disk:'<line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/>',
   heart:'<path d="M20.8 8.5c0 5-8.8 11.3-8.8 11.3S3.2 13.5 3.2 8.5a4.8 4.8 0 0 1 8.8-2.6 4.8 4.8 0 0 1 8.8 2.6z"/>',
@@ -68,6 +70,7 @@ const state = {role:initialRoute.role||'clinic',page:initialRoute.role==='clinic
 let cadPreviewRequest=0;
 let messagesRequestController=null;
 let orderCreationInFlight=false;
+let clinicPriceDownloadInFlight=false;
 let portalHistory=[];
 let portalClientRequests=[];
 let portalTasks=[];
@@ -821,7 +824,7 @@ const clinicMobileUI=createClinicMobileUI({
 });
 function filteredOrders({applyFilters=true}={}){let list=currentOrders();if(applyFilters){if(state.filter==='Новые')list=list.filter(o=>o.status==='Новый');else if(state.filter==='В работе')list=list.filter(o=>o.status==='В работе');else if(state.filter==='На согласовании')list=list.filter(o=>['На согласовании','Согласование'].includes(o.status));else if(state.filter==='Приняты')list=list.filter(o=>o.status==='Работа принята');else if(state.filter==='В пути к вам')list=list.filter(o=>o.status==='В пути к вам');else if(state.filter==='На доработке')list=list.filter(o=>o.status==='На доработке');else if(state.filter==='Принято')list=list.filter(o=>o.status==='Принято');if(state.dueDateFilter)list=list.filter(o=>o.date===state.dueDateFilter);if(state.orderMonthFilter)list=list.filter(o=>clinicOrderMonthKey(o)===state.orderMonthFilter);if(state.orderWorkFilter)list=list.filter(o=>clinicOrderWorkTypes(o).includes(state.orderWorkFilter));if(state.orderStatusFilter)list=list.filter(o=>displayClientStatus(o.status)===state.orderStatusFilter);if(state.query)list=list.filter(o=>Object.values(o).some(v=>String(v).toLowerCase().includes(state.query.toLowerCase())));}if(['work','createdAt','date','status','sum'].includes(state.sortKey)&&(applyFilters||['date','status','sum'].includes(state.sortKey))){const key=state.sortKey,sign=state.sortDirection==='asc'?1:-1;list.sort((a,b)=>{let x=a[key]??'',y=b[key]??'';if(key==='sum'){x=Number(String(x).replace(/\D/g,''));y=Number(String(y).replace(/\D/g,''));return (x-y)*sign}if(key==='date'){x=String(x).split('.').reverse().join('-');y=String(y).split('.').reverse().join('-')}return String(x).localeCompare(String(y),'ru',{numeric:true})*sign})}return list}
 function clinicOrderFilter(){const all=currentOrders(),months=[...new Set(all.map(clinicOrderMonthKey).filter(Boolean))].sort().reverse(),works=[...new Set(all.flatMap(clinicOrderWorkTypes))].sort((a,b)=>a.localeCompare(b,'ru')),statuses=[...new Set(all.map(o=>displayClientStatus(o.status)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')),active=[state.orderMonthFilter,state.orderWorkFilter,state.orderStatusFilter].filter(Boolean).length;return `<div class="clinic-filter-wrap"><button class="btn outline ${active?'active':''}" data-action="filters">${icon('filter',15)} Фильтр${active?` · ${active}`:''}</button>${state.orderFilterOpen?`<div class="clinic-order-filter"><label>Тип работы<select id="clinic-order-work"><option value="">Все типы работ</option>${works.map(work=>`<option value="${escapeHtml(work)}" ${state.orderWorkFilter===work?'selected':''}>${escapeHtml(work)}</option>`).join('')}</select></label><label>Статус<select id="clinic-order-status"><option value="">Все статусы</option>${statuses.map(status=>`<option value="${escapeHtml(status)}" ${state.orderStatusFilter===status?'selected':''}>${escapeHtml(status)}</option>`).join('')}</select></label><label>Месяц заказа<select id="clinic-order-month"><option value="">Все месяцы</option>${months.map(month=>`<option value="${month}" ${state.orderMonthFilter===month?'selected':''}>${clinicOrderMonthLabel(month)}</option>`).join('')}</select></label><div><button class="btn outline" data-action="filter-reset">Сбросить</button><button class="btn primary" data-action="filter-close">Готово</button></div></div>`:''}</div>`}
-function ordersPage(){const statusTabs=`<div class="tech-segment clinic-status-segment">${orderTabs().map(([label,,key=label])=>`<button data-action="filter" data-value="${escapeHtml(key)}" class="${state.filter===key?'active':''}">${escapeHtml(label)}</button>`).join('')}</div>`;shell(`<div class="tech-heading clinic-orders-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Мои заказы</h1></div></div><section class="clinic-orders-panel">${clinicMobileUI.controlsMarkup()}${statusTabs}${state.dueDateFilter?`<div class="active-date-filter"><span>Срок сдачи: <strong>${escapeHtml(state.dueDateFilter)}</strong></span><button data-action="clear-date-filter" aria-label="Сбросить фильтр по дате">×</button></div>`:''}<div class="toolbar"><label class="search">${icon('search',17)}<input id="order-search" value="${escapeHtml(state.query)}" placeholder="Поиск по номеру заказа, пациенту или типу работы..."></label>${clinicOrderFilter()}</div>${orderTable(filteredOrders())}</section>`)}
+function ordersPage(){const statusTabs=`<div class="tech-segment clinic-status-segment">${orderTabs().map(([label,,key=label])=>`<button data-action="filter" data-value="${escapeHtml(key)}" class="${state.filter===key?'active':''}">${escapeHtml(label)}</button>`).join('')}</div>`;shell(`<div class="tech-heading clinic-orders-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Мои заказы</h1></div><button type="button" class="btn outline" data-clinic-download-price>${icon('download',16)} Скачать прайс-лист</button></div><section class="clinic-orders-panel">${clinicMobileUI.controlsMarkup()}${statusTabs}${state.dueDateFilter?`<div class="active-date-filter"><span>Срок сдачи: <strong>${escapeHtml(state.dueDateFilter)}</strong></span><button data-action="clear-date-filter" aria-label="Сбросить фильтр по дате">×</button></div>`:''}<div class="toolbar"><label class="search">${icon('search',17)}<input id="order-search" value="${escapeHtml(state.query)}" placeholder="Поиск по номеру заказа, пациенту или типу работы..."></label>${clinicOrderFilter()}</div>${orderTable(filteredOrders())}</section>`)}
 function toothChart(interactive=true, selectedTeeth=state.selectedTeeth, bridgeRanges=[]){
   const teeth=[
     [11,211,29,55,59,206.856,24.813,63.288,67.184],[21,268,29,55,59,263.870,24.813,63.072,67.184],
@@ -1427,16 +1430,27 @@ async function refreshClinicPricing(){
   })();
   return request.promise;
 }
+async function downloadClinicPrice(button){
+  if(clinicPriceDownloadInFlight||portalUser?.role!=='clinic')return;
+  clinicPriceDownloadInFlight=true;const token=portalToken(),clinicId=portalUser.subjectId,label=button.innerHTML;
+  button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Готовим прайс…';
+  try{
+    const data=await loadPortalSection('clinic-pricing');
+    if(portalToken()!==token||portalUser?.role!=='clinic'||portalUser.subjectId!==clinicId||data.clinicId!==clinicId)return;
+    openPricePrint({catalog:buildClinicPriceCatalog(data),logo:`${assets}create-dental-logo-print.png`,onError:()=>notify('Не удалось подготовить прайс. Повторите попытку.')});
+  }catch(error){notify(error.message||'Не удалось загрузить актуальный прайс');}
+  finally{clinicPriceDownloadInFlight=false;if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=label;}}
+}
 async function hydratePortal(){
   // Start the technician cabinet from a compact response. The complete
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=deadline-alignment-20261117-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=order-flow-fixes-20261117-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=remove-cad-html-20261117-2');
+    const {createWorkerCabinet}=await import('./worker.js?v=order-flow-fixes-20261117-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);
@@ -1582,8 +1596,7 @@ function addSurgicalSocket(jaw){
     state.orderVariants=[...saved,...(guide?[guide]:[]),{...current,work:SURGICAL_TEMPLATE_CATEGORY,workOption:SURGICAL_SOCKET_OPTION,selectedTeeth:[...arch],toothMode:'Челюсть',bridgeRanges:[],units:1}];guide=null;
   }
   if(guide)state.orderVariants=[...(state.orderVariants||[]),guide];
-  const remainingJaws=['upper','lower'].filter(selectedJaw=>hasSurgicalJaw(current,selectedJaw)&&!(state.orderVariants||[]).some(variant=>isSurgicalSocket(variant)&&hasSurgicalJaw(variant,selectedJaw)));
-  if(!remainingJaws.length)resetCurrentVariant();
+  // Keep the selected guide and jaw visible while its sockets are added.
   notify(`Добавлено гнездо · ${jaw==='upper'?'верхняя':'нижняя'} челюсть`);
 }
 function changeSurgicalSocketQuantity(index,delta){
@@ -1767,6 +1780,7 @@ async function updateClinicStage(orderId,stage){
 function notify(message){state.toast=message;render();clearTimeout(notify.timer);notify.timer=setTimeout(()=>{state.toast='';$('.toast')?.classList.remove('visible')},3000)}
 document.addEventListener('click',event=>{const button=event.target.closest('[data-auth-mode]');if(!button)return;authMode=button.dataset.authMode;portalError='';authNotice='';navigate(pathFor(null,authMode,null,currentAuthLocale()));loginView();if(authMode==='register')import('./location-assist.js?v=country-cities-1').catch(()=>{})});
 document.addEventListener('click',async event=>{if(!event.target.closest('[data-auth-logout]'))return;try{await authRequest('logout',{})}catch{}clearPortalToken();portalReady=false;portalUser=null;state.messages=[];state.chatText='';state.role='clinic';authMode='login';navigate('/login',{replace:true});render()});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-clinic-download-price]');if(button){event.preventDefault();void downloadClinicPrice(button);}});
 document.addEventListener('click',event=>{const sort=event.target.closest('[data-order-sort]');if(!sort||state.role!=='clinic')return;const key=sort.dataset.orderSort;state.sortDirection=state.sortKey===key&&state.sortDirection==='asc'?'desc':'asc';state.sortKey=key;const table=$('.table-wrap');if(table)table.outerHTML=orderTable(filteredOrders({applyFilters:state.page!=='home'}).slice(0,state.page==='home'?4:Infinity),{compact:state.page==='home'})});
 document.addEventListener('click',event=>{
   const target=event.target instanceof Element?event.target:null;

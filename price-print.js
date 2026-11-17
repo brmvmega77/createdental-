@@ -1,4 +1,13 @@
-import {isHighVolumeLithiumRestoration} from './work-catalog.js';
+import {isHighVolumeLithiumRestoration,promoPriceForSelection} from './work-catalog.js';
+
+// A clinic sheet uses the saved catalogue and that clinic's current special prices.
+export function buildClinicPriceCatalog(data){
+  return structuredClone(data.workCatalog||[]).map(category=>({...category,options:(category.options||[]).map(option=>{
+    const service=typeof option==='string'?{name:option,price:null,productionDays:null}:option;
+    const special=promoPriceForSelection(data.promoPrices,category.name,service.name);
+    return {...service,price:special??service.price};
+  })}));
+}
 
 let printInProgress=false;
 

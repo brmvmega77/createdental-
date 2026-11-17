@@ -24,7 +24,7 @@ test('the actual price save handler persists edited production days and blocks f
  assert.ok(start>0&&end>start);const run=Object.getPrototypeOf(async function(){}).constructor('pricingAction','state','root','savePortal','workCatalog','toast','render',chief.slice(start,end));
  const before=structuredClone(workCatalog);try{
   const draft=structuredClone(workCatalog),categoryIndex=draft.findIndex(item=>item.name===work),optionIndex=draft[categoryIndex].options.findIndex(item=>item.name===option),inputStart=chief.lastIndexOf("    if(event.target.matches('[data-pricing-field]')){"),inputEnd=chief.indexOf("    if(event.target.id==='tech-employee-search')",inputStart);
-  Function('state','event',chief.slice(inputStart,inputEnd))({pricingDraft:draft},{target:{matches:()=>true,dataset:{pricingField:'days',category:categoryIndex,option:optionIndex},value:'45'}});assert.equal(draft[categoryIndex].options[optionIndex].productionDays,45);
+  Function('state','event',chief.slice(inputStart,inputEnd))({pricingDraft:draft,pricingEditingRows:{[categoryIndex+':'+optionIndex]:true}},{target:{matches:()=>true,dataset:{pricingField:'days',category:categoryIndex,option:optionIndex},value:'45'}});assert.equal(draft[categoryIndex].options[optionIndex].productionDays,45);
   let saved,notice;const state={pricingDraft:draft,pricingEditingRows:{},pricingEditingCategories:{}};
   await run({dataset:{techPricingAction:'save'}},state,()=>({querySelectorAll:()=>[]}),async(key,value)=>{assert.equal(key,'workCatalog');saved=structuredClone(value)},workCatalog,value=>notice=value,()=>{});
   assert.equal(saved.find(item=>item.name===work).options.find(item=>item.name===option).productionDays,45);assert.match(notice,/сроки сохранены/);

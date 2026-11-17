@@ -20,6 +20,12 @@ function workerCadModelFiles(order,files,cadOperator=false){
  if(cadOperator)return models.slice(-1);
  return order.cadReview?.status==='approved'?models.filter(file=>file.id===order.cadReview.fileId).slice(0,1):[];
 }
+function workerCadReturnIsChief(order){
+ const cad=order.cadReview||{},role=cad.returnedByRole||cad.reviewedByRole;
+ if(role)return role==='technician';
+ const decision=order.qualityDecision;
+ return decision?.kind==='cad'&&decision.result==='rejected'&&Boolean(decision.at)&&decision.at===cad.reviewedAt;
+}
 const displayWorkerOrderId=value=>String(value??'').replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1');
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const tone=stage=>['Согласование CAD','Контроль качества'].includes(stage)?'review':['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(stage)?'ready':'work';
@@ -365,9 +371,9 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
       :productionActionAllowed&&(!frameWorker||camCanSubmitQuality(order))&&(!category1Worker||techStatus==='В работе')
       ?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">Отправить на ОТК</button>`
       :'';
-    const cad=order.cadReview||{},cadReturned=cad.status==='returned';
+    const cad=order.cadReview||{},cadReturned=cad.status==='returned',cadReturnFromChief=workerCadReturnIsChief(order);
     const reviewAttachments=(cad.attachments||[]).map(file=>`<button type="button" class="tech-review-attachment" data-worker-file="${safe(file.id)}"><span>📎</span><strong>${safe(file.name)}</strong><small>${safe(file.type||'Файл')}</small></button>`).join('');
-    const cadUpload=order.stage==='Моделирование'?`<section class="tech-panel cad-worker-panel ${cadReturned?'returned':''}"><h3>${cadReturned?'Врач вернул CAD':'Согласование CAD с врачом'}</h3>${cadReturned?`<p><strong>Комментарий врача:</strong> ${safe(cad.comment||'Нужно внести изменения')}</p>${reviewAttachments?`<div class="tech-review-attachments"><span>Прикреплённые файлы</span>${reviewAttachments}</div>`:''}`:'<p>Загрузите готовый HTML-файл. Сначала его проверит главный техник, затем файл уйдёт врачу.</p>'}<button type="button" class="btn primary" data-worker-action="upload-cad">${cadReturned?'Загрузить исправленный CAD':'Загрузить HTML и отправить на ОТК'}</button></section>`:'';
+    const cadUpload=order.stage==='Моделирование'?`<section class="tech-panel cad-worker-panel ${cadReturned?'returned':''}"><h3>${cadReturned?(cadReturnFromChief?'Главный техник вернул CAD':'Врач вернул CAD'):'Согласование CAD с врачом'}</h3>${cadReturned?`<p><strong>${cadReturnFromChief?'Комментарий главного техника:':'Комментарий врача:'}</strong> ${safe(cad.comment||'Нужно внести изменения')}</p>${reviewAttachments?`<div class="tech-review-attachments"><span>Прикреплённые файлы</span>${reviewAttachments}</div>`:''}`:'<p>Загрузите готовый HTML-файл. Сначала его проверит главный техник, затем файл уйдёт врачу.</p>'}<button type="button" class="btn primary" data-worker-action="upload-cad">${cadReturned?'Загрузить исправленный CAD':'Загрузить HTML и отправить на ОТК'}</button></section>`:'';
     const orderUploadMessage=state.orderUpload?.orderId===order.id&&state.orderUpload.message?`<small class="tech-order-upload-status ${safe(state.orderUpload.status)}">${safe(state.orderUpload.message)}</small>`:'';
     const orderFolderMarkup=`<div class="tech-order-files"><h3>Файлы заказа</h3><div class="order-folder-link"><div><strong>Папка заказа на Яндекс Диске</strong><small>Все файлы заказа собраны в одном месте</small></div><div class="order-folder-actions">${state.orderFolderUrl?`<a class="btn outline" href="${safe(state.orderFolderUrl)}" target="_blank" rel="noopener noreferrer">Открыть папку</a>`:'<span class="tech-empty">Папка создаётся…</span>'}<button type="button" class="btn outline" data-worker-action="upload-files">Загрузить файлы</button></div></div>${orderUploadMessage}</div>`;
     const cadFiles=workerCadModelFiles(order,state.orderFiles,cadWorker);

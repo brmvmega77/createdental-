@@ -1477,7 +1477,7 @@ async function handleCadReview(req,res,url){
   const attachmentIds=[...new Set(Array.isArray(body.attachments)?body.attachments.map(id=>String(id||'')).filter(Boolean).slice(0,10):[])];
   const orderAttachments=(orderFiles[orderId]||[]).filter(file=>attachmentIds.includes(file.id)&&file.purpose==='cad-review-attachment');
   if(orderAttachments.length!==attachmentIds.length)return json(res,400,{error:'Не удалось проверить прикреплённые файлы'});
-  const approved=body.action==='approve',review={...details.cadReview,status:approved?'approved':'returned',reviewedAt:now,reviewedBy:reviewer,comment:approved?'':comment,...(orderAttachments.length?{attachments:orderAttachments.map(publicUploadRecord)}:{})};
+  const approved=body.action==='approve',review={...details.cadReview,status:approved?'approved':'returned',returnedByRole:approved?'':'clinic',reviewedByRole:'clinic',reviewedAt:now,reviewedBy:reviewer,comment:approved?'':comment,...(orderAttachments.length?{attachments:orderAttachments.map(publicUploadRecord)}:{})};
   const parentId=order.parentOrderId||order.id;
   const cadTargets=snapshot.orders.filter(item=>item.id===order.id||item.parentOrderId===parentId);
   const sourceId=details.cadReview.sharedFrom||order.id;
@@ -1583,7 +1583,7 @@ async function handleNotifications(req,res){
       if(event.action==='rework_requested')return `Заказ ${event.orderId}: запрошена доработка`;
       if(event.action==='cad_review_requested')return event.summary?.includes('ОТК')?`Заказ ${event.orderId}: CAD передан главному технику на проверку`:`Заказ ${event.orderId}: CAD ожидает согласования врача`;
       if(event.action==='cad_review_approved')return `Заказ ${event.orderId}: врач подтвердил CAD`;
-      if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: врач вернул CAD с комментарием`;
+      if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: ${event.actorRole==='clinic'?'врач':'главный техник'} вернул CAD с комментарием`;
       if(event.action==='file_uploaded')return `Заказ ${event.orderId}: ${event.purpose==='result-photo'?'добавлено фото готовой работы':'добавлен файл'}`;
       if(event.action==='message_replied')return `Лаборатория ответила на сообщение`;
       return `Заказ ${event.orderId}: ${event.summary||'есть обновление'}`;

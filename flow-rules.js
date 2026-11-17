@@ -49,7 +49,7 @@ export function qualityReturnChange(order,category,reason,at){
  if(order?.stage!=='Контроль качества'||!request?.kind||!category||!reason?.trim())return null;
  const detail=`${category}: ${reason.trim()}`,kind=request.kind==='final'?(order.category1Technician?'category1':'esthetic'):request.kind;
  const shared={qualityRequest:null,reworkKind:kind,reworkReason:detail,reworkAt:at,reworkNeedsAssignment:false,qualityDecision:{kind:request.kind,result:'rejected',reasonCategory:category,reason:reason.trim(),at,requestedAt:request.requestedAt||''}};
- if(kind==='cad')return {...shared,stage:'Моделирование',cadOperatorStatus:'В работе',cadReview:{...(order.cadReview||{}),status:'returned',comment:detail,reviewedAt:at}};
+ if(kind==='cad')return {...shared,stage:'Моделирование',cadOperatorStatus:'В работе',cadReview:{...(order.cadReview||{}),status:'returned',returnedByRole:'technician',reviewedByRole:'technician',reviewedBy:'Главный техник',comment:detail,reviewedAt:at}};
  const role=kind==='preprod'?'preprod':kind;
  const acceptanceRole=kind==='cam'?'frame':kind==='esthetic'?'painter':kind;
  return {...shared,stage:kind==='category1'?'Техник первой категории':'На доработке',manufacturingStatus:kind==='cam'?'В работе у Каркасиста':kind==='esthetic'?'В работе у Красильщика':'',[statuses[role]]:'',...(kind==='esthetic'?{ceramicistStatus:''}:{}),technicianStatus:'',workerAcceptances:Object.fromEntries(Object.entries(order.workerAcceptances||{}).filter(([,item])=>item?.role!==acceptanceRole))};

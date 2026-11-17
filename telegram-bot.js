@@ -1559,7 +1559,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       if(details.stage!=='Согласование CAD'||details.cadReview?.status!=='pending')return answerCallback(callback.id,'CAD уже рассмотрен или не отправлен на согласование');
       const reviewer=actorName({from:callback.from})||clinic.name||'Врач',approved=id==='approve',now=new Date().toISOString();
       const comment=approved?'':'Возврат из Telegram: требуется доработка CAD.';
-      const review={...details.cadReview,status:approved?'approved':'returned',reviewedAt:now,reviewedBy:reviewer,comment};
+      const review={...details.cadReview,status:approved?'approved':'returned',returnedByRole:approved?'':'clinic',reviewedByRole:'clinic',reviewedAt:now,reviewedBy:reviewer,comment};
       const parentId=order.parentOrderId||order.id;
       const cadTargets=snapshot.orders.filter(item=>item.id===order.id||item.parentOrderId===parentId);
       const next={...snapshot.orderOverrides};
