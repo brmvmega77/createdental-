@@ -1,3 +1,4 @@
+import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
@@ -257,7 +258,7 @@ let notificationReads={};
 let notificationReadQueue=Promise.resolve();
 let telegramBridge=null;
 let employeeTelegramBridge=null;
-try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
+try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
 try{notificationReads=JSON.parse(fs.readFileSync(notificationReadFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
 const locationCache=new Map();
 try{clinicChats=JSON.parse(fs.readFileSync(clinicMessagesFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
@@ -361,7 +362,7 @@ function publicUser(user){
   return user;
 }
 function publicClinicOverride(detail={}){
-  const {assignee,cadOperator,preprodTechnician,technician,frameTechnician,category1Technician,painter,ceramicist,frameTechnicianStatus,category1TechnicianStatus,painterStatus,ceramicistStatus,manufacturingStatus,milling,...visible}=detail||{};
+  const {assignee,cadOperator,preprodTechnician,technician,frameTechnician,category1Technician,painter,ceramicist,frameTechnicianStatus,category1TechnicianStatus,painterStatus,ceramicistStatus,manufacturingStatus,milling,removedCadFiles,...visible}=detail||{};
   return {...visible,assigned:Boolean(detail?.assigned||assignee&&assignee!=='Не назначен')};
 }
 function publicClinicHistoryEvent(event){
@@ -1106,7 +1107,7 @@ async function completeDiskUpload(item,uploadedBy){
     if(!employee||!isCadOperatorEmployee(employee)||(details.cadOperator||details.assignee)!==employee.originalName||details.stage!=='Моделирование')throw new Error('CAD-файл можно отправить только CAD оператору на этапе «Моделирование»');
   }
   await ensurePublicOrderFolder(item.orderId);
-  const record={id,name:item.name,size:item.size,type:item.type,md5:metadata.md5||'',uploadedAt,uploadedBy,purpose:item.purpose,storage:'yandex-disk',diskPath:item.diskPath};
+  const record={id,name:item.name,size:item.size,type:item.type,md5:metadata.md5||'',uploadedAt,uploadedBy,uploadedById:item.owner||'',purpose:item.purpose,storage:'yandex-disk',diskPath:item.diskPath};
   orderFiles[item.orderId]=[...(orderFiles[item.orderId]||[]),record];await persistOrderFiles();
   await recordPortalEvent(item.orderId,{role:item.actorRole,name:uploadedBy},'file_uploaded',{summary:item.purpose==='result-photo'?'Добавлено фото готовой работы':item.purpose==='source-photo'?'Добавлены исходные фото от клиники':'Добавлен файл к заказу',fileName:item.name,purpose:item.purpose,clinicId:item.clinicId}).catch(()=>{});
   return {target:'order',file:publicUploadRecord(record)};
@@ -1254,6 +1255,34 @@ async function handleLargeUpload(req,res,url){
   }
   return json(res,405,{error:'Метод не поддерживается'});
 }
+const cadFileRemovalLocks=new Set();
+async function removeCadOrderFile(user,record){
+ const {orderId,file}=record,snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===orderId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;
+ const reason=cadFileRemovalReason(user,order,file,snapshot,employee,isCadOperatorEmployee(employee));
+ if(reason){const error=new Error(reason);error.status=403;throw error;}
+ if(cadFileRemovalLocks.has(file.id)){const error=new Error('Файл уже удаляется');error.status=409;throw error;}
+ cadFileRemovalLocks.add(file.id);
+ const token=readIntegrationSecret('yandexDiskToken'),archivePath=`/removed-cad/${orderId}/${file.id}/${path.basename(file.name)}`;let moved=false,committed=false;
+ try{
+  if(file.storage==='yandex-disk'){
+   if(!token)throw new Error('Яндекс Диск не подключён. Повторите удаление позже');
+   await moveDiskResource(token,file.diskPath,archivePath);moved=true;
+  }
+  const next=cadFileRemovalOverrides(order,file,snapshot,actorName(user),new Date().toISOString());
+  await replacePortalCollection('orderOverrides',next,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+  committed=true;
+  // The database tombstone is authoritative, including after a metadata write failure or restart.
+  orderFiles[orderId]=(orderFiles[orderId]||[]).filter(item=>item.id!==file.id);
+  await persistOrderFiles().catch(error=>console.error('Removed CAD metadata save failed:',error.message));
+  for(const [key,link] of cadPreviewLinks)if(link.fileId===file.id)cadPreviewLinks.delete(key);
+  const cached=cadHtmlCache.get(file.id);if(cached){cadHtmlCacheBytes-=cached.size;cadHtmlCache.delete(file.id);}
+  return {ok:true,deletedFileId:file.id,orderOverrides:(await portalViewForUser(user)).orderOverrides};
+ }catch(error){
+  if(moved&&!committed)await moveDiskResource(token,archivePath,file.diskPath).catch(rollback=>console.error('CAD archive rollback failed:',rollback.message));
+  if(error.message==='collection_conflict'){error.status=409;error.message='Данные заказа изменились. Обновите страницу и повторите удаление';}
+  throw error;
+ }finally{cadFileRemovalLocks.delete(file.id);}
+}
 function orderIdFromFileRoute(pathname){return pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/files$/)?.[1]||''}
 async function handleOrderFiles(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
@@ -1269,7 +1298,7 @@ async function handleOrderFiles(req,res,url){
       try{folderUrl=await ensurePublicOrderFolder(order.parentOrderId||orderId)}catch(error){console.error('Yandex Disk folder publication failed:',error.message)}
       const rawFiles=[...new Map(fileIds.flatMap(id=>(orderFiles[id]||[]).filter(file=>canAccessOrderFile(user,{orderId:id,file},snapshot))).map(file=>[file.id,file])).values()];
       for(const file of rawFiles.filter(item=>item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html'))void readCadHtml({file}).catch(error=>console.error('CAD prefetch failed:',error.message));
-      const visibleFiles=rawFiles.map(({id,name,size,type,uploadedAt,uploadedBy,purpose})=>({id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file'}));
+      const visibleFiles=rawFiles.map(file=>{const {id,name,size,type,uploadedAt,uploadedBy,purpose}=file,ownerId=fileIds.find(key=>(orderFiles[key]||[]).some(item=>item.id===id)),owner=snapshot.orders.find(item=>item.id===ownerId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;return {id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file',canDeleteCad:!cadFileRemovalReason(user,owner,file,snapshot,employee,isCadOperatorEmployee(employee))};});
       return json(res,200,{folderUrl,files:visibleFiles});
     }
     if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
@@ -1304,6 +1333,11 @@ async function handleOrderFiles(req,res,url){
     }catch{return json(res,500,{error:'Не удалось сохранить файл'})}
   }
   const match=url.pathname.match(/^\/api\/order-files\/([a-f0-9]{36})$/);
+  if(match&&req.method==='DELETE'){
+    const record=Object.entries(orderFiles).flatMap(([orderId,files])=>files.filter(file=>file.id===match[1]).map(file=>({orderId,file})))[0];
+    if(!record||!canAccessOrderFile(user,record))return json(res,404,{error:'Файл не найден'});
+    try{return json(res,200,await removeCadOrderFile(user,record));}catch(error){console.error('CAD removal failed:',error.message);return json(res,error.status||503,{error:error.message||'Не удалось удалить HTML-файл'});}
+  }
   if(match&&req.method==='GET'){
     const record=Object.entries(orderFiles).flatMap(([id,files])=>files.filter(file=>file.id===match[1]).map(file=>({orderId:id,file})))[0];
     if(!record||!canAccessOrderFile(user,record))return json(res,404,{error:'Файл не найден'});
@@ -1427,7 +1461,7 @@ async function handleCadReview(req,res,url){
     if(details.stage!=='Моделирование')return json(res,409,{error:'CAD можно отправить только на этапе «Моделирование»'});
     const file=(orderFiles[orderId]||[]).find(item=>item.id===String(body.fileId||'')&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
     if(!file)return json(res,404,{error:'CAD HTML не найден'});
-    const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now,sentBy:employee.name,employeeId:employee.id,revision:Number(details.cadReview?.revision||0)+1,comment:''};
+    const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now,sentBy:employee.name,employeeId:employee.id,revision:Math.max(Number(details.cadReview?.revision)||0,Number(details.cadRevision)||0)+1,comment:''};
     const next={...snapshot.orderOverrides,[orderId]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad',employeeId:user.subjectId,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now,next:'CAD на согласование у врача'},cadReview:review}};
     try{
       await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name});
