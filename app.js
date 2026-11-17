@@ -10,8 +10,8 @@ import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCente
 import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=mobile-order-links-20261115-1';
-import {productionStages,compactStageLabel} from './production-stages.js?v=category1-substeps-20261113-1';
-import {routeForOrder} from './production-routes.js?v=flexible-stages-20261116-1';
+import {productionStages,compactStageLabel} from './production-stages.js?v=order-intake-20261117-1';
+import {routeForOrder} from './production-routes.js?v=order-intake-20261117-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
 import './location-assist.js?v=country-cities-1';
 
@@ -764,7 +764,7 @@ function clinicSuborderStatusMarkup(details){
     const progress=Math.max(0,Math.min(100,Number(work.progress)||0));
     const service=[work.work,work.service].filter(Boolean).join(' · ')||'Подзаказ';
     const status=String(work.label||'Новый').trim();
-    const stageNames={new:'Новый',intake:'Приём',preprod:'Препрод',cad:'CAD',doctor:'Согласование врача',cam:'CAM',category1:'Техник первой категории',esthetic:'Эстетика',quality:'ОТК',delivery:'Доставка',done:'Готово'};
+    const stageNames={new:'Новый',intake:'Прием заказа',preprod:'Препрод',cad:'CAD',doctor:'Согласование врача',cam:'CAM',category1:'Техник первой категории',esthetic:'Эстетика',quality:'ОТК',delivery:'Доставка',done:'Готово'};
     const baseSteps=Array.isArray(work.steps)?work.steps:[];
     const hasCad=baseSteps.includes('cad')||Boolean(work.cadReview)||Boolean(work.doctorApproval);
     const steps=hasCad&&baseSteps.includes('cad')&&!baseSteps.includes('doctor')
@@ -1446,11 +1446,11 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=order-flow-fixes-20261117-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=agreed-prices-20261117-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=order-flow-fixes-20261117-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=agreed-prices-20261117-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

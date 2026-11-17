@@ -9,7 +9,7 @@ const text = value => String(value || '').toLocaleLowerCase('ru-RU').replace(/ё
 const category = value => text(value).replace(/[^а-яa-z0-9]+/gi, ' ').trim();
 
 export const productionStageDefinitions = [
-  {id:'intake',label:'Приём',description:'Принять заказ в производство'},
+  {id:'intake',label:'Прием заказа',description:'Принять заказ в производство'},
   {id:'preprod',label:'Препрод техник',description:'Подготовка аналогового заказа'},
   {id:'cad',label:'CAD',description:'Цифровое моделирование'},
   {id:'doctor',label:'Согласование врача',description:'Передать CAD врачу на согласование'},
