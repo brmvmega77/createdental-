@@ -1,4 +1,5 @@
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
+import {orderAssignmentUpdate} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
@@ -1417,6 +1418,26 @@ function orderMillingIdFromRoute(pathname){
   return pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/milling$/)?.[1]||'';
 }
 
+async function handleOrderAssignment(req,res,url){
+ const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
+ if(user.role!=='technician')return json(res,403,{error:'Сотрудников назначает главный техник'});
+ if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+ let input;try{input=await readBody(req,4000)}catch{return json(res,400,{error:'Неверные данные назначения'})}
+ const id=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/assignment$/)?.[1]||'';
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   const snapshot=portalSnapshot(),{order,before,next}=orderAssignmentUpdate(snapshot,id,input);
+   try{
+    await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:next},{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+    const saved=portalSnapshot().orderOverrides[id];
+    if(!samePortalValue(saved,before))void employeeTelegramBridge?.notifyAssignment(order,saved,before).catch(error=>console.error('Employee Telegram assignment notification failed:',error.message));
+    const fresh=await portalViewForUser(user,'compact');
+    return json(res,200,{ok:true,orders:fresh.orders,orderOverrides:fresh.orderOverrides,employees:fresh.employees,collectionVersions:fresh.collectionVersions});
+   }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}
+  }
+ }catch(error){return json(res,error.status||409,{code:error.code||'assignment_conflict',error:error.message==='collection_conflict'?'Данные обновляются. Повторите назначение.':error.message||'Не удалось назначить сотрудника'});}
+}
+
 function camMillingActorOrder(snapshot,id,actor){
  const employee=snapshot.employees.find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
  const order=snapshot.orders.find(item=>item.id===id),detail=snapshot.orderOverrides[id]||{};
@@ -2214,6 +2235,7 @@ const requestHandler=async (req,res) => {
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/cad-preview-link$/.test(url.pathname))return handleCadPreviewLink(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/group-cad$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/confirm$/.test(url.pathname))return handleOrderConfirmation(req,res,url);
+  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/assignment$/.test(url.pathname))return handleOrderAssignment(req,res,url);
   if(url.pathname.startsWith('/api/orders/')&&(url.pathname.endsWith('/files')||url.pathname.endsWith('/rework')||url.pathname.endsWith('/cad-review')||url.pathname.endsWith('/client-request')||url.pathname.endsWith('/milling')||url.pathname.endsWith('/delivery'))){
     try{return url.pathname.endsWith('/delivery')?await handleGroupDelivery(req,res,url):url.pathname.endsWith('/client-request')?await handleClientRequestCreate(req,res,url):url.pathname.endsWith('/cad-review')?await handleCadReview(req,res,url):url.pathname.endsWith('/rework')?await handleOrderRework(req,res,url):url.pathname.endsWith('/milling')?await handleOrderMilling(req,res,url):await handleOrderFiles(req,res,url)}catch(error){console.error('Order request failed:',error.message);return json(res,500,{error:'Ошибка обработки заказа'})}
   }

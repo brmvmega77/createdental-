@@ -10,7 +10,7 @@ import {createPayrollUI} from './payroll-ui.js?v=ui-controls-20261114-1';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
-import {loadPortal,savePortal,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=cam-operator-milling-20261118-1';
+import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=scoped-assignment-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
@@ -1401,11 +1401,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const optionMarkup=(role)=>{
       const matches=role==='cad'?employee=>isCadOperatorEmployee(employee):role==='preprod'?isPreprodEmployee:role==='frame'?isFrameEmployee:role==='category1'?isCategory1Employee:isPainterEmployee;
       const employees=activeTeam().filter(matches);
-      const key=role==='cad'?order.cadOperatorKey:role==='preprod'?order.preprodTechnicianKey:role==='frame'?order.frameTechnicianKey:role==='category1'?order.category1TechnicianKey:order.painterKey;
+      const key=state.assignmentPending?.id===order.id&&state.assignmentPending.role===role?state.assignmentPending.name:(role==='cad'?order.cadOperatorKey:role==='preprod'?order.preprodTechnicianKey:role==='frame'?order.frameTechnicianKey:role==='category1'?order.category1TechnicianKey:order.painterKey);
       const current=team.find(employee=>employee.originalName===key),currentInGroup=current&&matches(current);
       return `<option value="">Не назначен</option>${current&&!activeTeam().some(employee=>employee.originalName===current.originalName)&&currentInGroup?`<option value="${safe(current.originalName)}" selected disabled>${safe(current.name||current.originalName)} · недоступен</option>`:''}${employees.map(employee=>`<option value="${safe(employee.originalName)}" ${key===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}`;
     };
     const specialistStatus=role=>{
+      if(state.assignmentPending?.id===order.id&&state.assignmentPending.role===role)return 'Сохраняем…';
       if(order.stage==='Контроль качества'){
         const checked={cad:'cad',preprod:'preprod',cam:'frame',esthetic:'painter',final:'painter'}[order.qualityRequest?.kind];
         if(role===checked)return 'На проверке качества';
@@ -1433,6 +1434,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(category1Select&&!productionAssignmentAllowed(order,'category1'))category1Select.disabled=true;
     if(painterSelect&&!painterUnlocked)painterSelect.disabled=true;
     if(cadSelect&&!cadUnlocked)cadSelect.disabled=true;
+    if(state.assignmentPending)wrapper.querySelectorAll('select').forEach(select=>select.disabled=true);
     legacy.replaceWith(wrapper);
   }
 
@@ -2186,21 +2188,27 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       return;
     }
     if(event.target.matches('[data-tech-assign]')){
-      const id=event.target.dataset.techAssign;
-      const name=event.target.value;
-      if(name&&!activeTeam().some(employee=>employee.originalName===name))return;
-      const current=orderById(id);
-      if(!current)return;
-      const role=event.target.dataset.techAssignRole;
-      if(!productionAssignmentAllowed(current,role)){render();toast('Исполнитель назначается только на своём этапе. Во время проверки назначения заблокированы.');return;}
-      if(role==='cad'&&(['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(current.stage)||current.productionType==='analog'&&!['Моделирование','Контроль качества','Согласование CAD'].includes(current.stage)))return toast('Сначала завершите препрод и его ОТК');
-      if(role==='preprod'&&name&&(!current.productionType||current.productionType==='digital'))return toast('Для цифрового заказа назначается CAD оператор');
-      if(role==='frame'&&name&&!productionAssignmentAllowed(current,'frame'))return toast('CAM оператор назначается на этапе CAM');
-      if(role==='painter'&&name&&!(current.stage==='Изготовление'&&current.manufacturingStatus===manufacturingStatuses[1]||['Контроль качества','Работа принята','В доставке','Принято доктором'].includes(current.stage)))return toast('Сначала завершите работу CAM оператора и его ОТК');
-      const reassignedFrame=role==='frame'&&name!==current.frameTechnicianKey;
-      const frameReset=reassignedFrame?{frameTechnicianStatus:'',technicianStatus:'',qualityRequest:null,workerAcceptances:Object.fromEntries(Object.entries(current.workerAcceptances||{}).filter(([,item])=>item?.role!=='frame'))}:{};
-      const change=role==='cad'?{cadOperator:name,assignee:current.frameTechnicianKey||current.painterKey||name||''}:role==='preprod'?{preprodTechnician:name,assignee:name||current.cadOperatorKey||''}:role==='frame'?{...frameReset,frameTechnician:name,technician:name,assignee:name||current.painterKey||current.cadOperatorKey||''}:role==='category1'?{category1Technician:name,assignee:name||current.painterKey||current.frameTechnicianKey||current.cadOperatorKey||''}:{painter:name,ceramicist:name,assignee:current.frameTechnicianKey||name||current.cadOperatorKey||''};
-      saveOrder(id,change);
+      if(state.assignmentPending)return;
+      const id=event.target.dataset.techAssign,name=event.target.value,role=event.target.dataset.techAssignRole;
+      const employee=name?activeTeam().find(item=>item.originalName===name):null,current=orderById(id);
+      if(!current||name&&!employee)return;
+      if(!productionAssignmentAllowed(current,role)){render();toast('Назначение недоступно на текущем этапе заказа.');return;}
+      const token=portalToken(),expectedRevision=overrides[id]?._revision||0;
+      state.assignmentPending={id,role,name};render();
+      (async()=>{
+        try{
+          const result=await assignOrderEmployee(id,{role,employeeId:employee?.id||'',expectedRevision});
+          if(token!==portalToken()||!isActive())return;
+          if(Array.isArray(result.orders))orders.splice(0,orders.length,...result.orders);
+          overrides=result.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
+          if(Array.isArray(result.employees)){team=result.employees;localStorage.setItem('create-dental-employees',JSON.stringify(team));}
+          toast(name?'Сотрудник назначен.':'Назначение снято.');
+        }catch(error){
+          if(token!==portalToken()||!isActive())return;
+          try{const fresh=await loadPortal('compact');if(token!==portalToken()||!isActive())return;if(Array.isArray(fresh.orders))orders.splice(0,orders.length,...fresh.orders);overrides=fresh.orderOverrides||{};localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));if(Array.isArray(fresh.employees)){team=fresh.employees;localStorage.setItem('create-dental-employees',JSON.stringify(team));}}catch{}
+          toast(error.message||'Не удалось назначить сотрудника.');
+        }finally{state.assignmentPending=null;if(token===portalToken()&&isActive())render();}
+      })();
     }
   });
 
