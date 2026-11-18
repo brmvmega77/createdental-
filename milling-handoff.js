@@ -15,7 +15,7 @@ export function sharedMillingState(snapshot,parent,orders){
  const legacy=orders.map(order=>snapshot.orderOverrides[order.id]?.milling).find(item=>item?.sentAt);
  return legacy?{...legacy,status:'sent',scopeId:parent.id,legacy:true}:null;
 }
-export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFiles,usesMilling,cadReady,requiresApproval,preparePackage,sendPackage,authorize=()=>{},recordEvent=async()=>{},now=()=>new Date().toISOString(),createId=()=>crypto.randomUUID()}){
+export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFiles,usesMilling,cadReady,requiresApproval,preparePackage,sendPackage,mailFor=()=>({}),authorize=()=>{},recordEvent=async()=>{},now=()=>new Date().toISOString(),createId=()=>crypto.randomUUID()}){
  const inFlight=new Set();
  return async function handoff(id,actor,options={}){
   const initial=snapshot(),scope=millingScope(initial,id),scopeId=scope.parent.id;
@@ -38,6 +38,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
    for(const work of works){const detail=state.orderOverrides[work.id]||{};
     if(!cadReady(work,detail))throw failure(409,requiresApproval(work)?'Ожидается общее согласование CAD врачом':'Ожидается внутренняя ОТК CAD');
    }
+   return mailFor(state,id,options);
   };
   validate(initial);inFlight.add(scopeId);let receipt=null,reservedOperation=false,emailed=false;
   try{
@@ -47,10 +48,10 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
    if(!files.length)throw failure(409,'В общей папке заказа нет файлов .constructionInfo или _cad.stl');
    const requestId=createId();
    const prepared=await preparePackage(scope.parent,files,{requestId,resent:Boolean(previous)});
-   const fresh=snapshot();validate(fresh);
+   const fresh=snapshot(),mail=validate(fresh);
    checkDelivery(fresh);
    const {history:previousHistory=[],...previousDelivery}=previous||{};
-   receipt={scopeId,requestId,workIds:works.map(work=>work.id),status:'sending',attemptedAt:now(),folderUrl:prepared.folderUrl,fileNames:prepared.fileNames,sendCount:previous?(Number(previous.sendCount)||1)+1:1,completedAt:previous?.completedAt||'',history:previous?[...previousHistory,previousDelivery]:[]};
+   receipt={...mail,scopeId,requestId,workIds:works.map(work=>work.id),status:'sending',attemptedAt:now(),folderUrl:prepared.folderUrl,fileNames:prepared.fileNames,sendCount:previous?(Number(previous.sendCount)||1)+1:1,completedAt:previous?.completedAt||'',history:previous?[...previousHistory,previousDelivery]:[]};
    // Reserve before contacting email: a process restart cannot initiate a second send.
    await saveOverrides(current=>{
     validate({...fresh,orderOverrides:current});
@@ -58,7 +59,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
     return {...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};
    },actor);
    reservedOperation=true;
-   await sendPackage(scope.parent,prepared,{id,actor});emailed=true;
+   await sendPackage(scope.parent,prepared,{id,actor,subject:receipt.subject});emailed=true;
    receipt={...receipt,status:'sent',sentAt:now(),lastSentAt:now()};
    await saveOverrides(current=>{
     const next={...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};

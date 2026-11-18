@@ -10,7 +10,7 @@ import {createPayrollUI} from './payroll-ui.js?v=ui-controls-20261114-1';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
-import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=scoped-assignment-20261118-1';
+import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';

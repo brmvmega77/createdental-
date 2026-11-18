@@ -65,7 +65,8 @@ export async function savePortal(collection,value){
  }
 }
 export const loadOrderFiles=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/files`);
-export const sendOrderToMilling=(orderId,options={})=>request(`/api/orders/${encodeURIComponent(orderId)}/milling${options.resend?`?resend=true&previousRequestId=${encodeURIComponent(options.previousRequestId||'')}`:''}`,{method:'POST'});
+export const previewOrderMilling=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/milling?action=preview`,{method:'POST'});
+export const sendOrderToMilling=(orderId,options={})=>request(`/api/orders/${encodeURIComponent(orderId)}/milling${options.resend?`?resend=true&previousRequestId=${encodeURIComponent(options.previousRequestId||'')}`:''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:options.subject,previewToken:options.previewToken})});
 export const completeOrderMilling=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/milling?action=complete`,{method:'POST'});
 export const assignOrderEmployee=(orderId,input)=>request(`/api/orders/${encodeURIComponent(orderId)}/assignment`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
 export const deleteOrder=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}`,{method:'DELETE'});

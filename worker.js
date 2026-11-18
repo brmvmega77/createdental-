@@ -7,8 +7,8 @@ import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
 import {createPayrollUI} from './payroll-ui.js?v=salary-ranks-2';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=raw-complete-20261118-1';
-import {portalToken,savePortal,authRequest,loadPortal,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=scoped-assignment-20261118-1';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=milling-mail-20261118-1';
+import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection} from './work-catalog.js';
@@ -68,7 +68,7 @@ const technicianStages=[
 
 export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isActive,currentUser,orderHistory=()=>[],tasks=()=>[],onUserUpdate=()=>{}}){
   const initialRoute=routeFromPath(location.pathname);
-  const state={page:initialRoute.role==='worker'?initialRoute.page:'overview',employeeId:'',orderId:initialRoute.orderId||'',sortKey:'createdAt',sortDirection:'desc',orderStatusFilter:'Все',orderClinicFilter:'',orderMonthFilter:'',orderFilterOpen:false,orderSearch:'',profile:null,toast:'',telegramPairing:null,filesFor:'',orderFiles:[],orderFolderUrl:'',orderUpload:{orderId:'',status:'',message:''},cadUpload:{orderId:'',status:'',message:''},cadPreview:null};
+  const state={page:initialRoute.role==='worker'?initialRoute.page:'overview',employeeId:'',orderId:initialRoute.orderId||'',sortKey:'createdAt',sortDirection:'desc',orderStatusFilter:'Все',orderClinicFilter:'',orderMonthFilter:'',orderFilterOpen:false,orderSearch:'',profile:null,toast:'',telegramPairing:null,filesFor:'',orderFiles:[],orderFolderUrl:'',orderUpload:{orderId:'',status:'',message:''},cadUpload:{orderId:'',status:'',message:''},cadPreview:null,millingMail:null};
   const staffChat=createStaffChat({root,role:'worker',isActive,isPage:()=>state.page==='staff-messages',onNavigate:()=>setPage('staff-messages'),onOpenOrder:id=>{state.orderId=id;setPage('detail')}});
   const sidebarCollapsed=()=>{try{return localStorage.getItem('create-dental-sidebar-collapsed')==='1'}catch{return false}};
   const sidebarCollapseMarkup=()=>`<button type="button" class="sidebar-collapse-toggle" data-worker-action="sidebar-toggle" aria-label="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню" aria-expanded="${sidebarCollapsed()?'false':'true'}" title="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню">${icon('chevron',16)}</button>`;
@@ -234,6 +234,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   }
   function workerOrderStatusLabels(){return [['Все','Все'],['Ожидает принятия','Ожидает принятия'],['В работе','В работе'],['ОТК','ОТК'],...(isCadOperator()?[['Согласование с врачом','Согласование с врачом']]:[]),['Передал дальше',isCadOperator()||isFrameEmployee(current())||isCategory1Employee(current())?'Передал дальше':'Работа сдана']]}
   function setPage(page){
+    if(page!=='detail')state.millingMail=null;
     state.page=page;
     navigate(pathFor('worker',page,state.orderId));
     render();
@@ -346,6 +347,43 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const variants=rawVariants.map(variant=>({...variant,selectedTeeth:Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:Array.isArray(variant.teeth)?variant.teeth:[],bridgeRanges:Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:Array.isArray(variant.bridgeRangesTooth)?variant.bridgeRangesTooth:[]}));
     return `<section class="tech-order-services tech-panel"><div class="tech-panel-heading"><div><h2>Услуги заказа</h2><p>${variants.length} ${variants.length===1?'услуга':'услуги'} в одном заказе</p></div></div><div class="tech-order-service-list">${variants.map((variant,index)=>{const teeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],ranges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],units=priceUnitsForSelection(variant.work,teeth,variant.units);return `<article class="tech-order-service"><header><span>Услуга ${index+1}</span><strong>${safe(variant.work||'Работа')}</strong></header><div class="tech-order-service-body"><div class="tech-order-service-chart">${toothChart(false,teeth,ranges)}</div><dl><div><dt>Зубы</dt><dd>${safe(teeth.join(', ')||'Не указаны')}</dd></div><div><dt>Режим</dt><dd>${safe(variant.toothMode||'Одиночка')}</dd></div>${ranges.length?`<div><dt>Мосты</dt><dd>${safe(ranges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${safe(variant.workOption)}</dd></div>`:''}<div><dt>Количество</dt><dd>${units}</dd></div></dl></div></article>`}).join('')}</div></section>`;
   }
+  function millingMailDialog(){
+    const dialog=state.millingMail;
+    if(!dialog||state.page!=='detail'||!orderMatches({id:dialog.orderId},state.orderId))return '';
+    const order=findMyOrder(dialog.orderId),receipt=order?.sharedMilling||order?.milling||{};
+    const blocked=!order||!camCanSendMilling(order)||['sending','uncertain'].includes(receipt.status);
+    return `<div class="tech-dialog-backdrop"><section class="tech-dialog worker-milling-mail" role="dialog" aria-modal="true" aria-labelledby="milling-mail-title" aria-describedby="milling-mail-help"><h2 id="milling-mail-title">${dialog.resend?'Повторная отправка на фрезеровку':'Письмо на фрезеровку'}</h2><p id="milling-mail-help">Проверьте тему письма. Количество указано по номерам зубов; тему можно изменить перед отправкой.</p>${dialog.loading?'<p role="status">Формируем тему…</p>':`<form id="worker-milling-mail-form" class="tech-client-form"><label>Тема письма<textarea id="worker-milling-subject" name="subject" rows="3" maxlength="500" required aria-describedby="milling-subject-help" ${dialog.sending?'disabled':''}>${safe(dialog.subject)}</textarea><small id="milling-subject-help">Одна строка, до 500 символов. Для воска оттенок не указывается.</small></label>${dialog.error?`<p class="milling-mail-error" role="alert">${safe(dialog.error)}</p>`:''}<div class="tech-client-form-actions"><button type="button" class="btn outline" data-worker-action="close-milling-mail" ${dialog.sending?'disabled':''}>Отмена</button><button type="submit" class="btn primary" ${dialog.sending||blocked||!dialog.previewToken||!dialog.subject.trim()?'disabled':''}>${dialog.sending?'Отправляем…':dialog.resend?'Отправить повторно':'Отправить письмо'}</button></div>${dialog.error?'<button type="button" class="tech-link" data-worker-action="refresh-milling-mail">Сформировать тему заново</button>':''}</form>`}${dialog.loading?'<div><button class="btn outline" data-worker-action="close-milling-mail">Отмена</button></div>':''}</section></div>`;
+  }
+  async function openMillingMail(order,resend=false){
+    const token=portalToken(),receipt=order.sharedMilling||order.milling||{};
+    const dialog={orderId:order.id,resend,previousRequestId:receipt.requestId||receipt.lastSentAt||receipt.sentAt||'',subject:'',previewToken:'',loading:true,sending:false,error:''};
+    state.millingMail=dialog;render();
+    root().querySelector('[data-worker-action="close-milling-mail"]')?.focus();
+    try{
+      const preview=await previewOrderMilling(order.id);
+      if(!isActive()||token!==portalToken()||state.millingMail!==dialog)return;
+      dialog.subject=preview.subject;dialog.previewToken=preview.previewToken;
+    }catch(error){if(state.millingMail===dialog)dialog.error=error.message||'Не удалось сформировать тему письма'}
+    finally{if(isActive()&&token===portalToken()&&state.millingMail===dialog){dialog.loading=false;render();root().querySelector('#worker-milling-subject')?.focus()}}
+  }
+  async function sendMillingMail(){
+    const dialog=state.millingMail,token=portalToken();
+    if(!dialog||dialog.loading||dialog.sending||state.millingAction)return;
+    if(!dialog.subject.trim()||dialog.subject.length>500||/[\x00-\x1f\x7f]/.test(dialog.subject)){dialog.error='Укажите тему одной строкой, до 500 символов';render();root().querySelector('#worker-milling-subject')?.focus();return}
+    dialog.sending=true;dialog.error='';state.millingAction='send';render();
+    try{
+      await sendOrderToMilling(dialog.orderId,{resend:dialog.resend,previousRequestId:dialog.previousRequestId,subject:dialog.subject,previewToken:dialog.previewToken});
+      if(token!==portalToken()||!isActive())return;
+      const fresh=await loadPortal('compact');if(token!==portalToken()||!isActive())return;
+      orders.splice(0,orders.length,...(fresh.orders||[]));localStorage.setItem('create-dental-tech-orders',JSON.stringify(fresh.orderOverrides||{}));
+      if(state.millingMail===dialog)state.millingMail=null;
+      toast('Файлы заказа отправлены на фрезеровку.');
+    }catch(error){
+      if(token!==portalToken()||!isActive())return;
+      try{const fresh=await loadPortal('compact');if(token!==portalToken()||!isActive())return;orders.splice(0,orders.length,...(fresh.orders||[]));localStorage.setItem('create-dental-tech-orders',JSON.stringify(fresh.orderOverrides||{}))}catch{}
+      if(state.millingMail===dialog)dialog.error=error.message||'Не удалось отправить письмо. Повторите попытку.';
+    }finally{if(token===portalToken()&&isActive()){dialog.sending=false;state.millingAction='';render();if(state.millingMail===dialog)root().querySelector('#worker-milling-subject')?.focus()}}
+  }
   function detailPage(){
     const order=findMyOrder(state.orderId);
     if(!order)return ordersPage();
@@ -388,7 +426,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const removingFile=state.orderFiles.find(file=>file.id===state.cadRemovalConfirm?.fileId);
     const cadRemovalDialog=removingFile&&state.cadRemovalConfirm.orderId===order.id?`<div class="tech-dialog-backdrop" data-worker-modal="cad-remove"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-remove-cad-title" ${state.cadRemoving?'aria-busy="true"':''}><h2 id="worker-remove-cad-title">Удалить HTML-файл?</h2><p><strong>${safe(removingFile.name)}</strong></p><p>Проверка этого CAD будет отменена во всём заказе. После удаления можно загрузить правильный файл.</p><div class="order-folder-actions"><button type="button" class="btn outline" data-worker-action="cancel-remove-cad" ${state.cadRemoving?'disabled':''}>Отмена</button><button type="button" class="btn primary" data-worker-action="confirm-remove-cad" ${state.cadRemoving?'disabled':''}>${state.cadRemoving?'Удаляем…':'Удалить HTML'}</button></div></section></div>`:'';
 
-    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerDisplayStatus(workerStageLabel(order)))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" data-worker-stage-progress><div class="tech-progress-head"><span>Прогресс этапа</span><b data-worker-stage-progress-value>0%</b></div><div class="tech-progress-track"><i data-worker-stage-progress-bar style="width:0%"></i></div></div><ol class="tech-timeline">${overallStages.map((stage,position)=>`<li class="${position<index?'done':position===index?'current':''}"><i></i><span>${workerDisplayStage(stage,order)}</span></li>`).join('')}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p><button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}`;
+    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerDisplayStatus(workerStageLabel(order)))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" data-worker-stage-progress><div class="tech-progress-head"><span>Прогресс этапа</span><b data-worker-stage-progress-value>0%</b></div><div class="tech-progress-track"><i data-worker-stage-progress-bar style="width:0%"></i></div></div><ol class="tech-timeline">${overallStages.map((stage,position)=>`<li class="${position<index?'done':position===index?'current':''}"><i></i><span>${workerDisplayStage(stage,order)}</span></li>`).join('')}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p><button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
   }
   function profile(){
     const profile=workerProfile();
@@ -538,16 +576,25 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
         if(!state.orderUpload?.uploading){state.orderUpload=null;render()}
         return;
       }
+      if(action.dataset.workerAction==='close-milling-mail'){
+        if(!state.millingMail?.sending){state.millingMail=null;render();root().querySelector('[data-worker-action="send-milling"],[data-worker-action="resend-milling"]')?.focus()}
+        return;
+      }
+      if(action.dataset.workerAction==='refresh-milling-mail'){
+        const dialog=state.millingMail,order=dialog&&findMyOrder(dialog.orderId);
+        if(order&&!dialog.sending)openMillingMail(order,dialog.resend);
+        return;
+      }
       if(['send-milling','resend-milling','complete-milling'].includes(action.dataset.workerAction)){
         if(state.millingAction||savingWorkerTransition)return;
         const order=findMyOrder(action.dataset.orderId),employee=current(),token=portalToken();
         if(!order||!isFrameEmployee(employee))return;
         const complete=action.dataset.workerAction==='complete-milling',resend=action.dataset.workerAction==='resend-milling';
         if(complete?!camCanCompleteMilling(order):!camCanSendMilling(order))return;
-        state.millingAction=complete?'complete':'send';render();
+        if(!complete){openMillingMail(order,resend);return}
+        state.millingAction='complete';render();
         try{
-          if(complete)await completeOrderMilling(order.id);
-          else await sendOrderToMilling(order.id,{resend,previousRequestId:order.milling?.requestId||order.milling?.lastSentAt||order.milling?.sentAt||''});
+          await completeOrderMilling(order.id);
           if(token!==portalToken())return;const fresh=await loadPortal('compact');if(token!==portalToken())return;orders.splice(0,orders.length,...(fresh.orders||[]));localStorage.setItem('create-dental-tech-orders',JSON.stringify(fresh.orderOverrides||{}));
           toast(complete?'Фрезеровка завершена. Работа передана главному технику на ОТК.':'Файлы заказа отправлены на фрезеровку.');
         }catch(error){
@@ -640,7 +687,9 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     }
   });
   document.addEventListener('input',event=>{
-    if(!isActive()||event.target.id!=='tech-search'||state.page!=='orders')return;
+    if(!isActive())return;
+    if(event.target.id==='worker-milling-subject'&&state.millingMail){state.millingMail.subject=event.target.value;const submit=root().querySelector('#worker-milling-mail-form button[type="submit"]');if(submit&&!state.millingMail.sending){const order=findMyOrder(state.millingMail.orderId),receipt=order?.sharedMilling||order?.milling||{};submit.disabled=!event.target.value.trim()||!state.millingMail.previewToken||!order||!camCanSendMilling(order)||['sending','uncertain'].includes(receipt.status)};return}
+    if(event.target.id!=='tech-search'||state.page!=='orders')return;
     state.orderSearch=event.target.value;
     const table=root().querySelector('.worker-table')?.closest('.tech-table-wrap');
     if(table)table.outerHTML=orderList(filteredWorkerOrders());
@@ -669,7 +718,9 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     }
   });
   document.addEventListener('submit',async event=>{
-    if(!isActive()||event.target.id!=='worker-profile-form')return;
+    if(!isActive())return;
+    if(event.target.id==='worker-milling-mail-form'){event.preventDefault();await sendMillingMail();return}
+    if(event.target.id!=='worker-profile-form')return;
     event.preventDefault();
     const form=event.target,profile=workerProfile();
     const name=profile.name||profile.displayName||'Техник';
@@ -685,6 +736,10 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   });
   document.addEventListener('keydown',event=>{
     if(!isActive())return;
+    if(state.millingMail){
+      if(event.key==='Escape'&&!state.millingMail.sending){event.preventDefault();root().querySelector('[data-worker-action="close-milling-mail"]')?.click();return}
+      if(event.key==='Tab'){const controls=[...root().querySelectorAll('.worker-milling-mail button:not([disabled]),.worker-milling-mail textarea:not([disabled])')];const first=controls[0],last=controls.at(-1);if(event.shiftKey&&event.target===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&event.target===last){event.preventDefault();first?.focus()}}
+    }
     if((event.key==='Enter'||event.key===' ')&&event.target.matches('.worker-mobile-order-card,tr[data-worker-order]')){event.preventDefault();event.target.click()}
   });
   return {render};

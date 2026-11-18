@@ -3,6 +3,7 @@ import {orderAssignmentUpdate} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
+import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
@@ -1452,12 +1453,14 @@ function camMillingRecipient(snapshot,id,actor){
  return email;
 }
 
+const millingUsesOrder=order=>camMethodForOrder(order)==='milling'&&routeForOrder(order).flow.includes('cam');
 const sharedMillingHandoff=createMillingHandoff({
  snapshot:portalSnapshot,
  saveOverrides:async(patch,actor)=>{for(let attempt=0;attempt<3;attempt++){const current=portalSnapshot();try{return await replacePortalCollection('orderOverrides',patch(current.orderOverrides),actor,{expectedVersion:current.collectionVersions?.orderOverrides||0})}catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error}}},
  migrateFiles:ensureOrderFilesOnDisk,
  getFiles:id=>orderFiles[id]||[],
- usesMilling:order=>camMethodForOrder(order)==='milling'&&routeForOrder(order).flow.includes('cam'),
+ usesMilling:millingUsesOrder,
+ mailFor:(snapshot,id,input)=>confirmedMillingMail(snapshot,id,input,millingUsesOrder),
  cadReady:cadReadyForProduction,requiresApproval:requiresDoctorCadApproval,
  authorize:(snapshot,id,actor)=>{const {order}=camMillingActorOrder(snapshot,id,actor);if(!camCanSendMilling(order))throw Object.assign(new Error('Сначала примите заказ в работу в кабинете CAM-оператора'),{status:409});camMillingRecipient(snapshot,id,actor);},
  createId:()=>randomBytes(16).toString('hex'),
@@ -1468,7 +1471,7 @@ const sharedMillingHandoff=createMillingHandoff({
   for(const source of sourceFiles){const base=cleanUploadName(path.basename(source.name))||'файл';let name=base,index=2;while(usedNames.has(name))name=`${path.parse(base).name}-${index++}${path.extname(base)}`;usedNames.add(name);fileNames.push(name);await copyDiskResource(token,source.diskPath,`${folder}/${name}`,{overwrite:true});}
   return {folderUrl:await publishDiskResource(token,folder),fileNames};
  },
- sendPackage:(order,prepared,{id,actor})=>sendTextEmail({to:camMillingRecipient(portalSnapshot(),id,actor),subject:`${order.id} фрезеровка`,text:`Заказ ${order.id} целиком\n\nПапка фрезеровки на Яндекс Диске:\n${prepared.folderUrl}\n`}),
+ sendPackage:(order,prepared,{id,actor,subject})=>sendTextEmail({to:camMillingRecipient(portalSnapshot(),id,actor),subject,text:`Заказ ${order.id} целиком\n\nПапка фрезеровки на Яндекс Диске:\n${prepared.folderUrl}\n`}),
  recordEvent:recordPortalEvent
 });
 async function handleOrderMilling(req,res,url){
@@ -1490,9 +1493,14 @@ async function handleOrderMilling(req,res,url){
     }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}
    }
   }
-  return json(res,200,await sharedMillingHandoff(id,actor,{resend:url.searchParams.get('resend')==='true',previousRequestId:url.searchParams.get('previousRequestId')||''}));
+  const snapshot=portalSnapshot(),{order}=camMillingActorOrder(snapshot,id,actor);
+  if(!camCanSendMilling(order))return json(res,409,{error:'Сначала примите заказ в работу в кабинете CAM-оператора'});
+  camMillingRecipient(snapshot,id,actor);
+  if(url.searchParams.get('action')==='preview')return json(res,200,millingMailPreview(snapshot,id,millingUsesOrder));
+  let body;try{body=await readBody(req,8000)}catch{return json(res,400,{error:'Не удалось прочитать тему письма'})}
+  return json(res,200,await sharedMillingHandoff(id,actor,{subject:body?.subject,previewToken:body?.previewToken,resend:url.searchParams.get('resend')==='true',previousRequestId:url.searchParams.get('previousRequestId')||''}));
  }
- catch(error){console.error('Shared milling handoff failed:',error.message);return json(res,error.status||502,{error:error.message||'Не удалось отправить заказ на фрезеровку'});}
+ catch(error){console.error('Shared milling handoff failed:',error.message);return json(res,error.status||502,{...(error.code?{code:error.code}:{}),error:error.message||'Не удалось отправить заказ на фрезеровку'});}
 }
 
 async function handleCadReview(req,res,url){
