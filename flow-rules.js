@@ -113,7 +113,7 @@ export function assignmentChange(before,next,order=null){
   return a!==b;
  }).map(([role])=>role);
  // The generic assignee is a legacy fallback, not a separate CAD reassignment.
- if(before.cadOperator===next.cadOperator&&before.cadOperator)roles.splice(roles.indexOf('cad')<0?roles.length:roles.indexOf('cad'),1);
+ if(before.cadOperator===next.cadOperator&&(before.cadOperator||roles.some(role=>role!=='cad')))roles.splice(roles.indexOf('cad')<0?roles.length:roles.indexOf('cad'),1);
  if(!roles.length)return next;
  if(['Контроль качества','Согласование CAD'].includes(before.stage))throw new Error('assignment_under_review');
  if(order&&roles.some(role=>!productionAssignmentAllowed({...order,...before},role)))throw new Error('assignment_stage_unavailable');

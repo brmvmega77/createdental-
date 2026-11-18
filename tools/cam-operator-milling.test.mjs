@@ -41,7 +41,7 @@ test('HTTP: only the assigned CAM can complete milling, atomically request QC, a
  const api=async(route,id='cam',method='POST',body)=>{const response=await fetch(`http://127.0.0.1:${port}${route}`,{method,headers:{'X-Portal-Token':id?'fixture-'+id:'','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}},ok=r=>{assert.equal(r.status,200,JSON.stringify(r));return r.data},portal=id=>api('/api/portal',id,'GET');
  assert.equal((await api('/api/orders/SENT/milling?action=complete','')).status,401);
  for(const id of ['chief','clinic','cad','other'])assert.equal((await api('/api/orders/SENT/milling?action=complete',id)).status,403);
- let all=ok(await portal('chief'));all.orderOverrides.NEW.frameTechnician='CAM';all.orderOverrides.NEW.technician='CAM';ok(await api('/api/portal/orderOverrides','chief','PUT',all.orderOverrides));
+ let all=ok(await portal('chief'));all.orderOverrides.NEW.frameTechnician='CAM';all.orderOverrides.NEW.technician='CAM';all.orderOverrides.NEW.assignee='CAM';ok(await api('/api/portal/orderOverrides','chief','PUT',all.orderOverrides));
  let own=ok(await portal('cam'));assert(own.orders.some(o=>o.id==='NEW'));assert.equal((await api('/api/orders/NEW/milling')).status,409);assert.equal((await api('/api/orders/NEW/milling?action=complete')).status,409);
  own.orderOverrides.NEW={...own.orderOverrides.NEW,frameTechnicianStatus:'В работе',technicianStatus:'В работе',workerAcceptances:{cam:{at:'accepted',role:'frame'}}};ok(await api('/api/portal/orderOverrides','cam','PUT',own.orderOverrides));
  const missing=await api('/api/orders/NEW/milling');assert.equal(missing.status,409);assert.match(missing.data.error,/файлов/);

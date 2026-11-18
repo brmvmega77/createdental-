@@ -6,6 +6,7 @@
     "app.js",
     "cam-workflow.js",
     "employee-telegram-bot.js",
+    "flow-rules.js",
     "index.html",
     "lab-orders.js",
     "milling-handoff.js",
