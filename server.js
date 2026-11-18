@@ -1461,10 +1461,9 @@ const sharedMillingHandoff=createMillingHandoff({
  cadReady:cadReadyForProduction,requiresApproval:requiresDoctorCadApproval,
  authorize:(snapshot,id,actor)=>{const {order}=camMillingActorOrder(snapshot,id,actor);if(!camCanSendMilling(order))throw Object.assign(new Error('Сначала примите заказ в работу в кабинете CAM-оператора'),{status:409});camMillingRecipient(snapshot,id,actor);},
  createId:()=>randomBytes(16).toString('hex'),
- preparePackage:async(order,sourceFiles,{requestId})=>{
+ preparePackage:async(order,sourceFiles)=>{
   const token=readIntegrationSecret('yandexDiskToken');if(!token)throw Object.assign(new Error('Яндекс Диск не подключён'),{status:503});
-  const rootFolder=orderMillingFolder(order.id);await ensureDiskFolder(token,rootFolder);
-  const folder=`${rootFolder}/${requestId}`;await ensureDiskFolder(token,folder);
+  const folder=orderMillingFolder(order.id);await ensureDiskFolder(token,folder);
   const fileNames=[],usedNames=new Set();
   for(const source of sourceFiles){const base=cleanUploadName(path.basename(source.name))||'файл';let name=base,index=2;while(usedNames.has(name))name=`${path.parse(base).name}-${index++}${path.extname(base)}`;usedNames.add(name);fileNames.push(name);await copyDiskResource(token,source.diskPath,`${folder}/${name}`,{overwrite:true});}
   return {folderUrl:await publishDiskResource(token,folder),fileNames};
