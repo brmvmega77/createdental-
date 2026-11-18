@@ -1798,12 +1798,11 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 
 /* The grouped identity contains the order ID and patient name only. */
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-primary small::before{content:none!important;display:none!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped thead th:nth-child(3),
-#app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(3){display:none!important}
-@media(min-width:761px){
- #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-primary{grid-column:2 / 4!important}
- #app[data-tech-orders-restored] .tech-orders-table-grouped thead th:nth-child(2),
- #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(2){grid-column:2 / 4!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-customer{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #app[data-tech-orders-restored] .tech-order-group-summary>.tech-order-group-customer{display:block}
+ #app[data-tech-orders-restored] .tech-order-group-summary>.tech-order-group-customer::before{content:"Клиника: "}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(3)::before{content:"Клиника"}
 }
 
 /* Keep the suborder count on one line with uniform, regular text. */
