@@ -7,7 +7,7 @@ import {workCatalog} from '../work-catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const source=name=>fs.readFileSync(path.join(root,name),'utf8');
 const names=['patient.dentalCAD','patient.dentalcad','patient.DENTALCAD'];
-const rawExtensions=['raw','nef','nrw','arw','srf','sr2','arq','crw','cr2','cr3','cip','crn','tif','tiff','dng'];
+const rawExtensions=['3fr','arq','arw','bay','bmq','cap','cr2','cr3','crw','cs1','dc2','dcr','dcs','dng','drf','dsc','dxo','eip','erf','fff','gpr','hdr','ia','iiq','k25','kc2','kdc','lfp','lfr','mdc','mef','mfw','mos','mrw','nef','nrw','orf','ori','pef','ptx','pxn','qtk','raf','raw','rdc','rw2','rwl','rwz','sr2','srf','srw','sti','tif','tiff','x3f','cip','crn'];
 const rawNames=rawExtensions.flatMap(ext=>['patient.'+ext,'patient.'+ext.toUpperCase()]);
 test('dentalCAD passes every general file picker and queue, while CAD review still requires HTML',()=>{
  for(const module of ['app.js','technician.js','large-upload.js']){

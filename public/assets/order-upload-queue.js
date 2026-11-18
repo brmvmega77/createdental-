@@ -1,4 +1,4 @@
-const allowedFiles=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|raw|nef|nrw|arw|srf|sr2|arq|crw|cr2|cr3|cip|crn|tif|tiff|dng|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
+const allowedFiles=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|3fr|arq|arw|bay|bmq|cap|cr2|cr3|crw|cs1|dc2|dcr|dcs|dng|drf|dsc|dxo|eip|erf|fff|gpr|hdr|ia|iiq|k25|kc2|kdc|lfp|lfr|mdc|mef|mfw|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|qtk|raf|raw|rdc|rw2|rwl|rwz|sr2|srf|srw|sti|tif|tiff|x3f|cip|crn|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
 const fileKey=file=>JSON.stringify([file.name,file.size,file.lastModified]);
 export const canUploadQueue=dialog=>Boolean(dialog&&!dialog.uploading&&dialog.files.some(item=>item.status==='waiting'||item.status==='error'));
 export function appendUploadQueue(dialog,selected){
