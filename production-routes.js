@@ -201,6 +201,12 @@ export function cadReadyForProduction(order={},detail={}){
   return Boolean(detail.cadQualityApprovedAt)||detail.cadReview?.status==='approved';
 }
 
+export function cadIntakeReady(order={}){
+ const roles=routeForOrder(order).roles,preprod=roles.indexOf('preprod'),cad=roles.indexOf('cad');
+ if(preprod<0||cad<0||preprod>cad)return true;
+ return ['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt);
+}
+
 // Assignment windows follow the active specialist's stage, never a generic QC flag.
 export function productionAssignmentAllowed(order={},role){
  const normalized={frame:'cam',painter:'esthetic'}[role]||role;
@@ -210,7 +216,7 @@ export function productionAssignmentAllowed(order={},role){
  if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized)&&!legacyActive)return false;
  if(stage==='На доработке')return order.reworkKind===normalized;
  if(normalized==='preprod')return order.productionType==='analog'&&['Подготовка','Препрод'].includes(stage);
- if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&(order.productionType!=='analog'||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt));
+ if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&cadIntakeReady(order);
  if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста';
  if(normalized==='esthetic')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика';
  if(normalized==='category1')return stage==='Техник первой категории';

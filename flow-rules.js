@@ -21,7 +21,7 @@ export function workerTransitionAllowed(old,next,employee,order={}){
  const allowed=new Set(['stage',field,'technicianStatus','workerAcceptances']);
  if(role==='category1')allowed.add('category1TechnicianStatus');
  if(role==='esthetic')allowed.add('ceramicistStatus');
- const starting=role==='cad'?old.stage==='Подготовка':role==='preprod'?old.stage==='Подготовка':role==='category1'?old.stage==='Техник первой категории':old.stage==='Изготовление'&&old.manufacturingStatus===(role==='cam'?'В работе у Каркасиста':'В работе у Красильщика');
+ const starting=role==='cad'?old.stage==='Подготовка'&&productionAssignmentAllowed({...order,...old},'cad'):role==='preprod'?old.stage==='Подготовка':role==='category1'?old.stage==='Техник первой категории':old.stage==='Изготовление'&&old.manufacturingStatus===(role==='cam'?'В работе у Каркасиста':'В работе у Красильщика');
  const resuming=old.stage==='На доработке'&&old.reworkKind===role&&!old.reworkNeedsAssignment;
  const target=role==='cad'?'Моделирование':role==='preprod'?'Препрод':role==='category1'?'Техник первой категории':'Изготовление';
  const status=old[field]||(role==='esthetic'?old.ceramicistStatus:'')||'';

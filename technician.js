@@ -4,7 +4,7 @@ const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(impo
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cam-operator-milling-20261118-1';
+import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cad-after-preprod-20261118-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=ui-controls-20261114-1';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
@@ -1313,13 +1313,14 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const preManufacturingQuality=order.stage==='Контроль качества'&&['cad','preprod'].includes(qualityKind);
     const roleStatus={
       preprod:displayStatus(order.preprodTechnicianStatus)||(order.stage==='Препрод'?'В работе':order.productionType==='analog'&&['Изготовление','Контроль качества','Работа принята','В доставке','Принято доктором'].includes(order.stage)?'Передал дальше':''),
-      cad:order.cadReview?.status==='approved'?'Передал дальше':order.stage==='Подготовка'?(displayStatus(order.cadOperatorStatus)||'Ожидает принятия'):order.stage==='Моделирование'?(displayStatus(order.cadOperatorStatus)||'В работе'):order.stage==='Контроль качества'&&qualityKind==='cad'?'ОТК':order.stage==='Согласование CAD'?'Согласование с врачом':['Изготовление','Работа принята','В доставке','Принято доктором'].includes(order.stage)?'Передал дальше':'',
+      cad:order.cadReview?.status==='approved'?'Передал дальше':order.stage==='Подготовка'?(productionAssignmentAllowed(order,'cad')?(displayStatus(order.cadOperatorStatus)||'Ожидает принятия'):''):order.stage==='Моделирование'?(displayStatus(order.cadOperatorStatus)||'В работе'):order.stage==='Контроль качества'&&qualityKind==='cad'?'ОТК':order.stage==='Согласование CAD'?'Согласование с врачом':['Изготовление','Работа принята','В доставке','Принято доктором'].includes(order.stage)?'Передал дальше':'',
       frame:preManufacturingQuality?'':order.frameTechnician||order.technician?camWorkflowStatus(order):'',
       category1:order.stage==='Техник первой категории'?(!order.category1TechnicianKey?'Ожидает назначения':displayStatus(order.category1TechnicianStatus)||'Ожидает принятия'):order.stage==='Контроль качества'&&qualityKind==='category1'?'ОТК':['Работа принята','В доставке','Принято доктором'].includes(order.stage)?'Передал дальше':'',
       painter:preManufacturingQuality?'':displayStatus(order.painterStatus||order.ceramicistStatus)||(order.stage==='Контроль качества'&&qualityKind==='esthetic'?'ОТК':order.stage==='Работа принята'?'Передал дальше':order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[1]||order.stage==='На доработке'&&order.reworkKind==='esthetic'?'Ожидает принятия':'')
     };
     const roleState=role=>{
       if(role==='preprod'&&order.stage==='Препрод')return 'Сейчас работает';
+      if(role==='cad'&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad'))return 'Ожидает завершения препрода и ОТК';
       if(role==='cad'&&order.stage==='Согласование CAD')return 'Ожидает решения врача';
       if(role==='frame'&&order.stage==='Контроль качества'&&qualityKind==='cam')return 'На проверке у главного техника';
       if(role==='frame'&&order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[0])return roleStatus.frame==='В работе'?'Сейчас работает':roleStatus.frame==='Отправлено на фрезеровку'?'Фрезеровка выполняется':roleStatus.frame==='Ожидает принятия'?'Ожидает принятия CAM-оператором':'Ожидает назначения CAM-оператора';
@@ -1413,7 +1414,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(role==='frame')return order.frameTechnician||order.technician?camWorkflowStatus(order):'';
       if(role==='category1')return order.stage==='Техник первой категории'&&!order.category1TechnicianKey?'Ожидает назначения':displayStatus(order.category1TechnicianStatus)||(order.stage==='Техник первой категории'?'Ожидает принятия':order.stage==='Работа принята'?'Передал дальше':'');
       if(role==='painter')return displayStatus(order.painterStatus||order.ceramicistStatus)||(order.stage==='Работа принята'?'Передал дальше':'');
-      if(order.stage==='Подготовка')return displayStatus(order.cadOperatorStatus)||'Ожидает принятия';
+      if(order.stage==='Подготовка')return productionAssignmentAllowed(order,'cad')?(displayStatus(order.cadOperatorStatus)||'Ожидает принятия'):'Ожидает завершения препрода и ОТК';
       if(order.stage==='Моделирование')return 'В работе';
       if(order.stage==='Контроль качества'&&order.qualityRequest?.kind==='cad')return 'ОТК';
       if(order.stage==='Согласование CAD')return 'Согласование с врачом';
