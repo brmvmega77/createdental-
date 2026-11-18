@@ -1321,6 +1321,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const roleState=role=>{
       if(role==='preprod'&&order.stage==='Препрод')return 'Сейчас работает';
       if(role==='cad'&&order.stage==='Согласование CAD')return 'Ожидает решения врача';
+      if(role==='frame'&&order.stage==='Контроль качества'&&qualityKind==='cam')return 'На проверке у главного техника';
       if(role==='frame'&&order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[0])return roleStatus.frame==='В работе'?'Сейчас работает':roleStatus.frame==='Отправлено на фрезеровку'?'Фрезеровка выполняется':roleStatus.frame==='Ожидает принятия'?'Ожидает принятия CAM-оператором':'Ожидает назначения CAM-оператора';
       if(role==='painter'&&roleStatus.painter==='Ожидает принятия')return 'Ожидает принятия эстетистом';
       if(role==='painter'&&roleStatus.painter==='В работе')return 'Сейчас работает';
