@@ -4,6 +4,7 @@ import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
 import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
+import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
@@ -958,25 +959,23 @@ function orderDiskFolder(orderId){
 function orderMillingFolder(orderId){return `${orderDiskFolder(orderId)}/фрезеровка`}
 function isMillingFile(name){return /(?:\.constructionInfo|_cad\.stl)$/i.test(String(name||''))}
 
-function sendTextEmail({to,subject,text,from='orders@createdental.io'}){
-  return new Promise((resolve,reject)=>{
+const sentMailPasswordFile=process.env.MAIL_SENT_PASSWORD_FILE||path.join(process.env.DATA_DIR||path.join(root,'.data'),'mail-sent-password');
+function sentMailPassword(){try{return fs.readFileSync(sentMailPasswordFile,'utf8').trim()}catch(error){if(error.code==='ENOENT')return '';throw error}}
+const sentMailArchive=createSentMailArchive({directory:process.env.MAIL_SENT_QUEUE_DIR||path.join(process.env.DATA_DIR||path.join(root,'.data'),'sent-mail-queue'),password:sentMailPassword});
+async function sendTextEmail({to,subject,text,from='orders@createdental.io'}){
+  const message=sentMailMessage({to,subject,text,from});
+  const archiveId=await sentMailArchive.prepare(message);
+  await new Promise((resolve,reject)=>{
     const child=spawn('/usr/sbin/sendmail',['-t','-oi','-f',from],{stdio:['pipe','ignore','pipe']});
     let stderr='';
     child.stderr.on('data',chunk=>{stderr+=chunk.toString()});
     child.once('error',reject);
     child.once('close',code=>code===0?resolve():reject(new Error(stderr.trim()||`sendmail завершился с кодом ${code}`)));
-    const encodeHeader=value=>`=?UTF-8?B?${Buffer.from(String(value),'utf8').toString('base64')}?=`;
-    child.stdin.end([
-      `From: ${from}`,
-      `To: ${to}`,
-      `Subject: ${encodeHeader(subject)}`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: 8bit',
-      '',
-      text
-    ].join('\n'));
+    child.stdin.on('error',reject);
+    child.stdin.end(message.raw);
   });
+  // The recipient has already been contacted. Archival failure must never resend.
+  try{await sentMailArchive.confirm(archiveId)}catch{console.error('Sent mail copy awaits confirmation; recipient delivery was already accepted')}
 }
 
 async function ensurePublicOrderFolder(orderId){
@@ -1683,7 +1682,21 @@ function validIntegrationSecret(name,value){
 
 function combinedIntegrationStatus(){
   const status=telegramBridge?.status()||{telegramBot:false,speechKit:false,yandexGpt:false,folderId:false,ready:false,enabled:false};
-  return {...status,...(employeeTelegramBridge?.status()||{}),yandexDisk:Boolean(readIntegrationSecret('yandexDiskToken'))};
+  return {...status,...(employeeTelegramBridge?.status()||{}),yandexDisk:Boolean(readIntegrationSecret('yandexDiskToken')),sentMail:sentMailArchive.status()};
+}
+async function handleSentMailIntegration(req,res){
+ const user=session(req);if(user?.role!=='technician')return json(res,403,{error:'Доступ запрещён'});
+ if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+ const secure=Boolean(req.socket.encrypted)||req.headers['x-forwarded-proto']==='https',local=/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(req.headers.host||''));
+ if(!secure&&!local)return json(res,400,{error:'Откройте кабинет по HTTPS'});
+ let body;try{body=await readBody(req,2000)}catch{return json(res,400,{error:'Не удалось прочитать настройки почты'})}
+ const password=typeof body?.password==='string'?body.password.trim():'';
+ if(password.length<8||password.length>128||/\s/.test(password))return json(res,400,{error:'Введите пароль приложения Яндекс Почты для orders@createdental.io'});
+ try{
+  await runSentMailbox({action:'check',password});await writeIntegrationSecret(sentMailPasswordFile,password);
+  void sentMailArchive.flush().catch(()=>{});
+  return json(res,200,{ok:true,status:combinedIntegrationStatus()});
+ }catch{return json(res,400,{error:'Не удалось подключить orders@createdental.io. Проверьте пароль приложения и разрешение доступа по IMAP в Яндекс Почте.'})}
 }
 
 async function handleTelegramIntegration(req,res){
@@ -2257,6 +2270,7 @@ const requestHandler=async (req,res) => {
   if(url.pathname.startsWith('/api/staff-chat/'))return handleStaffChats(req,res,url);
   if(url.pathname==='/api/notifications')return handleNotifications(req,res);
   if(url.pathname==='/api/integrations/telegram')return handleTelegramIntegration(req,res);
+  if(url.pathname==='/api/integrations/sent-mail')return handleSentMailIntegration(req,res);
   if(url.pathname==='/api/employee-telegram/pair')return handleEmployeeTelegramPair(req,res);
   if(url.pathname.startsWith('/api/order-files/')){try{return await handleOrderFiles(req,res,url)}catch{return json(res,500,{error:'Ошибка чтения файла'})}}
   if(url.pathname==='/api/locations')return handleLocations(req,res,url);
@@ -2287,6 +2301,8 @@ employeeTelegramBridge=createEmployeeTelegramBridge({
 });
 server.listen(port,host,()=>{
   console.log(`Create Dental: ${tlsKeyFile?'https':'http'}://${host}:${port}`);
+  void sentMailArchive.flush().catch(()=>{});
+  const sentCopyTimer=setInterval(()=>void sentMailArchive.flush().catch(()=>{}),60*1000);sentCopyTimer.unref();
   // Integrations may need a network round-trip to Telegram. They must not
   // delay the HTTP listener and turn a deploy/restart into a visible 502.
   void telegramBridge.start().catch(error=>console.error('Telegram bridge startup failed:',error.message));
