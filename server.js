@@ -160,7 +160,7 @@ const publicFiles = new Set(['/order-price-display.js','/urgent-work.js','/promo
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
 const sharedAttachmentTypes={
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.pdf':'application/pdf','.stl':'model/stl','.ply':'application/octet-stream',
-  '.constructioninfo':'application/octet-stream',
+  '.constructioninfo':'application/octet-stream','.dentalcad':'application/octet-stream',
   '.zip':'application/zip','.rar':'application/vnd.rar','.7z':'application/x-7z-compressed','.doc':'application/msword','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xls':'application/vnd.ms-excel','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.rtf':'application/rtf','.html':'text/html'
 };
@@ -237,7 +237,7 @@ function validAttachmentSignature(ext,data){
   }
   if(ext==='.ply')return ascii.toLowerCase().startsWith('ply');
   if(ext==='.txt')return !data.subarray(0,4096).includes(0);
-  if(ext==='.constructioninfo')return true;
+  if(['.constructioninfo','.dentalcad'].includes(ext))return true;
   if(ext==='.stl'){
     if(ascii.trimStart().toLowerCase().startsWith('solid'))return data.subarray(0,4096).toString('ascii').toLowerCase().includes('facet');
     if(data.length<84)return false;

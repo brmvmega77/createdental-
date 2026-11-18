@@ -1,4 +1,4 @@
-const allowedFiles=/\.(jpg|jpeg|png|webp|pdf|stl|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
+const allowedFiles=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
 const fileKey=file=>JSON.stringify([file.name,file.size,file.lastModified]);
 export const canUploadQueue=dialog=>Boolean(dialog&&!dialog.uploading&&dialog.files.some(item=>item.status==='waiting'||item.status==='error'));
 export function appendUploadQueue(dialog,selected){
