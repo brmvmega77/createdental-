@@ -1,17 +1,11 @@
 {
-  "task": "Добавить все 55 расширений RAW из списка пользователя (.3fr, .arq, .arw, .bay, .bmq, .cap, .cr2, .cr3, .crw, .cs1, .dc2, .dcr, .dcs, .dng, .drf, .dsc, .dxo, .eip, .erf, .fff, .gpr, .hdr, .ia, .iiq, .k25, .kc2, .kdc, .lfp, .lfr, .mdc, .mef, .mfw, .mos, .mrw, .nef, .nrw, .orf, .ori, .pef, .ptx, .pxn, .qtk, .raf, .raw, .rdc, .rw2, .rwl, .rwz, .sr2, .srf, .srw, .sti, .tif, .tiff, .x3f) во все загрузчики на Яндекс Диск: общие файлы заказа, сообщения, загрузка по ссылке и исходные/результирующие фото. Сохранить уже поддержанные форматы, передачу оригинала без конвертации, права доступа, предел 200 МБ и отдельное HTML-согласование CAD. Обновить версии браузерных ресурсов и проверить каждое расширение в обоих регистрах и через сервер загрузки.",
-  "baseCommit": "fca600f35d891a9fcfb15d6054b72da207ffef09",
-  "baseRelease": "20261118T135604Z-fca600f35d89",
+  "task": "Отправлять пакет файлов на фрезеровку на email учётной записи для входа назначенного CAM-оператора, который отправляет заказ из своего кабинета. Заменить фиксированного получателя динамическим адресом из аккаунта, проверять наличие корректного email до подготовки и регистрации отправки, учитывать смену адреса при последующих отправках, сохранять защиту от дубликатов и чужих назначений. Проверить письмо без реальной рассылки.",
+  "baseCommit": "da775078e6a4cec648a0df0863e294862593c1f4",
+  "baseRelease": "20261118T140153Z-da775078e6a4",
   "files": [
-    "app.js",
-    "index.html",
-    "large-upload.html",
-    "large-upload.js",
-    "public/assets/order-upload-queue.js",
+    "milling-handoff.js",
     "server.js",
-    "technician.js",
-    "worker.js",
-    "tools/dentalcad-upload.test.mjs",
+    "tools/cam-operator-milling.test.mjs",
     "release-intent.json"
   ],
   "removals": []

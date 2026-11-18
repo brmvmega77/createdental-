@@ -58,7 +58,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
     return {...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};
    },actor);
    reservedOperation=true;
-   await sendPackage(scope.parent,prepared);emailed=true;
+   await sendPackage(scope.parent,prepared,{id,actor});emailed=true;
    receipt={...receipt,status:'sent',sentAt:now(),lastSentAt:now()};
    await saveOverrides(current=>{
     const next={...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};

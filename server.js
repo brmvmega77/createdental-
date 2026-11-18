@@ -1445,6 +1445,12 @@ function camMillingActorOrder(snapshot,id,actor){
  if(!employee||employeeFlowRole(employee)!=='cam'||!order||(detail.frameTechnician||detail.technician)!==employee.originalName)throw Object.assign(new Error('Действие доступно только назначенному CAM-оператору'),{status:403});
  return {employee,order:{...order,...detail},detail};
 }
+function camMillingRecipient(snapshot,id,actor){
+ const {employee}=camMillingActorOrder(snapshot,id,actor);
+ const email=String(workerAccountProfile(employee.id).email||'').trim().toLowerCase();
+ if(!validEmail(email))throw Object.assign(new Error('У назначенного CAM-оператора не указан email для входа. Главному технику нужно настроить доступ сотрудника.'),{status:409});
+ return email;
+}
 
 const sharedMillingHandoff=createMillingHandoff({
  snapshot:portalSnapshot,
@@ -1453,7 +1459,7 @@ const sharedMillingHandoff=createMillingHandoff({
  getFiles:id=>orderFiles[id]||[],
  usesMilling:order=>camMethodForOrder(order)==='milling'&&routeForOrder(order).flow.includes('cam'),
  cadReady:cadReadyForProduction,requiresApproval:requiresDoctorCadApproval,
- authorize:(snapshot,id,actor)=>{const {order}=camMillingActorOrder(snapshot,id,actor);if(!camCanSendMilling(order))throw Object.assign(new Error('Сначала примите заказ в работу в кабинете CAM-оператора'),{status:409});},
+ authorize:(snapshot,id,actor)=>{const {order}=camMillingActorOrder(snapshot,id,actor);if(!camCanSendMilling(order))throw Object.assign(new Error('Сначала примите заказ в работу в кабинете CAM-оператора'),{status:409});camMillingRecipient(snapshot,id,actor);},
  createId:()=>randomBytes(16).toString('hex'),
  preparePackage:async(order,sourceFiles,{requestId})=>{
   const token=readIntegrationSecret('yandexDiskToken');if(!token)throw Object.assign(new Error('Яндекс Диск не подключён'),{status:503});
@@ -1463,7 +1469,7 @@ const sharedMillingHandoff=createMillingHandoff({
   for(const source of sourceFiles){const base=cleanUploadName(path.basename(source.name))||'файл';let name=base,index=2;while(usedNames.has(name))name=`${path.parse(base).name}-${index++}${path.extname(base)}`;usedNames.add(name);fileNames.push(name);await copyDiskResource(token,source.diskPath,`${folder}/${name}`,{overwrite:true});}
   return {folderUrl:await publishDiskResource(token,folder),fileNames};
  },
- sendPackage:(order,prepared)=>sendTextEmail({to:'e.brmv97@gmail.com',subject:`${order.id} фрезеровка`,text:`Заказ ${order.id} целиком\n\nПапка фрезеровки на Яндекс Диске:\n${prepared.folderUrl}\n`}),
+ sendPackage:(order,prepared,{id,actor})=>sendTextEmail({to:camMillingRecipient(portalSnapshot(),id,actor),subject:`${order.id} фрезеровка`,text:`Заказ ${order.id} целиком\n\nПапка фрезеровки на Яндекс Диске:\n${prepared.folderUrl}\n`}),
  recordEvent:recordPortalEvent
 });
 async function handleOrderMilling(req,res,url){
