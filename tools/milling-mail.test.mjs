@@ -16,6 +16,13 @@ test('shared milling counts unique teeth per material and shade, excludes non-mi
  assert.equal(millingMailPreview(state,'W1',o=>o.id!=='ADDON').subject,'3 ед. ЦИРКОН A2; 2 ед. PMMA A3; 1 ед. Воск');
  state.orders[0].variants=[{workOption:'Не фрезеруется',selectedTeeth:[18]}];
  assert.equal(millingMailPreview(state,'W1',o=>o.id!=='ADDON').subject,'3 ед. ЦИРКОН A2; 2 ед. PMMA A3; 1 ед. Воск');
+ assert.equal(millingMailPreview(state,'W1',o=>o.id!=='ADDON').paintSubject,'3 ед. ЦИРКОН внутри красить A2; 2 ед. PMMA внутри красить A3; 1 ед. Воск');
+});
+test('inside painting uses the shade from the order and is unavailable for wax or a missing shade',()=>{
+ const state=snapshot('ZrO2',[45,16,12],'А2'),preview=millingMailPreview(state,'ORDER');
+ assert.equal(preview.paintSubject,'3 ед. ЦИРКОН внутри красить A2');assert.equal(preview.canPaint,true);
+ assert.deepEqual(confirmedMillingMail(state,'ORDER',{...preview,subject:preview.paintSubject}),{subject:preview.paintSubject});
+ for(const data of [snapshot('Воск',[24],'A2'),snapshot('ZrO2',[24],'Не требуется')]){const value=millingMailPreview(data,'ORDER');assert.equal(value.canPaint,false);assert.equal(value.paintSubject,value.subject);assert(!value.paintSubject.includes('внутри красить'));}
 });
 test('confirmation preserves the edited subject and detects changed source data without reacting to unrelated metadata',()=>{
  const state=snapshot('PMMA',[45,16,12]),preview=millingMailPreview(state,'ORDER');

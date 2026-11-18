@@ -3435,3 +3435,5 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 .worker-milling-actions{display:grid;gap:12px;min-width:0}.worker-milling-actions p{margin:0;line-height:1.5}.worker-milling-actions .btn{min-width:0;white-space:normal}
 
 .worker-milling-mail{width:min(100%,560px);max-height:calc(100dvh - 36px);overflow:auto}.worker-milling-mail .tech-client-form{grid-template-columns:minmax(0,1fr)}.worker-milling-mail textarea{min-height:96px;resize:vertical}.worker-milling-mail .milling-mail-error{color:#a43838;margin:0}
+
+.worker-milling-mail .milling-paint-option{display:flex;align-items:center;gap:10px;min-height:44px;color:#333;font-size:13px;cursor:pointer}.worker-milling-mail .milling-paint-option input{width:18px;height:18px;min-height:18px;margin:0;padding:0;accent-color:#808080;cursor:pointer}.worker-milling-mail .milling-paint-option:has(input:disabled){color:#808080;cursor:default}

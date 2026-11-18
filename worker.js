@@ -352,17 +352,17 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     if(!dialog||state.page!=='detail'||!orderMatches({id:dialog.orderId},state.orderId))return '';
     const order=findMyOrder(dialog.orderId),receipt=order?.sharedMilling||order?.milling||{};
     const blocked=!order||!camCanSendMilling(order)||['sending','uncertain'].includes(receipt.status);
-    return `<div class="tech-dialog-backdrop"><section class="tech-dialog worker-milling-mail" role="dialog" aria-modal="true" aria-labelledby="milling-mail-title" aria-describedby="milling-mail-help"><h2 id="milling-mail-title">${dialog.resend?'Повторная отправка на фрезеровку':'Письмо на фрезеровку'}</h2><p id="milling-mail-help">Проверьте тему письма. Количество указано по номерам зубов; тему можно изменить перед отправкой.</p>${dialog.loading?'<p role="status">Формируем тему…</p>':`<form id="worker-milling-mail-form" class="tech-client-form"><label>Тема письма<textarea id="worker-milling-subject" name="subject" rows="3" maxlength="500" required aria-describedby="milling-subject-help" ${dialog.sending?'disabled':''}>${safe(dialog.subject)}</textarea><small id="milling-subject-help">Одна строка, до 500 символов. Для воска оттенок не указывается.</small></label>${dialog.error?`<p class="milling-mail-error" role="alert">${safe(dialog.error)}</p>`:''}<div class="tech-client-form-actions"><button type="button" class="btn outline" data-worker-action="close-milling-mail" ${dialog.sending?'disabled':''}>Отмена</button><button type="submit" class="btn primary" ${dialog.sending||blocked||!dialog.previewToken||!dialog.subject.trim()?'disabled':''}>${dialog.sending?'Отправляем…':dialog.resend?'Отправить повторно':'Отправить письмо'}</button></div>${dialog.error?'<button type="button" class="tech-link" data-worker-action="refresh-milling-mail">Сформировать тему заново</button>':''}</form>`}${dialog.loading?'<div><button class="btn outline" data-worker-action="close-milling-mail">Отмена</button></div>':''}</section></div>`;
+    return `<div class="tech-dialog-backdrop"><section class="tech-dialog worker-milling-mail" role="dialog" aria-modal="true" aria-labelledby="milling-mail-title" aria-describedby="milling-mail-help"><h2 id="milling-mail-title">${dialog.resend?'Повторная отправка на фрезеровку':'Письмо на фрезеровку'}</h2><p id="milling-mail-help">Проверьте тему письма. Количество указано по номерам зубов; тему можно изменить перед отправкой.</p>${dialog.loading?'<p role="status">Формируем тему…</p>':`<form id="worker-milling-mail-form" class="tech-client-form"><label>Тема письма<textarea id="worker-milling-subject" name="subject" rows="3" maxlength="500" required aria-describedby="milling-subject-help" ${dialog.sending?'disabled':''}>${safe(dialog.subject)}</textarea><small id="milling-subject-help">Одна строка, до 500 символов. Для воска оттенок не указывается.</small></label><label class="milling-paint-option"><input id="worker-milling-paint" type="checkbox" ${dialog.paintInside?'checked':''} ${dialog.sending||!dialog.canPaint?'disabled':''}><span>Красить внутри</span></label>${dialog.error?`<p class="milling-mail-error" role="alert">${safe(dialog.error)}</p>`:''}<div class="tech-client-form-actions"><button type="button" class="btn outline" data-worker-action="close-milling-mail" ${dialog.sending?'disabled':''}>Отмена</button><button type="submit" class="btn primary" ${dialog.sending||blocked||!dialog.previewToken||!dialog.subject.trim()?'disabled':''}>${dialog.sending?'Отправляем…':dialog.resend?'Отправить повторно':'Отправить письмо'}</button></div>${dialog.error?'<button type="button" class="tech-link" data-worker-action="refresh-milling-mail">Сформировать тему заново</button>':''}</form>`}${dialog.loading?'<div><button class="btn outline" data-worker-action="close-milling-mail">Отмена</button></div>':''}</section></div>`;
   }
   async function openMillingMail(order,resend=false){
     const token=portalToken(),receipt=order.sharedMilling||order.milling||{};
-    const dialog={orderId:order.id,resend,previousRequestId:receipt.requestId||receipt.lastSentAt||receipt.sentAt||'',subject:'',previewToken:'',loading:true,sending:false,error:''};
+    const dialog={orderId:order.id,resend,previousRequestId:receipt.requestId||receipt.lastSentAt||receipt.sentAt||'',subject:'',defaultSubject:'',paintSubject:'',canPaint:false,paintInside:false,previewToken:'',loading:true,sending:false,error:''};
     state.millingMail=dialog;render();
     root().querySelector('[data-worker-action="close-milling-mail"]')?.focus();
     try{
       const preview=await previewOrderMilling(order.id);
       if(!isActive()||token!==portalToken()||state.millingMail!==dialog)return;
-      dialog.subject=preview.subject;dialog.previewToken=preview.previewToken;
+      dialog.subject=preview.subject;dialog.defaultSubject=preview.subject;dialog.paintSubject=preview.paintSubject;dialog.canPaint=preview.canPaint;dialog.previewToken=preview.previewToken;
     }catch(error){if(state.millingMail===dialog)dialog.error=error.message||'Не удалось сформировать тему письма'}
     finally{if(isActive()&&token===portalToken()&&state.millingMail===dialog){dialog.loading=false;render();root().querySelector('#worker-milling-subject')?.focus()}}
   }
@@ -696,6 +696,11 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   });
   document.addEventListener('change',event=>{
     if(!isActive())return;
+    if(event.target.id==='worker-milling-paint'){
+      const dialog=state.millingMail;
+      if(!dialog||dialog.loading||dialog.sending||!dialog.canPaint)return;
+      dialog.paintInside=event.target.checked;dialog.subject=dialog.paintInside?dialog.paintSubject:dialog.defaultSubject;dialog.error='';render();root().querySelector('#worker-milling-paint')?.focus();return;
+    }
     if(event.target.matches('[data-worker-task-status]')){
       const id=event.target.dataset.workerTaskStatus,task=tasks().find(item=>item.id===id),employee=current();
       if(!employee||!task||task.assigneeId!==employee.id)return;
@@ -738,7 +743,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     if(!isActive())return;
     if(state.millingMail){
       if(event.key==='Escape'&&!state.millingMail.sending){event.preventDefault();root().querySelector('[data-worker-action="close-milling-mail"]')?.click();return}
-      if(event.key==='Tab'){const controls=[...root().querySelectorAll('.worker-milling-mail button:not([disabled]),.worker-milling-mail textarea:not([disabled])')];const first=controls[0],last=controls.at(-1);if(event.shiftKey&&event.target===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&event.target===last){event.preventDefault();first?.focus()}}
+      if(event.key==='Tab'){const controls=[...root().querySelectorAll('.worker-milling-mail button:not([disabled]),.worker-milling-mail textarea:not([disabled]),.worker-milling-mail input:not([disabled])')];const first=controls[0],last=controls.at(-1);if(event.shiftKey&&event.target===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&event.target===last){event.preventDefault();first?.focus()}}
     }
     if((event.key==='Enter'||event.key===' ')&&event.target.matches('.worker-mobile-order-card,tr[data-worker-order]')){event.preventDefault();event.target.click()}
   });

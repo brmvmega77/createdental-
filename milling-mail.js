@@ -33,8 +33,9 @@ export function millingMailPreview(snapshot,id,usesMilling=()=>true){
  if(!inputs.length)throw failure(409,'В заказе нет работ для фрезеровки');
  if([...groups.values()].some(group=>!group.teeth.size))throw failure(409,'Для темы письма укажите номера зубов в работах для фрезеровки');
  const subject=[...groups.values()].map(group=>`${group.teeth.size} ед. ${group.material}${group.shade?' '+group.shade:''}`).join('; ');
+ const paintSubject=[...groups.values()].map(group=>`${group.teeth.size} ед. ${group.material}${group.shade?' внутри красить '+group.shade:''}`).join('; ');
  const previewToken=createHash('sha256').update(JSON.stringify({scopeId:parent.id,inputs})).digest('hex');
- return {subject,previewToken};
+ return {subject,paintSubject,canPaint:paintSubject!==subject,previewToken};
 }
 export function confirmedMillingMail(snapshot,id,input,usesMilling=()=>true){
  const preview=millingMailPreview(snapshot,id,usesMilling);
