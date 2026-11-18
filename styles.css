@@ -3431,3 +3431,5 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 @media(max-width:600px){.order-deadline-choice{grid-template-columns:minmax(0,1fr)}.urgency-choice{width:100%}.urgent-work-dialog{padding:20px}.urgent-work-actions .btn{flex:1}}
 
 @media(max-width:600px){.tech-detail-side .tech-cad-file{flex-wrap:wrap}.tech-detail-side .tech-cad-file strong{flex-basis:100%}}
+
+.worker-milling-actions{display:grid;gap:12px;min-width:0}.worker-milling-actions p{margin:0;line-height:1.5}.worker-milling-actions .btn{min-width:0;white-space:normal}

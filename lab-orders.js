@@ -207,6 +207,7 @@ export function projectLabSnapshot(snapshot,role){
     const legacy=siblings.map(item=>result.orderOverrides[item.id]?.milling).find(item=>item?.sentAt);
     order.clinicOrder={...clone(parent),groupDeliveryAt:result.orderOverrides[parent.id]?.groupDeliveryAt||'',sharedMilling:stored|| (legacy?{...legacy,status:'sent',scopeId:parent.id,legacy:true}:null)};
    }
+   if(parent&&role==='worker')order.sharedMilling=clone(result.orderOverrides[parent.id]?.sharedMilling||null);
    if(parent)order.groupSummary={id:parent.id,count:parent.labWorkIds.length,ready:parent.labWorkIds.every(id=>result.orderOverrides[id]?.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(result.orderOverrides[id]?.stage)),stage:result.orderOverrides[parent.id]?.stage};
   }
   result.orders=result.orders.filter(o=>!isLabGroup(o));

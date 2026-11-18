@@ -211,7 +211,7 @@ export function productionAssignmentAllowed(order={},role){
  if(stage==='На доработке')return order.reworkKind===normalized;
  if(normalized==='preprod')return order.productionType==='analog'&&['Подготовка','Препрод'].includes(stage);
  if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&(order.productionType!=='analog'||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt));
- if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста'&&Boolean(order.milling?.sentAt);
+ if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста';
  if(normalized==='esthetic')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика';
  if(normalized==='category1')return stage==='Техник первой категории';
  return false;

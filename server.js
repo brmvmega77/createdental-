@@ -8,10 +8,10 @@ import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProj
 import {requiresDoctorCadApproval,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
-import {assignmentChange,cadDecisionChange,workerTransitionAllowed} from './flow-rules.js';
+import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handlePayroll} from './payroll-api.js';
 import {handleOwner} from './owner-api.js';
-import {camCanAccept,camCanSubmitQuality,camAfterMilling} from './cam-workflow.js';
+import {camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling,camAfterMilling} from './cam-workflow.js';
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
@@ -673,8 +673,7 @@ async function handlePortal(req,res,url){
       for(const id of ids){
         const old=snapshot.orderOverrides[id]||{},next=value[id];
         if(next?.milling?.completedAt&&!old.milling?.completedAt){
-          if(!old.milling?.sentAt||old.stage!=='Изготовление'||old.manufacturingStatus!=='В работе у Каркасиста')return json(res,409,{error:'Сначала отправьте заказ на фрезеровку'});
-          value={...value,[id]:camAfterMilling(next,next.milling.completedAt)};
+          return json(res,403,{error:'Завершение фрезеровки отмечает назначенный CAM-оператор в своём кабинете'});
         }
       }
       const normalizedOverrides={...value};
@@ -1418,6 +1417,13 @@ function orderMillingIdFromRoute(pathname){
   return pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/milling$/)?.[1]||'';
 }
 
+function camMillingActorOrder(snapshot,id,actor){
+ const employee=snapshot.employees.find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
+ const order=snapshot.orders.find(item=>item.id===id),detail=snapshot.orderOverrides[id]||{};
+ if(!employee||employeeFlowRole(employee)!=='cam'||!order||(detail.frameTechnician||detail.technician)!==employee.originalName)throw Object.assign(new Error('Действие доступно только назначенному CAM-оператору'),{status:403});
+ return {employee,order:{...order,...detail},detail};
+}
+
 const sharedMillingHandoff=createMillingHandoff({
  snapshot:portalSnapshot,
  saveOverrides:async(patch,actor)=>{for(let attempt=0;attempt<3;attempt++){const current=portalSnapshot();try{return await replacePortalCollection('orderOverrides',patch(current.orderOverrides),actor,{expectedVersion:current.collectionVersions?.orderOverrides||0})}catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error}}},
@@ -1425,6 +1431,7 @@ const sharedMillingHandoff=createMillingHandoff({
  getFiles:id=>orderFiles[id]||[],
  usesMilling:order=>camMethodForOrder(order)==='milling'&&routeForOrder(order).flow.includes('cam'),
  cadReady:cadReadyForProduction,requiresApproval:requiresDoctorCadApproval,
+ authorize:(snapshot,id,actor)=>{const {order}=camMillingActorOrder(snapshot,id,actor);if(!camCanSendMilling(order))throw Object.assign(new Error('Сначала примите заказ в работу в кабинете CAM-оператора'),{status:409});},
  createId:()=>randomBytes(16).toString('hex'),
  preparePackage:async(order,sourceFiles,{requestId})=>{
   const token=readIntegrationSecret('yandexDiskToken');if(!token)throw Object.assign(new Error('Яндекс Диск не подключён'),{status:503});
@@ -1439,9 +1446,25 @@ const sharedMillingHandoff=createMillingHandoff({
 });
 async function handleOrderMilling(req,res,url){
  const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
- if(user.role!=='technician')return json(res,403,{error:'Отправлять файлы на фрезеровку может только главный техник'});
+ if(user.role!=='worker')return json(res,403,{error:'Фрезеровкой управляет назначенный CAM-оператор в своём кабинете'});
  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
- try{return json(res,200,await sharedMillingHandoff(orderMillingIdFromRoute(url.pathname),{role:'technician',name:actorName(user)},{resend:url.searchParams.get('resend')==='true',previousRequestId:url.searchParams.get('previousRequestId')||''}));}
+ try{
+  const id=orderMillingIdFromRoute(url.pathname),actor={role:'worker',name:actorName(user),employeeId:user.subjectId};
+  if(url.searchParams.get('action')==='complete'){
+   for(let attempt=0;attempt<3;attempt++){
+    const snapshot=portalSnapshot(),{order,detail,employee}=camMillingActorOrder(snapshot,id,actor);
+    if(detail.milling?.completedAt&&detail.stage==='Контроль качества'&&detail.qualityRequest?.kind==='cam'&&detail.qualityRequest.employeeId===employee.id)return json(res,200,{ok:true});
+    if(!camCanCompleteMilling(order))return json(res,409,{error:'Сначала примите заказ и успешно отправьте файлы на фрезеровку'});
+    const next=camAfterMilling(detail,new Date().toISOString(),employee);
+    try{
+     await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:next},actor,{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+     await recordPortalEvent(id,actor,'quality_check_requested',{summary:'CAM оператор завершил фрезеровку и передал работу главному технику на ОТК'}).catch(()=>{});
+     return json(res,200,{ok:true});
+    }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}
+   }
+  }
+  return json(res,200,await sharedMillingHandoff(id,actor,{resend:url.searchParams.get('resend')==='true',previousRequestId:url.searchParams.get('previousRequestId')||''}));
+ }
  catch(error){console.error('Shared milling handoff failed:',error.message);return json(res,error.status||502,{error:error.message||'Не удалось отправить заказ на фрезеровку'});}
 }
 

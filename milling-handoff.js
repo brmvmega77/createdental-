@@ -15,10 +15,11 @@ export function sharedMillingState(snapshot,parent,orders){
  const legacy=orders.map(order=>snapshot.orderOverrides[order.id]?.milling).find(item=>item?.sentAt);
  return legacy?{...legacy,status:'sent',scopeId:parent.id,legacy:true}:null;
 }
-export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFiles,usesMilling,cadReady,requiresApproval,preparePackage,sendPackage,recordEvent=async()=>{},now=()=>new Date().toISOString(),createId=()=>crypto.randomUUID()}){
+export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFiles,usesMilling,cadReady,requiresApproval,preparePackage,sendPackage,authorize=()=>{},recordEvent=async()=>{},now=()=>new Date().toISOString(),createId=()=>crypto.randomUUID()}){
  const inFlight=new Set();
  return async function handoff(id,actor,options={}){
   const initial=snapshot(),scope=millingScope(initial,id),scopeId=scope.parent.id;
+  authorize(initial,id,actor);
   if(inFlight.has(scopeId))throw failure(409,'Общая отправка этого заказа уже выполняется');
   const previous=sharedMillingState(initial,scope.parent,scope.orders);
   const revision=value=>value?.requestId||value?.lastSentAt||value?.sentAt||'';
@@ -33,6 +34,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
   const works=scope.orders.filter(usesMilling);
   if(!works.length)throw failure(409,'В заказе нет работ для фрезеровки');
   const validate=(state)=>{
+   authorize(state,id,actor);
    for(const work of works){const detail=state.orderOverrides[work.id]||{};
     if(!cadReady(work,detail))throw failure(409,requiresApproval(work)?'Ожидается общее согласование CAD врачом':'Ожидается внутренняя ОТК CAD');
    }
@@ -51,6 +53,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
    receipt={scopeId,requestId,workIds:works.map(work=>work.id),status:'sending',attemptedAt:now(),folderUrl:prepared.folderUrl,fileNames:prepared.fileNames,sendCount:previous?(Number(previous.sendCount)||1)+1:1,completedAt:previous?.completedAt||'',history:previous?[...previousHistory,previousDelivery]:[]};
    // Reserve before contacting email: a process restart cannot initiate a second send.
    await saveOverrides(current=>{
+    validate({...fresh,orderOverrides:current});
     checkDelivery({...fresh,orderOverrides:current});
     return {...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};
    },actor);
@@ -59,7 +62,7 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
    receipt={...receipt,status:'sent',sentAt:now(),lastSentAt:now()};
    await saveOverrides(current=>{
     const next={...current,[scopeId]:{...(current[scopeId]||{}),sharedMilling:receipt}};
-    for(const work of works)next[work.id]={...(next[work.id]||{}),milling:{...(next[work.id]?.milling||{}),...receipt}};
+    for(const work of works)next[work.id]={...(next[work.id]||{}),milling:{...(next[work.id]?.milling||{}),...receipt,completedAt:next[work.id]?.milling?.completedAt||''}};
     return next;
    },actor);
    await recordEvent(scopeId,actor,'milling_sent',{clinicId:scope.parent.clinicId,summary:previous?'Файлы заказа повторно отправлены на фрезеровку':'Заказ целиком отправлен на фрезеровку',fileNames:receipt.fileNames}).catch(()=>{});
