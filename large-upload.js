@@ -1,7 +1,7 @@
 const $=selector=>document.querySelector(selector);
 const token=new URLSearchParams(location.search).get('token')||'';
 let selectedFiles=[],existingFiles=[],preparing=false,sending=false,finished=false;
-const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|constructionInfo|ply|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf)$/i;
+const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|raw|nef|nrw|arw|srf|sr2|arq|crw|cr2|cr3|cip|crn|tif|tiff|dng|constructionInfo|ply|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf)$/i;
 const maxSize=200*1024*1024,maxFiles=10;
 const sizeLabel=size=>size>=1024*1024?`${(size/1024/1024).toFixed(1)} МБ`:`${Math.max(1,Math.ceil(size/1024))} КБ`;
 const sameFile=(left,right)=>String(left?.name||'').trim().toLocaleLowerCase('ru-RU')===String(right?.name||'').trim().toLocaleLowerCase('ru-RU')&&Number(left?.size||0)===Number(right?.size||0);

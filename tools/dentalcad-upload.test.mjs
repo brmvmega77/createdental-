@@ -7,6 +7,8 @@ import {workCatalog} from '../work-catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const source=name=>fs.readFileSync(path.join(root,name),'utf8');
 const names=['patient.dentalCAD','patient.dentalcad','patient.DENTALCAD'];
+const rawExtensions=['raw','nef','nrw','arw','srf','sr2','arq','crw','cr2','cr3','cip','crn','tif','tiff','dng'];
+const rawNames=rawExtensions.flatMap(ext=>['patient.'+ext,'patient.'+ext.toUpperCase()]);
 test('dentalCAD passes every general file picker and queue, while CAD review still requires HTML',()=>{
  for(const module of ['app.js','technician.js','large-upload.js']){
   const text=source(module),patterns=[...text.matchAll(/\/\\\.\(jpg\|[^\n]+?\)\$\/i/g)].filter(match=>match[0].includes('|stl|'));assert(patterns.length>0,module);
@@ -19,24 +21,38 @@ test('dentalCAD passes every general file picker and queue, while CAD review sti
  assert.equal(appendUploadQueue(dialog,[{name:'fake.dentalCAD.exe',size:123},{name:'huge.dentalCAD',size:201*1024*1024}]),2);
  const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name:names[0],size:123}]),1);assert.equal(cad.files.length,0);
 });
+test('camera RAW passes all file pickers, source photos and queues without attempting browser image decoding',async()=>{
+ for(const module of ['app.js','technician.js','large-upload.js']){
+  const text=source(module),patterns=[...text.matchAll(/\/\\\.\(jpg\|[^\n]+?\)\$\/i/g)].filter(match=>match[0].includes('|stl|')||module==='technician.js'&&match[0].includes('|raw|'));
+  assert(patterns.length>0,module);for(const match of patterns){const allowed=vm.runInNewContext(match[0]);for(const name of rawNames)assert(allowed.test(name),module+': '+name);assert(!allowed.test('patient.NEF.exe'));}
+ }
+ for(const module of ['app.js','technician.js','worker.js','large-upload.html'])for(const [,accept] of source(module).matchAll(/accept="([^"]+)"/g))if(accept.includes('.stl')||accept.includes('.raw'))for(const ext of rawExtensions)assert(accept.includes('.'+ext),module+': '+ext);
+ assert.match(source('technician.js'),/id="tech-source-photo" accept="[^"]*\.nef/);
+ for(const name of rawNames){const dialog={files:[],uploading:false};assert.equal(appendUploadQueue(dialog,[{name,size:123}]),0);assert.equal(dialog.files[0].file.name,name);const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name,size:123}]),1);}
+ for(const [module,functionName,next] of [['app.js','imageChatPreview','async function selectChatAttachment'],['technician.js','messageImagePreview','async function selectMessageAttachment']]){
+  const text=source(module),start=text.indexOf('function '+functionName+'('),end=text.indexOf(next,start),preview=Function(text.slice(start,end)+';return '+functionName+';')();
+  for(const name of rawNames)assert.equal(await preview({name,type:'image/x-camera-raw'}),'');
+ }
+});
 test('server validates dentalCAD as binary data and preserves file purpose and size restrictions',()=>{
  const text=source('server.js'),types=text.slice(text.indexOf('const sharedAttachmentTypes='),text.indexOf('const maximumAttachmentSize='));
  const description=text.slice(text.indexOf('function cleanUploadName('),text.indexOf('function uploadOwner('));
  const signature=text.slice(text.indexOf('function validAttachmentSignature('),text.indexOf('const conversationIdPattern'));
  const {validate,valid}=Function('path','Buffer',types+'const maximumAttachmentSize=200*1024*1024;'+description+signature+';return {validate:validateUploadDescription,valid:validAttachmentSignature};')(path,Buffer);
- for(const name of names){const item=validate({name,size:123,type:'unknown/vendor'});assert.equal(item.name,name);assert.equal(item.ext,'.dentalcad');assert.equal(item.type,'application/octet-stream');}
+ for(const name of [...names,...rawNames]){const item=validate({name,size:123,type:'unknown/vendor'});assert.equal(item.name,name);assert.equal(item.ext,path.extname(name).toLowerCase());assert.equal(item.type,'application/octet-stream');}
  assert(valid('.dentalcad',Buffer.from([0,1,255,42])));assert(!valid('.dentalcad',Buffer.alloc(0)));
+ for(const ext of rawExtensions){assert(valid('.'+ext,Buffer.from([0,1,255,42])));assert(!valid('.'+ext,Buffer.alloc(0)));assert.equal(validate({name:'photo.'+ext,size:123,purpose:'source-photo'}).purpose,'source-photo');assert.throws(()=>validate({name:'photo.'+ext,size:123,purpose:'cad-review'}));}
  for(const input of [{name:'bad.dentalCAD.exe',size:123},{name:names[0],size:0},{name:names[0],size:201*1024*1024},{name:names[0],size:123,purpose:'cad-review'},{name:names[0],size:123,purpose:'source-photo'}])assert.throws(()=>validate(input));
 });
-test('HTTP: clinic, chief, employee, clinic messages, staff messages and upload links store dentalCAD on Disk',async t=>{
+test('HTTP: clinic, chief, employee, messages, photo uploads and links store dentalCAD and camera RAW on Disk',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-dentalcad-')),data=path.join(dir,'.data');fs.mkdirSync(data);
  const employees=[{id:'w1',name:'CAD',originalName:'CAD',status:'active',specialty:'CAD/CAM оператор'},{id:'w2',name:'Коллега',originalName:'Коллега',status:'active',specialty:'CAM оператор'}];
- const order={id:'DENTALCAD',clinicId:'clinic',clinic:'Клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'digital',status:'В работе',date:'31.12.2026',teeth:[11],sum:'4 000 ₽'};
+ const order={id:'DENTALCAD',clinicId:'clinic',clinic:'Клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',status:'В работе',date:'31.12.2026',teeth:[11],sum:'4 000 ₽'};
  fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[order],employees,clients:[{id:'clinic',name:'Клиника',approved:true}],orderOverrides:{DENTALCAD:{cadOperator:'CAD',stage:'Моделирование'}},orderHistory:[],tasks:[]}));
  fs.writeFileSync(path.join(data,'accounts.json'),'[]');
  fs.writeFileSync(path.join(data,'sessions.json'),JSON.stringify(['chief','clinic','w1'].map(id=>['sha256:'+createHash('sha256').update('dentalcad-'+id).digest('hex'),{role:id==='chief'?'technician':id==='clinic'?'clinic':'worker',subjectId:id,expires:Date.now()+3600000}])));
- const linkToken='dentalcad-fixture-upload-link-token',key=createHash('sha256').update(linkToken).digest('hex');
- fs.writeFileSync(path.join(data,'large-upload-links.json'),JSON.stringify({[key]:{key,clinicId:'clinic',orderId:order.id,expiresAt:Date.now()+3600000,requestedBy:'Тест',startedCount:0,completedCount:0}}));
+ const extensions=['dentalCAD',...rawExtensions],linkToken=ext=>'dentalcad-fixture-upload-link-token-'+ext;
+ fs.writeFileSync(path.join(data,'large-upload-links.json'),JSON.stringify(Object.fromEntries(extensions.map(ext=>{const key=createHash('sha256').update(linkToken(ext)).digest('hex');return [key,{key,clinicId:'clinic',orderId:order.id,expiresAt:Date.now()+3600000,requestedBy:'Тест',startedCount:0,completedCount:0}]}))));
  const binary=Buffer.alloc(123,42),bootstrap=path.join(dir,'start.mjs');
  fs.writeFileSync(bootstrap,`const native=fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(String(input));if(url.origin==='https://cloud-api.yandex.net'){if(url.pathname.endsWith('/resources/upload'))return Response.json({href:'https://fixture.invalid/upload',method:'PUT'});if(url.pathname.endsWith('/resources/download'))return Response.json({href:'https://fixture.invalid/download'});return Response.json({public_url:'https://fixture.invalid/folder',size:123,md5:url.searchParams.get('path')});}if(url.origin==='https://fixture.invalid')return new Response(Buffer.alloc(123,42));return native(input,options)};await import(${JSON.stringify(pathToFileURL(path.join(root,'server.js')).href)});`);
  const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
@@ -45,16 +61,21 @@ test('HTTP: clinic, chief, employee, clinic messages, staff messages and upload 
  await new Promise((resolve,reject)=>{let errors='';const timer=setTimeout(()=>reject(Error(errors||'startup timeout')),7000);child.stderr.on('data',v=>errors+=v);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',v=>{if(String(v).includes('Create Dental:')){clearTimeout(timer);resolve()}})});
  const api=async(route,user='chief',body)=>{const response=await fetch(`http://127.0.0.1:${port}${route}`,{method:body?'POST':'GET',headers:{'X-Portal-Token':user?'dentalcad-'+user:'','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}};
  const ok=(result,status=200)=>{assert.equal(result.status,status,JSON.stringify(result));return result.data};
+ for(const ext of extensions){
  for(const [index,user] of ['chief','clinic','w1'].entries()){
-  const name=user+'.'+names[index].split('.').pop(),prepared=ok(await api('/api/uploads/init',user,{target:'order',orderId:order.id,name,size:123,type:'',purpose:'order-file'}));
+  const name=user+'.'+(index===1?ext.toUpperCase():ext),prepared=ok(await api('/api/uploads/init',user,{target:'order',orderId:order.id,name,size:123,type:'image/x-camera-raw',purpose:'order-file'}));
   const result=ok(await api('/api/uploads/'+prepared.uploadId+'/complete',user,{}),201);assert.equal(result.file.name,name);assert.equal(result.file.type,'application/octet-stream');
   const response=await fetch(`http://127.0.0.1:${port}/api/order-files/${result.file.id}?download=1`,{headers:{'X-Portal-Token':'dentalcad-'+user}});assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),binary);
  }
- for(const user of ['chief','clinic']){const prepared=ok(await api('/api/uploads/init',user,{target:'message',clinicId:'clinic',name:user+'-message.dentalCAD',size:123}));assert.equal(ok(await api('/api/uploads/'+prepared.uploadId+'/complete',user,{}),201).attachment.type,'application/octet-stream');}
- const staff=ok(await api('/api/staff-chat/files/init','w1',{peerId:'worker:w2',name:'staff.dentalCAD',size:123}));assert.equal(ok(await api('/api/staff-chat/files/complete','w1',{uploadId:staff.uploadId})).attachment.name,'staff.dentalCAD');
- const large=ok(await api('/api/large-upload/'+linkToken+'/init','',{name:'link.dentalCAD',size:123}));assert.equal(ok(await api('/api/large-upload/'+linkToken+'/complete/'+large.uploadId,'',{}),201).file.name,'link.dentalCAD');
+ for(const user of ['chief','clinic']){const prepared=ok(await api('/api/uploads/init',user,{target:'message',clinicId:'clinic',name:user+'-message.'+ext,size:123}));assert.equal(ok(await api('/api/uploads/'+prepared.uploadId+'/complete',user,{}),201).attachment.type,'application/octet-stream');}
+ const staff=ok(await api('/api/staff-chat/files/init','w1',{peerId:'worker:w2',name:'staff.'+ext,size:123}));assert.equal(ok(await api('/api/staff-chat/files/complete','w1',{uploadId:staff.uploadId})).attachment.name,'staff.'+ext);
+ const large=ok(await api('/api/large-upload/'+linkToken(ext)+'/init','',{name:'link.'+ext,size:123}));assert.equal(ok(await api('/api/large-upload/'+linkToken(ext)+'/complete/'+large.uploadId,'',{}),201).file.name,'link.'+ext);
+ if(rawExtensions.includes(ext))for(const purpose of ['source-photo','result-photo']){const photo=ok(await api('/api/uploads/init','chief',{target:'order',orderId:order.id,name:purpose+'.'+ext,size:123,purpose}));assert.equal(ok(await api('/api/uploads/'+photo.uploadId+'/complete','chief',{}),201).file.purpose,purpose);}
+ }
+ assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:order.id,name:'source.NEF',size:123,purpose:'source-photo'})).status,403);
+ assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:order.id,name:'result.CR3',size:123,purpose:'result-photo'})).status,403);
  assert.equal((await api('/api/uploads/init','chief',{target:'order',orderId:order.id,name:'wrong.dentalCAD',size:123,purpose:'cad-review'})).status,400);
  assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:'OTHER',name:'private.dentalCAD',size:123})).status,404);
  assert.equal((await api('/api/uploads/init','',{target:'order',orderId:order.id,name:'no-auth.dentalCAD',size:123})).status,401);
- const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,4);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
+ const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,extensions.length*4+rawExtensions.length*2);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
 });

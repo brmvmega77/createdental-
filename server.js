@@ -160,10 +160,11 @@ const publicFiles = new Set(['/order-price-display.js','/urgent-work.js','/promo
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'};
 const sharedAttachmentTypes={
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.pdf':'application/pdf','.stl':'model/stl','.ply':'application/octet-stream',
-  '.constructioninfo':'application/octet-stream','.dentalcad':'application/octet-stream',
+  '.constructioninfo':'application/octet-stream','.dentalcad':'application/octet-stream','.raw':'application/octet-stream','.nef':'application/octet-stream','.nrw':'application/octet-stream','.arw':'application/octet-stream','.srf':'application/octet-stream','.sr2':'application/octet-stream','.arq':'application/octet-stream','.crw':'application/octet-stream','.cr2':'application/octet-stream','.cr3':'application/octet-stream','.cip':'application/octet-stream','.crn':'application/octet-stream','.tif':'application/octet-stream','.tiff':'application/octet-stream','.dng':'application/octet-stream',
   '.zip':'application/zip','.rar':'application/vnd.rar','.7z':'application/x-7z-compressed','.doc':'application/msword','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xls':'application/vnd.ms-excel','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.rtf':'application/rtf','.html':'text/html'
 };
+const rawPhotoExtensions=['.raw','.nef','.nrw','.arw','.srf','.sr2','.arq','.crw','.cr2','.cr3','.cip','.crn','.tif','.tiff','.dng'];
 const maximumAttachmentSize=200*1024*1024;
 const maximumLargeUploadFiles=10;
 const uploadSessionLifetime=2*60*60*1000;
@@ -237,7 +238,7 @@ function validAttachmentSignature(ext,data){
   }
   if(ext==='.ply')return ascii.toLowerCase().startsWith('ply');
   if(ext==='.txt')return !data.subarray(0,4096).includes(0);
-  if(['.constructioninfo','.dentalcad'].includes(ext))return true;
+  if(['.constructioninfo','.dentalcad',...rawPhotoExtensions].includes(ext))return true;
   if(ext==='.stl'){
     if(ascii.trimStart().toLowerCase().startsWith('solid'))return data.subarray(0,4096).toString('ascii').toLowerCase().includes('facet');
     if(data.length<84)return false;
@@ -936,7 +937,7 @@ function validateUploadDescription({name,size,type,purpose='order-file'}){
   if(!['order-file','result-photo','source-photo','message-file','cad-review','cad-review-attachment'].includes(purpose))throw new Error('Неизвестный тип файла');
   if(ext==='.html'&&!['cad-review','cad-review-attachment'].includes(purpose))throw new Error('HTML можно загрузить только для согласования CAD');
   if(purpose==='cad-review'&&ext!=='.html')throw new Error('Для согласования CAD нужен HTML-файл');
-  if(purpose==='source-photo'&&!['.jpg','.jpeg','.png','.webp'].includes(ext))throw new Error('Исходные фото должны быть JPG, PNG или WebP');
+  if(purpose==='source-photo'&&!['.jpg','.jpeg','.png','.webp',...rawPhotoExtensions].includes(ext))throw new Error('Исходные фото должны быть JPG, PNG, WebP или RAW');
   return {name:safeName,size:bytes,type:storedType,ext,purpose};
 }
 function uploadOwner(user){return `${user.role}:${user.subjectId}`}
@@ -1152,8 +1153,8 @@ async function handleUploads(req,res,url){
     if(target==='order'){
       const order=portalSnapshot().orders.find(item=>item.id===String(body.orderId||''));
       if(!canAccessOrder(user,order))return json(res,404,{error:'Заказ не найден'});
-      if(description.purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png'].includes(description.ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG или PNG'});
-      if(description.purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp'].includes(description.ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG или WebP'});
+      if(description.purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png',...rawPhotoExtensions].includes(description.ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG, PNG или RAW'});
+      if(description.purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp',...rawPhotoExtensions].includes(description.ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG, WebP или RAW'});
       if(description.purpose==='cad-review'&&!requiresDoctorCadApproval(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
       if(description.purpose==='cad-review'&&hasSiblingCad(order))return json(res,409,{error:'Для пациента уже загружен CAD. Используйте один CAD на весь заказ'});
       if(description.purpose==='result-photo'&&user.role==='worker'&&portalSnapshot().orderOverrides[order.id]?.stage!=='Контроль качества')return json(res,409,{error:'Фото результата можно добавить на этапе контроля качества'});
@@ -1308,8 +1309,8 @@ async function handleOrderFiles(req,res,url){
     const ext=path.extname(name).toLowerCase();
     const purpose=String(req.headers['x-file-purpose']||'order-file');
     if(!['order-file','result-photo','source-photo','cad-review'].includes(purpose))return json(res,400,{error:'Неизвестный тип файла'});
-    if(purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png'].includes(ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG или PNG'});
-    if(purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp'].includes(ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG или WebP'});
+    if(purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png',...rawPhotoExtensions].includes(ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG, PNG или RAW'});
+    if(purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp',...rawPhotoExtensions].includes(ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG, WebP или RAW'});
     if(purpose==='result-photo'&&user.role==='worker'&&portalSnapshot().orderOverrides[orderId]?.stage!=='Контроль качества')return json(res,409,{error:'Фото результата можно добавить на этапе контроля качества'});
     if(purpose==='cad-review'&&!requiresDoctorCadApproval(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
     if(purpose==='cad-review'&&hasSiblingCad(order))return json(res,409,{error:'Для пациента уже загружен CAD. Используйте один CAD на весь заказ'});
