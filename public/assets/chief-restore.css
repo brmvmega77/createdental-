@@ -1985,7 +1985,8 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 .chief-finance .btn,.chief-finance select,.finance-switch button {min-height:44px}
 .finance-toolbar,.finance-journal-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
 .finance-switch button {white-space:normal;font-size:13px;padding-inline:14px;color:var(--finance-muted)}
-.finance-switch button:disabled,.chief-finance .btn:disabled {cursor:default}
+.chief-finance .btn:disabled {cursor:default}
+.chief-finance [data-finance-action="add"][hidden] {display:none}
 .finance-panel h3 {margin:0;font-size:15px}
 .finance-editor {
   display:block;
