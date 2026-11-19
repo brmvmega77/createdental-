@@ -7,6 +7,8 @@ const dateLabel=date=>date.split('-').reverse().join('.');
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const option=(value,label,selected)=>`<option value="${safe(value)}"${value===selected?' selected':''}>${safe(label)}</option>`;
 const newTab=()=>({draft:null,submitted:null,month:null,error:null,notice:null});
+const expenseStamp=expense=>expense.updatedAt||expense.createdAt;
+const expenseButton=(action,id)=>`[data-expense-action="${action}"][data-expense-id="${CSS.escape(id)}"]`;
 const isoMonth=date=>date.toISOString().slice(0,7);
 const monthStart=month=>new Date(month+'-01T00:00:00Z');
 const shiftMonth=(month,offset)=>{
@@ -97,7 +99,7 @@ export function createChiefFinance({root,portalToken,isActive}){
       employee.status==='active'?employee.name:`${employee.name} (неактивен)`,draft.employeeId)):
       data.categories.map(category=>option(category,category,draft.category));
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
-      <h3>${payout?'Новая выплата':'Новый расход'}</h3>
+      <h3>${payout?'Новая выплата':draft.id?'Редактировать расход':'Новый расход'}</h3>
       <fieldset${disabled}>
         <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
@@ -105,9 +107,9 @@ export function createChiefFinance({root,portalToken,isActive}){
         <label>Сумма, ₽<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
         ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date)}
         ${payout?dateField('workDate','За какую дату',draft.workDate):''}
-        <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}" required>${safe(draft.note)}</textarea></label>
+        <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id?'':' required'}>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
-          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':'Сохранить расход'}</button></div>
+          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':draft.id?'Сохранить изменения':'Сохранить расход'}</button></div>
       </fieldset>
     </form>`;
   }
@@ -126,14 +128,24 @@ export function createChiefFinance({root,portalToken,isActive}){
       <label class="finance-period">Период<select data-finance-month>
         ${option('','За всё время',month)}${dateOptions.join('')}
       </select></label>
-    </div>${rows.length?`<ul class="finance-journal" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
+    </div>${rows.length?`<ul class="finance-journal${payout?'':' finance-expenses'}" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
       ${rows.map(entry=>`<li>
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
         <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
           ${payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
+        ${payout?'':expenseActions(entry)}
       </li>`).join('')}
     </ul>`:`<p class="finance-empty">За выбранный период ${payout?'выплат':'расходов'} пока нет.</p>`}`;
+  }
+
+  function expenseActions(entry){
+    const label=safe(entry.note||entry.category);
+    const disabled=pending||tabs.expense.draft?' disabled':'';
+    return `<div class="tech-client-actions finance-entry-actions">
+      <button type="button" data-expense-action="edit" data-expense-id="${safe(entry.id)}" aria-label="Изменить расход: ${label}"${disabled}>Изменить</button>
+      <button type="button" class="danger" data-expense-action="delete" data-expense-id="${safe(entry.id)}" aria-label="Удалить расход: ${label}"${disabled}>Удалить</button>
+    </div>`;
   }
 
   function content(){
@@ -149,7 +161,7 @@ export function createChiefFinance({root,portalToken,isActive}){
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
       <div data-finance-body>${body()}</div>
-    </section>`;
+    </section><dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
   }
 
   function body(){
@@ -209,7 +221,6 @@ export function createChiefFinance({root,portalToken,isActive}){
     const tab=tabs[savedKind];
     if(pending||!data||!tab.draft)return;
     const values=Object.fromEntries(new FormData(form));
-    const session=token;
     const amount=Number(values.amount.trim().replace(',','.'));
     if(!/^\d+(?:[.,]\d{1,2})?$/.test(values.amount.trim())||amount<=0||amount>1e9){
       tab.error='Укажите сумму от 0,01 до 1 000 000 000 ₽ с точностью до копеек.';
@@ -223,38 +234,103 @@ export function createChiefFinance({root,portalToken,isActive}){
       return;
     }
     const signature=JSON.stringify(fields);
-    if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
+    const editedId=tab.draft.id;
+    if(editedId){
+      fields.type='edit-expense';
+      fields.id=editedId;
+      fields.expectedUpdatedAt=tab.draft.expectedUpdatedAt;
+    }else{
+      if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
+      fields.entryId=tab.submitted.id;
+    }
+    const success=savedKind==='payout'?'Выплата записана.':editedId?'Изменения сохранены.':'Расход сохранён.';
+    await persist(fields,{
+      success,
+      onSaved:()=>{
+        if(tab.month!=='')tab.month=fields.date.slice(0,7);
+        tab.draft=tab.submitted=null;
+      },
+      savedFocus:editedId?expenseButton('edit',editedId):'[data-finance-action="add"]',
+      failedFocus:'[data-finance-form] button[type="submit"]'
+    });
+  }
+
+  async function persist(fields,{success,onSaved,savedFocus,failedFocus,progress=null}){
+    const session=token,savedKind=kind,tab=tabs[savedKind];
     pending=savedKind;
-    tab.notice=tab.error=loadError=null;
+    tab.notice=progress;
+    tab.error=loadError=null;
     render();
     let accepted=false;
     try{
-      await request(session,{...fields,version:data.version,entryId:tab.submitted.id});
+      await request(session,{...fields,version:data.version});
       if(session!==portalToken())return;
       accepted=true;
-      tab.notice=savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
-      if(tab.month!=='')tab.month=fields.date.slice(0,7);
-      tab.draft=tab.submitted=null;
+      tab.notice=success;
+      onSaved();
       const refreshed=await request(session);
       if(session===portalToken())data=refreshed;
     }catch(failure){
       if(session!==portalToken())return;
       if(accepted)loadError='Не удалось обновить журнал. Нажмите «Обновить».';
-      else tab.error=failure.status?failure.message:'Не удалось сохранить запись. Проверьте подключение и повторите.';
-      if(failure.status===409&&!accepted){
+      else {
+        tab.notice=null;
+        tab.error=failure.status?failure.message:'Не удалось обновить запись. Проверьте подключение и повторите.';
+      }
+      if([404,409].includes(failure.status)&&!accepted){
         try{
           const fresh=await request(session);
           if(session!==portalToken())return;
           data=fresh;
-          tab.error='Журнал обновился. Проверьте введённые данные и повторите сохранение.';
+          const current=fields.id&&data.expenses.find(expense=>expense.id===fields.id);
+          if(fields.id&&!current)tab.error='Расход уже удалён. Журнал обновлён.';
+          else if(current&&expenseStamp(current)!==fields.expectedUpdatedAt){
+            tab.error=fields.type==='edit-expense'
+              ?'Расход уже изменился. Закройте форму и откройте запись заново.'
+              :'Расход уже изменился. Проверьте актуальную запись и повторите удаление.';
+          }else if(failure.status===409){
+            tab.error='Журнал обновился. Проверьте данные и повторите действие.';
+          }
         }catch{/* Keep the draft and the original error. */}
       }
     }finally{
       if(session===portalToken()){
         pending=null;
-        render(kind===savedKind?(accepted?'[data-finance-action="add"]':'[data-finance-form] button[type="submit"]'):null);
+        render(kind===savedKind?(accepted?savedFocus:failedFocus):null);
       }
     }
+  }
+
+  function editExpense(expense){
+    const tab=tabs.expense;
+    tab.draft={
+      id:expense.id,expectedUpdatedAt:expenseStamp(expense),date:expense.date,
+      amount:String(expense.amount).replace('.',','),note:expense.note||'',category:expense.category
+    };
+    tab.submitted=tab.error=tab.notice=null;
+    render('.finance-editor .down-select-trigger');
+    root().querySelector('.finance-editor')?.scrollIntoView({block:'nearest'});
+  }
+
+  function confirmDelete(expense){
+    const dialog=root().querySelector('[data-finance-delete]');
+    dialog.innerHTML=`<h2 id="finance-delete-title">Удалить расход?</h2>
+      <p id="finance-delete-summary"><strong>${safe(expense.note||expense.category)}</strong><br>
+      ${dateLabel(expense.date)} · ${money.format(expense.amount)}</p>
+      <form method="dialog" class="finance-delete-actions">
+        <button class="btn outline" value="cancel" autofocus>Отмена</button>
+        <button class="btn danger" value="delete">Удалить</button>
+      </form>`;
+    dialog.returnValue='';
+    dialog.addEventListener('close',()=>{
+      if(dialog.returnValue!=='delete'||!isActive()||kind!=='expense'||pending)return;
+      void persist({type:'delete-expense',id:expense.id,expectedUpdatedAt:expenseStamp(expense)},{
+        success:'Расход удалён.',progress:'Удаляем расход…',
+        onSaved:()=>{data.expenses=data.expenses.filter(entry=>entry.id!==expense.id);},
+        savedFocus:'[data-finance-action="add"]',failedFocus:expenseButton('delete',expense.id)
+      });
+    },{once:true});
+    dialog.showModal();
   }
 
   function closeCalendar(restoreFocus=false){
@@ -344,6 +420,13 @@ export function createChiefFinance({root,portalToken,isActive}){
     }
     if(pending)return;
     const tab=tabs[kind];
+    if(kind==='expense'&&control.dataset.expenseAction&&!tab.draft){
+      const expense=data.expenses.find(entry=>entry.id===control.dataset.expenseId);
+      if(!expense)return;
+      if(control.dataset.expenseAction==='edit')editExpense(expense);
+      else confirmDelete(expense);
+      return;
+    }
     if(control.dataset.financeAction==='reload')void load(true);
     if(control.dataset.financeAction==='add'){
       tab.draft={date:data.today,workDate:data.today,note:'',amount:''};
@@ -351,8 +434,9 @@ export function createChiefFinance({root,portalToken,isActive}){
       render('.finance-editor .down-select-trigger');
     }
     if(control.dataset.financeAction==='cancel'){
+      const id=tab.draft?.id;
       tab.draft=tab.submitted=tab.error=null;
-      render('[data-finance-action="add"]');
+      render(id?expenseButton('edit',id):'[data-finance-action="add"]');
     }
   });
 

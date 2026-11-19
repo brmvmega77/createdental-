@@ -7,6 +7,15 @@ const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 export const expenseCategories=['Материалы','Аренда','Административная зарплата','Связь и сервисы','Маркетинг','Обслуживание оборудования','Прочее'];
 const validDate=(value,today)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(value)===value&&value<=today;
 const validAmount=amount=>typeof amount==='number'&&amount>0&&amount<=1e9&&Math.abs(amount*100-Math.round(amount*100))<1e-5;
+function expenseIndex(state,{id,expectedUpdatedAt}){
+  const index=state.expenses.findIndex(expense=>expense.id===id);
+  if(index<0)throw fail('Расход не найден',404);
+  const expense=state.expenses[index];
+  if(expectedUpdatedAt!==undefined&&expectedUpdatedAt!==(expense.updatedAt||expense.createdAt)){
+    throw fail('Этот расход уже изменился. Откройте актуальную запись в журнале.',409);
+  }
+  return index;
+}
 export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
   if(body?.entryId&&['expense','payout'].includes(body.type)){
     const entries=body.type==='expense'?state.expenses:state.payouts||[];
@@ -24,12 +33,21 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     const values={};
     for(const key of COST_KEYS){const val=body.values?.[key];if(typeof val!=='number'||!Number.isFinite(val)||val<0||val>1e9||Math.abs(val*100-Math.round(val*100))>1e-5)throw fail('Укажите все прямые затраты, от 0 до 1 млрд рублей, с точностью до копеек');values[key]=moneyValue(val);}
     recordKey='cost:'+body.orderId;record={...values,confirmed:true,updatedAt:at};next.costs[body.orderId]=record;
-  }else if(body.type==='expense'){
+  }else if(body.type==='expense'||body.type==='edit-expense'){
     if(!validDate(body.date,dateKey(at)))throw fail('Укажите дату расхода не позднее сегодняшней');
     const amount=body.amount;
     if(!validAmount(amount))throw fail('Укажите сумму расхода от 0,01 до 1 млрд рублей');
     if(!expenseCategories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
-    record={id:body.entryId||randomUUID(),date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim(),createdAt:at};recordKey='expense:'+record.id;next.expenses.push(record);
+    const values={date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
+    if(body.type==='edit-expense'){
+      const index=expenseIndex(next,body);
+      record={...next.expenses[index],...values,updatedAt:at};
+      next.expenses[index]=record;
+    }else{
+      record={id:body.entryId||randomUUID(),...values,createdAt:at};
+      next.expenses.push(record);
+    }
+    recordKey='expense:'+record.id;
   }else if(body.type==='payout'){
     const today=dateKey(at);
     if(!validDate(body.date,today))throw fail('Укажите дату выплаты не позднее сегодняшней');
@@ -43,8 +61,8 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     record={};for(const key of ['monthlyOrders','onTime','margin']){const v=body.values?.[key];if(v===null){record[key]=null;continue;}if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='monthlyOrders'?1e6:100)||(key==='monthlyOrders'&&!Number.isInteger(v)))throw fail('Проверьте значения целей');record[key]=v;}
     recordKey='targets';next.targets=record;
   }else if(body.type==='delete-expense'){
-    if(typeof body.id!=='string'||!next.expenses.some(e=>e.id===body.id))throw fail('Расход не найден',404);
-    next.expenses=next.expenses.filter(e=>e.id!==body.id);recordKey='expense:'+body.id;record=null;
+    if(typeof body.id!=='string')throw fail('Расход не найден',404);
+    next.expenses.splice(expenseIndex(next,body),1);recordKey='expense:'+body.id;record=null;
   }else throw fail('Неизвестная операция');
   next.version++;
   const previous=recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;

@@ -1,10 +1,13 @@
 {
-  "task": "Привести «Финансы» к оформлению кабинета: использовать стиль «Зарплат», фирменные списки и календарь, уплотнить формы расходов и выплат.",
-  "baseCommit": "f43e50228b3ae6ede20ea269633c56eb87599813",
-  "baseRelease": "20261119T214233Z-f43e50228b3a",
+  "task": "Добавить редактирование и удаление расходов в кабинете главного техника, с подтверждением удаления и записью изменений в журнал владельца.",
+  "baseCommit": "69655b9a604b335d984f91a26d77db10921cf773",
+  "baseRelease": "20261119T215305Z-69655b9a604b",
   "files": [
     "app.js",
     "index.html",
+    "owner-api.js",
+    "owner-api.test.js",
+    "owner-store.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
     "release-intent.json",

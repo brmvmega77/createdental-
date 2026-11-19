@@ -2045,6 +2045,15 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
   border-bottom:1px solid var(--finance-line);
 }
 .finance-journal li:last-child {border-bottom:0;padding-bottom:0}
+.finance-expenses li {grid-template-columns:104px minmax(0,1fr) max-content max-content;align-items:center}
+.finance-entry-actions {justify-content:flex-end}
+.finance-entry-actions button:disabled {opacity:.5;cursor:default}
+.finance-delete-dialog {max-width:calc(100vw - 32px);border:1px solid var(--finance-line);color:var(--finance-ink)}
+.finance-delete-dialog::backdrop {background:#3337}
+.finance-delete-dialog p {color:var(--finance-muted);overflow-wrap:anywhere}
+.finance-delete-actions {display:flex;justify-content:flex-end;gap:8px}
+html[data-theme="dark"] .finance-delete-dialog {background:var(--finance-surface)}
+html[data-theme="dark"] .finance-delete-dialog h2 {color:var(--finance-ink)}
 .finance-entry {min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
 .finance-entry strong {font-weight:600}
 .finance-entry span,.finance-journal time {color:var(--finance-muted)}
@@ -2077,4 +2086,6 @@ html[data-theme="dark"] .chief-finance .finance-switch button.active {background
   .finance-journal time {grid-column:1;font-size:12px}
   .finance-entry {grid-row:2}
   .finance-amount {grid-column:2;grid-row:2}
+  .finance-entry-actions {grid-column:1/-1;margin-top:5px}
+  .finance-entry-actions button {min-height:44px}
 }

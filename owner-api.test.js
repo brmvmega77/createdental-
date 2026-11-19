@@ -82,5 +82,27 @@ test('chief finance records an expense and an actual payout once, with separate 
    assert.deepEqual((await request('/api/payroll','worker-token')).data.accruals,[]);
    assert.equal((await fetch(fixture.base+'/technician/finance')).status,200);
    assert.equal((await fetch(fixture.base+'/assets/chief-finance.js?v=1')).status,200);
+   const original=journal.expenses[0];
+   const edit={type:'edit-expense',id:original.id,expectedUpdatedAt:original.createdAt,version:journal.version,
+     date:workDate,amount:2000,category:'Обслуживание оборудования',note:'Покупка расходников'};
+   assert.equal((await request(route,'worker-token',edit)).status,403);
+   assert.equal((await request(route,'chief-token',{...edit,expectedUpdatedAt:'stale'})).status,409);
+   const saved=await request(route,'chief-token',edit);
+   assert.equal(saved.status,200);
+   const updated=(await request(route,'chief-token')).data.expenses[0];
+   assert.deepEqual(updated,{...original,date:workDate,amount:2000,category:'Обслуживание оборудования',note:'Покупка расходников',updatedAt:updated.updatedAt});
+   assert.ok(updated.updatedAt);
+   assert.equal((await request('/api/owner/report','owner-token')).data.summary.expenses,2000);
+   const remove={type:'delete-expense',id:original.id,expectedUpdatedAt:updated.updatedAt,version:saved.data.version};
+   assert.equal((await request(route,'clinic-token',remove)).status,403);
+   assert.equal((await request(route,'chief-token',{...remove,expectedUpdatedAt:original.createdAt})).status,409);
+   assert.equal((await request(route,'chief-token',{...remove,id:payout.entryId})).status,404);
+   assert.equal((await request(route,'chief-token',remove)).status,200);
+   const after=(await request(route,'chief-token')).data;
+   assert.deepEqual(after.expenses,[]);
+   assert.deepEqual(after.payouts,journal.payouts);
+   const report=(await request('/api/owner/report','owner-token')).data;
+   assert.equal(report.summary.expenses,0);
+   assert.equal(report.audit.find(event=>event.type==='delete-expense').previous.amount,2000);
  }finally{await fixture.close();}
 });
