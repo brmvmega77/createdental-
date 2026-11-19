@@ -7,6 +7,7 @@ import {expenseCategories} from './owner-store.js';
 
 const minute=60000;
 const website='https://createdental.io/technician/finance';
+const profileLink={text:'Профиль на сайте',url:'https://createdental.io/technician/profile'};
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const stamp=expense=>expense.updatedAt||expense.createdAt;
 const rubles=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2});
@@ -97,14 +98,14 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const bot=username(),digest=hash(secret);
     const match=Object.entries(stateFor().pairings).find(([subject,pair])=>pair.bot===bot&&pair.digest===digest&&pair.expires>clock()&&accountExists(subject));
     const chatId=message.chat.id;
-    if(!match)return notify(chatId,'Ссылка истекла. Создайте новую в разделе «Финансы» на сайте.',[[menu[1][0]]]);
+    if(!match)return notify(chatId,'Ссылка истекла. Создайте новую в блоке «Расходы в Telegram» в профиле.',[[profileLink]]);
     const [,pair]=match;
-    if(pair.chatId&&pair.chatId!==String(chatId))return notify(chatId,'Ссылка уже открыта в другом аккаунте. Создайте новую на сайте.',[[menu[1][0]]]);
+    if(pair.chatId&&pair.chatId!==String(chatId))return notify(chatId,'Ссылка уже открыта в другом аккаунте. Создайте новую в профиле.',[[profileLink]]);
     const code=String(randomInt(100000,1000000));
     pair.chatId=String(chatId);
     pair.codeHash=hash(pair.digest+code);
     await save();
-    return notify(chatId,`Код подключения «Финансов»: ${code}\nВведите его в кабинете Create Dental. Код действует до истечения ссылки.`,[[menu[1][0]]]);
+    return notify(chatId,`Код подключения «Финансов»: ${code}\nВведите его в блоке «Расходы в Telegram» в профиле. Код действует до истечения ссылки.`,[[profileLink]]);
   }
 
   function currentDraft(subject){
@@ -194,7 +195,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const subject=subjectFor(message.chat,message.from);
     if(!subject){
       if(['/start','/expenses','/help','/menu'].includes(command)&&privateChat(message.chat,message.from)){
-        await notify(message.chat.id,'Подключите Telegram в разделе «Финансы» на сайте.',[[menu[1][0]]]);
+        await notify(message.chat.id,'Подключите Telegram в блоке «Расходы в Telegram» в профиле.',[[profileLink]]);
         return true;
       }
       return false;

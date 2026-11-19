@@ -30,15 +30,18 @@ test('private verified Telegram can create, list, edit and delete the same websi
   assert.match(answers.at(-1),/закрыт/);
   await push('/expenses');
   assert.match(sent.at(-1).text,/Подключите Telegram/);
+  assert.equal(sent.at(-1).rows[0][0].url,'https://createdental.io/technician/profile');
   const pairing=await bot.manage(chief,{action:'start'});
   const start=new URL(pairing.link).searchParams.get('start');
   await push('/start '+start);
   const code=sent.at(-1).text.match(/\b\d{6}\b/)[0];
+  assert.equal(sent.at(-1).rows[0][0].url,'https://createdental.io/technician/profile');
   await assert.rejects(bot.manage(chief,{action:'confirm',code:code==='111111'?'111112':'111111'}),status(400));
   assert.equal((await bot.manage(chief,{action:'confirm',code})).connected,true);
   await assert.rejects(bot.manage(chief,{action:'confirm',code}),status(400));
 
   await push('/expenses');
+  assert.equal(sent.at(-1).rows.at(-1)[0].url,'https://createdental.io/technician/finance');
   await press('Добавить расход');
   await push('30.02.2026');
   assert.match(sent.at(-1).text,/Укажите дату/);

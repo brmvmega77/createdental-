@@ -72,7 +72,7 @@ function calendarMarkup({month,yearPage},value,max,today){
     ${today<=max?`<div class="date-picker-foot"><button type="button" data-finance-calendar="pick" data-value="${today}">Сегодня</button></div>`:''}`;
 }
 
-export function createChiefFinance({root,portalToken,isActive}){
+export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
   let tabs={expense:newTab(),payout:newTab()};
   let kind='expense';
@@ -172,10 +172,11 @@ export function createChiefFinance({root,portalToken,isActive}){
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
       <div data-finance-body>${body()}</div>
-    </section>${telegramSettings()}<dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
+    </section><dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
   }
 
   function telegramSettings(){
+    syncSession();
     return `<details class="tech-panel sent-mail-settings finance-telegram" data-finance-telegram${telegram.open?' open':''}>
       <summary><span class="sent-mail-summary-copy"><strong>Расходы в Telegram</strong><small>Подключение отдельного бота</small></span>
       <span data-finance-telegram-status>${telegram.status?.connected?'Подключено':''}</span>
@@ -213,7 +214,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     if(telegram.busy)return;
     const current=telegram,session=token;
     const paint=()=>{
-      const section=isActive()&&root().querySelector('[data-finance-telegram]');
+      const section=isProfileActive()&&root().querySelector('[data-finance-telegram]');
       if(!section)return;
       section.querySelector('[data-finance-telegram-body]').innerHTML=telegramBody();
       section.querySelector('[data-finance-telegram-status]').textContent=current.status?.connected?'Подключено':'';
@@ -479,7 +480,7 @@ export function createChiefFinance({root,portalToken,isActive}){
 
   document.addEventListener('click',event=>{
     const integration=event.target.closest?.('[data-finance-telegram-action]');
-    if(isActive()&&integration){
+    if(isProfileActive()&&integration){
       const action=integration.dataset.financeTelegramAction;
       void updateTelegram(action==='reload'?null:{action});
       return;
@@ -543,7 +544,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     }
   });
   document.addEventListener('submit',event=>{
-    if(isActive()&&event.target.matches('[data-finance-telegram-form]')){
+    if(isProfileActive()&&event.target.matches('[data-finance-telegram-form]')){
       event.preventDefault();
       const values=Object.fromEntries(new FormData(event.target));
       void updateTelegram({action:event.target.dataset.financeTelegramForm,...values});
@@ -562,7 +563,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     if(calendar&&!calendar.trigger.closest('[data-finance-date]').contains(event.target))closeCalendar();
   });
   document.addEventListener('toggle',event=>{
-    if(!isActive()||!event.target.hasAttribute?.('data-finance-telegram'))return;
+    if(!isProfileActive()||!event.target.isConnected||!event.target.hasAttribute?.('data-finance-telegram'))return;
     telegram.open=event.target.open;
     if(telegram.open&&!telegram.status)void updateTelegram();
   },true);
@@ -570,7 +571,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     if(isActive()&&!tabs[kind].draft&&!root().querySelector('[data-finance-delete][open]'))void load(true);
   });
 
-  return {load,markup:()=>{
+  return {load,telegramMarkup:telegramSettings,markup:()=>{
     syncSession();
     return `<div class="chief-finance" data-chief-finance>${content()}</div>`;
   }};

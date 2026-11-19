@@ -1974,16 +1974,15 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-pricing-restored] .tech-pricing-list .tech-pricing-deadline-note{grid-column:3;grid-row:2;font-size:10px;line-height:1.45;color:#666;font-weight:400}
 @media(max-width:760px){#app[data-tech-pricing-restored] .tech-pricing-list .tech-pricing-deadline-note{grid-column:2;grid-row:3}}
 
-.chief-finance {
+.chief-finance,.finance-telegram {
   --finance-ink:#333;
   --finance-muted:#666;
   --finance-line:#e8e8e8;
   --finance-control:#e1e1e1;
   --finance-surface:#fff;
 }
-.chief-finance .btn {min-height:44px}
+.chief-finance .btn,.finance-telegram .btn {min-height:44px}
 .finance-toolbar,.finance-journal-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
-.finance-telegram {margin-top:18px}
 .finance-telegram-form {max-width:560px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
 .finance-telegram-form .tech-client-form-actions {grid-column:auto;margin:0}
 .finance-telegram-form label {min-width:0}
@@ -2016,7 +2015,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 @media(min-width:1050px) {
   .finance-editor[data-finance-form="expense"] fieldset {grid-template-columns:1.4fr .85fr 1fr}
 }
-.chief-finance label,.finance-date {color:var(--finance-muted);font-size:12px;font-weight:600}
+.chief-finance label,.finance-telegram-form label,.finance-date {color:var(--finance-muted);font-size:12px;font-weight:600}
 .finance-date {display:grid;gap:6px;min-width:0}
 .finance-editor :is(input:not([type="hidden"]),select,textarea),.finance-period select {
   width:100%;
@@ -2071,7 +2070,7 @@ html[data-theme="dark"] .finance-delete-dialog h2 {color:var(--finance-ink)}
 .finance-feedback:empty {display:none}
 .finance-panel .finance-feedback {margin:14px 0 0;font-size:13px;color:var(--finance-muted);line-height:1.5}
 .finance-panel .finance-error {color:#a33737}
-html[data-theme="dark"] .chief-finance {
+html[data-theme="dark"] :is(.chief-finance,.finance-telegram) {
   --finance-ink:#eef0f2;
   --finance-muted:#b7bec6;
   --finance-line:#3a4047;

@@ -1,15 +1,13 @@
 {
-  "task": "Показывать автора расхода с сайта или из Telegram и сохранять первоначального автора при редактировании.",
-  "baseCommit": "fed81366aa3520d69309ab436aae0bbce5b0592f",
-  "baseRelease": "20261119T221648Z-fed81366aa35",
+  "task": "Перенести настройки бота расходов в профиль главного техника и обновить ссылки подключения в Telegram.",
+  "baseCommit": "1205bcda260a750fc1b02f74b0162419448cde33",
+  "baseRelease": "20261119T225306Z-1205bcda260a",
   "files": [
     "app.js",
     "finance-telegram.js",
     "index.html",
-    "owner-api.js",
-    "owner-api.test.js",
-    "owner-store.js",
     "public/assets/chief-finance.js",
+    "public/assets/chief-restore.css",
     "release-intent.json",
     "technician.js",
     "tools/finance-telegram.test.mjs"
