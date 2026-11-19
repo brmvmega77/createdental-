@@ -730,10 +730,10 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-orders-table-grouped th,#app[data-tech-orders-restored] .tech-orders-table-grouped td{width:auto!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(1),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(1){width:3%!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(2),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(2){width:15%!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(3),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(3){width:12%!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(4),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(4){width:8%!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(5),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(5){width:11%!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(6),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(6){width:17%!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(6),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(6){width:12%!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(3),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(3){width:8%!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(4),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(4){width:11%!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(5),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(5){width:17%!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(7),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(7){width:9%!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(8),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(8){width:11%!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped th:nth-child(9),#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(9){width:10%!important}
@@ -741,8 +741,8 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-row td{width:100%!important;max-width:none!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary{grid-template-columns:3fr 15fr 12fr 8fr 11fr 17fr 9fr 11fr 10fr 4fr}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-primary{grid-column:2 / 4}
-#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(3){white-space:normal!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(3) strong,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(3) small{display:block;line-height:1.3}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(6){white-space:normal!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(6) strong,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(6) small{display:block;line-height:1.3}
 }
 @media(max-width:760px){#app[data-tech-orders-restored] .tech-orders-table-list td:nth-child(4)::before{content:"Тип заказа"}
 #app[data-tech-orders-restored] .tech-orders-table-list td:nth-child(5)::before{content:"Тип работы"}
@@ -751,9 +751,9 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-orders-table-list td:nth-child(8)::before{content:"Этап"}
 #app[data-tech-orders-restored] .tech-orders-table-list td:nth-child(9)::before{content:"Сотрудники"}
 #app[data-tech-orders-restored] .tech-orders-table-list td:nth-child(10)::before{content:"Действия"}
-#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(4)::before{content:"Подзаказы"}
-#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(5)::before{content:"Тип заказа"}
-#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(6)::before{content:"Услуги"}
+#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(3)::before{content:"Подзаказы"}
+#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(4)::before{content:"Тип заказа"}
+#app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(5)::before{content:"Услуги"}
 #app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(7)::before{content:"Срок"}
 #app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(8)::before{content:"Этап"}
 #app[data-tech-orders-restored] .tech-orders-table-grouped td:nth-child(9)::before{content:"Сотрудники"}
@@ -1048,13 +1048,13 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
     width:100%!important;
     max-width:none!important;
   }
-#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(3){
+#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(6){
     flex-direction:column!important;
     align-items:flex-start!important;
     justify-content:center!important;
     white-space:normal!important;
   }
-#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(3) strong,#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(3) small{
+#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(6) strong,#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr:not(.tech-order-group-row) td:nth-child(6) small{
     display:block!important;
     line-height:1.3!important;
   }
@@ -1133,7 +1133,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-placeholder{color:#b3b3b3}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-service{font-size:13px;line-height:1.35;color:#3f3f3f;font-weight:650}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(2){color:#5f5f5f;font-weight:600}
-#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(3),#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(4),#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(5){color:#adadad}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(6),#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(3),#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(4){color:#adadad}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td:nth-child(7){color:#6e6e6e}
 }
 @media(min-width:761px){#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-single-row{
@@ -1296,7 +1296,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
     grid-template-columns:minmax(0,11fr) minmax(0,8fr) minmax(0,8fr) minmax(0,9fr) minmax(0,12fr) minmax(0,11fr) minmax(0,8fr) minmax(0,8fr) minmax(0,9fr) minmax(112px,9fr)!important;
   }
 #app[data-tech-orders-restored] .tech-orders-table-grouped{
-    --group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,11fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,10fr) minmax(0,10fr) minmax(0,10fr) minmax(112px,10fr);
+    --group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,11fr) minmax(0,10fr) minmax(0,10fr) minmax(0,10fr) minmax(112px,10fr);
   }
 #app[data-tech-orders-restored] .tech-orders-table .tech-order-actions,#app[data-tech-orders-restored] .tech-orders-table-list td:last-child .tech-order-actions,#app[data-tech-orders-restored] .tech-orders-table-grouped td:last-child .tech-order-actions{
     gap:6px!important;
@@ -1320,7 +1320,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
   }
 }
 @media(min-width:761px){#app[data-tech-orders-restored] .tech-orders-table-grouped{
-    --group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,11fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,10fr) minmax(0,10fr) minmax(0,10fr) minmax(78px,8fr);
+    --group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,11fr) minmax(0,10fr) minmax(0,10fr) minmax(0,10fr) minmax(78px,8fr);
   }
 #app[data-tech-orders-restored] .tech-orders-table-grouped thead tr,#app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-child-row,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary{
     grid-template-columns:var(--group-columns)!important;
@@ -1360,7 +1360,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
     padding-inline:12px!important;
   }
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-count{
-    grid-column:4!important;
+    grid-column:3!important;
     grid-row:1!important;
   }
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-count,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-type,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-work,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-deadline,#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-people{
@@ -1368,8 +1368,8 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
     min-width:0;
     padding-inline:12px!important;
   }
-#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-type{grid-column:5!important;grid-row:1!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-work{grid-column:6!important;grid-row:1!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-type{grid-column:4!important;grid-row:1!important}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-work{grid-column:5!important;grid-row:1!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-deadline{grid-column:7!important;grid-row:1!important}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-stage{
     display:inline-block!important;
@@ -1476,7 +1476,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-order-group-summary:focus-visible{outline:2px solid #808080;outline-offset:-2px}
 @media(min-width:761px){#app[data-tech-orders-restored] .tech-orders-table-wrap:has(.tech-orders-table-grouped){max-width:100%;overflow-x:auto!important;overscroll-behavior-inline:contain}
 #app[data-tech-orders-restored] .tech-orders-table.tech-orders-table-grouped{min-width:1100px!important}
-#app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,11fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,10fr) minmax(128px,10fr) minmax(0,10fr) minmax(128px,8fr)}
+#app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,11fr) minmax(0,10fr) minmax(128px,10fr) minmax(0,10fr) minmax(128px,8fr)}
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-action{grid-column:10!important;grid-row:1!important;position:static!important}
 }
 @media(max-width:760px){#app[data-tech-orders-restored] .tech-order-group-summary .tech-order-group-action{grid-column:2 / -1;grid-row:3;justify-content:flex-start;padding:8px 0 0}
@@ -1504,7 +1504,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-orders-table .tech-order-actions .tech-icon-btn:focus-visible{outline:2px solid #808080;outline-offset:2px}
 @media(max-width:760px){#app[data-tech-orders-restored] .tech-orders-table .tech-order-actions .tech-icon-btn{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;flex-basis:40px!important}
 }
-@media(min-width:761px){#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-customer{grid-column:3!important;grid-row:1!important;padding-inline:12px}
+@media(min-width:761px){#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-customer{grid-column:6!important;grid-row:1!important;padding-inline:12px}
 }
 @media(max-width:760px){#app[data-tech-orders-restored] .tech-order-group-summary>.tech-order-group-customer{grid-column:2 / -1;grid-row:2}
 #app[data-tech-orders-restored] .tech-order-group-summary>.tech-stage{grid-row:3}
@@ -1780,11 +1780,11 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
  .tech-sidebar.sidebar-collapsed .nav-link>span{display:block}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row{display:block!important}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td{display:grid!important;grid-template-columns:90px minmax(0,1fr)!important;gap:8px!important;width:100%!important;padding:8px 12px!important}
- #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(1),#app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(4),#app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(5){display:none!important}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(1),#app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(3),#app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(4){display:none!important}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td::before{display:block!important;white-space:normal!important}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(2)::before{content:"Подзаказ"}
- #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(3)::before{content:"Заказчик"}
- #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(6)::before{content:"Услуга"}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(6)::before{content:"Заказчик"}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(5)::before{content:"Услуга"}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(7)::before{content:"Срок"}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(8)::before{content:"Этап"}
  #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(9)::before{content:"Сотрудники"}
@@ -1802,13 +1802,13 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 @media(max-width:760px){
  #app[data-tech-orders-restored] .tech-order-group-summary>.tech-order-group-customer{display:block}
  #app[data-tech-orders-restored] .tech-order-group-summary>.tech-order-group-customer::before{content:"Клиника: "}
- #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(3)::before{content:"Клиника"}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tr.tech-order-child-row>td:nth-child(6)::before{content:"Клиника"}
 }
 
 /* Keep the suborder count on one line with uniform, regular text. */
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-count{white-space:nowrap!important;font-weight:400!important;font-size:12px!important;line-height:1.4!important;overflow:visible!important;text-overflow:clip!important}
 @media(min-width:761px){
- #app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:minmax(0,3fr) minmax(0,14fr) minmax(0,11fr) minmax(100px,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,10fr) minmax(128px,10fr) minmax(0,10fr) minmax(128px,8fr)}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:minmax(0,3fr) minmax(0,14fr) minmax(100px,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,11fr) minmax(0,10fr) minmax(128px,10fr) minmax(0,10fr) minmax(128px,8fr)}
 }
 
 /* Full shared parent order card. */
