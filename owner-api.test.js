@@ -55,6 +55,11 @@ test('chief finance records an expense and an actual payout once, with separate 
    };
    const route='/api/chief-finance';
    const first=await request(route,'chief-token');
+   for(const [token,status] of [['',401],['clinic-token',403],['worker-token',403],['owner-token',403]]){
+     assert.equal((await request(route+'/telegram',token)).status,status);
+     assert.equal((await request(route+'/telegram',token,{action:'start'})).status,status);
+   }
+   assert.equal((await request(route+'/telegram','chief-token')).data.connected,false);
    assert.equal(first.status,200);
    assert.deepEqual(first.data.expenses,[]);
    assert.ok(first.data.categories.includes('Материалы'));

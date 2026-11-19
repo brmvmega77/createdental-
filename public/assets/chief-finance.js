@@ -69,6 +69,7 @@ export function createChiefFinance({root,portalToken,isActive}){
   let tabs={expense:newTab(),payout:newTab()};
   let kind='expense';
   let calendar=null;
+  let telegram={open:false,status:null,busy:false,error:''};
 
   function syncSession(){
     const current=portalToken();
@@ -77,6 +78,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     data=pending=loadError=null;
     calendar=null;
     tabs={expense:newTab(),payout:newTab()};
+    telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
   }
 
@@ -161,7 +163,70 @@ export function createChiefFinance({root,portalToken,isActive}){
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
       <div data-finance-body>${body()}</div>
-    </section><dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
+    </section>${telegramSettings()}<dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
+  }
+
+  function telegramSettings(){
+    return `<details class="tech-panel sent-mail-settings finance-telegram" data-finance-telegram${telegram.open?' open':''}>
+      <summary><span class="sent-mail-summary-copy"><strong>Расходы в Telegram</strong><small>Подключение отдельного бота</small></span>
+      <span data-finance-telegram-status>${telegram.status?.connected?'Подключено':''}</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </summary><div class="sent-mail-settings-body" data-finance-telegram-body>${telegramBody()}</div>
+    </details>`;
+  }
+
+  function telegramBody(){
+    const {status,busy,error}=telegram;
+    const feedback=`<p class="finance-feedback finance-error" role="alert">${safe(error)}</p>`;
+    if(busy)return '<p role="status">Проверяем подключение…</p>';
+    if(!status)return error?feedback+'<div><button class="btn outline" type="button" data-finance-telegram-action="reload">Повторить</button></div>':'<p role="status">Загружаем настройки…</p>';
+    const configure=`<form class="tech-client-form finance-telegram-form" data-finance-telegram-form="configure">
+      <label>Токен нового бота<input type="password" name="token" autocomplete="off" maxlength="128" required></label>
+      <div class="tech-client-form-actions"><button class="btn primary" type="submit">Подключить бота</button></div></form>`;
+    if(!status.available)return `<p>Создайте отдельного бота через <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">BotFather</a> и введите его токен.</p>${configure}${feedback}`;
+    if(status.connected)return `<p>Бот подключён к этому кабинету. Откройте его и выберите «Добавить расход».</p>
+      ${status.health?`<p role="status">${safe(status.health)}</p>`:''}
+      <div class="finance-telegram-actions"><a class="btn primary" href="${safe(status.url)}" rel="noreferrer" target="_blank">Открыть Telegram</a>
+      <button class="btn outline" type="button" data-finance-telegram-action="disconnect">Отключить мой Telegram</button></div>${feedback}`;
+    if(status.link)return `<p>Откройте бота, нажмите «Запустить» и введите код из его сообщения. Ссылка действует 10 минут.</p>
+      <div><a class="btn outline" href="${safe(status.link)}" rel="noreferrer" target="_blank">Открыть Telegram</a></div>
+      <form class="tech-client-form finance-telegram-form" data-finance-telegram-form="confirm">
+        <label>Код из Telegram<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <div class="tech-client-form-actions"><button class="btn primary" type="submit">Подтвердить</button></div>
+      </form><div><button class="btn outline" type="button" data-finance-telegram-action="start">Создать новую ссылку</button></div>${feedback}`;
+    return `<p>Бот <strong>${safe(status.url.split('/').at(-1))}</strong> настроен. Привяжите свой аккаунт Telegram, чтобы открыть расходы в личном чате.</p>
+      ${status.health?`<p role="status">${safe(status.health)}</p>`:''}
+      <div><button class="btn primary" type="button" data-finance-telegram-action="start">Создать ссылку для входа</button></div>
+      <details><summary>Заменить токен бота</summary>${configure}</details>${feedback}`;
+  }
+
+  async function updateTelegram(body){
+    if(telegram.busy)return;
+    const current=telegram,session=token;
+    const paint=()=>{
+      const section=isActive()&&root().querySelector('[data-finance-telegram]');
+      if(!section)return;
+      section.querySelector('[data-finance-telegram-body]').innerHTML=telegramBody();
+      section.querySelector('[data-finance-telegram-status]').textContent=current.status?.connected?'Подключено':'';
+    };
+    current.busy=true;
+    current.error='';
+    paint();
+    try{
+      const response=await fetch(endpoint+'/telegram',{
+        method:body?'POST':'GET',cache:'no-store',
+        headers:{'X-Portal-Token':session,'Content-Type':'application/json'},
+        body:body?JSON.stringify(body):undefined
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Не удалось подключить Telegram.');
+      current.status=result;
+    }catch(error){
+      current.error=error.message==='Failed to fetch'?'Нет связи с сайтом. Повторите попытку.':error.message;
+    }finally{
+      current.busy=false;
+      if(session===portalToken()&&current===telegram)paint();
+    }
   }
 
   function body(){
@@ -404,6 +469,12 @@ export function createChiefFinance({root,portalToken,isActive}){
   }
 
   document.addEventListener('click',event=>{
+    const integration=event.target.closest?.('[data-finance-telegram-action]');
+    if(isActive()&&integration){
+      const action=integration.dataset.financeTelegramAction;
+      void updateTelegram(action==='reload'?null:{action});
+      return;
+    }
     const control=event.target.closest?.('[data-chief-finance] button');
     if(calendar&&!event.target.closest?.('[data-finance-date]'))closeCalendar();
     if(!isActive()||!control)return;
@@ -463,6 +534,12 @@ export function createChiefFinance({root,portalToken,isActive}){
     }
   });
   document.addEventListener('submit',event=>{
+    if(isActive()&&event.target.matches('[data-finance-telegram-form]')){
+      event.preventDefault();
+      const values=Object.fromEntries(new FormData(event.target));
+      void updateTelegram({action:event.target.dataset.financeTelegramForm,...values});
+      return;
+    }
     if(!isActive()||!event.target.matches('[data-finance-form]'))return;
     event.preventDefault();
     void save(event.target);
@@ -474,6 +551,14 @@ export function createChiefFinance({root,portalToken,isActive}){
   });
   document.addEventListener('focusin',event=>{
     if(calendar&&!calendar.trigger.closest('[data-finance-date]').contains(event.target))closeCalendar();
+  });
+  document.addEventListener('toggle',event=>{
+    if(!isActive()||!event.target.hasAttribute?.('data-finance-telegram'))return;
+    telegram.open=event.target.open;
+    if(telegram.open&&!telegram.status)void updateTelegram();
+  },true);
+  window.addEventListener('focus',()=>{
+    if(isActive()&&!tabs[kind].draft&&!root().querySelector('[data-finance-delete][open]'))void load(true);
   });
 
   return {load,markup:()=>{

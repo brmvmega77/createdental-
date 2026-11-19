@@ -1983,6 +1983,15 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 }
 .chief-finance .btn {min-height:44px}
 .finance-toolbar,.finance-journal-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
+.finance-telegram {margin-top:18px}
+.finance-telegram-form {max-width:560px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.finance-telegram-form .tech-client-form-actions {grid-column:auto;margin:0}
+.finance-telegram-form label {min-width:0}
+.finance-telegram .sent-mail-settings-body a:not(.btn) {color:var(--finance-ink);text-underline-offset:3px}
+.finance-telegram-actions {display:flex;gap:8px;flex-wrap:wrap}
+.finance-telegram summary {cursor:pointer}
+.finance-telegram [data-finance-telegram-status] {color:var(--finance-muted);font-size:12px;font-weight:600}
+.finance-telegram .finance-feedback:empty {display:none}
 .finance-toolbar .finance-switch {margin:0}
 .finance-switch button {white-space:normal}
 .chief-finance .btn:disabled {cursor:default}
@@ -2074,6 +2083,7 @@ html[data-theme="dark"] .chief-finance .finance-switch {background:#292e34}
 html[data-theme="dark"] .chief-finance .finance-switch button {color:#b7bec6}
 html[data-theme="dark"] .chief-finance .finance-switch button.active {background:#3a4149;color:#fff}
 @media(max-width:760px) {
+  .finance-telegram-form {grid-template-columns:minmax(0,1fr)}
   .chief-finance .payroll-heading {align-items:center}
   .finance-toolbar > .btn {width:100%}
   .finance-editor {padding:16px 0}

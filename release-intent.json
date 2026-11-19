@@ -1,17 +1,20 @@
 {
-  "task": "Добавить редактирование и удаление расходов в кабинете главного техника, с подтверждением удаления и записью изменений в журнал владельца.",
-  "baseCommit": "69655b9a604b335d984f91a26d77db10921cf773",
-  "baseRelease": "20261119T215305Z-69655b9a604b",
+  "task": "Подключить отдельного Telegram-бота для общего финансового журнала: настройка токена, приватное подключение, добавление, просмотр, редактирование и подтверждаемое удаление расходов.",
+  "baseCommit": "41b5a5e21576f9c5783d741a253e35f2c0f1a71f",
+  "baseRelease": "20261119T220420Z-41b5a5e21576",
   "files": [
+    "Dockerfile",
     "app.js",
+    "finance-telegram.js",
     "index.html",
     "owner-api.js",
     "owner-api.test.js",
-    "owner-store.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
     "release-intent.json",
-    "technician.js"
+    "server.js",
+    "technician.js",
+    "tools/finance-telegram.test.mjs"
   ],
   "removals": []
 }

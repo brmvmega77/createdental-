@@ -4,6 +4,7 @@ import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmploy
 import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
 import {createOwnerStore,expenseCategories} from './owner-store.js';
 const store=createOwnerStore({pool:portalDatabasePool(),file:process.env.OWNER_FINANCE_FILE||path.join(process.env.DATA_DIR||path.join(process.cwd(),'.data'),'owner-finance.json')});
+export const financeLedger=store;
 const attempts=new Map();
 async function bodyOf(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>16000)throw Object.assign(new Error('Слишком большой запрос'),{status:413});}try{return JSON.parse(s||'{}');}catch{throw Object.assign(new Error('Неверный формат данных'),{status:400});}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}

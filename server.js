@@ -15,7 +15,7 @@ import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handlePayroll} from './payroll-api.js';
-import {handleChiefFinance,handleOwner} from './owner-api.js';
+import {financeLedger,handleChiefFinance,handleOwner} from './owner-api.js';
 import {camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling,camAfterMilling} from './cam-workflow.js';
 import http from 'node:http';
 import https from 'node:https';
@@ -29,6 +29,7 @@ import {removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForData
 import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,revokeOtherSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
+import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
 import {workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {orderWorkLabel,displayOrderId} from './order-list-utils.js';
@@ -264,6 +265,7 @@ let notificationReads={};
 let notificationReadQueue=Promise.resolve();
 let telegramBridge=null;
 let employeeTelegramBridge=null;
+let financeTelegramBridge=null;
 try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
 try{notificationReads=JSON.parse(fs.readFileSync(notificationReadFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
 const locationCache=new Map();
@@ -1725,6 +1727,9 @@ async function handleTelegramIntegration(req,res){
   const supplied=Object.entries(integrationSecretFiles).filter(([name])=>typeof body[name]==='string'&&body[name].trim());
   if(!supplied.length)return json(res,400,{error:'Введите хотя бы одно новое значение'});
   for(const [name] of supplied)if(!validIntegrationSecret(name,body[name].trim()))return json(res,400,{error:name==='telegramBotToken'?'Проверьте токен Telegram-бота':name==='employeeTelegramBotToken'?'Проверьте токен Telegram-бота сотрудников':name==='folderId'?'Проверьте ID каталога Yandex Cloud':name==='yandexDiskToken'?'Проверьте OAuth-токен Яндекс Диска':'Проверьте API-ключ Yandex Cloud'});
+  if(supplied.some(([name])=>['telegramBotToken','employeeTelegramBotToken'].includes(name)&&financeTelegramBridge.isConfiguredBotToken(body[name].trim()))){
+    return json(res,400,{error:'Этот токен уже подключён к отдельному боту расходов'});
+  }
   try{
     const diskEntry=supplied.find(([name])=>name==='yandexDiskToken');
     if(diskEntry)await ensureDiskFolder(body.yandexDiskToken.trim(),'/clients');
@@ -1742,6 +1747,25 @@ async function handleEmployeeTelegramPair(req,res){
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
   try{return json(res,200,{ok:true,pairing:await employeeTelegramBridge.createPairing(user.subjectId)})}
   catch(error){return json(res,400,{error:error.message||'Не удалось создать код подключения'})}
+}
+
+async function handleFinanceTelegram(req,res){
+  const user=session(req);
+  if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(user.role!=='technician')return json(res,403,{error:'Раздел доступен главному технику'});
+  if(!['GET','POST'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
+  try{
+    let body=null;
+    if(req.method==='POST'){
+      const secure=Boolean(req.socket.encrypted)||req.headers['x-forwarded-proto']==='https';
+      if(!secure&&!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(req.headers.host||'')))return json(res,400,{error:'Откройте кабинет по HTTPS'});
+      try{body=await readBody(req,1024);}catch{return json(res,400,{error:'Не удалось прочитать запрос'});}
+      if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{error:'Укажите действие'});
+    }
+    return json(res,200,await financeTelegramBridge.manage(user.subjectId,body));
+  }catch(error){
+    return json(res,error.status||500,{error:error.status?error.message:'Не удалось обновить подключение Telegram. Повторите попытку.'});
+  }
 }
 
 async function handleOrderRework(req,res,url){
@@ -2258,6 +2282,7 @@ const requestHandler=async (req,res) => {
   if(url.pathname.startsWith('/api/cad-preview/')){try{return await handleCadPreview(req,res,url)}catch(error){console.error('CAD preview request failed:',error.message);return json(res,500,{error:'Ошибка предпросмотра CAD'})}}
   if(url.pathname.startsWith('/api/owner/'))return handleOwner(req,res,url);
   if(url.pathname==='/api/chief-finance')return handleChiefFinance(req,res,session(req));
+  if(url.pathname==='/api/chief-finance/telegram')return handleFinanceTelegram(req,res);
   if(url.pathname.startsWith('/api/')&&session(req)?.role==='owner'&&url.pathname!=='/api/auth/logout')return json(res,403,{error:'Используйте кабинет владельца'});
   if(url.pathname==='/api/payroll'||url.pathname==='/api/payroll/settings')return handlePayroll(req,res,url,{user:session(req),json,readBody});
   if(url.pathname.startsWith('/api/auth/'))return handleAuth(req,res,url);
@@ -2305,6 +2330,15 @@ employeeTelegramBridge=createEmployeeTelegramBridge({
   uploadCadFile:uploadEmployeeCadFile,
   notifyCadReview:async({order})=>{const previewUrl=createCadPreviewLink(order);const extra=previewUrl?{reply_markup:{inline_keyboard:[[{text:'Открыть CAD',url:previewUrl}],[{text:'✅ Принять заказ',callback_data:`tgcad:approve:${order.id}`}],[{text:'↩️ Вернуть заказ',callback_data:`tgcad:return:${order.id}`}]]}}:{};await telegramBridge?.sendAutomatedMessage(order.clinicId,`CAD по заказу ${order.parentOrderId||order.id}${order.parentOrderId?' · '+order.material:''} готов к согласованию врача.`,extra).catch(error=>console.error('Telegram CAD notification failed:',error.message))}
 });
+financeTelegramBridge=createFinanceTelegramBridge({
+  file:process.env.FINANCE_TELEGRAM_STATE_FILE||path.join(process.env.DATA_DIR||path.join(root,'.data'),'finance-telegram.json'),
+  ledger:financeLedger,
+  accountExists:id=>chiefMessageRecipients().some(chief=>chief.id===id),
+  otherBotIds:()=>[
+    process.env.TELEGRAM_BOT_TOKEN||readIntegrationSecret('telegramBotToken'),
+    process.env.EMPLOYEE_TELEGRAM_BOT_TOKEN||readIntegrationSecret('employeeTelegramBotToken')
+  ].filter(Boolean).map(token=>token.trim().split(':')[0])
+});
 server.listen(port,host,()=>{
   console.log(`Create Dental: ${tlsKeyFile?'https':'http'}://${host}:${port}`);
   void sentMailArchive.flush().catch(()=>{});
@@ -2313,6 +2347,7 @@ server.listen(port,host,()=>{
   // delay the HTTP listener and turn a deploy/restart into a visible 502.
   void telegramBridge.start().catch(error=>console.error('Telegram bridge startup failed:',error.message));
   void employeeTelegramBridge.start().catch(error=>console.error('Employee Telegram bridge startup failed:',error.message));
+  void financeTelegramBridge.start().catch(()=>console.error('Finance Telegram bridge startup failed'));
   const backup=async()=>{try{const saved=await createDataBackup();console.log(`Data backup created: ${path.basename(saved)}`)}catch(error){console.error('Data backup failed:',error.message)}};
   void backup();
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
