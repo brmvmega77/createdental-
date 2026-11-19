@@ -1,3 +1,4 @@
+import {cadNotificationChanges} from './cad-notifications.js';
 import {preprodNotificationChanges} from './preprod-notifications.js';
 import {validUrgencySettings} from './urgent-work.js';
 import {normalizeCatalogProductionFlows} from './production-routes.js';
@@ -620,6 +621,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       if(JSON.stringify(state.orderOverrides)!==JSON.stringify(previousOverrides)){state.orderOverrides=versionCollection('orderOverrides',Object.fromEntries(Object.entries(state.orderOverrides).map(([id,item])=>[id,{...item,_revision:previousOverrides[id]?._revision||0}])),previousOverrides,previousVersions.orderOverrides||0,previousVersions.orderOverrides||0);state.collectionVersions.orderOverrides=(previousVersions.orderOverrides||0)+1;}
     }
     if(['orders','orderOverrides','workCatalog'].includes(key))for(const [id,detail] of Object.entries(state.orderOverrides)){const before=previousOverrides[id]||{};if(before.stage!==detail.stage)generated.push(eventFor(id,actor,'stage_changed',{from:before.stage||'Новый',to:detail.stage||'Новый',reason:detail.reworkReason||''}));}
+    if(['orders','orderOverrides','workCatalog'].includes(key))for(const change of cadNotificationChanges(previousState,state)){const {orderId,action,...details}=change;generated.push(eventFor(orderId,actor,action,details));}
     if(['orders','orderOverrides','workCatalog'].includes(key))for(const change of preprodNotificationChanges(previousState,state)){const {orderId,action,...details}=change;generated.push(eventFor(orderId,actor,action,details));}
     if(key==='orderOverrides'){const accrued=collectPayrollAccruals(state,{previousOverrides:previous,actorRole:actor.role});if(accrued.length)state.salaryAccruals=[...(state.salaryAccruals||[]),...accrued];}
     if(key==='employees'){const released=releaseEmployeeAssignments(state.orderOverrides,next);if(released!==state.orderOverrides){state.orderOverrides=versionCollection('orderOverrides',released,previousOverrides);state.collectionVersions.orderOverrides=(previousVersions.orderOverrides||0)+1;}}
