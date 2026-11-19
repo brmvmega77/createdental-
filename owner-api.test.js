@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {createHash,randomBytes,scryptSync} from 'node:crypto';
+import {createHash,randomBytes,randomUUID,scryptSync} from 'node:crypto';
 const sessionKey=t=>'sha256:'+createHash('sha256').update(t).digest('hex');
 export async function ownerFixture(){
  const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'create-dental-owner-')),data=path.join(temporary,'.data'),root=process.cwd();await fs.mkdir(data);
@@ -39,5 +39,48 @@ test('owner financial access is isolated; writes conflict safely; password chang
  assert.equal((await request('/api/owner/report','owner-token')).status,401);assert.equal((await request('/api/owner/report',updated.data.token)).status,200);
  const page=await fetch(fixture.base+'/owner/economics');assert.equal(page.status,200);assert.match(await page.text(),/owner.js/);
  assert.equal((await fetch(fixture.base+'/owner-api.js')).status,404);
+ }finally{await fixture.close();}
+});
+
+test('chief finance records an expense and an actual payout once, with separate dates and restricted access',async()=>{
+ const fixture=await ownerFixture();
+ try{
+   const request=async(route,token,body)=>{
+     const response=await fetch(fixture.base+route,{
+       method:body?'POST':'GET',
+       headers:{'X-Portal-Token':token,'Content-Type':'application/json'},
+       body:body?JSON.stringify(body):undefined
+     });
+     return {status:response.status,data:await response.json()};
+   };
+   const route='/api/chief-finance';
+   const first=await request(route,'chief-token');
+   assert.equal(first.status,200);
+   assert.deepEqual(first.data.expenses,[]);
+   assert.ok(first.data.categories.includes('Материалы'));
+   const expense={type:'expense',entryId:randomUUID(),version:first.data.version,date:fixture.today,amount:1750.45,category:'Материалы',note:'Покупка красок'};
+   for(const [token,status] of [['',401],['clinic-token',403],['worker-token',403],['owner-token',403]]){
+     assert.equal((await request(route,token)).status,status);
+     assert.equal((await request(route,token,expense)).status,status);
+   }
+   assert.equal((await request(route,'chief-token',{...expense,date:'2025-02-29'})).status,400);
+   const writes=await Promise.all([request(route,'chief-token',expense),request(route,'chief-token',expense)]);
+   assert.deepEqual(writes.map(result=>result.status),[200,200]);
+   assert.equal(writes[0].data.version,writes[1].data.version);
+   const workDate=new Date(Date.parse(fixture.today)-86400000).toISOString().slice(0,10);
+   const payout={type:'payout',entryId:randomUUID(),version:writes[0].data.version,date:fixture.today,workDate,amount:9300,employeeId:'worker-1',note:'Подготовка моделей'};
+   assert.equal((await request(route,'chief-token',{...payout,employeeId:'unknown'})).status,400);
+   assert.equal((await request(route,'chief-token',{...payout,version:0})).status,409);
+   assert.equal((await request(route,'chief-token',payout)).status,200);
+   assert.equal((await request(route,'chief-token',{...payout,amount:100})).status,409);
+   const {data:journal}=await request(route,'chief-token');
+   assert.deepEqual(journal.expenses.map(({amount,note})=>({amount,note})),[{amount:1750.45,note:'Покупка красок'}]);
+   assert.deepEqual(journal.payouts.map(({date,workDate,employeeName,note,amount})=>({date,workDate,employeeName,note,amount})),[
+     {date:fixture.today,workDate,employeeName:'Техник',note:'Подготовка моделей',amount:9300}
+   ]);
+   assert.equal((await request('/api/owner/report','owner-token')).data.summary.expenses,1750.45);
+   assert.deepEqual((await request('/api/payroll','worker-token')).data.accruals,[]);
+   assert.equal((await fetch(fixture.base+'/technician/finance')).status,200);
+   assert.equal((await fetch(fixture.base+'/assets/chief-finance.js?v=1')).status,200);
  }finally{await fixture.close();}
 });

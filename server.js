@@ -15,7 +15,7 @@ import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handlePayroll} from './payroll-api.js';
-import {handleOwner} from './owner-api.js';
+import {handleChiefFinance,handleOwner} from './owner-api.js';
 import {camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling,camAfterMilling} from './cam-workflow.js';
 import http from 'node:http';
 import https from 'node:https';
@@ -2257,6 +2257,7 @@ const requestHandler=async (req,res) => {
   if(url.pathname.startsWith('/api/large-upload/')){try{return await handleLargeUpload(req,res,url)}catch(error){console.error('Large upload request failed:',error.message);return json(res,500,{error:'Ошибка загрузки файла'})}}
   if(url.pathname.startsWith('/api/cad-preview/')){try{return await handleCadPreview(req,res,url)}catch(error){console.error('CAD preview request failed:',error.message);return json(res,500,{error:'Ошибка предпросмотра CAD'})}}
   if(url.pathname.startsWith('/api/owner/'))return handleOwner(req,res,url);
+  if(url.pathname==='/api/chief-finance')return handleChiefFinance(req,res,session(req));
   if(url.pathname.startsWith('/api/')&&session(req)?.role==='owner'&&url.pathname!=='/api/auth/logout')return json(res,403,{error:'Используйте кабинет владельца'});
   if(url.pathname==='/api/payroll'||url.pathname==='/api/payroll/settings')return handlePayroll(req,res,url,{user:session(req),json,readBody});
   if(url.pathname.startsWith('/api/auth/'))return handleAuth(req,res,url);

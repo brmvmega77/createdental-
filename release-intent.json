@@ -1,17 +1,21 @@
 {
-  "task": "Переименовать отображаемую специальность «Гипсовщик» в «Препрод техник», сохранив внутренний ключ gypsum и существующие ставки начислений.",
-  "baseCommit": "b70cff9fee96322605be8e4c052e1386dbbfa664",
-  "baseRelease": "20261119T192951Z-b70cff9fee96",
+  "task": "Добавить в кабинет главного техника раздел «Финансы» с журналом расходов и ручных выплат сотрудникам, выбором даты, суммой, назначением и фильтром по месяцу.",
+  "baseCommit": "9b47fa00ad4505fdb4276dafab8055be4d26503f",
+  "baseRelease": "20261119T204126Z-9b47fa00ad45",
   "files": [
     "app.js",
-    "employee-telegram-bot.js",
     "index.html",
-    "payroll-telegram.test.js",
-    "payroll-ui.js",
-    "payroll.js",
+    "owner-api.js",
+    "owner-api.test.js",
+    "owner-store.js",
+    "public/assets/chief-finance.js",
+    "public/assets/chief-restore.css",
+    "public/assets/staff-chat-ui.js",
+    "release-intent.json",
+    "routes.js",
+    "server.js",
     "technician.js",
-    "worker.js",
-    "release-intent.json"
+    "worker.js"
   ],
   "removals": []
 }

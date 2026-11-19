@@ -1,6 +1,6 @@
 const pages={
   clinic:new Set(['home','new','orders','messages','clinic']),
-  technician:new Set(['overview','orders','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','messages','staff-messages','analytics','team','quality','pricing','salary','profile']),
+  technician:new Set(['overview','orders','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','messages','staff-messages','analytics','team','quality','pricing','salary','finance','profile']),
   worker:new Set(['overview','orders','tasks','staff-messages','salary','profile'])
 };
 const localeSlugs={ru:'ru',am:'am',uz:'uz',kk:'kz',ar:'uea'};

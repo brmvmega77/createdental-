@@ -1,8 +1,8 @@
 import path from 'node:path';
 import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword} from './auth-data.js';
-import {portalSnapshotForDatabase,portalDatabasePool} from './portal-data.js';
-import {buildOwnerReport,reportingPeriod} from './owner-metrics.js';
-import {createOwnerStore} from './owner-store.js';
+import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee} from './portal-data.js';
+import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
+import {createOwnerStore,expenseCategories} from './owner-store.js';
 const store=createOwnerStore({pool:portalDatabasePool(),file:process.env.OWNER_FINANCE_FILE||path.join(process.env.DATA_DIR||path.join(process.cwd(),'.data'),'owner-finance.json')});
 const attempts=new Map();
 async function bodyOf(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>16000)throw Object.assign(new Error('Слишком большой запрос'),{status:413});}try{return JSON.parse(s||'{}');}catch{throw Object.assign(new Error('Неверный формат данных'),{status:400});}}
@@ -32,8 +32,44 @@ export async function handleOwner(req,res,url){
   }
   if(url.pathname==='/api/owner/finance'&&req.method==='POST'){
     const body=await bodyOf(req),snapshot=await portalSnapshotForDatabase('technician','chief','compact');
+    if(!['cost','expense','targets','delete-expense'].includes(body?.type)||body.entryId!==undefined)return send(res,400,{error:'Неизвестная операция'});
     const version=await store.change(body,user.subjectId,new Set(snapshot.orders.filter(order=>!order.parentOrderId).map(o=>o.id)));return send(res,200,{ok:true,version});
   }
   return send(res,404,{error:'Раздел не найден'});
  }catch(error){if(!error.status)console.error('Owner cabinet request failed:',error.message);return send(res,error.status||500,{error:error.status?error.message:'Не удалось загрузить или сохранить данные. Повторите попытку.'});}
+}
+
+export async function handleChiefFinance(req,res,user){
+  if(!user)return send(res,401,{error:'Войдите в кабинет'});
+  if(user.role!=='technician')return send(res,403,{error:'Раздел доступен главному технику'});
+  try{
+    if(req.method==='GET'){
+      const ledger=await store.read();
+      const employees=portalSnapshot().employees.filter(employee=>!employee.deleted)
+        .map(({id,name,status})=>({id,name,status}));
+      return send(res,200,{
+        version:ledger.version,today:dateKey(new Date().toISOString()),
+        expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:expenseCategories
+      });
+    }
+    if(req.method!=='POST')return send(res,405,{error:'Метод не поддерживается'});
+    const body=await bodyOf(req);
+    if(!['expense','payout'].includes(body?.type)||typeof body.entryId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.entryId)){
+      return send(res,400,{error:'Обновите страницу и повторите сохранение'});
+    }
+    const note=typeof body.note==='string'?body.note.trim():'';
+    if(!note||note.length>300)return send(res,400,{error:'Укажите назначение записи (до 300 символов)'});
+    const entry={type:body.type,version:body.version,entryId:body.entryId,date:body.date,amount:body.amount,note};
+    if(body.type==='expense')entry.category=body.category;
+    else{
+      const employee=typeof body.employeeId==='string'?portalEmployee(body.employeeId):null;
+      if(!employee||employee.deleted)return send(res,400,{error:'Выберите сотрудника из списка'});
+      Object.assign(entry,{employeeId:employee.id,employeeName:employee.name,workDate:body.workDate});
+    }
+    const version=await store.change(entry,user.subjectId,new Set());
+    return send(res,200,{ok:true,version});
+  }catch(error){
+    if(!error.status)console.error('Chief finance request failed:',error.message);
+    return send(res,error.status||500,{error:error.status?error.message:'Не удалось загрузить или сохранить данные. Повторите попытку.'});
+  }
 }

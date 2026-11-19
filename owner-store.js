@@ -2,9 +2,21 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {COST_KEYS,moneyValue,dateKey} from './owner-metrics.js';
-const initial=()=>({version:0,costs:{},expenses:[],targets:{},audit:[]});
+const initial=()=>({version:0,costs:{},expenses:[],payouts:[],targets:{},audit:[]});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+export const expenseCategories=['Материалы','Аренда','Административная зарплата','Связь и сервисы','Маркетинг','Обслуживание оборудования','Прочее'];
+const validDate=(value,today)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(value)===value&&value<=today;
+const validAmount=amount=>typeof amount==='number'&&amount>0&&amount<=1e9&&Math.abs(amount*100-Math.round(amount*100))<1e-5;
 export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
+  if(body?.entryId&&['expense','payout'].includes(body.type)){
+    const entries=body.type==='expense'?state.expenses:state.payouts||[];
+    const existing=entries.find(entry=>entry.id===body.entryId);
+    if(existing){
+      const keys=body.type==='expense'?['date','amount','category','note']:['date','amount','workDate','note','employeeId'];
+      if(keys.every(key=>existing[key]===body[key]))return {next:state,unchanged:true};
+      throw fail('Эта запись уже сохранена с другими данными. Обновите журнал.',409);
+    }
+  }
   if(!body||!Number.isSafeInteger(body.version)||body.version!==state.version)throw fail('Данные изменились. Обновите кабинет и повторите сохранение.',409);
   const next=structuredClone(state),at=now.toISOString();let recordKey,record;
   if(body.type==='cost'){
@@ -13,12 +25,20 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     for(const key of COST_KEYS){const val=body.values?.[key];if(typeof val!=='number'||!Number.isFinite(val)||val<0||val>1e9||Math.abs(val*100-Math.round(val*100))>1e-5)throw fail('Укажите все прямые затраты, от 0 до 1 млрд рублей, с точностью до копеек');values[key]=moneyValue(val);}
     recordKey='cost:'+body.orderId;record={...values,confirmed:true,updatedAt:at};next.costs[body.orderId]=record;
   }else if(body.type==='expense'){
-    if(typeof body.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(body.date)||dateKey(body.date)!==body.date||body.date>dateKey(at))throw fail('Укажите дату расхода не позднее сегодняшней');
+    if(!validDate(body.date,dateKey(at)))throw fail('Укажите дату расхода не позднее сегодняшней');
     const amount=body.amount;
-    if(typeof amount!=='number'||!Number.isFinite(amount)||amount<=0||amount>1e9||Math.abs(amount*100-Math.round(amount*100))>1e-5)throw fail('Укажите сумму расхода от 0,01 до 1 млрд рублей');
-    const categories=['Аренда','Административная зарплата','Связь и сервисы','Маркетинг','Обслуживание оборудования','Прочее'];
-    if(!categories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
-    record={id:randomUUID(),date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim(),createdAt:at};recordKey='expense:'+record.id;next.expenses.push(record);
+    if(!validAmount(amount))throw fail('Укажите сумму расхода от 0,01 до 1 млрд рублей');
+    if(!expenseCategories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
+    record={id:body.entryId||randomUUID(),date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim(),createdAt:at};recordKey='expense:'+record.id;next.expenses.push(record);
+  }else if(body.type==='payout'){
+    const today=dateKey(at);
+    if(!validDate(body.date,today))throw fail('Укажите дату выплаты не позднее сегодняшней');
+    if(!validDate(body.workDate,body.date))throw fail('Дата работы должна быть не позднее даты выплаты');
+    if(!validAmount(body.amount))throw fail('Укажите сумму выплаты от 0,01 до 1 млрд рублей');
+    if(!body.employeeId||!body.employeeName||typeof body.note!=='string'||!body.note.trim()||body.note.length>300)throw fail('Выберите сотрудника и укажите основание выплаты');
+    record={id:body.entryId,date:body.date,workDate:body.workDate,amount:moneyValue(body.amount),employeeId:body.employeeId,employeeName:body.employeeName,note:body.note.trim(),createdAt:at};
+    recordKey='payout:'+record.id;
+    (next.payouts??=[]).push(record);
   }else if(body.type==='targets'){
     record={};for(const key of ['monthlyOrders','onTime','margin']){const v=body.values?.[key];if(v===null){record[key]=null;continue;}if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='monthlyOrders'?1e6:100)||(key==='monthlyOrders'&&!Number.isInteger(v)))throw fail('Проверьте значения целей');record[key]=v;}
     recordKey='targets';next.targets=record;
@@ -27,7 +47,7 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     next.expenses=next.expenses.filter(e=>e.id!==body.id);recordKey='expense:'+body.id;record=null;
   }else throw fail('Неизвестная операция');
   next.version++;
-  const previous=recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:state.targets;
+  const previous=recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
   const audit={at,actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
   return {next,recordKey,record,audit};
 }
@@ -40,15 +60,40 @@ export function createOwnerStore({pool=null,file}){
   async function dbRead(client){
     const result=initial(),meta=await client.query('SELECT revision FROM owner_finance_meta WHERE id=1');result.version=meta.rows[0].revision;
     const rows=await client.query('SELECT record_key,data FROM owner_finance_records');
-    for(const {record_key:k,data} of rows.rows){if(k.startsWith('cost:'))result.costs[k.slice(5)]=data;else if(k.startsWith('expense:'))result.expenses.push(data);else if(k==='targets')result.targets=data;}
+    for(const {record_key:k,data} of rows.rows){if(k.startsWith('cost:'))result.costs[k.slice(5)]=data;else if(k.startsWith('expense:'))result.expenses.push(data);else if(k.startsWith('payout:'))result.payouts.push(data);else if(k==='targets')result.targets=data;}
     result.audit=(await client.query('SELECT data FROM owner_finance_audit ORDER BY id DESC LIMIT 500')).rows.map(r=>r.data).reverse();return result;
   }
   async function localRead(){try{return JSON.parse(await fs.readFile(file,'utf8'));}catch(e){if(e.code==='ENOENT')return initial();throw e;}}
   return {
     async read(){await init();if(!pool){await queue;return localRead();}const client=await pool.connect();try{await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');const state=await dbRead(client);await client.query('COMMIT');return state;}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}},
     async change(body,actor,orderIds){await init();
-      if(pool){const client=await pool.connect();try{await client.query('BEGIN');await client.query('SELECT revision FROM owner_finance_meta WHERE id=1 FOR UPDATE');const result=applyOwnerChange(await dbRead(client),body,actor,orderIds);if(result.record===null)await client.query('DELETE FROM owner_finance_records WHERE record_key=$1',[result.recordKey]);else await client.query('INSERT INTO owner_finance_records(record_key,data) VALUES($1,$2::jsonb) ON CONFLICT(record_key) DO UPDATE SET data=EXCLUDED.data',[result.recordKey,JSON.stringify(result.record)]);await client.query('UPDATE owner_finance_meta SET revision=$1 WHERE id=1',[result.next.version]);await client.query('INSERT INTO owner_finance_audit(data) VALUES($1::jsonb)',[JSON.stringify(result.audit)]);await client.query('COMMIT');return result.next.version;}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}}
-      const work=queue.catch(()=>{}).then(async()=>{const result=applyOwnerChange(await localRead(),body,actor,orderIds);await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});const tmp=file+'.'+randomUUID()+'.tmp';await fs.writeFile(tmp,JSON.stringify(result.next),{mode:0o600});await fs.rename(tmp,file);return result.next.version;});queue=work.catch(()=>{});return work;
+      if(pool){
+        const client=await pool.connect();
+        try{
+          await client.query('BEGIN');
+          await client.query('SELECT revision FROM owner_finance_meta WHERE id=1 FOR UPDATE');
+          const result=applyOwnerChange(await dbRead(client),body,actor,orderIds);
+          if(!result.unchanged){
+            if(result.record===null)await client.query('DELETE FROM owner_finance_records WHERE record_key=$1',[result.recordKey]);
+            else await client.query('INSERT INTO owner_finance_records(record_key,data) VALUES($1,$2::jsonb) ON CONFLICT(record_key) DO UPDATE SET data=EXCLUDED.data',[result.recordKey,JSON.stringify(result.record)]);
+            await client.query('UPDATE owner_finance_meta SET revision=$1 WHERE id=1',[result.next.version]);
+            await client.query('INSERT INTO owner_finance_audit(data) VALUES($1::jsonb)',[JSON.stringify(result.audit)]);
+          }
+          await client.query('COMMIT');
+          return result.next.version;
+        }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+      }
+      const work=queue.catch(()=>{}).then(async()=>{
+        const result=applyOwnerChange(await localRead(),body,actor,orderIds);
+        if(result.unchanged)return result.next.version;
+        await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
+        const tmp=file+'.'+randomUUID()+'.tmp';
+        await fs.writeFile(tmp,JSON.stringify(result.next),{mode:0o600});
+        await fs.rename(tmp,file);
+        return result.next.version;
+      });
+      queue=work.catch(()=>{});
+      return work;
     }
   };
 }
