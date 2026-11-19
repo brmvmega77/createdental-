@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createFinanceTelegram,createFinanceTelegramBridge} from '../finance-telegram.js';
 import {createOwnerStore} from '../owner-store.js';
 
-const chief='chief',chat={id:12,type:'private'},from={id:12};
+const chief='chief',chat={id:12,type:'private'},from={id:12,first_name:'Эмиль',last_name:'Техник',username:'fixture_chief'};
 const status=code=>error=>error.status===code;
 
 test('private verified Telegram can create, list, edit and delete the same website expenses',async t=>{
@@ -21,7 +21,7 @@ test('private verified Telegram can create, list, edit and delete the same websi
     answer:async(_id,text)=>answers.push(text)
   });
   const push=text=>bot.message({chat,from,text});
-  const action=data=>bot.callback({id:'callback',message:{chat},from,data});
+  const action=(data,sender=from)=>bot.callback({id:'callback',message:{chat},from:sender,data});
   const button=label=>sent.at(-1).rows.flat().find(item=>item.text===label)?.callback_data;
   const press=label=>{const data=button(label);assert.ok(data,label);return action(data);};
 
@@ -56,19 +56,22 @@ test('private verified Telegram can create, list, edit and delete the same websi
   assert.equal(expense.amount,1750.5);
   assert.equal(expense.date,'2026-11-19');
   assert.equal(expense.note,'Покупка красок');
+  assert.deepEqual(expense.createdBy,{source:'telegram',name:'Эмиль Техник',username:'fixture_chief',telegramId:'12'});
   assert.equal(journal.audit[0].actor,chief);
   await action('fx:list:2026-11');
   assert.match(sent.at(-1).text,/1.750,5/s);
   await action('fx:open:'+expense.id);
+  assert.match(sent.at(-1).text,/Добавил: Эмиль Техник \(@fixture_chief\) · Telegram/);
   await press('Изменить');
   await action(sent.at(-1).rows.flat().find(item=>item.text.startsWith('Оставить')).callback_data);
   await press('Материалы');
   await push('2100');
   await push('Краски и кисти');
-  await press('Сохранить');
+  await action(button('Сохранить'),{id:12,first_name:'Новое имя'});
   journal=await ledger.read();
   assert.equal(journal.expenses[0].id,expense.id);
   assert.equal(journal.expenses[0].amount,2100);
+  assert.deepEqual(journal.expenses[0].createdBy,expense.createdBy);
 
   await action('fx:open:'+expense.id);
   await press('Удалить');
@@ -78,6 +81,16 @@ test('private verified Telegram can create, list, edit and delete the same websi
   await press('Удалить');
   await press('Да, удалить');
   assert.equal((await ledger.read()).expenses.length,0);
+
+  await press('Добавить расход');
+  await push('20.11.2026');
+  await press('Материалы');
+  await push('90');
+  await push('Кисть');
+  await action(button('Сохранить'),{id:12,first_name:'Эмиль'});
+  const [withoutUsername]=(await ledger.read()).expenses;
+  await action('fx:open:'+withoutUsername.id);
+  assert.match(sent.at(-1).text,/Добавил: Эмиль \(ID 12\) · Telegram/);
   await bot.manage(chief,{action:'disconnect'});
   await action('fx:list');
   assert.match(answers.at(-1),/закрыт/);

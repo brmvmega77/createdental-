@@ -1,18 +1,16 @@
 {
-  "task": "Подключить отдельного Telegram-бота для общего финансового журнала: настройка токена, приватное подключение, добавление, просмотр, редактирование и подтверждаемое удаление расходов.",
-  "baseCommit": "41b5a5e21576f9c5783d741a253e35f2c0f1a71f",
-  "baseRelease": "20261119T220420Z-41b5a5e21576",
+  "task": "Показывать автора расхода с сайта или из Telegram и сохранять первоначального автора при редактировании.",
+  "baseCommit": "fed81366aa3520d69309ab436aae0bbce5b0592f",
+  "baseRelease": "20261119T221648Z-fed81366aa35",
   "files": [
-    "Dockerfile",
     "app.js",
     "finance-telegram.js",
     "index.html",
     "owner-api.js",
     "owner-api.test.js",
+    "owner-store.js",
     "public/assets/chief-finance.js",
-    "public/assets/chief-restore.css",
     "release-intent.json",
-    "server.js",
     "technician.js",
     "tools/finance-telegram.test.mjs"
   ],

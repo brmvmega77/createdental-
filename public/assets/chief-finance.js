@@ -11,6 +11,14 @@ const expenseStamp=expense=>expense.updatedAt||expense.createdAt;
 const expenseButton=(action,id)=>`[data-expense-action="${action}"][data-expense-id="${CSS.escape(id)}"]`;
 const isoMonth=date=>date.toISOString().slice(0,7);
 const monthStart=month=>new Date(month+'-01T00:00:00Z');
+function expenseAuthor(creator){
+  if(creator?.source==='web')return `Добавил: ${creator.name} · Сайт`;
+  if(creator?.source==='telegram'){
+    const account=creator.username?`@${creator.username}`:`ID ${creator.telegramId}`;
+    return `Добавил: ${creator.name?`${creator.name} (${account})`:account} · Telegram`;
+  }
+  return 'Автор не указан';
+}
 const shiftMonth=(month,offset)=>{
   const date=monthStart(month);
   date.setUTCMonth(date.getUTCMonth()+offset);
@@ -135,6 +143,7 @@ export function createChiefFinance({root,portalToken,isActive}){
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
         <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
           ${payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
+          ${payout?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
         ${payout?'':expenseActions(entry)}
       </li>`).join('')}

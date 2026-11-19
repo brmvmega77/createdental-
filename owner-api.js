@@ -1,5 +1,5 @@
 import path from 'node:path';
-import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword} from './auth-data.js';
+import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword,chiefMessageRecipients} from './auth-data.js';
 import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee} from './portal-data.js';
 import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
 import {createOwnerStore,expenseCategories} from './owner-store.js';
@@ -8,6 +8,7 @@ export const financeLedger=store;
 const attempts=new Map();
 async function bodyOf(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>16000)throw Object.assign(new Error('Слишком большой запрос'),{status:413});}try{return JSON.parse(s||'{}');}catch{throw Object.assign(new Error('Неверный формат данных'),{status:400});}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
+const webActor=(user,name)=>({id:user.subjectId,creator:{source:'web',name}});
 export async function handleOwner(req,res,url){
  try{
   if(url.pathname==='/api/owner/login'&&req.method==='POST'){
@@ -34,7 +35,7 @@ export async function handleOwner(req,res,url){
   if(url.pathname==='/api/owner/finance'&&req.method==='POST'){
     const body=await bodyOf(req),snapshot=await portalSnapshotForDatabase('technician','chief','compact');
     if(!['cost','expense','targets','delete-expense'].includes(body?.type)||body.entryId!==undefined)return send(res,400,{error:'Неизвестная операция'});
-    const version=await store.change(body,user.subjectId,new Set(snapshot.orders.filter(order=>!order.parentOrderId).map(o=>o.id)));return send(res,200,{ok:true,version});
+    const version=await store.change(body,webActor(user,user.displayName||'Владелец'),new Set(snapshot.orders.filter(order=>!order.parentOrderId).map(o=>o.id)));return send(res,200,{ok:true,version});
   }
   return send(res,404,{error:'Раздел не найден'});
  }catch(error){if(!error.status)console.error('Owner cabinet request failed:',error.message);return send(res,error.status||500,{error:error.status?error.message:'Не удалось загрузить или сохранить данные. Повторите попытку.'});}
@@ -78,7 +79,8 @@ export async function handleChiefFinance(req,res,user){
       if(!employee||employee.deleted)return send(res,400,{error:'Выберите сотрудника из списка'});
       Object.assign(entry,{employeeId:employee.id,employeeName:employee.name,workDate:body.workDate});
     }
-    const version=await store.change(entry,user.subjectId,new Set());
+    const name=chiefMessageRecipients().find(chief=>chief.id===user.subjectId)?.name||user.displayName||'Главный техник';
+    const version=await store.change(entry,webActor(user,name),new Set());
     return send(res,200,{ok:true,version});
   }catch(error){
     if(!error.status)console.error('Chief finance request failed:',error.message);

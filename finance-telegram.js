@@ -13,6 +13,21 @@ const rubles=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maxi
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
 const displayDate=value=>value.split('-').reverse().join('.');
 const format=expense=>`${displayDate(expense.date)} · ${rubles.format(expense.amount)}\n${expense.category}${expense.note?'\n'+expense.note:''}`;
+function telegramCreator(from){
+  const name=[from.first_name,from.last_name].filter(Boolean).join(' ').trim().slice(0,150);
+  const username=/^[a-zA-Z0-9_]{1,32}$/.test(from.username??'')?from.username:'';
+  return {source:'telegram',name,username,telegramId:String(from.id)};
+}
+function expenseDetail(expense){
+  const creator=expense.createdBy;
+  let author='Автор не указан';
+  if(creator?.source==='web')author=`Добавил: ${creator.name} · Сайт`;
+  if(creator?.source==='telegram'){
+    const account=creator.username?`@${creator.username}`:`ID ${creator.telegramId}`;
+    author=`Добавил: ${creator.name?`${creator.name} (${account})`:account} · Telegram`;
+  }
+  return `${format(expense)}\n\n${author}`;
+}
 const key=(text,action)=>({text,callback_data:'fx:'+action});
 const menu=[[
   key('Добавить расход','add'),key('Журнал расходов','list')
@@ -145,8 +160,9 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
       ...(pager.length?[pager]:[]),months,[key('Добавить расход','add'),key('Главное меню','menu')]
     ]);
   }
-  async function commit(subject,chatId,draft){
+  async function commit(subject,chatId,draft,from){
     const type=draft.type;
+    const actor=type==='expense'?{id:subject,creator:telegramCreator(from)}:subject;
     const mutation={type,...draft.fields,...(type==='expense'?{entryId:draft.id}:{id:draft.id,expectedUpdatedAt:draft.expectedUpdatedAt})};
     try{
       for(let attempt=0;attempt<3;attempt++){
@@ -154,7 +170,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
         if(!accountExists(subject)||stateFor().bindings[subject]?.chatId!==String(chatId)||stateFor().bindings[subject]?.bot!==username())return;
         const expense=expenses.find(item=>item.id===draft.id);
         if(type!=='expense'&&(!expense||stamp(expense)!==draft.expectedUpdatedAt))throw fail('Расход уже изменился или удалён. Откройте актуальный журнал.',409);
-        try{await ledger.change({...mutation,version},subject,new Set());break;}
+        try{await ledger.change({...mutation,version},actor,new Set());break;}
         catch(error){if(error.status!==409||attempt===2)throw error;}
       }
     }catch(error){
@@ -222,7 +238,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
       if(action==='open'){
         const expense=(await ledger.read()).expenses.find(item=>item.id===id);
         if(!expense)await notify(chatId,'Расход уже удалён.');
-        else await notify(chatId,format(expense),[
+        else await notify(chatId,expenseDetail(expense),[
           [key('Изменить',`edit:${id}`),key('Удалить',`delete:${id}`)],[key('К журналу',`list:${expense.date.slice(0,7)}`)]
         ]);
       }
@@ -236,7 +252,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     }
     if(!draft||id!==draft.nonce){await notify(chatId,'Эта кнопка устарела. Используйте /expenses.');return true;}
     if(action==='cancel'){delete stateFor().drafts[subject];await save();await notify(chatId,'Действие отменено.');}
-    else if(action==='commit'&&draft.step==='review')await commit(subject,chatId,draft);
+    else if(action==='commit'&&draft.step==='review')await commit(subject,chatId,draft,query.from);
     else if(action==='keep'&&draft.type==='edit-expense'&&draft.step!=='review')await next(subject,chatId,draft,draft.fields[draft.step]);
     else if(draft.step==='date'&&['today','yesterday'].includes(action))await next(subject,chatId,draft,shiftDay(today(),action==='today'?0:-1));
     else if(draft.step==='category'&&/^cat[0-9]$/.test(action)&&expenseCategories[Number(action.slice(3))])await next(subject,chatId,draft,expenseCategories[Number(action.slice(3))]);

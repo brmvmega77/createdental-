@@ -45,6 +45,7 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
       next.expenses[index]=record;
     }else{
       record={id:body.entryId||randomUUID(),...values,createdAt:at};
+      if(actor?.creator)record.createdBy=actor.creator;
       next.expenses.push(record);
     }
     recordKey='expense:'+record.id;
@@ -66,7 +67,7 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
   }else throw fail('Неизвестная операция');
   next.version++;
   const previous=recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
-  const audit={at,actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
+  const audit={at,actor:actor?.id??actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
   return {next,recordKey,record,audit};
 }
 export function createOwnerStore({pool=null,file}){
