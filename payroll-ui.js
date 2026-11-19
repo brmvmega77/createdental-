@@ -1,4 +1,4 @@
-import {payrollRoles,payrollCatalog} from './payroll.js';
+import {payrollRoles,payrollCatalog} from './payroll.js?v=specialty-label-20261119-1';
 import {portalToken} from './portal-client.js';
 
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

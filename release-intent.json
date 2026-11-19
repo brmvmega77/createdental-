@@ -1,12 +1,16 @@
 {
-  "task": "Сохранить оформление суммы заказа в списке главного техника в точности в стиле остальных значений таблицы: убрать отдельное жирное начертание, тёмный цвет и увеличенный размер.",
-  "baseCommit": "96e08cb8a14ec405d478fc27423e6cf494fd09bf",
-  "baseRelease": "20261119T192328Z-96e08cb8a14e",
+  "task": "Переименовать отображаемую специальность «Гипсовщик» в «Препрод техник», сохранив внутренний ключ gypsum и существующие ставки начислений.",
+  "baseCommit": "b70cff9fee96322605be8e4c052e1386dbbfa664",
+  "baseRelease": "20261119T192951Z-b70cff9fee96",
   "files": [
     "app.js",
+    "employee-telegram-bot.js",
     "index.html",
-    "public/assets/chief-restore.css",
+    "payroll-telegram.test.js",
+    "payroll-ui.js",
+    "payroll.js",
     "technician.js",
+    "worker.js",
     "release-intent.json"
   ],
   "removals": []

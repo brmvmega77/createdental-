@@ -1,7 +1,7 @@
 import {requiresDoctorCadApproval} from './production-routes.js';
 import {resolveWorkSelection,priceUnitsForSelection} from './work-catalog.js';
 
-export const payrollRoles=[{key:'cad',label:'CAD оператор',fallback:900},{key:'cam',label:'CAM оператор',fallback:450},{key:'category1',label:'Техник первой категории',fallback:450},{key:'esthetic',label:'Эстетист',fallback:450},{key:'gypsum',label:'Гипсовщик',fallback:450}];
+export const payrollRoles=[{key:'cad',label:'CAD оператор',fallback:900},{key:'cam',label:'CAM оператор',fallback:450},{key:'category1',label:'Техник первой категории',fallback:450},{key:'esthetic',label:'Эстетист',fallback:450},{key:'gypsum',label:'Препрод техник',fallback:450}];
 export const employeeRank=employee=>Number.isInteger(employee?.rank)&&employee.rank>=1&&employee.rank<=5?employee.rank:1;
 export function payrollRole(employee){
   const value=String(employee?.specialty||'');

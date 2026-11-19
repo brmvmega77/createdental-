@@ -19,7 +19,7 @@ test('Telegram uses the shared ledger, keeps historical rank and Moscow month bo
   assert.doesNotMatch(text,/OTHER|99999|900 ₽/);
 });
 test('Telegram shows empty payroll and fallback rank without inventing earnings',()=>{
-  assert.match(employeePayrollProfile({name:'Техник',specialty:'Препрод техник'}),/Гипсовщик\nРанг: 1 из 5/);
+  assert.match(employeePayrollProfile({name:'Техник',specialty:'Препрод техник'}),/Препрод техник\nРанг: 1 из 5/);
   assert.match(employeePayrollText(employee,{salaryAccruals:[]}),/Всего начислено: 0 ₽/);
   assert.match(employeePayrollText(employee,{}),/Начислений пока нет/);
 });
