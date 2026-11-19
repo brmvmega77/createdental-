@@ -1807,9 +1807,26 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 
 /* Keep the suborder count on one line with uniform, regular text. */
 #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-count{white-space:nowrap!important;font-weight:400!important;font-size:12px!important;line-height:1.4!important;overflow:visible!important;text-overflow:clip!important}
+/* One shared grid: a wider identity, seven equal data columns and fixed actions. */
 @media(min-width:761px){
- #app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:minmax(0,3fr) minmax(0,14fr) minmax(100px,7fr) minmax(0,9fr) minmax(0,18fr) minmax(0,11fr) minmax(0,10fr) minmax(128px,10fr) minmax(0,10fr) minmax(128px,8fr)}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped{--group-columns:40px minmax(220px,1.8fr) repeat(7,minmax(108px,1fr)) 124px}
+ #app[data-tech-orders-restored] .tech-orders-table.tech-orders-table-grouped{min-width:1140px!important}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped thead th{box-sizing:border-box;padding:16px 12px!important;color:#6b6b6b;font-size:11px;font-weight:600;line-height:1.4}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped thead .order-sort{font:inherit;color:inherit;gap:6px}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-group-row{margin-top:8px}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary{min-height:84px;padding-block:16px!important}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-stat{font-size:12px;line-height:1.5;color:#666;font-weight:400}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-work,
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-customer{white-space:normal;overflow-wrap:break-word;word-break:normal}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-order-group-deadline{font-variant-numeric:tabular-nums;white-space:nowrap}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-primary{gap:5px;grid-template-columns:minmax(0,1fr)}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-primary strong{font-weight:650;line-height:1.4;letter-spacing:0}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary>.tech-stage{font-size:12px;line-height:1.5!important;font-weight:600!important}
+ #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row td{padding-inline:12px!important}
 }
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary .tech-order-group-primary small{display:block!important;min-width:0;max-width:100%;margin:0!important;white-space:normal!important;overflow:visible;text-overflow:clip;overflow-wrap:break-word;word-break:normal;font-size:11px;line-height:1.5;color:#707070}
+#app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-group-summary .tech-order-group-primary strong{display:block!important;min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+
 
 /* Full shared parent order card. */
 .parent-card-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:20px;align-items:start}
