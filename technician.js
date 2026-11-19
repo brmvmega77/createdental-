@@ -1,5 +1,5 @@
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=colleagues-20261117-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=preprod-notifications-20261119-2');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
@@ -12,7 +12,7 @@ import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling}
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
-import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
+import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {openPricePrint} from './price-print.js?v=clinic-price-download-20261117-1';

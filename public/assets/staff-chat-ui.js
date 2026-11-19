@@ -56,6 +56,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    const data=await api('conversations');if(expected!==token)return;state.conversations=data.conversations||[];syncBadges();
    if(isPage()){
     const people=await api('people'+(context?'?orderId='+encodeURIComponent(context):''));if(expected!==token||context!==(state.order?.id||'')){refreshAgain=true;return}state.people=people.people||[];state.ready=true;
+    if(state.pendingPeerId){const id=state.pendingPeerId;state.pendingPeerId='';await selectPeer(id);return}
     if(state.autoSelect){state.autoSelect=false;if(state.people.length===1){await selectPeer(state.people[0].id);return}}
     if(state.peer){const peerId=state.peer.id,version=opening,last=state.messages.at(-1)?.sequence||0,thread=await api('thread?peerId='+encodeURIComponent(peerId)+(last?'&after='+last:''));if(version===opening&&state.peer?.id===peerId){state.peer=thread.peer;if(thread.messages?.length){state.messages=[...state.messages,...thread.messages.filter(message=>!state.messages.some(old=>old.id===message.id))];if(!last)state.hasEarlier=thread.hasEarlier}paint();await markRead()}}
     else paint();
@@ -109,8 +110,9 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   page(){ensureSession();return '<div data-staff-chat-mount>'+markup()+'</div>'},
   mount(){paint();void refresh()},
   badge(){ensureSession();return `<i class="staff-chat-nav-badge" data-staff-chat-badge ${unread()?'':'hidden'}>${unread()>99?'99+':unread()}</i>`},
-  openInbox(){ensureSession();state.order=null;state.people=[];state.ready=false;state.autoSelect=false;state.query='';onNavigate();void refresh()},
-  async openOrder(order){ensureSession();state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;state.autoSelect=false;opening++;onNavigate();await refresh()},
+  openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';state.autoSelect=false;onNavigate();void refresh()},
+  openInbox(){ensureSession();state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.autoSelect=false;state.query='';onNavigate();void refresh()},
+  async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;state.autoSelect=false;opening++;onNavigate();await refresh()},
   destroy(){disposed=true;clearInterval(timer)}
  };
 }

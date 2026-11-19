@@ -1,5 +1,5 @@
 import {productionAssignmentAllowed} from './production-routes.js?v=cad-after-preprod-20261118-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=colleagues-20261117-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=preprod-notifications-20261119-2');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
 import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
@@ -7,10 +7,10 @@ import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
 import {createPayrollUI} from './payroll-ui.js?v=salary-ranks-2';
 import {employeeRank} from './payroll.js?v=salary-ranks-2';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=orders-grid-20261119-2';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=preprod-notifications-20261119-2';
 import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=colleagues-20261117-1';
-import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=reliability-retry-1';
+import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=history-filter-20261113-1';
@@ -150,8 +150,8 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   function workerOrderData(order,overrides){return {...order,stage:'Ожидает распределения',assignee:'',cadOperator:'',preprodTechnician:'',technician:'',frameTechnician:'',painter:'',ceramicist:'',manufacturingStatus:'',productionType:order.productionType||'digital',priority:'Обычный',teeth:order.teeth||[],clinic:order.clinic||'Dental Clinic',...seedDetails[order.id],...overrides[order.id],painter:overrides[order.id]?.painter||overrides[order.id]?.ceramicist||seedDetails[order.id]?.painter||seedDetails[order.id]?.ceramicist||''}}
   const orderIdKey=value=>String(value??'').trim().replace(/^CD-/i,'').replace(/_W(?=\d+$)/i,'_').toUpperCase();
   const orderMatches=(order,id)=>Boolean(order&&id)&&(order.id===id||orderIdKey(order.id)===orderIdKey(id));
-  const findMyOrder=id=>myOrders().find(order=>orderMatches(order,id));
-  function productionAssignmentVisible(order,employee){if(isFrameEmployee(employee)&&(order.frameTechnician||order.technician)!==employee.originalName)return false;if(order.stage==='Контроль качества'&&order.qualityRequest)return order.qualityRequest.employeeId===employee.id||order.qualityRequest.requestedBy===employee.originalName;if(order.stage==='На доработке'&&order.reworkKind)return order.reworkKind==='esthetic'?isPainterEmployee(employee):isFrameEmployee(employee);if(isCadOperatorEmployee(employee))return true;
+  const findMyOrder=id=>myOrders().find(order=>orderMatches(order,id))||(isPreprod()?orders.map(order=>workerOrderData(order,readOrders())).find(order=>orderMatches(order,id)&&order.preprodTechnician===current()?.originalName):undefined);
+  function productionAssignmentVisible(order,employee){if(isFrameEmployee(employee)&&(order.frameTechnician||order.technician)!==employee.originalName)return false;if(order.stage==='Контроль качества'&&order.qualityRequest)return order.qualityRequest.employeeId===employee.id||order.qualityRequest.requestedBy===employee.originalName;if(order.stage==='На доработке'&&order.reworkKind)return order.reworkKind==='preprod'?isPreprodEmployee(employee):order.reworkKind==='esthetic'?isPainterEmployee(employee):isFrameEmployee(employee);if(isCadOperatorEmployee(employee))return true;
     if(isPreprodEmployee(employee))return order.productionType==='analog'&&['Подготовка','Препрод','Контроль качества','На доработке'].includes(order.stage);if(order.stage!=='Изготовление')return true;if(isPainterEmployee(employee))return order.manufacturingStatus===manufacturingStatuses[1];return order.manufacturingStatus===manufacturingStatuses[0]||order.frameTechnicianStatus==='Работа сдана'}
   function assignedToEmployee(order,employee){if(isCategory1Employee(employee))return category1OrderVisible(order,employee);return [order.assignee,order.cadOperator,order.preprodTechnician,order.technician,order.frameTechnician,order.painter,order.ceramicist].filter(Boolean).includes(employee.originalName)&&productionAssignmentVisible(order,employee)}
   function cadGroupKey(order){return order?.parentOrderId||String(order?.id||'').replace(/_(?:W)?\d+$/i,'')||order?.id||''}
@@ -504,7 +504,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     if(event.target.closest('[data-notification-toggle]')){await toggleNotificationCenter();render();return}
     if(event.target.closest('[data-notification-close]')){closeNotificationCenter();render();return}
     const notification=event.target.closest('[data-notification-id]');
-    if(notification){const orderId=notification.dataset.notificationOrder,order=findMyOrder(orderId);await markNotificationCenterRead().catch(()=>{});closeNotificationCenter();if(order){state.orderId=order.id;setPage('detail')}else setPage('overview');return}
+    if(notification){const orderId=notification.dataset.notificationOrder,order=findMyOrder(orderId);await markNotificationCenterRead().catch(()=>{});closeNotificationCenter();if(notification.dataset.notificationTarget==='staff-messages'&&notification.dataset.notificationPeer){staffChat.openPeer(notification.dataset.notificationPeer);return}if(order){state.orderId=order.id;setPage('detail')}else setPage('overview');return}
     if(state.orderFilterOpen&&!event.target.closest('.tech-order-filter-panel')&&!event.target.closest('[data-worker-filter-panel]')){state.orderFilterOpen=false;render();return}
     const filterAction=event.target.closest('[data-worker-filter-panel]');
     if(filterAction){const action=filterAction.dataset.workerFilterPanel;if(action==='toggle')state.orderFilterOpen=!state.orderFilterOpen;else if(action==='reset'){state.orderClinicFilter='';state.orderMonthFilter='';state.orderWorkFilter='';state.orderFilterOpen=false}else if(action==='close')state.orderFilterOpen=false;render();return}

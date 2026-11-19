@@ -60,6 +60,14 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()
    return {id:thread.id,peer,lastMessage:last?.text||(last?.attachments?.length?'Файл: '+last.attachments[0].name:''),updatedAt:last?.time||'',unreadCount:thread.messages.filter(message=>authorKey(message,thread)!==readKey(user)&&message.sequence>(thread.reads?.[readKey(user)]||0)).length};
   }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
  }
+ function notifications(user){
+  authorize(user);
+  return state.threads.filter(thread=>participant(user,thread)).flatMap(thread=>{
+   const message=thread.messages.filter(message=>authorKey(message,thread)!==readKey(user)).at(-1);if(!message)return [];
+   const visible=publicMessage(user,thread,message);
+   return [{id:'staff-'+message.id,at:message.time,author:message.author,peerId:counterpart(user,thread),orderId:visible.openOrderId||'',read:message.sequence<=(thread.reads?.[readKey(user)]||0)}];
+  });
+ }
  function thread(user,peerId,{before=Infinity,after=0}={}){
   const target=pair(user,peerId,true),thread=state.threads.find(thread=>samePair(thread,target)),key=counterpart(user,target);
   const data=snapshot(),all=thread?.messages||[],messages=all.filter(message=>message.sequence<before&&message.sequence>after).slice(after?0:-100,after?100:undefined);
@@ -94,5 +102,5 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()
   });
  }
  function getFile(user,id){authorize(user);const record=state.files.find(file=>file.id===id);if(!record||!participant(user,record))throw new StaffChatError('Файл не найден',404);const sent=state.threads.some(thread=>participant(user,thread)&&thread.messages.some(message=>message.attachments?.some(file=>file.id===id)));if(record.owner!==readKey(user)&&!sent)throw new StaffChatError('Файл не найден',404);return {...record}}
- return {directory,conversations,thread,send,markRead,registerFile,file:getFile,uploadPair:(user,peerId)=>pair(user,peerId)};
+ return {directory,conversations,notifications,thread,send,markRead,registerFile,file:getFile,uploadPair:(user,peerId)=>pair(user,peerId)};
 }

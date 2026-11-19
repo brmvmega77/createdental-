@@ -1,3 +1,4 @@
+import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
 import {orderAssignmentUpdate} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
@@ -1619,8 +1620,10 @@ async function handleNotifications(req,res){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
   const key=`${user.role}:${user.subjectId}`,snapshot=portalSnapshot();
   if(req.method==='GET'){
+    if(user.role==='worker'&&isPreprodNotificationEmployee(portalEmployee(user.subjectId)))return json(res,200,preprodNotifications({snapshot,employee:portalEmployee(user.subjectId),readAt:notificationReads[key]||'',messages:staffChats.notifications(user)}));
     const accessible=new Set(snapshot.orders.filter(order=>canAccessOrder(user,order)).map(order=>order.id));
     const events=snapshot.orderHistory.filter(event=>{
+      if(event.action.startsWith('preprod_'))return false;
       if(user.role==='technician')return event.action==='message_received'||event.action==='clinic_registered'||event.action==='telegram_binding_requested'||event.action==='order_created'||event.action.startsWith('cad_review_')||(event.action==='stage_changed'&&['Контроль качества','Работа принята','Принято доктором'].includes(event.to));
       if(user.role==='clinic'&&event.action==='stage_changed'&&event.to==='Контроль качества'&&snapshot.orders.some(order=>order.id===event.orderId&&isLabWork(order)))return false;
       return event.actorRole!=='clinic'&&(event.clinicId===user.subjectId||accessible.has(event.orderId))&&!(event.action==='stage_changed'&&event.to==='На доработке');
