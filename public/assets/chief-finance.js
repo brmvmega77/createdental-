@@ -1,3 +1,5 @@
+import {createChiefAccounting} from './chief-accounting.js?v=1';
+
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
 const months=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -76,8 +78,10 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
   let tabs={expense:newTab(),payout:newTab()};
   let kind='expense';
+  let reportView=null;
   let calendar=null;
   let telegram={open:false,status:null,busy:false,error:''};
+  const accounting=createChiefAccounting({root,portalToken,isActive:()=>isActive()&&Boolean(reportView)});
 
   function syncSession(){
     const current=portalToken();
@@ -88,6 +92,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     tabs={expense:newTab(),payout:newTab()};
     telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
+    reportView=null;
+    accounting.reset();
   }
 
   async function request(session,body){
@@ -166,8 +172,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     <section class="tech-panel payroll-panel finance-panel" aria-label="Финансовые записи">
       <div class="finance-toolbar">
         <div class="payroll-section-tabs finance-switch" role="group" aria-label="Вид записей">
-          ${[['expense','Расходы'],['payout','Выплаты сотрудникам']].map(([key,label])=>
-            `<button type="button" class="${kind===key?'active':''}" data-finance-kind="${key}" aria-pressed="${kind===key}">${label}</button>`).join('')}
+          ${[['expense','Расходы'],['payout','Выплаты сотрудникам'],['pnl','P&L'],['cash','ДДС'],['journal','Денежный журнал']].map(([key,label])=>
+            `<button type="button" class="${(reportView||kind)===key?'active':''}" data-finance-kind="${key}" aria-pressed="${(reportView||kind)===key}">${label}</button>`).join('')}
         </div>
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
@@ -240,6 +246,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function body(){
+    if(reportView)return `<div data-chief-accounting>${accounting.markup()}</div>`;
     const {draft,error,notice}=tabs[kind];
     return `<p class="finance-feedback" role="status">${safe(notice||(!data&&!loadError?'Загружаем журнал…':''))}</p>
       <p class="finance-feedback finance-error" role="alert">${safe(error||loadError||'')}</p>
@@ -248,13 +255,13 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
 
   function updateControls(surface){
     for(const button of surface.querySelectorAll('[data-finance-kind]')){
-      const active=button.dataset.financeKind===kind;
+      const active=button.dataset.financeKind===(reportView||kind);
       button.classList.toggle('active',active);
       button.setAttribute('aria-pressed',String(active));
     }
     surface.querySelector('[data-finance-action="reload"]').disabled=Boolean(pending);
     const add=surface.querySelector('[data-finance-action="add"]');
-    add.hidden=!data||Boolean(tabs[kind].draft);
+    add.hidden=Boolean(reportView)||!data||Boolean(tabs[kind].draft);
     add.disabled=Boolean(pending);
     add.textContent=kind==='payout'?'Добавить выплату':'Добавить расход';
   }
@@ -271,6 +278,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   async function load(force=false){
     syncSession();
     if(!isActive())return;
+    if(reportView){
+      const surface=root().querySelector('[data-chief-finance]');
+      if(surface)updateControls(surface);
+      return accounting.load(force);
+    }
     if(pending||(!force&&(data||loadError))){
       const surface=root().querySelector('[data-chief-finance]');
       if(surface)updateControls(surface);
@@ -287,7 +299,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }catch(failure){
       if(session===portalToken())loadError=failure.status?failure.message:'Не удалось загрузить журнал. Нажмите «Обновить».';
     }finally{
-      if(session===portalToken()){pending=null;render();}
+      if(session===portalToken()){pending=null;if(!reportView)render();}
     }
   }
 
@@ -493,10 +505,14 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       return;
     }
     if(control.dataset.financeKind){
-      if(kind!==control.dataset.financeKind){
-        kind=control.dataset.financeKind;
-        render();
-      }
+      const next=control.dataset.financeKind;
+      if(next===(reportView||kind))return;
+      const enteringReports=!reportView&&!Object.hasOwn(tabs,next);
+      reportView=Object.hasOwn(tabs,next)?null:next;
+      if(reportView)accounting.show(reportView);
+      else kind=next;
+      render();
+      void load(enteringReports);
       return;
     }
     if(pending)return;
@@ -568,10 +584,15 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(telegram.open&&!telegram.status)void updateTelegram();
   },true);
   window.addEventListener('focus',()=>{
-    if(isActive()&&!tabs[kind].draft&&!root().querySelector('[data-finance-delete][open]'))void load(true);
+    if(isActive()&&!reportView&&!tabs[kind].draft&&!root().querySelector('[data-finance-delete][open]'))void load(true);
   });
 
-  return {load,telegramMarkup:telegramSettings,markup:()=>{
+  return {load,telegramMarkup:telegramSettings,openPayment(id){
+    syncSession();
+    reportView='journal';
+    accounting.show(reportView);
+    accounting.preparePayment(id);
+  },markup:()=>{
     syncSession();
     return `<div class="chief-finance" data-chief-finance>${content()}</div>`;
   }};

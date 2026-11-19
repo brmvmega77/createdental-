@@ -1,8 +1,9 @@
 import path from 'node:path';
 import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword,chiefMessageRecipients} from './auth-data.js';
-import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee} from './portal-data.js';
+import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee,portalSalaryAccruals} from './portal-data.js';
 import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
 import {createOwnerStore,expenseCategories} from './owner-store.js';
+import {accountingOrders,accountingTypes,buildAccountingReport} from './finance-accounting.js';
 const store=createOwnerStore({pool:portalDatabasePool(),file:process.env.OWNER_FINANCE_FILE||path.join(process.env.DATA_DIR||path.join(process.cwd(),'.data'),'owner-finance.json')});
 export const financeLedger=store;
 const attempts=new Map();
@@ -30,7 +31,8 @@ export async function handleOwner(req,res,url){
   if(url.pathname==='/api/owner/report'&&req.method==='GET'){
     let period;try{period=reportingPeriod(url.searchParams.get('from'),url.searchParams.get('to'));}catch(e){return send(res,400,{error:e.message});}
     const [snapshot,ledger]=await Promise.all([portalSnapshotForDatabase('technician','chief'),store.read()]);
-    return send(res,200,buildOwnerReport({...snapshot,orders:snapshot.orders.filter(order=>!order.parentOrderId)},ledger,period));
+    return send(res,200,buildOwnerReport({...snapshot,orders:snapshot.orders.filter(order=>!order.parentOrderId)},
+      {...ledger,audit:(ledger.audit||[]).filter(entry=>!accountingTypes.includes(entry.type))},period));
   }
   if(url.pathname==='/api/owner/finance'&&req.method==='POST'){
     const body=await bodyOf(req),snapshot=await portalSnapshotForDatabase('technician','chief','compact');
@@ -39,6 +41,35 @@ export async function handleOwner(req,res,url){
   }
   return send(res,404,{error:'Раздел не найден'});
  }catch(error){if(!error.status)console.error('Owner cabinet request failed:',error.message);return send(res,error.status||500,{error:error.status?error.message:'Не удалось загрузить или сохранить данные. Повторите попытку.'});}
+}
+
+export async function handleChiefAccounting(req,res,url,user){
+  if(!user)return send(res,401,{error:'Войдите в кабинет'});
+  if(user.role!=='technician')return send(res,403,{error:'Раздел доступен главному технику'});
+  if(!['GET','POST'].includes(req.method))return send(res,405,{error:'Метод не поддерживается'});
+  try{
+    const readOrders=async (view,accruals=[])=>accountingOrders({
+      ...await portalSnapshotForDatabase('technician',user.subjectId,view),
+      salaryAccruals:accruals
+    });
+    if(req.method==='GET'){
+      const today=dateKey(new Date().toISOString());
+      let period;
+      try{period=reportingPeriod(url.searchParams.get('from')||today.slice(0,7)+'-01',url.searchParams.get('to'),new Date());}
+      catch(error){return send(res,400,{error:error.message});}
+      const accruals=portalSalaryAccruals();
+      const [ledger,orders]=await Promise.all([store.read(),readOrders('',accruals)]);
+      return send(res,200,buildAccountingReport(ledger,orders,period,accruals));
+    }
+    const body=await bodyOf(req);
+    if(!accountingTypes.includes(body?.type))return send(res,400,{error:'Неизвестная операция'});
+    const needsOrders=['order-accounting','allocate-cash'].includes(body.type)||(body.type==='cash-movement'&&['receipt','refund'].includes(body.kind));
+    const version=await store.change(body,user.subjectId,needsOrders?await readOrders('compact'):new Map());
+    return send(res,200,{ok:true,version});
+  }catch(error){
+    if(!error.status)console.error('Chief accounting request failed:',error.message);
+    return send(res,error.status||500,{error:error.status?error.message:'Не удалось обновить финансовые данные. Повторите попытку.'});
+  }
 }
 
 export async function handleChiefFinance(req,res,user){

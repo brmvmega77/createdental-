@@ -1768,6 +1768,9 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 #app[data-tech-orders-restored] .tech-order-view-toggle button{min-height:36px;padding:8px 16px;border:0;border-radius:7px;background:transparent;color:#666;font-weight:600;cursor:pointer}
 #app[data-tech-orders-restored] .tech-order-view-toggle button.active{background:#fff;color:#333}
 @media(max-width:760px){
+  .finance-toolbar .finance-switch {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;overflow:visible}
+  .finance-toolbar .finance-switch>button {grid-column:span 2;min-width:0;white-space:normal;padding-inline:5px}
+  .finance-toolbar .finance-switch>button:nth-child(-n+2) {grid-column:span 3}
  #app[data-tech-orders-restored] .tech-order-view-toggle{display:flex;width:100%}
  #app[data-tech-orders-restored] .tech-order-view-toggle button{flex:1;min-height:44px}
 }
@@ -1991,7 +1994,7 @@ html[data-theme="dark"] .tech-sidebar.sidebar-collapsed .tech-nav-group[open] .t
 .finance-telegram summary {cursor:pointer}
 .finance-telegram [data-finance-telegram-status] {color:var(--finance-muted);font-size:12px;font-weight:600}
 .finance-telegram .finance-feedback:empty {display:none}
-.finance-toolbar .finance-switch {margin:0}
+.finance-toolbar .finance-switch {margin:0;flex-wrap:wrap}
 .finance-switch button {white-space:normal}
 .chief-finance .btn:disabled {cursor:default}
 .chief-finance :is([data-finance-action="add"],.date-picker-popover)[hidden] {display:none}
@@ -2070,6 +2073,44 @@ html[data-theme="dark"] .finance-delete-dialog h2 {color:var(--finance-ink)}
 .finance-feedback:empty {display:none}
 .finance-panel .finance-feedback {margin:14px 0 0;font-size:13px;color:var(--finance-muted);line-height:1.5}
 .finance-panel .finance-error {color:#a33737}
+.accounting-period,.accounting-order-filter {display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:20px 0 16px}
+.accounting-period label,.accounting-order-filter label,.accounting-editor label {display:grid;gap:6px;min-width:0}
+[data-chief-accounting] :is(.accounting-period,.accounting-order-filter) :is(input,select) {min-height:44px;max-width:100%;border:1px solid var(--finance-control);border-radius:8px;background:var(--finance-surface);color:var(--finance-ink);padding:8px 12px;font:inherit}
+.accounting-period input {width:150px}
+.accounting-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:12px;margin:20px 0}
+.accounting-stats>div {display:grid;align-content:start;gap:7px;min-width:0;padding:15px;border:1px solid var(--finance-line);border-radius:10px}
+.accounting-stats dt,.accounting-stats small,.accounting-line small,.accounting-list small,.accounting-note {color:var(--finance-muted);font-size:12px;line-height:1.5}
+.accounting-stats dd {font-size:21px;font-weight:650;overflow-wrap:anywhere}
+.accounting-stats dd,.accounting-lines dd {margin:0;font-variant-numeric:tabular-nums}
+.accounting-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 7px}
+.accounting-heading h4 {margin:0;font-size:13px}
+.accounting-lines,.accounting-list {padding:0;margin:0}
+.accounting-line,.accounting-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--finance-line);font-size:13px}
+.accounting-line:last-child {font-weight:650}
+.accounting-line small,.accounting-list small {display:block;font-weight:400}
+.accounting-list {list-style:none}
+.accounting-list li>div:first-child {flex:1;min-width:0;overflow-wrap:anywhere}
+.accounting-numbers,.accounting-list li>strong,.accounting-lines dd {font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.accounting-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.accounting-editor .accounting-actions,.accounting-wide {grid-column:1/-1}
+.accounting-editor .accounting-checkbox {display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px}
+.accounting-editor .accounting-checkbox input {width:16px;min-height:16px;margin:0;accent-color:var(--finance-ink)}
+.accounting-details {margin:13px 0}
+.accounting-details summary {width:fit-content;min-height:44px;padding:12px 0;cursor:pointer;color:var(--finance-ink);font-size:13px;font-weight:650}
+.accounting-note {max-width:75ch;margin:10px 0}
+.accounting-statement {border:1px solid var(--finance-line);border-radius:10px;padding:0 14px 12px;margin:16px 0}
+.accounting-allocation {display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr) auto;align-items:end;gap:10px;margin:8px 0}
+.accounting-list small.accounting-warning {font-weight:650}
+@media(max-width:760px){
+  .accounting-list li {display:grid;grid-template-columns:minmax(0,1fr) max-content}
+  .accounting-list li > :is(.accounting-actions,button) {grid-column:1/-1;justify-self:end}
+  .accounting-allocation {grid-template-columns:minmax(0,1fr) auto}
+  .accounting-allocation label:first-child {grid-column:1/-1}
+  .accounting-period label,.accounting-order-filter label {flex:1 1 125px}
+  .accounting-period input {width:100%;min-width:0}
+  .accounting-editor .accounting-actions {justify-content:stretch}
+  .accounting-editor .accounting-actions>* {flex:1}
+}
 html[data-theme="dark"] :is(.chief-finance,.finance-telegram) {
   --finance-ink:#eef0f2;
   --finance-muted:#b7bec6;

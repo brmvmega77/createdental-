@@ -320,6 +320,7 @@ async function persistState(changedKeys=['all']){
 }
 
 export function portalSnapshot(){return structuredClone(state)}
+export function portalSalaryAccruals(){return structuredClone(state.salaryAccruals||[])}
 
 async function normalizedRows(sql,params=[]){const result=await databasePool.query(sql,params);return result.rows.map(row=>row.data)}
 async function normalizedMap(sql,params=[]){const result=await databasePool.query(sql,params);return Object.fromEntries(result.rows.map(row=>[row.order_id,row.data]))}

@@ -1,16 +1,24 @@
 {
-  "task": "Перенести настройки бота расходов в профиль главного техника и обновить ссылки подключения в Telegram.",
-  "baseCommit": "1205bcda260a750fc1b02f74b0162419448cde33",
-  "baseRelease": "20261119T225306Z-1205bcda260a",
+  "task": "Добавить управленческий P&L, ДДС, счета, денежные операции и сверку выписки CSV в кабинет главного техника.",
+  "baseCommit": "19f47a7d1e792f3db4342d84568a33149e5307a1",
+  "baseRelease": "20261119T230721Z-19f47a7d1e79",
   "files": [
+    "Dockerfile",
     "app.js",
-    "finance-telegram.js",
+    "finance-accounting.js",
     "index.html",
+    "owner-api.js",
+    "owner-api.test.js",
+    "owner-store.js",
+    "portal-data.js",
+    "public/assets/chief-accounting.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
+    "public/assets/finance-statement.js",
     "release-intent.json",
+    "server.js",
     "technician.js",
-    "tools/finance-telegram.test.mjs"
+    "tools/finance-accounting.test.mjs"
   ],
   "removals": []
 }

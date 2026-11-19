@@ -18,6 +18,36 @@ export async function ownerFixture(){
  await new Promise((resolve,reject)=>{let errors='';const timer=setTimeout(()=>reject(new Error('Owner test startup timeout: '+errors)),10000);child.stderr.on('data',c=>errors+=c);child.once('exit',code=>{clearTimeout(timer);reject(new Error('Owner test server exited '+code+': '+errors));});child.stdout.on('data',chunk=>{if(String(chunk).includes('Create Dental:')){clearTimeout(timer);resolve();}});});
  return {base:`http://127.0.0.1:${port}`,password,today,temporary,async close(){child.kill('SIGTERM');await new Promise(resolve=>child.once('exit',resolve));await fs.rm(temporary,{recursive:true,force:true});}};
 }
+test('chief accounting stores cash movements and leaves the owner report separate',async()=>{
+ const fixture=await ownerFixture();
+ try{
+   const route='/api/chief-finance/accounting';
+   const request=async(token,body,path=route)=>{
+     const response=await fetch(fixture.base+path,{method:body?'POST':'GET',
+       headers:{'X-Portal-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+     return {status:response.status,data:await response.json()};
+   };
+   const first=(await request('chief-token')).data;
+   const account={type:'cash-account',id:randomUUID(),version:first.version,name:'Касса',openingDate:fixture.today,openingBalance:250};
+   for(const [token,status] of [['',401],['owner-token',403],['worker-token',403],['clinic-token',403]]){
+     assert.equal((await request(token)).status,status);
+     assert.equal((await request(token,account)).status,status);
+   }
+   const accountSaved=await request('chief-token',account);
+   assert.equal(accountSaved.status,200);
+   const cash={type:'cash-movement',id:randomUUID(),version:accountSaved.data.version,kind:'receipt',date:fixture.today,
+     amount:1000,accountId:account.id,note:'Частичная оплата',allocations:[{orderId:'CD-OWNER-A',amount:500},{orderId:'CD-OWNER-B',amount:500}]};
+   assert.equal((await request('chief-token',cash)).status,200);
+   assert.equal((await request('chief-token',cash)).status,200);
+   const report=(await request('chief-token')).data;
+   assert.equal(report.cash.closing,1250);
+   assert.equal(report.cash.intake,1000);
+   assert.equal(report.orders.find(row=>row.id==='CD-OWNER-A').paid,500);
+   assert.equal(report.pnl.revenue,0);
+   assert.equal((await request('chief-token',{...cash,id:randomUUID(),amount:1,version:report.version})).status,400);
+   assert.deepEqual((await request('owner-token',undefined,'/api/owner/report')).data.audit,[]);
+ }finally{await fixture.close();}
+});
 test('owner financial access is isolated; writes conflict safely; password change revokes sessions',async()=>{
  const fixture=await ownerFixture();
  try{
