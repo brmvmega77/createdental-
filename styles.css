@@ -252,8 +252,29 @@
 .tech-profile-editor .worker-rate-note{grid-column:1/-1;max-width:none;width:100%;min-width:0}
 .tech-profile-editor .worker-rate-note span{min-width:0;white-space:normal;line-height:1.35}
 .tech-profile-note{grid-column:1/-1;margin:0 0 -2px;color:#808080;font-size:11px;line-height:1.5}.tech-profile-editor .tech-client-form input[disabled]{background:#fbfbfb;color:#808080;cursor:not-allowed;opacity:1}
+.sent-mail-settings{padding:0;overflow:hidden}
+.sent-mail-settings>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;align-items:center;gap:16px;min-height:72px;padding:18px 24px;list-style:none;cursor:pointer;color:#333}
+.sent-mail-settings>summary::-webkit-details-marker{display:none}
+.sent-mail-settings>summary:hover{background:#fafafa}
+.sent-mail-settings>summary:focus-visible{outline:2px solid #777;outline-offset:-3px}
+.sent-mail-summary-copy{display:grid;gap:4px;min-width:0}
+.sent-mail-summary-copy strong{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.sent-mail-summary-copy small{color:#858585;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.sent-mail-settings>summary>.tech-stage{justify-self:end;white-space:nowrap}
+.sent-mail-settings>summary>svg{color:#858585;transition:transform .16s ease}
+.sent-mail-settings[open]>summary{border-bottom:1px solid #eeeeee}
+.sent-mail-settings[open]>summary>svg{transform:rotate(90deg)}
+.sent-mail-settings-body{display:grid;gap:14px;padding:20px 24px 24px}
+.sent-mail-settings-body>p{margin:0;line-height:1.5}
+.sent-mail-settings-body .tech-client-form{margin-top:2px}
+html[data-theme="dark"] .sent-mail-settings>summary{color:#f0f1f2}
+html[data-theme="dark"] .sent-mail-settings>summary:hover{background:#252a2f}
+html[data-theme="dark"] .sent-mail-settings[open]>summary{border-color:#343a41}
+html[data-theme="dark"] .sent-mail-summary-copy small{color:#9da4ad}
+html[data-theme="dark"] .sent-mail-settings>summary>svg{color:#9da4ad}
 .worker-earnings-card small button{border:0;background:none;color:#808080;font:inherit;font-weight:650;padding:0;cursor:pointer}.salary-panel{max-width:1000px}.salary-month{border-top:1px solid #f5f5f5;padding-top:18px;margin-top:18px}.salary-month header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.salary-month h3{margin:0;font-size:16px;color:#333}.salary-month header>strong{font-size:16px;color:#333}.salary-list{display:grid;gap:8px}.salary-entry{display:grid;grid-template-columns:minmax(180px,1.6fr) 110px minmax(160px,1fr) 100px;align-items:center;gap:14px;border:1px solid #f0f0f0;border-radius:9px;padding:12px 14px}.salary-entry>div{display:grid;gap:4px}.salary-entry>div strong{color:#333;font-size:12px}.salary-entry span,.salary-entry time{color:#808080;font-size:11px}.salary-entry .salary-reason{color:#333}.salary-entry .salary-amount{color:#168b49;text-align:right}.salary-kpis{max-width:1000px}
 @media ((max-width: 760px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 760px))){.tech-profile-editor{grid-template-columns:1fr;padding-right:16px}.tech-integration-panel{padding:20px 16px}.tech-integration-panel .tech-panel-heading{align-items:flex-start;gap:12px}.chief-messages .chat-bubbles{height:330px;max-height:330px}.tech-client-editor{padding-right:16px}}
+@media ((max-width: 760px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 760px))){.sent-mail-settings>summary{grid-template-columns:minmax(0,1fr) auto 18px;gap:10px;min-height:64px;padding:16px}.sent-mail-summary-copy strong{font-size:14px}.sent-mail-summary-copy small{font-size:11px}.sent-mail-settings-body{padding:16px}}
 
 /* Message contrast and sortable staff tables */
 .bubble.me{background:#333333;color:#fff}
