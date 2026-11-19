@@ -1,21 +1,79 @@
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
 const months=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
+const calendarMonth=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'});
+const calendarDay=new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'UTC'});
 const dateLabel=date=>date.split('-').reverse().join('.');
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const option=(value,label,selected)=>`<option value="${safe(value)}"${value===selected?' selected':''}>${safe(label)}</option>`;
 const newTab=()=>({draft:null,submitted:null,month:null,error:null,notice:null});
+const isoMonth=date=>date.toISOString().slice(0,7);
+const monthStart=month=>new Date(month+'-01T00:00:00Z');
+const shiftMonth=(month,offset)=>{
+  const date=monthStart(month);
+  date.setUTCMonth(date.getUTCMonth()+offset);
+  return isoMonth(date);
+};
+
+function dateField(name,label,value){
+  return `<div class="date-picker finance-date" data-finance-date="${name}">
+    <span id="finance-${name}-label">${label}</span>
+    <input type="hidden" name="${name}" value="${safe(value)}">
+    <button type="button" class="date-picker-trigger has-value" data-finance-calendar="toggle"
+      aria-labelledby="finance-${name}-label finance-${name}-value" aria-expanded="false" aria-controls="finance-${name}-calendar">
+      <span id="finance-${name}-value" data-finance-date-value>${dateLabel(value)}</span><span class="date-picker-icon" aria-hidden="true"></span>
+    </button>
+    <div class="date-picker-popover" id="finance-${name}-calendar" role="group" aria-labelledby="finance-${name}-label" hidden></div>
+  </div>`;
+}
+
+function calendarMarkup({month,yearPage},value,max,today){
+  const view=monthStart(month),year=view.getUTCFullYear(),maxYear=Number(max.slice(0,4));
+  const name=calendarMonth.format(view);
+  if(yearPage!==null){
+    const years=Array.from({length:12},(_,index)=>yearPage+index).filter(item=>item>=1&&item<=maxYear);
+    return `<div class="date-picker-head">
+      <strong>Выберите год</strong>
+      <div class="date-picker-year-nav">
+        <button type="button" data-finance-calendar="years-prev" aria-label="Предыдущие годы"${yearPage<=1?' disabled':''}>‹ Раньше</button>
+        <button type="button" data-finance-calendar="years-next" aria-label="Следующие годы"${yearPage+12>maxYear?' disabled':''}>Позже ›</button>
+      </div>
+    </div><div class="date-picker-years">${years.map(item=>`<button type="button" class="date-picker-year${item===year?' selected':''}" data-finance-calendar="year" data-value="${item}">${item}</button>`).join('')}</div>
+    <button type="button" class="date-picker-back" data-finance-calendar="days">Вернуться к календарю</button>`;
+  }
+  const leading=(view.getUTCDay()+6)%7;
+  const end=monthStart(shiftMonth(month,1));
+  end.setUTCDate(0);
+  const days=Array.from({length:end.getUTCDate()},(_,index)=>{
+    const day=index+1,iso=month+'-'+String(day).padStart(2,'0');
+    const blocked=iso>max;
+    return `<button type="button" class="date-picker-day${iso===value?' selected':''}${iso===today?' today':''}${blocked?' disabled':''}"
+      data-finance-calendar="pick" data-value="${iso}" aria-pressed="${iso===value}" aria-label="${calendarDay.format(new Date(iso+'T00:00:00Z'))}"${blocked?' disabled':''}>${day}</button>`;
+  });
+  return `<div class="date-picker-head">
+    <div class="date-picker-title"><strong>${name[0].toUpperCase()+name.slice(1)}</strong>
+      <button type="button" class="date-picker-year-trigger" data-finance-calendar="years">Год: ${year}</button>
+    </div><div class="date-picker-month-nav">
+      <button type="button" data-finance-calendar="prev" aria-label="Предыдущий месяц"${month==='0001-01'?' disabled':''}>‹</button>
+      <button type="button" data-finance-calendar="next" aria-label="Следующий месяц"${month>=max.slice(0,7)?' disabled':''}>›</button>
+    </div></div>
+    <div class="date-picker-weekdays" aria-hidden="true">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>`<span>${day}</span>`).join('')}</div>
+    <div class="date-picker-days">${'<span aria-hidden="true"></span>'.repeat(leading)}${days.join('')}</div>
+    ${today<=max?`<div class="date-picker-foot"><button type="button" data-finance-calendar="pick" data-value="${today}">Сегодня</button></div>`:''}`;
+}
 
 export function createChiefFinance({root,portalToken,isActive}){
   let token, data, pending, loadError;
   let tabs={expense:newTab(),payout:newTab()};
   let kind='expense';
+  let calendar=null;
 
   function syncSession(){
     const current=portalToken();
     if(token===current)return;
     token=current;
     data=pending=loadError=null;
+    calendar=null;
     tabs={expense:newTab(),payout:newTab()};
     kind='expense';
   }
@@ -34,18 +92,19 @@ export function createChiefFinance({root,portalToken,isActive}){
   function editor(){
     const {draft}=tabs[kind];
     const payout=kind==='payout',disabled=pending?' disabled':'';
+    const hasSelection=payout?data.employees.some(employee=>employee.id===draft.employeeId):data.categories.includes(draft.category);
     const choices=payout?data.employees.map(employee=>option(employee.id,
       employee.status==='active'?employee.name:`${employee.name} (неактивен)`,draft.employeeId)):
       data.categories.map(category=>option(category,category,draft.category));
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
       <h3>${payout?'Новая выплата':'Новый расход'}</h3>
       <fieldset${disabled}>
-        <label>${payout?'Сотрудник':'Категория'}<select data-native-select name="${payout?'employeeId':'category'}" required>
-          <option value="">${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
+        <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
+          <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
         </select></label>
         <label>Сумма, ₽<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
-        <label>${payout?'Дата выплаты':'Дата расхода'}<input name="date" type="date" value="${safe(draft.date)}" max="${data.today}" required></label>
-        ${payout?`<label>За какую дату<input name="workDate" type="date" value="${safe(draft.workDate)}" max="${safe(draft.date||data.today)}" required></label>`:''}
+        ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date)}
+        ${payout?dateField('workDate','За какую дату',draft.workDate):''}
         <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}" required>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
           <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':'Сохранить расход'}</button></div>
@@ -64,7 +123,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     const dateOptions=monthKeys.map(key=>option(key,months.format(new Date(key+'-01T00:00:00Z')),month));
     return `<div class="finance-journal-head">
       <div><h3>Журнал</h3><p>${payout?'Выплачено':'Всего расходов'} <strong>${money.format(total)}</strong></p></div>
-      <label class="finance-period">Период<select data-native-select data-finance-month>
+      <label class="finance-period">Период<select data-finance-month>
         ${option('','За всё время',month)}${dateOptions.join('')}
       </select></label>
     </div>${rows.length?`<ul class="finance-journal" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
@@ -78,12 +137,12 @@ export function createChiefFinance({root,portalToken,isActive}){
   }
 
   function content(){
-    return `<div class="tech-heading finance-heading"><h1>Финансы</h1>
+    return `<div class="payroll-heading"><h1>Финансы</h1>
       <button type="button" class="btn outline" data-finance-action="reload">Обновить</button>
     </div>
-    <section class="tech-panel finance-panel" aria-label="Финансовые записи">
+    <section class="tech-panel payroll-panel finance-panel" aria-label="Финансовые записи">
       <div class="finance-toolbar">
-        <div class="tech-segment finance-switch" role="group" aria-label="Вид записей">
+        <div class="payroll-section-tabs finance-switch" role="group" aria-label="Вид записей">
           ${[['expense','Расходы'],['payout','Выплаты сотрудникам']].map(([key,label])=>
             `<button type="button" class="${kind===key?'active':''}" data-finance-kind="${key}" aria-pressed="${kind===key}">${label}</button>`).join('')}
         </div>
@@ -116,9 +175,10 @@ export function createChiefFinance({root,portalToken,isActive}){
   function render(focus){
     const surface=isActive()&&root().querySelector('[data-chief-finance]');
     if(!surface)return;
+    closeCalendar();
     updateControls(surface);
     surface.querySelector('[data-finance-body]').innerHTML=body();
-    if(focus)surface.querySelector(focus)?.focus({preventScroll:true});
+    if(focus)queueMicrotask(()=>surface.querySelector(focus)?.focus({preventScroll:true}));
   }
 
   async function load(force=false){
@@ -157,6 +217,11 @@ export function createChiefFinance({root,portalToken,isActive}){
       return;
     }
     const fields={...values,type:savedKind,amount,note:values.note.trim()};
+    if(savedKind==='payout'&&fields.workDate>fields.date){
+      tab.error='Дата работы должна быть не позднее даты выплаты.';
+      render('[data-finance-date="workDate"] .date-picker-trigger');
+      return;
+    }
     const signature=JSON.stringify(fields);
     if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
     pending=savedKind;
@@ -192,9 +257,84 @@ export function createChiefFinance({root,portalToken,isActive}){
     }
   }
 
+  function closeCalendar(restoreFocus=false){
+    if(!calendar)return;
+    const {panel,trigger}=calendar;
+    calendar=null;
+    panel.hidden=true;
+    trigger.setAttribute('aria-expanded','false');
+    if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+  }
+
+  function renderCalendar(focus){
+    const {panel,input,max,trigger}=calendar;
+    panel.innerHTML=calendarMarkup(calendar,input.value,max,data.today);
+    panel.hidden=false;
+    const viewport=window.visualViewport?.height||window.innerHeight;
+    const nav=root().querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+    const bottom=nav?.height&&nav.top>0?Math.min(viewport,nav.top+12):viewport;
+    panel.style.maxHeight='';
+    if(bottom-trigger.getBoundingClientRect().bottom<Math.min(panel.scrollHeight,320)+21){
+      trigger.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    }
+    panel.style.maxHeight=Math.max(80,bottom-trigger.getBoundingClientRect().bottom-21)+'px';
+    const target=(focus&&panel.querySelector(focus))||panel.querySelector('.selected:not(:disabled), .date-picker-day:not(:disabled)');
+    target?.focus({preventScroll:true});
+  }
+
+  function activateCalendar(button){
+    const control=button.closest('[data-finance-date]');
+    const action=button.dataset.financeCalendar;
+    if(action==='toggle'){
+      if(calendar?.trigger===button){closeCalendar(true);return;}
+      closeCalendar();
+      const {draft}=tabs[kind];
+      const input=control.querySelector('input');
+      const max=input.name==='workDate'?draft.date:data.today;
+      const month=(input.value<=max?input.value:max).slice(0,7);
+      calendar={input,max,month,yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
+      button.setAttribute('aria-expanded','true');
+      renderCalendar('.date-picker-day.selected:not(:disabled)');
+      return;
+    }
+
+    if(!calendar?.panel.contains(button))return;
+    if(action==='pick'){
+      const value=button.dataset.value;
+      if(value>calendar.max)return;
+      const input=calendar.input;
+      input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      closeCalendar(true);
+      return;
+    }
+    let focus=`[data-finance-calendar="${action}"]:not(:disabled)`;
+    if(action==='prev'||action==='next'){
+      calendar.month=shiftMonth(calendar.month,action==='prev'?-1:1);
+    }else if(action==='years'){
+      calendar.yearPage=Math.max(1,Math.min(Number(calendar.month.slice(0,4))+6,Number(calendar.max.slice(0,4)))-11);
+      focus='.date-picker-year.selected';
+    }else if(action==='years-prev'||action==='years-next'){
+      calendar.yearPage=Math.max(1,calendar.yearPage+(action==='years-prev'?-12:12));
+    }else if(action==='year'||action==='days'){
+      if(action==='year'){
+        const selected=button.dataset.value.padStart(4,'0')+calendar.month.slice(4);
+        calendar.month=selected<=calendar.max.slice(0,7)?selected:calendar.max.slice(0,7);
+      }
+      calendar.yearPage=null;
+      focus='[data-finance-calendar="years"]';
+    }
+    renderCalendar(focus);
+  }
+
   document.addEventListener('click',event=>{
     const control=event.target.closest?.('[data-chief-finance] button');
+    if(calendar&&!event.target.closest?.('[data-finance-date]'))closeCalendar();
     if(!isActive()||!control)return;
+    if(control.dataset.financeCalendar&&!pending){
+      activateCalendar(control);
+      return;
+    }
     if(control.dataset.financeKind){
       if(kind!==control.dataset.financeKind){
         kind=control.dataset.financeKind;
@@ -208,7 +348,7 @@ export function createChiefFinance({root,portalToken,isActive}){
     if(control.dataset.financeAction==='add'){
       tab.draft={date:data.today,workDate:data.today,note:'',amount:''};
       tab.error=tab.notice=null;
-      render(kind==='payout'?'[name="employeeId"]':'[name="category"]');
+      render('.finance-editor .down-select-trigger');
     }
     if(control.dataset.financeAction==='cancel'){
       tab.draft=tab.submitted=tab.error=null;
@@ -220,10 +360,13 @@ export function createChiefFinance({root,portalToken,isActive}){
     const field=event.target;
     const {draft}=tabs[kind];
     if(!isActive()||!draft||!field.closest?.('[data-finance-form]')||!field.name)return;
-    if(field.name==='date'&&kind==='payout'){
-      const workDate=field.form.elements.workDate;
-      workDate.max=field.value||data.today;
-      if(draft.workDate===draft.date)draft.workDate=workDate.value=field.value;
+    if(field.name==='date'||field.name==='workDate'){
+      field.closest('[data-finance-date]').querySelector('[data-finance-date-value]').textContent=dateLabel(field.value);
+      if(field.name==='date'&&kind==='payout'&&draft.workDate===draft.date){
+        const workDate=field.form.elements.workDate;
+        workDate.value=field.value;
+        workDate.dispatchEvent(new Event('input',{bubbles:true}));
+      }
     }
     draft[field.name]=field.value;
   }
@@ -232,13 +375,21 @@ export function createChiefFinance({root,portalToken,isActive}){
     updateDraft(event);
     if(isActive()&&event.target.matches('[data-finance-month]')){
       tabs[kind].month=event.target.value;
-      render('[data-finance-month]');
+      render('.finance-period .down-select-trigger');
     }
   });
   document.addEventListener('submit',event=>{
     if(!isActive()||!event.target.matches('[data-finance-form]'))return;
     event.preventDefault();
     void save(event.target);
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!calendar?.trigger.isConnected)return;
+    event.preventDefault();
+    closeCalendar(true);
+  });
+  document.addEventListener('focusin',event=>{
+    if(calendar&&!calendar.trigger.closest('[data-finance-date]').contains(event.target))closeCalendar();
   });
 
   return {load,markup:()=>{
