@@ -2,7 +2,7 @@ import {parseFinanceStatement} from './finance-statement.js?v=1';
 
 const endpoint='/api/chief-finance/accounting';
 const amounts=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
-const money=value=>value==null?'—':amounts.format(value);
+const money=value=>value==null?'—':amounts.format(value===0?0:value);
 const date=value=>value?value.split('-').reverse().join('.'):'—';
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -22,14 +22,13 @@ const numeric=(name,label,value,extra='',step='0.01')=>`<label>${label}<input na
 const text=(name,label,value='',extra='')=>`<label>${label}<input name="${name}" value="${safe(value)}" ${extra}></label>`;
 const select=(name,label,rows,current,placeholder='',extra='')=>`<label>${label}<select name="${name}" ${extra}>${options(rows,current,placeholder)}</select></label>`;
 const button=(label,action,id='',tone='outline')=>`<button type="button" class="btn ${tone}" data-accounting-action="${action}" data-id="${safe(id)}">${label}</button>`;
-const dated=(name,label,value,max)=>`<label>${label}<input type="date" name="${name}" value="${safe(value)}" max="${safe(max)}"></label>`;
 const details=(heading,content)=>`<details class="accounting-details"><summary>${heading}</summary>${content}</details>`;
 const stats=items=>`<dl class="accounting-stats">${items.map(([label,value,hint])=>`<div><dt>${label}</dt><dd>${value}</dd>${hint?`<small>${hint}</small>`:''}</div>`).join('')}</dl>`;
 const line=(label,value,hint='')=>`<div class="accounting-line"><dt>${safe(label)}${hint?`<small>${safe(hint)}</small>`:''}</dt><dd>${money(value)}</dd></div>`;
 const formActions=label=>`<div class="accounting-actions">${button('Отмена','cancel')}<button class="btn primary" type="submit">${label}</button></div>`;
 const numberOrNull=value=>value===''||value==null?null:Number(value);
 
-export function createChiefAccounting({root,portalToken,isActive}){
+export function createChiefAccounting({root,portalToken,isActive,dateField}){
   let session,report,period,view,editor,queuedPayment,statement,search='',scope='period',query,notice='',failure='',saving=false;
   function reset(){
     if(session===portalToken())return;
@@ -41,6 +40,7 @@ export function createChiefAccounting({root,portalToken,isActive}){
     saving=false;
   }
   const todayValue=()=>report?.period.today||today();
+  const dated=(name,label,value,options={})=>dateField(name,label,value,{today:todayValue(),...options});
   const container=()=>isActive()&&root().querySelector('[data-chief-accounting]');
   const paint=()=>{const element=container();if(element)element.innerHTML=markup();};
   async function request(path,config={}){
@@ -172,7 +172,7 @@ export function createChiefAccounting({root,portalToken,isActive}){
   function markup(){
     if(!report)return `<p class="finance-feedback" role="status">${failure?safe(failure):'Загружаем финансовые отчёты…'}</p>${failure?button('Повторить','retry'):''}`;
     return `<form class="accounting-period" data-accounting-period aria-label="Период отчёта">
-      ${dated('from','С даты',period.from,todayValue())}${dated('to','По дату',period.to,todayValue())}
+      ${dated('from','С даты',period.from)}${dated('to','По дату',period.to)}
       <button class="btn outline" type="submit"${query?' disabled':''}>Показать</button>
       </form><p class="finance-feedback finance-error" role="alert">${safe(failure)}</p>
       <p class="finance-feedback" role="status">${safe(notice)}</p>
@@ -211,7 +211,7 @@ export function createChiefAccounting({root,portalToken,isActive}){
     if(type==='account'||type==='edit-account'){
       const previous=type==='edit-account'?report.cash.accounts.find(account=>account.id===id):null;
       return form(previous?'Изменить счёт':'Добавить счёт или кассу','cash-account',[
-        text('name','Название',previous?.name,'required maxlength="100"'),dated('openingDate','Начало учёта',previous?.openingDate||todayValue(),todayValue()),
+        text('name','Название',previous?.name,'required maxlength="100"'),dated('openingDate','Начало учёта',previous?.openingDate||todayValue()),
         numeric('openingBalance','Остаток на начало дня',previous?.openingBalance,'required min="-1000000000" max="1000000000"')].join(''));
     }
     if(type==='import')return form('Загрузить выписку CSV','import-statement',
@@ -243,12 +243,12 @@ export function createChiefAccounting({root,portalToken,isActive}){
       const {detail}=item;
       return form('Учёт заказа '+safe(orderRef(id)),'order-accounting',
         `<p class="accounting-note accounting-wide">Для подтверждённых заказов дата берётся из приёмки клиникой. Если работа уже передана и приёмки в системе нет, укажите дату. Пустые суммы считаются неизвестными.</p>`+
-        dated('handedOn','Дата передачи',detail.handedOn||item.acceptedOn,todayValue())+
+        dated('handedOn','Дата передачи',detail.handedOn||item.acceptedOn,{clearable:true})+
         numeric('deliveryLegs','Плечи доставки',detail.deliveryLegs,'min="0" max="100"','1')+
         Object.entries(costLabels).map(([key,label])=>numeric(key,label+' · ₽',detail[key],
           'min="0" max="1000000000"'+(key==='labor'&&item.costs.labor!=null?` placeholder="${safe(String(item.costs.labor))} по начислениям"`:''))).join('')+
         numeric('openingPaid','Получено до начала учёта, ₽',detail.openingPaid,'min="0" max="1000000000"')+
-        dated('openingPaidOn','Прежняя оплата на дату',detail.openingPaidOn,todayValue())+
+        dated('openingPaidOn','Прежняя оплата на дату',detail.openingPaidOn,{clearable:true})+
         (item.legacyPayment?`<p class="accounting-note accounting-wide">Старая отметка об оплате — ${money(item.legacyPayment)}. Начальный остаток оплаты уменьшает долг без движения в ДДС.</p>`:''));
     }
     if(type==='void')return form('Отменить денежную операцию','void-cash',
@@ -262,10 +262,10 @@ export function createChiefAccounting({root,portalToken,isActive}){
     const accountRows=report.cash.accounts.filter(item=>!bank||item.id===bank.accountId).map(item=>[item.id,item.name]);
     const cashOptions=Object.entries(cashLabels).filter(([key])=>!bank||key!=='transfer'&&incomeKinds.has(key)===(bank.amount>0));
     return form('Записать денежную операцию','cash-movement',
-      select('kind','Вид операции',cashOptions,kind)+dated('date','Фактическая дата',bank?.date||(entry?.kind==='payout'?entry.date:todayValue()),todayValue())+
+      select('kind','Вид операции',cashOptions,kind)+dated('date','Фактическая дата',bank?.date||(entry?.kind==='payout'?entry.date:todayValue()),{locked:Boolean(bank)})+
       select('accountId','Счёт или касса',accountRows,accountRows.length===1?accountRows[0][0]:'','Выберите счёт','required')+
       numeric('amount','Сумма, ₽',bank?Math.abs(bank.amount):entry?.remaining,'required min="0.01" max="1000000000"'+(bank?' readonly':''))+
-      text('note','Назначение',bank?.note||entry?.note||(editor.orderId?'Оплата заказа '+orderRef(editor.orderId):''),'required maxlength="300"')+
+      `<div class="accounting-wide">${text('note','Назначение',bank?.note||entry?.note||(editor.orderId?'Оплата заказа '+orderRef(editor.orderId):''),'required maxlength="300"')}</div>`+
       `<div class="accounting-wide accounting-movement-fields" data-movement-fields>${movementFields(kind,entry?.id)}</div>`);
   }
 

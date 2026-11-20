@@ -1,17 +1,15 @@
 {
-  "task": "Перенести пять разделов финансов в боковое меню главного техника и добавить прямые маршруты.",
-  "baseCommit": "41f73d19406bd693f957aadaf277c7bd4a15981b",
-  "baseRelease": "20261120T131306Z-41f73d19406b",
+  "task": "Использовать фирменный календарь во всех финансовых формах и выровнять оформление пяти финансовых страниц.",
+  "baseCommit": "abdc750c8b3f2d4192ddd019c549bc0b1d52e250",
+  "baseRelease": "20261120T133131Z-abdc750c8b3f",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/chief-accounting.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
-    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "routes.js",
     "technician.js",
-    "tools/finance-accounting.test.mjs",
     "worker.js"
   ],
   "removals": []

@@ -1,4 +1,4 @@
-import {createChiefAccounting} from './chief-accounting.js?v=1';
+import {createChiefAccounting} from './chief-accounting.js?v=2';
 
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -27,19 +27,26 @@ const shiftMonth=(month,offset)=>{
   return isoMonth(date);
 };
 
-function dateField(name,label,value){
-  return `<div class="date-picker finance-date" data-finance-date="${name}">
-    <span id="finance-${name}-label">${label}</span>
+function dateField(name,label,value,{today='',max='',clearable=false,locked=false}={}){
+  return `<div class="date-picker finance-date" data-finance-date="${name}" data-date-today="${safe(today)}" data-date-max="${safe(max)}"${clearable?' data-date-clearable':''}>
+    <span id="finance-${name}-label">${safe(label)}</span>
     <input type="hidden" name="${name}" value="${safe(value)}">
-    <button type="button" class="date-picker-trigger has-value" data-finance-calendar="toggle"
-      aria-labelledby="finance-${name}-label finance-${name}-value" aria-expanded="false" aria-controls="finance-${name}-calendar">
-      <span id="finance-${name}-value" data-finance-date-value>${dateLabel(value)}</span><span class="date-picker-icon" aria-hidden="true"></span>
+    <button type="button" class="date-picker-trigger${value?' has-value':''}" data-finance-calendar="toggle"
+      aria-labelledby="finance-${name}-label finance-${name}-value" aria-expanded="false" aria-controls="finance-${name}-calendar"${locked?' disabled':''}>
+      <span id="finance-${name}-value" data-finance-date-value>${value?safe(dateLabel(value)):'Выберите дату'}</span><span class="date-picker-icon" aria-hidden="true"></span>
     </button>
     <div class="date-picker-popover" id="finance-${name}-calendar" role="group" aria-labelledby="finance-${name}-label" hidden></div>
   </div>`;
 }
 
-function calendarMarkup({month,yearPage},value,max,today){
+function setFinanceDate(input,trigger,value){
+  input.value=value;
+  trigger.classList.toggle('has-value',Boolean(value));
+  trigger.querySelector('[data-finance-date-value]').textContent=value?dateLabel(value):'Выберите дату';
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+
+function calendarMarkup({month,yearPage,clearable},value,max,today){
   const view=monthStart(month),year=view.getUTCFullYear(),maxYear=Number(max.slice(0,4));
   const name=calendarMonth.format(view);
   if(yearPage!==null){
@@ -71,7 +78,10 @@ function calendarMarkup({month,yearPage},value,max,today){
     </div></div>
     <div class="date-picker-weekdays" aria-hidden="true">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>`<span>${day}</span>`).join('')}</div>
     <div class="date-picker-days">${'<span aria-hidden="true"></span>'.repeat(leading)}${days.join('')}</div>
-    ${today<=max?`<div class="date-picker-foot"><button type="button" data-finance-calendar="pick" data-value="${today}">Сегодня</button></div>`:''}`;
+    ${clearable&&value||today<=max?`<div class="date-picker-foot">
+      ${clearable&&value?'<button type="button" data-finance-calendar="clear">Очистить</button>':''}
+      ${today<=max?`<button type="button" class="finance-date-today" data-finance-calendar="pick" data-value="${today}">Сегодня</button>`:''}
+    </div>`:''}`;
 }
 
 export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
@@ -82,7 +92,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let refreshAccounting=false;
   let calendar=null;
   let telegram={open:false,status:null,busy:false,error:''};
-  const accounting=createChiefAccounting({root,portalToken,isActive:()=>isActive()&&Boolean(reportView)});
+  const accounting=createChiefAccounting({root,portalToken,isActive:()=>isActive()&&Boolean(reportView),dateField});
 
   function syncSession(){
     const current=portalToken();
@@ -123,8 +133,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
         </select></label>
         <label>Сумма, ₽<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
-        ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date)}
-        ${payout?dateField('workDate','За какую дату',draft.workDate):''}
+        ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
+        ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
         <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id?'':' required'}>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
           <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':draft.id?'Сохранить изменения':'Сохранить расход'}</button></div>
@@ -425,18 +435,34 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function renderCalendar(focus){
-    const {panel,input,max,trigger}=calendar;
-    panel.innerHTML=calendarMarkup(calendar,input.value,max,data.today);
-    panel.hidden=false;
-    const viewport=window.visualViewport?.height||window.innerHeight;
-    const nav=root().querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
-    const bottom=nav?.height&&nav.top>0?Math.min(viewport,nav.top+12):viewport;
+    const {panel,input,max,today,trigger,field}=calendar;
+    panel.innerHTML=calendarMarkup(calendar,input.value,max,today);
     panel.style.maxHeight='';
-    if(bottom-trigger.getBoundingClientRect().bottom<Math.min(panel.scrollHeight,320)+21){
+    panel.style.left='';
+    panel.hidden=false;
+    const visual=window.visualViewport;
+    const viewport=visual?.height||window.innerHeight;
+    const leftEdge=visual?.offsetLeft||0,topEdge=visual?.offsetTop||0;
+    const rightEdge=leftEdge+(visual?.width||document.documentElement.clientWidth);
+    const nav=root().querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+    const viewportBottom=topEdge+viewport;
+    const bottom=nav?.height&&nav.top>topEdge?Math.min(viewportBottom,nav.top):viewportBottom;
+    const needed=panel.scrollHeight+2;
+    const space=()=>{
+      const fieldTop=field.getBoundingClientRect().top,triggerBottom=trigger.getBoundingClientRect().bottom;
+      return {above:fieldTop-topEdge-21,below:bottom-triggerBottom-21};
+    };
+    let {above,below}=space();
+    if(Math.max(above,below)<Math.min(needed,300)){
       trigger.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+      ({above,below}=space());
     }
-    panel.style.maxHeight=Math.max(80,bottom-trigger.getBoundingClientRect().bottom-21)+'px';
-    const target=(focus&&panel.querySelector(focus))||panel.querySelector('.selected:not(:disabled), .date-picker-day:not(:disabled)');
+    const openAbove=below<needed&&above>below;
+    panel.classList.toggle('finance-calendar-above',openAbove);
+    panel.style.maxHeight=Math.max(64,openAbove?above:below)+'px';
+    const anchor=field.getBoundingClientRect().left,panelWidth=panel.getBoundingClientRect().width;
+    panel.style.left=Math.max(leftEdge+12,Math.min(anchor,rightEdge-panelWidth-12))-anchor+'px';
+    const target=(focus&&panel.querySelector(focus))||panel.querySelector('.selected:not(:disabled)')||panel.querySelector('.date-picker-day:not(:disabled)');
     target?.focus({preventScroll:true});
   }
 
@@ -446,23 +472,24 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(action==='toggle'){
       if(calendar?.trigger===button){closeCalendar(true);return;}
       closeCalendar();
-      const {draft}=tabs[kind];
       const input=control.querySelector('input');
-      const max=input.name==='workDate'?draft.date:data.today;
-      const month=(input.value<=max?input.value:max).slice(0,7);
-      calendar={input,max,month,yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
+      const today=control.dataset.dateToday||data?.today;
+      const max=control.dataset.dateMax||today;
+      if(!today||!max)return;
+      const month=(input.value&&input.value<=max?input.value:max).slice(0,7);
+      calendar={field:control,input,max,today,month,clearable:control.hasAttribute('data-date-clearable'),
+        yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
       button.setAttribute('aria-expanded','true');
       renderCalendar('.date-picker-day.selected:not(:disabled)');
       return;
     }
 
     if(!calendar?.panel.contains(button))return;
-    if(action==='pick'){
-      const value=button.dataset.value;
+    if(action==='pick'||action==='clear'){
+      const value=action==='clear'?'':button.dataset.value;
       if(value>calendar.max)return;
-      const input=calendar.input;
-      input.value=value;
-      input.dispatchEvent(new Event('input',{bubbles:true}));
+      const {input,trigger}=calendar;
+      setFinanceDate(input,trigger,value);
       closeCalendar(true);
       return;
     }
@@ -495,7 +522,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const control=event.target.closest?.('[data-chief-finance] button');
     if(calendar&&!event.target.closest?.('[data-finance-date]'))closeCalendar();
     if(!isActive()||!control)return;
-    if(control.dataset.financeCalendar&&!pending){
+    if(control.dataset.financeCalendar&&(!pending||reportView)){
       activateCalendar(control);
       return;
     }
@@ -526,12 +553,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const {draft}=tabs[kind];
     if(!isActive()||!draft||!field.closest?.('[data-finance-form]')||!field.name)return;
     if(field.name==='date'||field.name==='workDate'){
-      field.closest('[data-finance-date]').querySelector('[data-finance-date-value]').textContent=dateLabel(field.value);
       if(field.name==='date'&&kind==='payout'&&draft.workDate===draft.date){
         const workDate=field.form.elements.workDate;
-        workDate.value=field.value;
-        workDate.dispatchEvent(new Event('input',{bubbles:true}));
+        setFinanceDate(workDate,workDate.closest('[data-finance-date]').querySelector('.date-picker-trigger'),field.value);
       }
+      if(field.name==='date'&&kind==='payout')field.form.elements.workDate.closest('[data-finance-date]').dataset.dateMax=field.value;
     }
     draft[field.name]=field.value;
   }
@@ -577,6 +603,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     accounting.preparePayment(id);
   },markup:({view,title})=>{
     syncSession();
+    closeCalendar();
     const next=Object.hasOwn(tabs,view)?null:view;
     if(next){
       if(!reportView)refreshAccounting=true;
