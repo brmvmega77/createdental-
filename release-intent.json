@@ -1,24 +1,15 @@
 {
-  "task": "Добавить управленческий P&L, ДДС, счета, денежные операции и сверку выписки CSV в кабинет главного техника.",
-  "baseCommit": "19f47a7d1e792f3db4342d84568a33149e5307a1",
-  "baseRelease": "20261119T230721Z-19f47a7d1e79",
+  "task": "Применить к рабочим диалогам оформление переписки с клиниками и открывать последний разговор на широком экране.",
+  "baseCommit": "ada2b4d151b0fc66665d271983324d1ab984fe08",
+  "baseRelease": "20261119T233111Z-ada2b4d151b0",
   "files": [
-    "Dockerfile",
     "app.js",
-    "finance-accounting.js",
     "index.html",
-    "owner-api.js",
-    "owner-api.test.js",
-    "owner-store.js",
-    "portal-data.js",
-    "public/assets/chief-accounting.js",
-    "public/assets/chief-finance.js",
-    "public/assets/chief-restore.css",
-    "public/assets/finance-statement.js",
+    "public/assets/staff-chat-ui.js",
+    "public/assets/staff-chat.css",
     "release-intent.json",
-    "server.js",
     "technician.js",
-    "tools/finance-accounting.test.mjs"
+    "worker.js"
   ],
   "removals": []
 }

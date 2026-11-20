@@ -1,5 +1,5 @@
 import {productionAssignmentAllowed} from './production-routes.js?v=cad-after-preprod-20261118-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-finance-20261120-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=shared-conversation-20261120-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
 import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';

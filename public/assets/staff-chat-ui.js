@@ -4,7 +4,7 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const svg=path=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const paperclip=svg('m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9');
 const fileSize=size=>size>=1048576?`${(size/1048576).toFixed(1)} МБ`:`${Math.max(1,Math.ceil(size/1024))} КБ`;
-const back=svg('m15 5-7 7 7 7'),close=svg('m6 6 12 12M6 18 18 6'),send=svg('m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13');
+const back=svg('m15 5-7 7 7 7'),close=svg('m6 6 12 12M6 18 18 6');
 export function staffMessageDate(value,now=new Date()){
  const date=new Date(value);if(Number.isNaN(date.getTime()))return 'Дата не указана';
  const key=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
@@ -16,38 +16,74 @@ export function staffMessagesMarkup(messages,role){
   const own=message.isOwn??(message.fromRole===role);
   const date=new Date(message.time),valid=!Number.isNaN(date.getTime()),day=valid?`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`:'unknown',divider=day!==previous?`<div class="chat-date-divider"><span>${escape(staffMessageDate(message.time))}</span></div>`:'';previous=day;
   const order=message.orderId?`<div class="staff-message-order">${message.orderAvailable?`<a href="${escape(pathFor(role,'detail',message.openOrderId||message.orderId))}" data-staff-order="${escape(message.openOrderId||message.orderId)}">Заказ ${escape(message.orderLabel)}</a>`:`<span>Заказ ${escape(message.orderLabel)} · недоступен</span>`}<button type="button" data-staff-reply-order="${escape(message.orderId)}" data-order-label="${escape(message.orderLabel)}" aria-label="Ответить по этому заказу" ${message.orderAvailable?'':'disabled'}>${svg('m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7')}</button></div>`:'';
-  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief':'from-worker'}">${order}<small class="staff-message-author">${escape(message.author)}</small>${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" aria-label="Скачать ${escape(file.name)}">${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
+  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" aria-label="Скачать ${escape(file.name)}">${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
  }).join('');
 }
 export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder}){
  let state,token='',loading=false,refreshAgain=false,opening=0,readMessage='',disposed=false;
- const reset=()=>{state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false,autoSelect:false};readMessage='';opening++};reset();
+ const reset=()=>{state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false,preview:false};readMessage='';opening++};reset();
  function ensureSession(){const current=portalToken();if(current!==token){token=current;reset()}}
  async function api(path,body){const expected=portalToken(),response=await fetch('/api/staff-chat/'+path,{method:body?'POST':'GET',headers:{'X-Portal-Token':expected,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(expected!==portalToken())throw Error('Сеанс изменился');if(!response.ok)throw Error(data.error||'Не удалось загрузить переписку');return data}
  const unread=()=>state.conversations.reduce((sum,item)=>sum+item.unreadCount,0);
  function syncBadges(){if(!isActive())return;for(const badge of root().querySelectorAll('[data-staff-chat-badge]')){badge.textContent=unread()>99?'99+':String(unread());badge.hidden=!unread()}}
  function peers(){const map=new Map(state.people.map(person=>[person.id,person]));if(!state.order)for(const item of state.conversations)if(!map.has(item.peer.id))map.set(item.peer.id,item.peer);return [...map.values()].filter(person=>!state.query||`${person.name} ${person.specialty||''}`.toLocaleLowerCase('ru').includes(state.query.toLocaleLowerCase('ru'))).sort((a,b)=>{const ca=state.conversations.find(c=>c.peer.id===a.id),cb=state.conversations.find(c=>c.peer.id===b.id);return (cb?.updatedAt||'').localeCompare(ca?.updatedAt||'')||a.name.localeCompare(b.name,'ru')})}
- const avatar=person=>`<span class="staff-chat-avatar">${escape(person?.name?.trim().split(/\s+/).map(part=>part[0]).join('').slice(0,2)||'Т')}</span>`;
- function peopleMarkup(){return peers().map(person=>{const conversation=state.conversations.find(item=>item.peer.id===person.id);return `<button type="button" class="staff-chat-person ${state.peer?.id===person.id?'active':''}" data-staff-peer="${escape(person.id)}" ${state.sending?'disabled':''}>${avatar(person)}<span><strong>${escape(person.name)}</strong><small>${escape(conversation?.lastMessage||person.specialty||'Сотрудник')}</small></span>${conversation?.unreadCount?`<b class="staff-unread">${conversation.unreadCount>99?'99+':conversation.unreadCount}</b>`:''}</button>`}).join('')||`<p class="staff-chat-empty">${state.ready?(state.query?'Никого не найдено':'Сотрудники пока не добавлены.'):'Загрузка…'}</p>`}
+ const avatar=person=>{
+  const image=/^data:image\/(?:png|jpeg|webp);base64,/.test(person?.avatar||'')?person.avatar:'';
+  const initials=person?.name?.trim().split(/\s+/).map(part=>part[0]).join('').slice(0,2)||'Т';
+  return `<span class="contact-avatar staff-chat-avatar${image?' has-image':''}">${image?`<img src="${escape(image)}" alt="">`:escape(initials)}</span>`;
+ };
+ function peopleMarkup(){return peers().map(person=>{const conversation=state.conversations.find(item=>item.peer.id===person.id);return `<button type="button" class="contact staff-chat-person ${state.peer?.id===person.id?'active':''}" data-staff-peer="${escape(person.id)}" ${state.peer?.id===person.id?'aria-current="true"':''} ${state.sending?'disabled':''}>${avatar(person)}<span><strong>${escape(person.name)}</strong><small>${escape(conversation?.lastMessage||person.specialty||'Сотрудник')}</small></span>${conversation?.unreadCount?`<b class="staff-unread">${conversation.unreadCount>99?'99+':conversation.unreadCount}</b>`:''}</button>`}).join('')||`<p class="staff-chat-empty">${state.ready?(state.query?'Никого не найдено':'Сотрудники пока не добавлены.'):'Загрузка…'}</p>`}
  function markup(){
   const peer=state.peer,context=state.order?`<div class="staff-compose-order"><span><small>Сообщение по заказу</small><strong>${escape(state.order.label)}</strong></span><button type="button" data-staff-clear-order aria-label="Убрать привязку к заказу" ${state.sending?'disabled':''}>${close}</button></div>`:'';
-  return `<div class="staff-chat-page"><h1>Рабочие диалоги</h1><div class="staff-chat-layout ${peer&&!state.mobileList?'is-thread-open':''}"><aside class="staff-chat-people"><header><h2>${'Сотрудники'}</h2><input data-staff-search type="search" placeholder="${'Найти сотрудника'}" aria-label="Поиск собеседника" value="${escape(state.query)}"></header><div class="staff-chat-person-list">${peopleMarkup()}</div></aside><section class="staff-chat-main" aria-label="Внутренняя переписка">${peer?`<header class="staff-chat-head"><button type="button" class="staff-chat-back" data-staff-back aria-label="Все собеседники">${back}</button>${avatar(peer)}<span><strong>${escape(peer.name)}</strong><small>${escape(peer.specialty||'Сотрудник')}</small></span></header><div class="staff-chat-log" role="log" aria-live="polite" aria-label="Сообщения" tabindex="0">${state.hasEarlier?'<button type="button" class="staff-load-earlier" data-staff-earlier>Предыдущие сообщения</button>':''}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}</div><form class="staff-chat-compose">${context}${state.files.length?`<div class="staff-pending-files">${state.files.map((item,index)=>`<div><span><strong>${escape(item.file.name)}</strong><small>${fileSize(item.file.size)}</small></span><button type="button" data-staff-remove-file="${index}" aria-label="Убрать файл ${escape(item.file.name)}" ${state.sending?'disabled':''}>${close}</button></div>`).join('')}</div>`:''}${state.progress?`<p class="staff-upload-status" role="status">${escape(state.progress)}</p>`:''}<div class="staff-compose-row"><label class="staff-attach" role="button" tabindex="0" aria-label="Прикрепить файлы" title="Прикрепить файлы">${paperclip}<input type="file" data-staff-files multiple hidden ${state.sending||state.threadLoading||peer.inactive?'disabled':''}></label><textarea name="text" data-staff-text rows="1" maxlength="4000" placeholder="${state.order?'Сообщение по этому заказу…':'Напишите сообщение…'}" aria-label="Сообщение" ${state.sending||state.threadLoading||peer.inactive?'disabled':''}>${escape(state.draft)}</textarea><button type="submit" class="staff-send" aria-label="Отправить сообщение" ${state.sending||state.threadLoading||peer.inactive||!state.draft.trim()&&!state.files.length?'disabled':''}>${send}</button></div>${peer.inactive?'<p class="staff-chat-error">Получатель больше недоступен. История переписки сохранена.</p>':''}${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}</form>`:`<div class="staff-chat-welcome"><h2>${'Выберите сотрудника'}</h2>${state.order?`<p>Сообщение будет связано с заказом ${escape(state.order.label)}.</p>`:''}${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}</div>`}</section></div></div>`;
+  const disabled=state.sending||state.threadLoading||peer?.inactive;
+  const earlier=state.hasEarlier?'<button type="button" class="staff-load-earlier" data-staff-earlier>Предыдущие сообщения</button>':'';
+  const files=state.files.length?`<div class="staff-pending-files">${state.files.map((item,index)=>`<div><span><strong>${escape(item.file.name)}</strong><small>${fileSize(item.file.size)}</small></span><button type="button" data-staff-remove-file="${index}" aria-label="Убрать файл ${escape(item.file.name)}" ${state.sending?'disabled':''}>${close}</button></div>`).join('')}</div>`:'';
+  const thread=peer?`<header class="conversation-head staff-chat-head">
+    <button type="button" class="staff-chat-back" data-staff-back aria-label="Все собеседники">${back}</button>
+    ${avatar(peer)}<span><strong>${escape(peer.name)}</strong><small>${escape(peer.specialty||'Сотрудник')}</small></span>
+   </header>
+   <div class="chat-bubbles staff-chat-log" role="log" aria-live="polite" aria-label="Сообщения" tabindex="0">
+    ${earlier}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}
+   </div>
+   <form class="staff-chat-compose">
+    ${context}${files}${state.progress?`<p class="staff-upload-status" role="status">${escape(state.progress)}</p>`:''}
+    <div class="chat-compose chat-compose-files staff-compose-row">
+     <label class="chat-attach-button staff-attach" role="button" tabindex="0" aria-label="Прикрепить файлы" title="Прикрепить файлы"><input type="file" data-staff-files multiple hidden ${disabled?'disabled':''}></label>
+     <textarea name="text" data-staff-text rows="1" maxlength="4000" placeholder="${state.order?'Сообщение по этому заказу…':'Напишите ответ…'}" aria-label="Сообщение" ${disabled?'disabled':''}>${escape(state.draft)}</textarea>
+     <button type="submit" class="send-btn staff-send" aria-label="Отправить сообщение" ${disabled||!state.draft.trim()&&!state.files.length?'disabled':''}></button>
+    </div>
+    ${peer.inactive?'<p class="staff-chat-error">Получатель больше недоступен. История переписки сохранена.</p>':''}
+    ${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}
+   </form>`:
+   `<div class="staff-chat-welcome"><h2>Выберите сотрудника</h2>
+    ${state.order?`<p>Сообщение будет связано с заказом ${escape(state.order.label)}.</p>`:''}
+    ${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}
+   </div>`;
+  return `<div class="staff-chat-page">
+    <header class="tech-heading staff-chat-heading"><div><h1>Рабочие диалоги</h1></div>
+     <input class="staff-chat-search" data-staff-search type="search" placeholder="Найти сотрудника" aria-label="Поиск сотрудника" value="${escape(state.query)}">
+    </header>
+    <div class="messages-layout chief-messages staff-chat-layout ${peer&&!state.mobileList?'is-thread-open':''}">
+     <aside class="contacts staff-chat-people" aria-label="Сотрудники"><div class="staff-chat-person-list">${peopleMarkup()}</div></aside>
+     <section class="conversation staff-chat-main" aria-label="Внутренняя переписка">${thread}</section>
+    </div>
+   </div>`;
  }
  function paint({bottom=false,prepend=false}={}){
   if(!isActive()||!isPage()||state.choosingFiles)return;const mount=root().querySelector('[data-staff-chat-mount]');if(!mount)return;
   const log=mount.querySelector('.staff-chat-log'),oldTop=log?.scrollTop||0,oldHeight=log?.scrollHeight||0,nearBottom=!log||log.scrollHeight-log.scrollTop-log.clientHeight<80,focused=document.activeElement,textarea=focused?.matches('[data-staff-text]'),search=focused?.matches('[data-staff-search]'),selection=focused?.selectionStart;
   mount.innerHTML=markup();const next=mount.querySelector('.staff-chat-log');if(next)next.scrollTop=prepend?next.scrollHeight-oldHeight+oldTop:bottom||nearBottom?next.scrollHeight:oldTop;
-  const focus=textarea?mount.querySelector('[data-staff-text]'):search?mount.querySelector('[data-staff-search]'):null;if(focus){focus.focus({preventScroll:true});if(typeof selection==='number'&&focus.type!=='search')focus.setSelectionRange(selection,selection)}syncBadges();
+  const focus=textarea?mount.querySelector('[data-staff-text]'):search?mount.querySelector('[data-staff-search]'):null;if(focus){focus.focus({preventScroll:true});if(typeof selection==='number')focus.setSelectionRange(selection,selection)}syncBadges();
  }
  async function markRead(){
-  if(!isPage()||document.hidden||state.mobileList&&matchMedia('(max-width:760px)').matches||!state.peer)return;
+  if(!isPage()||document.hidden||state.preview||state.mobileList&&matchMedia('(max-width:760px)').matches||!state.peer)return;
   const message=state.messages.at(-1);if(!message||message.id===readMessage)return;const peerId=state.peer.id;
   try{await api('read',{peerId,messageId:message.id});readMessage=message.id;const conversation=state.conversations.find(item=>item.peer.id===peerId);if(conversation)conversation.unreadCount=0;syncBadges()}catch{}
  }
- async function selectPeer(peerId){
+ async function selectPeer(peerId,{preview=false}={}){
   if(state.sending)return;const peer=peers().find(person=>person.id===peerId);if(!peer)return;
   if(state.peer)state.drafts[state.peer.id]={draft:state.draft,requestId:state.requestId,files:state.files};
-  const version=++opening;state.peer=peer;state.messages=[];state.error='';state.mobileList=false;state.draft=state.drafts[peerId]?.draft||'';state.requestId=state.drafts[peerId]?.requestId||'';state.files=state.drafts[peerId]?.files||[];state.hasEarlier=false;state.threadLoading=true;readMessage='';paint();
+  const version=++opening;state.peer=peer;state.messages=[];state.error='';state.preview=preview;state.mobileList=preview;state.draft=state.drafts[peerId]?.draft||'';state.requestId=state.drafts[peerId]?.requestId||'';state.files=state.drafts[peerId]?.files||[];state.hasEarlier=false;state.threadLoading=true;readMessage='';paint();
   try{const data=await api('thread?peerId='+encodeURIComponent(peerId));if(version!==opening)return;state.threadLoading=false;state.peer=data.peer;state.messages=data.messages||[];state.hasEarlier=data.hasEarlier;paint({bottom:true});await markRead()}catch(error){if(version===opening){state.threadLoading=false;state.error=error.message;paint()}}
  }
  async function refresh(){
@@ -57,7 +93,10 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    if(isPage()){
     const people=await api('people'+(context?'?orderId='+encodeURIComponent(context):''));if(expected!==token||context!==(state.order?.id||'')){refreshAgain=true;return}state.people=people.people||[];state.ready=true;
     if(state.pendingPeerId){const id=state.pendingPeerId;state.pendingPeerId='';await selectPeer(id);return}
-    if(state.autoSelect){state.autoSelect=false;if(state.people.length===1){await selectPeer(state.people[0].id);return}}
+    const recent=state.conversations[0]?.peer.id;
+    if(!state.peer&&!context&&!state.query&&recent&&!matchMedia('(max-width:760px)').matches){
+      await selectPeer(recent,{preview:true});return;
+    }
     if(state.peer){const peerId=state.peer.id,version=opening,last=state.messages.at(-1)?.sequence||0,thread=await api('thread?peerId='+encodeURIComponent(peerId)+(last?'&after='+last:''));if(version===opening&&state.peer?.id===peerId){state.peer=thread.peer;if(thread.messages?.length){state.messages=[...state.messages,...thread.messages.filter(message=>!state.messages.some(old=>old.id===message.id))];if(!last)state.hasEarlier=thread.hasEarlier}paint();await markRead()}}
     else paint();
    }
@@ -65,7 +104,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  }
  async function submit(){
   if(state.sending||state.threadLoading||!state.peer||state.peer.inactive||!state.draft.trim()&&!state.files.length)return;
-  state.sending=true;state.error='';const peerId=state.peer.id,text=state.draft,requestId=state.requestId||crypto.randomUUID();state.requestId=requestId;paint();
+  state.sending=true;state.preview=false;state.error='';const peerId=state.peer.id,text=state.draft,requestId=state.requestId||crypto.randomUUID();state.requestId=requestId;paint();
   try{
    for(let i=0;i<state.files.length;i++){
     const item=state.files[i];if(item.uploaded)continue;
@@ -110,9 +149,9 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   page(){ensureSession();return '<div data-staff-chat-mount>'+markup()+'</div>'},
   mount(){paint();void refresh()},
   badge(){ensureSession();return `<i class="staff-chat-nav-badge" data-staff-chat-badge ${unread()?'':'hidden'}>${unread()>99?'99+':unread()}</i>`},
-  openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';state.autoSelect=false;onNavigate();void refresh()},
-  openInbox(){ensureSession();state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.autoSelect=false;state.query='';onNavigate();void refresh()},
-  async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;state.autoSelect=false;opening++;onNavigate();await refresh()},
+  openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
+  openInbox(){ensureSession();state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
+  async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;opening++;onNavigate();await refresh()},
   destroy(){disposed=true;clearInterval(timer)}
  };
 }
