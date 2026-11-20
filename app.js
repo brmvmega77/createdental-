@@ -2,7 +2,7 @@ import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=price-s
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
-import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=profile-promo-20261115-1';
+import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=finance-menu-20261120-1';
@@ -1446,7 +1446,7 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=price-sheet-20261120-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=chief-mobile-20261120-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){

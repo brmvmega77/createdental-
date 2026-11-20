@@ -10,13 +10,12 @@ export const clinicSections = [
   {key:'Рабочие настройки',label:'Рабочие настройки',description:'Промокод, график и инструкции лаборатории'},
 ];
 
-export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,chooseClinicSection,enabled=()=>true,filterFields=['work','status','month']}) {
+export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,chooseClinicSection,enabled=()=>true,filterFields=['work','status','month'],fieldTitles={}}) {
   const media=window.matchMedia('(max-width: 900px), ((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px))');
   let dialog=null,draft=null,mode='',field='',returnAction='',bodyStyles=null,pageScroll=0;
-  const optionsFor=key=>getSnapshot()[{status:'statuses',work:'works',month:'months',clinic:'clinics'}[key]]||[];
-  const labelFor=(key,value)=>optionsFor(key).find(item=>item.value===value)?.label||value;
-  const titles={status:'Статус заказа',work:'Тип работы',month:'Период заказа',clinic:'Клиника'};
-  const statusKey=()=>getSnapshot().filters.status;
+  const optionsFor=(snapshot,key)=>snapshot.options?.[key]||snapshot[{status:'statuses',work:'works',month:'months',clinic:'clinics'}[key]]||[];
+  const labelFor=(snapshot,key,value)=>optionsFor(snapshot,key).find(item=>item.value===value)?.label||value;
+  const titles={status:'Статус заказа',work:'Тип работы',month:'Период заказа',clinic:'Клиника',...fieldTitles};
   const actionButton=(action,text,primary=false)=>`<button type="button" class="clinic-sheet-action${primary?' primary':''}" data-sheet-action="${action}">${text}</button>`;
 
   function unlockPage(){
@@ -32,13 +31,14 @@ export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,choo
     old.remove();unlockPage();
     if(restoreFocus)requestAnimationFrame(()=>document.querySelector(`[data-mobile-ui="${returnAction}"]`)?.focus({preventScroll:true}));
   }
-  function rowsMarkup(key,selected){
-    return `<div class="clinic-sheet-options" aria-label="${titles[key]}">${optionsFor(key).map(option=>`<button type="button" class="clinic-sheet-option${selected===option.value?' selected':''}" data-sheet-value="${escapeHtml(option.value)}" aria-pressed="${selected===option.value}"><span class="clinic-sheet-option-text">${escapeHtml(option.label)}</span>${option.count===undefined?'':`<span class="clinic-sheet-count">${option.count}</span>`}<span class="clinic-sheet-check">${selected===option.value?checkIcon:'<span class="clinic-sheet-unchecked"></span>'}</span></button>`).join('')}</div>`;
+  function rowsMarkup(snapshot,key,selected){
+    return `<div class="clinic-sheet-options" aria-label="${titles[key]}">${optionsFor(snapshot,key).map(option=>`<button type="button" class="clinic-sheet-option${selected===option.value?' selected':''}" data-sheet-value="${escapeHtml(option.value)}" aria-pressed="${selected===option.value}"><span class="clinic-sheet-option-text">${escapeHtml(option.label)}</span>${option.count===undefined?'':`<span class="clinic-sheet-count">${option.count}</span>`}<span class="clinic-sheet-check">${selected===option.value?checkIcon:'<span class="clinic-sheet-unchecked"></span>'}</span></button>`).join('')}</div>`;
   }
   function paint(){
     if(!dialog)return;
+    const snapshot=getSnapshot();
     const picking=mode==='status'||Boolean(field),title=mode==='status'?'Статус заказа':field?titles[field]:'Фильтры';
-    const body=picking?rowsMarkup(field||'status',mode==='status'?statusKey():draft[field]):`<div class="clinic-sheet-fields">${filterFields.map(key=>`<button type="button" class="clinic-sheet-field" data-sheet-field="${key}"><span><small>${titles[key]}</small><strong>${escapeHtml(labelFor(key,draft[key]))}</strong></span>${chevron}</button>`).join('')}</div>`;
+    const body=picking?rowsMarkup(snapshot,field||'status',mode==='status'?snapshot.filters.status:draft[field]):`<div class="clinic-sheet-fields">${filterFields.map(key=>`<button type="button" class="clinic-sheet-field" data-sheet-field="${key}"><span><small>${titles[key]}</small><strong>${escapeHtml(labelFor(snapshot,key,draft[key]))}</strong></span>${chevron}</button>`).join('')}</div>`;
     const footer=mode==='filters'&&!field?`<footer class="clinic-sheet-footer">${actionButton('reset','Сбросить')}${actionButton('apply','Показать заказы',true)}</footer>`:'';
     dialog.innerHTML=`<header class="clinic-sheet-header">${field?`<button type="button" class="clinic-sheet-icon" data-sheet-action="back" aria-label="Назад к фильтрам">${backIcon}</button>`:''}<h2 id="clinic-sheet-title">${title}</h2><button type="button" class="clinic-sheet-icon" data-sheet-action="close" aria-label="Закрыть">${closeIcon}</button></header><div class="clinic-sheet-scroll">${body}</div>${footer}`;
     dialog.querySelector('.clinic-sheet-scroll').scrollTop=0;
@@ -84,16 +84,16 @@ export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,choo
     const button=event.target.closest('[data-mobile-ui]');
     if(!button||!media.matches||!enabled())return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(button.dataset.mobileUi==='section'){chooseClinicSection(button.dataset.section);return}
-    if(button.dataset.mobileUi==='clinic-back'){chooseClinicSection('');return}
+    if(button.dataset.mobileUi==='section'){chooseClinicSection?.(button.dataset.section);return}
+    if(button.dataset.mobileUi==='clinic-back'){chooseClinicSection?.('');return}
     open(button.dataset.mobileUi);
   },true);
   media.addEventListener('change',()=>{if(!media.matches)close({restoreFocus:false})});
 
   return {
     close,
-    controlsMarkup(){
-      const snapshot=getSnapshot(),selected=snapshot.statuses.find(item=>item.value===snapshot.filters.status)||snapshot.statuses[0];
+    controlsMarkup(snapshot=getSnapshot()){
+      const selected=snapshot.statuses.find(item=>item.value===snapshot.filters.status)||snapshot.statuses[0];
       const active=filterFields.filter(key=>key==='status'?snapshot.filters[key]!=='Все':Boolean(snapshot.filters[key])).length;
       return `<div class="clinic-mobile-order-controls"><button type="button" class="clinic-mobile-status-trigger" data-mobile-ui="status" aria-haspopup="dialog"><span>${escapeHtml(selected.label)}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="clinic-mobile-filter-trigger${active?' active':''}" data-mobile-ui="filters" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg><span>Фильтры${active?` · ${active}`:''}</span></button></div>`;
     },

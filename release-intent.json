@@ -1,11 +1,12 @@
 {
-  "task": "Обновить печатный прайс клиники и главного техника в фирменном стиле Create Dental.",
-  "baseCommit": "64d4f1de63ac525078baec580558a598c1a5736a",
-  "baseRelease": "20261120T142333Z-64d4f1de63ac",
+  "task": "Адаптировать кабинет главного техника для телефона и планшета по мобильным стандартам Create Dental.",
+  "baseCommit": "0fa3f8c42a40f4bef3794f1a3f88ef608677ac91",
+  "baseRelease": "20261120T170420Z-0fa3f8c42a40",
   "files": [
     "app.js",
     "index.html",
-    "price-print.js",
+    "public/assets/chief-mobile.css",
+    "public/assets/clinic-mobile-ui.js",
     "release-intent.json",
     "technician.js"
   ],
