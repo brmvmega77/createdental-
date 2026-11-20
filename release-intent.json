@@ -1,14 +1,17 @@
 {
-  "task": "Применить к рабочим диалогам оформление переписки с клиниками и открывать последний разговор на широком экране.",
-  "baseCommit": "ada2b4d151b0fc66665d271983324d1ab984fe08",
-  "baseRelease": "20261119T233111Z-ada2b4d151b0",
+  "task": "Перенести пять разделов финансов в боковое меню главного техника и добавить прямые маршруты.",
+  "baseCommit": "41f73d19406bd693f957aadaf277c7bd4a15981b",
+  "baseRelease": "20261120T131306Z-41f73d19406b",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/chief-finance.js",
+    "public/assets/chief-restore.css",
     "public/assets/staff-chat-ui.js",
-    "public/assets/staff-chat.css",
     "release-intent.json",
+    "routes.js",
     "technician.js",
+    "tools/finance-accounting.test.mjs",
     "worker.js"
   ],
   "removals": []

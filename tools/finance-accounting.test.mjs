@@ -4,6 +4,24 @@ import {randomUUID} from 'node:crypto';
 import {accountingOrders,buildAccountingReport} from '../finance-accounting.js';
 import {applyOwnerChange} from '../owner-store.js';
 import {parseFinanceStatement} from '../public/assets/finance-statement.js';
+import {pathFor,routeFromPath} from '../routes.js';
+
+test('finance sidebar sections have distinct routes and the old link opens expenses',()=>{
+  const pages={
+    finance:'expenses',
+    'finance-payouts':'payouts',
+    'finance-pnl':'pnl',
+    'finance-cash-flow':'cash-flow',
+    'finance-journal':'journal'
+  };
+  for(const [page,slug] of Object.entries(pages)){
+    const path='/technician/finance/'+slug;
+    assert.equal(pathFor('technician',page),path);
+    assert.deepEqual(routeFromPath(path),{role:'technician',page,orderId:null,locale:null});
+  }
+  assert.equal(routeFromPath('/technician/finance').page,'finance');
+  assert.equal(routeFromPath('/worker/finance/pnl').page,'overview');
+});
 
 test('reports recognize delivered orders once and show the actual dates of related cash flows',()=>{
   const now=new Date('2026-11-20T10:00:00Z');
