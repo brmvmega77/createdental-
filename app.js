@@ -1,4 +1,4 @@
-import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=clinic-price-download-20261117-1';
+import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=price-sheet-20261120-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
@@ -1446,7 +1446,7 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=finance-design-20261120-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=price-sheet-20261120-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
