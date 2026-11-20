@@ -1,12 +1,11 @@
 {
-  "task": "Адаптировать кабинет главного техника для телефона и планшета по мобильным стандартам Create Dental.",
-  "baseCommit": "0fa3f8c42a40f4bef3794f1a3f88ef608677ac91",
-  "baseRelease": "20261120T170420Z-0fa3f8c42a40",
+  "task": "Переработать мобильные карточки заказов и подзаказов главного техника.",
+  "baseCommit": "dc5abf04ad773309086d21a5ccc55c59653ad404",
+  "baseRelease": "20261120T201101Z-dc5abf04ad77",
   "files": [
     "app.js",
     "index.html",
     "public/assets/chief-mobile.css",
-    "public/assets/clinic-mobile-ui.js",
     "release-intent.json",
     "technician.js"
   ],
