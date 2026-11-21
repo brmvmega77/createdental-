@@ -1,0 +1,34 @@
+.tech-dialog-backdrop[data-tech-modal=order-edit]{z-index:75}
+#app:has(.tech-order-edit-modal)>.toast{z-index:76}
+.tech-order-edit-modal .tech-edit-variant{min-width:0}
+.tech-order-edit-modal .tech-edit-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.tech-order-edit-modal .tech-edit-grid label{min-width:0}
+.tech-order-edit-modal :is(.tech-edit-grid select,.tech-edit-quantity input){min-height:44px}
+.tech-order-edit-modal .tech-edit-variant>header span{color:var(--muted,#666)}
+.tech-order-edit-modal .tech-edit-teeth-field{min-width:0;margin:0;padding:10px 16px 16px;border-radius:10px}
+.tech-order-edit-modal .tech-edit-teeth-field legend{color:var(--text,#333);font-size:13px;font-weight:650}
+.tech-edit-jaw-layout{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:center;min-width:0}
+.tech-edit-jaw-chart{min-width:0;background:#f8f8f8;border-radius:8px}
+.tech-edit-jaw-chart .tooth-chart{margin-inline:auto}
+.tech-edit-jaw-chart .tooth path,.tech-edit-jaw-chart .tooth text{cursor:pointer}
+.tech-edit-jaw-chart .tooth[role=button]:focus-visible .tooth-hitbox{stroke:#444;stroke-width:3;stroke-dasharray:none}
+.tech-edit-jaw-controls{display:grid;gap:12px;min-width:0}
+.tech-edit-jaw-hint{margin:0;color:var(--muted,#666);font-size:13px;line-height:1.5}
+.tech-edit-jaw-selection{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--line,#e5e5e5);border-radius:8px;color:var(--text,#333);font-size:13px;line-height:1.5}
+.tech-edit-jaw-selection span{font-size:11px;color:var(--muted,#666)}
+.tech-edit-jaw-selection strong{overflow-wrap:anywhere}
+.tech-edit-jaw-controls .tech-edit-jaw-clear{justify-self:start;min-height:44px;white-space:normal}
+.tech-edit-jaw-controls .jaw-choice button{min-height:44px}
+.tech-edit-quantity{display:grid;gap:6px;width:min(100%,170px);font-size:12px;font-weight:650;color:var(--muted,#666)}
+.tech-edit-jaw-controls button{-webkit-tap-highlight-color:transparent}
+
+@media(max-width:640px){
+  .tech-dialog-backdrop[data-tech-modal=order-edit]{padding:8px}
+  .tech-order-edit-modal{padding:14px;max-height:calc(100dvh - 16px)}
+  .tech-order-edit-modal h2{padding-right:36px;overflow-wrap:anywhere}
+  .tech-order-edit-modal .tech-edit-variant,.tech-order-edit-modal .tech-edit-teeth-field{padding:10px}
+  .tech-order-edit-modal .tech-edit-grid,.tech-edit-jaw-layout{grid-template-columns:minmax(0,1fr)}
+  .tech-edit-jaw-layout{gap:12px}
+  .tech-edit-jaw-chart .tooth-chart{max-width:350px}
+  .tech-edit-jaw-controls .tech-edit-jaw-clear{justify-self:stretch}
+}
