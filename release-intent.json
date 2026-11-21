@@ -1,13 +1,23 @@
 {
-  "task": "Переработать мобильные карточки заказов и подзаказов главного техника.",
-  "baseCommit": "dc5abf04ad773309086d21a5ccc55c59653ad404",
-  "baseRelease": "20261120T201101Z-dc5abf04ad77",
+  "task": "Добавить CRM-раздел «ЛИДЫ» в кабинет главного техника с контактами, статусами и историей коммуникаций.",
+  "baseCommit": "c62bb5cecd8ab5abb5d818e0b6efafda7cb6c4d6",
+  "baseRelease": "20261120T202240Z-c62bb5cecd8a",
   "files": [
+    "Dockerfile",
     "app.js",
+    "chief-leads.js",
+    "chief-leads.test.js",
     "index.html",
-    "public/assets/chief-mobile.css",
+    "package.json",
+    "portal-data.js",
+    "public/assets/chief-leads.css",
+    "public/assets/chief-leads.js",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "technician.js"
+    "routes.js",
+    "server.js",
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }

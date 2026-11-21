@@ -63,6 +63,7 @@ try {
     for(const key of ['orders','clients','employees','clientRequests','tasks'])if(Array.isArray(stored[key]))state[key]=stored[key];
     if(Array.isArray(stored.workCatalog)){state.workCatalog=restoreBuiltInAdditionalWorkOptions(cloneCatalog(stored.workCatalog));workCatalog.splice(0,workCatalog.length,...cloneCatalog(state.workCatalog))}
     if(stored.deliverySettings&&typeof stored.deliverySettings==='object'&&!Array.isArray(stored.deliverySettings)){const freeThreshold=Number(stored.deliverySettings.freeThreshold),fee=Number(stored.deliverySettings.fee);state.deliverySettings={...stored.deliverySettings,freeThreshold:Number.isFinite(freeThreshold)&&freeThreshold>=0?freeThreshold:4000,fee:Number.isFinite(fee)&&fee>=0?fee:500};}
+    if(stored.chiefLeads&&Array.isArray(stored.chiefLeads.rows))state.chiefLeads=stored.chiefLeads;
     if(Array.isArray(stored.promoCodes))state.promoCodes=stored.promoCodes;
     if(stored.collectionVersions)state.collectionVersions=stored.collectionVersions;
     if(stored.flowIntegrityVersion===1)state.flowIntegrityVersion=1;
@@ -319,7 +320,27 @@ async function persistState(changedKeys=['all']){
   await fs.promises.rename(temporary,file);
 }
 
-export function portalSnapshot(){return structuredClone(state)}
+export function portalSnapshot(){
+  const {chiefLeads,...snapshot}=state;
+  return structuredClone(snapshot);
+}
+export async function readChiefLeads(){
+  await saveQueue.catch(()=>{});
+  return structuredClone(state.chiefLeads||{rows:[],imported:false});
+}
+export function changeChiefLeads(change){
+  const operation=saveQueue.catch(()=>{}).then(async()=>{
+    const previous=state.chiefLeads;
+    const draft=structuredClone(previous||{rows:[],imported:false});
+    const result=change(draft);
+    state.chiefLeads=draft;
+    try{await persistState(['chiefLeads']);}
+    catch(error){state.chiefLeads=previous;throw error;}
+    return structuredClone(result);
+  });
+  saveQueue=operation;
+  return operation;
+}
 export function portalSalaryAccruals(){return structuredClone(state.salaryAccruals||[])}
 
 async function normalizedRows(sql,params=[]){const result=await databasePool.query(sql,params);return result.rows.map(row=>row.data)}

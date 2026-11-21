@@ -1,5 +1,6 @@
+const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=chief-leads-1');
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=shared-conversation-20261120-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-leads-routes-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
@@ -13,7 +14,7 @@ import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=milling-mail-20261118-1';
-import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=finance-menu-20261120-1';
+import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
@@ -156,6 +157,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const sidebarCollapsed = () => { try { return localStorage.getItem('create-dental-sidebar-collapsed') === '1'; } catch { return false; } };
   const sidebarCollapseMarkup = () => `<button class="sidebar-collapse-toggle" data-tech-sidebar-toggle aria-label="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню" title="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню">${icon('chevron',16)}</button>`;
   const sidebarMark = '<span class="sidebar-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9c3-3.2 7.4-3.5 12-1 4.6-2.5 9-2.2 12 1 2.6 2.8 1.6 8.2.6 12.9-.9 4.5-2 10.6-4.6 15-.9 1.5-3.1 1.4-4-.2l-3.9-8.1c-.8-1.6-3.3-1.6-4.1 0l-3.9 8.1c-.9 1.6-3.1 1.7-4 .2-2.6-4.4-3.7-10.5-4.6-15C10.4 17.2 9.4 11.8 12 9Z"/><path d="M18 10.5c.3 3.1.5 5.6 1.6 7.2M30 10.5c-.3 3.1-.5 5.6-1.6 7.2"/></svg></span>';
+  const leadsUI=createChiefLeadsUI({portalToken,safe,navigate});
   const payrollUI=createPayrollUI({root,isActive:()=>isActive()&&state.page==='salary'});
   const finance=createChiefFinance({
     root,portalToken,
@@ -1439,7 +1441,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const intakeOrders=allOrders().filter(order=>order.stage==='Контроль качества').length;
     const newClients=clients.filter(client=>client.approved===false).length;
     const navPage=state.page==='quality'?'intake':state.page==='detail'?state.detailReturnPage:state.page;
-    const crmItems=[['orders','Заказы','orders',newOrders],['clients','Клиентская база','clinic',newClients],['messages','Сообщения','message']];
+    const crmItems=[['orders','Заказы','orders',newOrders],['clients','Клиентская база','clinic',newClients],['leads','ЛИДЫ','users'],['messages','Сообщения','message']];
     const managementItems=[['pulse','Пульс компании','pulse'],['tasks','Задачи','check',tasks().filter(task=>task.status!=='done').length],['team','Команда','users'],['pricing','Прайс и сроки','tag'],['salary','Зарплаты','wallet']];
     const productionItems=[['production','Производство','grid'],['production-settings','Пути производства','edit'],['cam-settings','Настроить CAM','sliders'],['requests','Клиентские правки','file',pendingRequests],['intake','Отдел качества','shieldCheck',intakeOrders]];
     const navButton=([page,label,ico,count])=>`<a class="nav-link ${navPage===page?'active':''}" href="${pathFor('technician',page)}" data-tech-page="${page}" data-sidebar-label="${label}" title="${label}" ${navPage===page?'aria-current="page"':''}>${navIcon(ico,20)}<span>${label}</span>${page==='staff-messages'?staffChat.badge():''}${count?`<i class="tech-nav-count">${count>99?'99+':count}</i>`:''}</a>`;
@@ -1603,9 +1605,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     try {overrides=JSON.parse(localStorage.getItem('create-dental-tech-orders')||'{}')||{}} catch {overrides={}}
     team=loadEmployees();
     try {const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients')||'null');if(Array.isArray(saved))clients=saved} catch { /* Keep current directory. */ }
-    const pages={overview,orders:ordersPage,production:productionPage,pulse:pulsePage,tasks:tasksPage,requests:clientRequestsPage,detail:orderDetail,clients:clientsPage,messages:messagesPage,'staff-messages':()=>staffChat.page(),analytics:analyticsPage,team:teamPage,intake:qualityPage,quality:qualityPage,pricing:pricingPage,'cam-settings':camSettingsPage,'production-settings':productionSettingsPage,salary:salaryPage,profile:profilePage};
+    const pages={leads:()=>'<section class="chief-leads" data-chief-leads></section>',overview,orders:ordersPage,production:productionPage,pulse:pulsePage,tasks:tasksPage,requests:clientRequestsPage,detail:orderDetail,clients:clientsPage,messages:messagesPage,'staff-messages':()=>staffChat.page(),analytics:analyticsPage,team:teamPage,intake:qualityPage,quality:qualityPage,pricing:pricingPage,'cam-settings':camSettingsPage,'production-settings':productionSettingsPage,salary:salaryPage,profile:profilePage};
     const financePage=chiefFinancePages[state.page];
     shell(financePage?finance.markup(financePage):(pages[state.page]||overview)());
+    if(state.page==='leads')leadsUI.mount(root().querySelector('[data-chief-leads]'));
     decorateOrderMessaging();
     if(state.page==='staff-messages')queueMicrotask(()=>staffChat.mount());
     root().querySelectorAll('.tech-panel:empty').forEach(panel=>panel.remove());

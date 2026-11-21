@@ -1,0 +1,285 @@
+const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
+const channels={email:'Письмо',call:'Звонок',message:'Сообщение',meeting:'Встреча',other:'Другое'};
+const fields=[
+  ['name','ФИО врача',180,'text',true],['clinic','Клиника',200,'text',true],
+  ['address','Адрес',300,'text'],['phone','Телефон',100,'tel'],
+  ['website','Сайт',2000,'url'],['map','Яндекс Карты',2000,'url']
+];
+const drawings={
+  check:'<path d="m5 12 4 4L19 6"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',
+  edit:'<path d="m14 5 5 5M4 20l1-6L16 3l5 5-11 11z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+  external:'<path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/>',
+  back:'<path d="m12 5-7 7 7 7m-7-7h14"/>',next:'<path d="m9 6 6 6-6 6"/>',prev:'<path d="m15 6-6 6 6 6"/>'
+};
+const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[name]}</svg>`;
+const endpoint='/api/chief/leads';
+const pageSize=24;
+const leadPath=id=>'/technician/leads'+(id?'/'+encodeURIComponent(id):'');
+const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
+const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first.clinic.localeCompare(second.clinic,'ru');
+
+export function createChiefLeadsUI({portalToken,safe,navigate}){
+  let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
+  const statusLabel=lead=>`<span class="chief-lead-status" data-status="${lead.status}">${statuses[lead.status]}</span>`;
+  const external=(url,label)=>url?`<a class="chief-lead-external" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${label}${icon('external')}</a>`:'—';
+  const mapLink=(url,detail=false)=>{
+    const direct=url?.includes('/org/');
+    return external(url,direct?(detail?'Открыть карточку':'Карты'):(detail?'Найти на Картах':'Поиск'));
+  };
+  const phone=value=>{
+    const parts=value?.split(/\s*(?:;|\n)\s*/).filter(Boolean)||[];
+    return parts.length?parts.map(part=>{
+      const number=part.replace(/[^\d+]/g,'');
+      return number.length>=5?`<a href="tel:${safe(number)}">${safe(part)}</a>`:safe(part);
+    }).join('<br>'):'—';
+  };
+  const action=(name,id,label,pressed)=>`<button type="button" class="chief-lead-icon" data-lead-action="${name}" data-lead-id="${safe(id)}" aria-label="${label}" title="${label}" ${pressed===undefined?'':`aria-pressed="${pressed}"`}>${icon(name)}</button>`;
+  function actions(lead){
+    return `<div class="chief-lead-actions">
+      ${action('check',lead.id,lead.status==='won'?'Вернуть в работу':'Отметить сделку закрытой',lead.status==='won')}
+      ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Вычеркнуть лид',lead.status==='excluded')}
+      ${action('edit',lead.id,'Редактировать лид')}
+    </div>`;
+  }
+  async function request(path='',method='GET',body){
+    const response=await fetch(endpoint+path,{method,cache:'no-store',headers:{'X-Portal-Token':portalToken(),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Object.assign(new Error(data.error||'Не удалось загрузить данные. Повторите попытку.'),{status:response.status});
+    return data;
+  }
+  function filterRows(){
+    const needle=query.trim().toLowerCase().replaceAll('ё','е');
+    const digits=needle.replace(/\D/g,'');
+    return rows.filter(lead=>{
+      if(filter!=='all'&&lead.status!==filter)return false;
+      return !needle||[lead.name,lead.address,lead.clinic,lead.phone].join(' ').toLowerCase().replaceAll('ё','е').includes(needle)||
+        (digits.length>=3&&/^[+\d()\s-]+$/.test(needle)&&lead.phone.replace(/\D/g,'').includes(digits));
+    }).sort(sortName);
+  }
+  function listResults(){
+    const results=filterRows();
+    page=Math.min(page,Math.max(0,Math.ceil(results.length/pageSize)-1));
+    const first=page*pageSize;
+    const entries=results.slice(first,first+pageSize);
+    if(!entries.length)return `<p class="chief-lead-empty">${rows.length?'По заданным условиям лидов нет.':'Добавьте первый лид, чтобы начать работу.'}</p>`;
+    return `<table class="chief-lead-table">
+      <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Яндекс Карты</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
+      <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
+        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}">${safe(lead.name)}</a>${statusLabel(lead)}</td>
+        <td data-label="Клиника">${safe(lead.clinic)}</td><td data-label="Адрес">${safe(lead.address||'—')}</td>
+        <td data-label="Телефон">${phone(lead.phone)}</td>
+        <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
+      </tr>`).join('')}</tbody></table>
+      <div class="chief-lead-pagination"><span>${first+1}–${first+entries.length} из ${results.length}</span><div>
+        <button type="button" class="chief-lead-icon" data-lead-page="-1" aria-label="Предыдущая страница" ${page?'':'disabled'}>${icon('prev')}</button>
+        <button type="button" class="chief-lead-icon" data-lead-page="1" aria-label="Следующая страница" ${first+entries.length<results.length?'':'disabled'}>${icon('next')}</button>
+      </div></div>`;
+  }
+  function list(){
+    return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div>
+      <section class="chief-lead-list" aria-label="База лидов">
+        <div class="chief-lead-toolbar">
+          <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join('')}</div>
+          <label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>
+        </div>
+        <div data-lead-results>${listResults()}</div>
+      </section>`;
+  }
+  function card(lead){
+    const history=[...lead.communications].sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+    return `<a class="tech-back chief-lead-back" href="${leadPath()}" data-lead-open="">${icon('back')} Все лиды</a>
+      <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(lead.name)}</h1><div class="chief-lead-subtitle">${safe(lead.clinic)} ${statusLabel(lead)}</div></div>${actions(lead)}</div>
+      <div class="chief-lead-detail">
+        <section class="tech-panel chief-lead-contacts"><h2>Контакты</h2>
+          <dl><div><dt>Клиника</dt><dd>${safe(lead.clinic)}</dd></div><div><dt>Адрес</dt><dd>${safe(lead.address||'—')}</dd></div>
+          <div><dt>Телефон</dt><dd>${phone(lead.phone)}</dd></div><div><dt>Сайт</dt><dd>${external(lead.website,'Открыть сайт')}</dd></div>
+          <div><dt>Яндекс Карты</dt><dd>${mapLink(lead.map,true)}</dd></div></dl>
+        </section>
+        <section class="tech-panel chief-lead-communications"><h2>Коммуникации</h2>
+          <form data-lead-communication class="chief-lead-form">
+            <div class="chief-lead-form-grid"><label>Дата<input name="date" type="date" required value="${today()}"></label>
+            <label>Вид связи<select name="channel">${Object.entries(channels).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label></div>
+            <label>Что произошло<textarea name="note" required maxlength="2000" rows="3" placeholder="Например, отправили письмо с прайсом"></textarea></label>
+            <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
+            <button type="submit" class="btn primary">${icon('plus')} Записать коммуникацию</button>
+          </form>
+          ${history.length?`<ol class="chief-lead-history">${history.map(entry=>`<li><div><strong>${channels[entry.channel]}</strong><time datetime="${entry.date}">${dateLabel(entry.date)}</time></div><p>${safe(entry.note)}</p><small>${safe(entry.author)}</small></li>`).join('')}</ol>`:'<p class="chief-lead-empty">Коммуникаций пока нет.</p>'}
+        </section>
+      </div>`;
+  }
+  function render({focus=''}={}){
+    if(!root?.isConnected)return;
+    const current=rows?.find(lead=>lead.id===requestedId);
+    const content=error?`<h1>Лиды</h1><p class="chief-lead-error" role="alert">${safe(error)}</p><button type="button" class="btn outline" data-lead-action="retry">Повторить</button>`:
+      !rows?'<h1>Лиды</h1><p class="chief-lead-empty" role="status">Загружаем базу лидов…</p>':
+      requestedId?current?card(current):`<a href="${leadPath()}" data-lead-open="" class="tech-back">Все лиды</a><h1>Лид не найден</h1>`:list();
+    root.innerHTML=`${content}<p class="chief-lead-sr" data-lead-notice role="status"></p><dialog class="chief-lead-dialog" aria-labelledby="chief-lead-dialog-title"></dialog>`;
+    if(focus)root.querySelector(focus)?.focus();
+  }
+  async function load(){
+    if(loading)return;
+    loading=true;
+    const activeToken=token;
+    try{
+      const data=await request();
+      if(token!==activeToken)return;
+      rows=data.leads;
+      error='';
+    }catch(failure){
+      if(token===activeToken)error=failure.message;
+    }finally{
+      if(token===activeToken){loading=false;render();}
+    }
+  }
+  function openEditor(lead,trigger){
+    const dialog=root.querySelector('dialog');
+    dialog.innerHTML=`<form data-lead-editor class="chief-lead-form">
+      <header><h2 id="chief-lead-dialog-title">${lead?'Редактировать лид':'Добавить лид'}</h2><button type="button" class="chief-lead-icon" data-lead-cancel aria-label="Закрыть">${icon('x')}</button></header>
+      <div class="chief-lead-form-grid">${fields.map(([key,label,max,type,required])=>`<label>${label}<input name="${key}" type="${type}" maxlength="${max}" value="${safe(lead?.[key]||'')}" ${required?'required':''}></label>`).join('')}</div>
+      <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
+      <footer><button type="button" class="btn outline" data-lead-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></footer>
+    </form>`;
+    const form=dialog.querySelector('form');
+    form.addEventListener('submit',event=>{
+      const payload=Object.fromEntries(new FormData(form));
+      if(lead)payload.revision=lead.revision;
+      saveForm(event,lead?'/'+lead.id:'',lead?'PATCH':'POST',payload,updated=>{
+        dialog.close();
+        if(!lead)open(updated.id);
+        else render();
+        announce(lead?'Лид обновлён':'Лид добавлен');
+      });
+    });
+    dialog.addEventListener('close',()=>trigger.isConnected&&trigger.focus(),{once:true});
+    dialog.showModal();
+    form.elements.name.focus();
+  }
+  function replaceLead(lead){
+    const index=rows.findIndex(item=>item.id===lead.id);
+    if(index===-1)rows.push(lead);
+    else rows[index]=lead;
+  }
+  function announce(message){const live=root?.querySelector('[data-lead-notice]');if(live)live.textContent=message;}
+  function open(id){
+    requestedId=id;
+    navigate(leadPath(id));
+    render();
+    window.scrollTo(0,0);
+    const heading=root.querySelector('h1');
+    heading?.setAttribute('tabindex','-1');
+    heading?.focus({preventScroll:true});
+  }
+  async function saveForm(event,path,method,body,success){
+    event.preventDefault();
+    const form=event.currentTarget;
+    if(form.dataset.saving)return;
+    form.dataset.saving='1';
+    const button=form.querySelector('[type=submit]');
+    button.disabled=true;
+    const notice=form.querySelector('[data-lead-form-error]');
+    notice.hidden=true;
+    const activeToken=token;
+    try{
+      const {lead}=await request(path,method,body);
+      if(token!==activeToken)return;
+      replaceLead(lead);
+      if(form.isConnected)success(lead);
+    }catch(failure){
+      notice.textContent=failure.message;
+      notice.hidden=false;
+    }finally{
+      delete form.dataset.saving;
+      button.disabled=false;
+    }
+  }
+  async function setStatus(lead,actionName,button){
+    const target=actionName==='check'?'won':'excluded';
+    const status=lead.status===target?'open':target;
+    const activeToken=token;
+    const container=root;
+    const group=button.closest('.chief-lead-actions');
+    group.querySelectorAll('button').forEach(control=>control.disabled=true);
+    try{
+      const result=await request('/'+lead.id,'PATCH',{status,revision:lead.revision});
+      if(token!==activeToken)return;
+      replaceLead(result.lead);
+      if(root!==container||!root.isConnected)return;
+      render({focus:`[data-lead-id="${lead.id}"][data-lead-action="${actionName}"]`});
+      announce(statuses[status]);
+    }catch(failure){
+      if(root!==container||!root.isConnected)return;
+      announce(failure.message);
+      const notice=root.querySelector('[data-lead-notice]');
+      notice.className='chief-lead-error';
+      if(failure.status===409){
+        try{
+          const fresh=await request();
+          if(token===activeToken&&root===container)rows=fresh.leads;
+        }catch{/* Keep the existing view and allow a retry. */}
+      }
+    }finally{
+      group.querySelectorAll('button').forEach(control=>control.disabled=false);
+    }
+  }
+  function click(event){
+    const link=event.target.closest('[data-lead-open]');
+    if(link){
+      if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      open(link.dataset.leadOpen);
+      return;
+    }
+    const filterButton=event.target.closest('[data-lead-filter]');
+    if(filterButton){
+      filter=filterButton.dataset.leadFilter;
+      page=0;
+      render({focus:`[data-lead-filter="${filter}"]`});
+      return;
+    }
+    const pagination=event.target.closest('[data-lead-page]');
+    if(pagination){
+      page+=Number(pagination.dataset.leadPage);
+      root.querySelector('[data-lead-results]').innerHTML=listResults();
+      const name=root.querySelector('.chief-lead-name');
+      name?.focus();
+      return;
+    }
+    if(event.target.closest('[data-lead-cancel]')){root.querySelector('dialog')?.close();return;}
+    const button=event.target.closest('[data-lead-action]');
+    if(!button)return;
+    const {leadAction,leadId}=button.dataset;
+    if(leadAction==='retry'){error='';render();void load();return;}
+    if(leadAction==='add'){openEditor(null,button);return;}
+    const lead=rows?.find(item=>item.id===leadId);
+    if(!lead)return;
+    if(leadAction==='edit')openEditor(lead,button);
+    else void setStatus(lead,leadAction,button);
+  }
+  function mount(element){
+    if(!element)return;
+    const currentToken=portalToken();
+    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';}
+    root=element;
+    requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
+    root.onclick=click;
+    root.oninput=event=>{
+      if(!event.target.matches('[data-lead-search]'))return;
+      query=event.target.value;
+      page=0;
+      root.querySelector('[data-lead-results]').innerHTML=listResults();
+    };
+    root.onsubmit=event=>{
+      const form=event.target;
+      if(!form.matches('[data-lead-communication]'))return;
+      saveForm({preventDefault:()=>event.preventDefault(),currentTarget:form},'/'+requestedId+'/communications','POST',Object.fromEntries(new FormData(form)),lead=>{
+        render({focus:'[data-lead-communication] textarea'});
+        announce('Коммуникация записана');
+      });
+    };
+    render();
+    if(!rows&&!error)void load();
+  }
+  return {mount};
+}

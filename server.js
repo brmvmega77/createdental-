@@ -14,6 +14,7 @@ import {requiresDoctorCadApproval,routeForOrder,cadReadyForProduction} from './p
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
+import {handleChiefLeads,initializeChiefLeads} from './chief-leads.js';
 import {handlePayroll} from './payroll-api.js';
 import {financeLedger,handleChiefAccounting,handleChiefFinance,handleOwner} from './owner-api.js';
 import {camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling,camAfterMilling} from './cam-workflow.js';
@@ -33,6 +34,8 @@ import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
 import {workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {orderWorkLabel,displayOrderId} from './order-list-utils.js';
+
+await initializeChiefLeads();
 
 const root = process.cwd();
 const port = Number(process.env.PORT || 4173);
@@ -2281,6 +2284,7 @@ const requestHandler=async (req,res) => {
   if(url.pathname.startsWith('/api/large-upload/')){try{return await handleLargeUpload(req,res,url)}catch(error){console.error('Large upload request failed:',error.message);return json(res,500,{error:'Ошибка загрузки файла'})}}
   if(url.pathname.startsWith('/api/cad-preview/')){try{return await handleCadPreview(req,res,url)}catch(error){console.error('CAD preview request failed:',error.message);return json(res,500,{error:'Ошибка предпросмотра CAD'})}}
   if(url.pathname.startsWith('/api/owner/'))return handleOwner(req,res,url);
+  if(url.pathname==='/api/chief/leads'||url.pathname.startsWith('/api/chief/leads/'))return handleChiefLeads(req,res,url,{user:session(req),json,readBody});
   if(url.pathname==='/api/chief-finance')return handleChiefFinance(req,res,session(req));
   if(url.pathname==='/api/chief-finance/accounting')return handleChiefAccounting(req,res,url,session(req));
   if(url.pathname==='/api/chief-finance/telegram')return handleFinanceTelegram(req,res);
