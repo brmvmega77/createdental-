@@ -104,9 +104,35 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
         (digits.length>=3&&/^[+\d()\s-]+$/.test(needle)&&lead.phone.replace(/\D/g,'').includes(digits));
     }).sort(sortName);
   }
+  function paginationMarkup(totalPages,first,last,count){
+    const current=page+1;
+    const pages=[];
+    if(totalPages<=7){
+      for(let number=1;number<=totalPages;number++)pages.push(number);
+    }else{
+      const start=current<=4?2:Math.min(current-1,totalPages-4);
+      const end=current>=totalPages-3?totalPages-1:Math.max(current+1,5);
+      pages.push(1);
+      if(start>2)pages.push(null);
+      for(let number=start;number<=end;number++)pages.push(number);
+      if(end<totalPages-1)pages.push(null);
+      pages.push(totalPages);
+    }
+    const compactPages=[...new Set([1,current,totalPages])];
+    const compactGaps=new Set(compactPages.filter((number,index)=>compactPages[index+1]>number+1));
+    const controls=totalPages>1?`<nav class="chief-lead-page-controls" aria-label="Страницы лидов">
+      <button type="button" class="chief-lead-page-arrow" data-lead-page="${page-1}" aria-label="Предыдущая страница"${page?'':' disabled'}>${icon('prev')}</button>
+      ${pages.map(number=>number===null?'<span class="chief-lead-page-gap" aria-hidden="true">…</span>':
+        `<button type="button" class="chief-lead-page-number" data-lead-page="${number-1}" aria-label="Страница ${number}"${number===current?' aria-current="page"':''}${number===1||number===totalPages?' data-page-edge':''}>${number}</button>${compactGaps.has(number)?'<span class="chief-lead-page-mobile-gap" aria-hidden="true">…</span>':''}`).join('')}
+      <button type="button" class="chief-lead-page-arrow" data-lead-page="${page+1}" aria-label="Следующая страница"${current===totalPages?' disabled':''}>${icon('next')}</button>
+    </nav>`:'';
+    const range=first===last?String(first):first+'–'+last;
+    return `<div class="chief-lead-pagination"><span>${range} из ${count}</span>${controls}</div>`;
+  }
   function listResults(){
     const results=filterRows();
-    page=Math.min(page,Math.max(0,Math.ceil(results.length/pageSize)-1));
+    const totalPages=Math.ceil(results.length/pageSize);
+    page=Math.max(0,Math.min(page,totalPages-1));
     const first=page*pageSize;
     const entries=results.slice(first,first+pageSize);
     if(!entries.length)return `<p class="chief-lead-empty">${rows.length?'По заданным условиям лидов нет.':'Добавьте первый лид, чтобы начать работу.'}</p>`;
@@ -118,10 +144,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
         <td data-label="Телефон">${phone(lead.phone)}</td>
         <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
       </tr>`).join('')}</tbody></table>
-      <div class="chief-lead-pagination"><span>${first+1}–${first+entries.length} из ${results.length}</span><div>
-        <button type="button" class="chief-lead-icon" data-lead-page="-1" aria-label="Предыдущая страница" ${page?'':'disabled'}>${icon('prev')}</button>
-        <button type="button" class="chief-lead-icon" data-lead-page="1" aria-label="Следующая страница" ${first+entries.length<results.length?'':'disabled'}>${icon('next')}</button>
-      </div></div>`;
+      ${paginationMarkup(totalPages,first+1,first+entries.length,results.length)}`;
   }
   function list(){
     return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div>
@@ -307,10 +330,14 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
     const pagination=event.target.closest('[data-lead-page]');
     if(pagination){
-      page+=Number(pagination.dataset.leadPage);
-      root.querySelector('[data-lead-results]').innerHTML=listResults();
-      const name=root.querySelector('.chief-lead-name');
-      name?.focus();
+      const next=Number(pagination.dataset.leadPage);
+      if(next===page)return;
+      page=next;
+      const results=root.querySelector('[data-lead-results]');
+      results.innerHTML=listResults();
+      results.querySelector('.chief-lead-name')?.focus({preventScroll:true});
+      results.scrollIntoView({block:'start'});
+      announce('Страница '+(page+1)+'. '+(results.querySelector('.chief-lead-pagination > span')?.textContent||''));
       return;
     }
     if(event.target.closest('[data-lead-cancel]')){root.querySelector('dialog')?.close();return;}

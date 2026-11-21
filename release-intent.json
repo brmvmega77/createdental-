@@ -1,11 +1,14 @@
 {
-  "task": "Вернуть фирменный серый цвет кнопок в разделе «ЛИДЫ» и добавить состояние при наведении.",
-  "baseCommit": "fa46f47afdb4663321301afcbbd3a8297cf0bc38",
-  "baseRelease": "20261121T115819Z-fa46f47afdb4",
+  "task": "Добавить нумерованную пагинацию и компактные мобильные кнопки в разделе «ЛИДЫ».",
+  "baseCommit": "f8a8f8c6c111556471bfbf3cad76036de5a1967d",
+  "baseRelease": "20261121T120318Z-f8a8f8c6c111",
   "files": [
+    "app.js",
     "index.html",
     "public/assets/chief-leads.css",
-    "release-intent.json"
+    "public/assets/chief-leads.js",
+    "release-intent.json",
+    "technician.js"
   ],
   "removals": []
 }
