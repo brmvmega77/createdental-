@@ -1,16 +1,11 @@
 {
-  "task": "Добавить пользовательские теги лидов, фильтр в стиле кабинета и назначить заданные метки текущей базе.",
-  "baseCommit": "b49751c3bbff219653ea2fc099182df537ab9d26",
-  "baseRelease": "20261121T110601Z-b49751c3bbff",
+  "task": "Вернуть фирменный серый цвет кнопок в разделе «ЛИДЫ» и добавить состояние при наведении.",
+  "baseCommit": "fa46f47afdb4663321301afcbbd3a8297cf0bc38",
+  "baseRelease": "20261121T115819Z-fa46f47afdb4",
   "files": [
-    "app.js",
-    "chief-leads.js",
-    "chief-leads.test.js",
     "index.html",
     "public/assets/chief-leads.css",
-    "public/assets/chief-leads.js",
-    "release-intent.json",
-    "technician.js"
+    "release-intent.json"
   ],
   "removals": []
 }
