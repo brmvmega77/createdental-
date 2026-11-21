@@ -72,7 +72,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     return `<table class="chief-lead-table">
       <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Яндекс Карты</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
       <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
-        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}">${safe(lead.name)}</a>${statusLabel(lead)}</td>
+        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}"><span>${safe(lead.name)}</span>${icon('next')}</a>${statusLabel(lead)}</td>
         <td data-label="Клиника">${safe(lead.clinic)}</td><td data-label="Адрес">${safe(lead.address||'—')}</td>
         <td data-label="Телефон">${phone(lead.phone)}</td>
         <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
