@@ -11,7 +11,6 @@ const drawings={
   check:'<path d="m5 12 4 4L19 6"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',
   edit:'<path d="m14 5 5 5M4 20l1-6L16 3l5 5-11 11z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
-  external:'<path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/>',
   back:'<path d="m12 5-7 7 7 7m-7-7h14"/>',next:'<path d="m9 6 6 6-6 6"/>',prev:'<path d="m15 6-6 6 6 6"/>'
 };
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[name]}</svg>`;
@@ -28,17 +27,18 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   document.addEventListener('click',event=>dismissCalendarOutside(event.target),true);
   document.addEventListener('focusin',event=>dismissCalendarOutside(event.target));
   const statusLabel=lead=>`<span class="chief-lead-status" data-status="${lead.status}">${statuses[lead.status]}</span>`;
-  const external=(url,label)=>url?`<a class="chief-lead-external" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${label}${icon('external')}</a>`:'—';
+  const contactAction=(href,label,external=false)=>`<a class="parent-resource-action chief-lead-contact-action" href="${safe(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}><span>${safe(label)}</span>${icon('next')}</a>`;
+  const external=(url,label)=>url?contactAction(url,label,true):'—';
   const mapLink=(url,detail=false)=>{
     const direct=url?.includes('/org/');
     return external(url,direct?(detail?'Открыть карточку':'Карты'):(detail?'Найти на Картах':'Поиск'));
   };
   const phone=value=>{
     const parts=value?.split(/\s*(?:;|\n)\s*/).filter(Boolean)||[];
-    return parts.length?parts.map(part=>{
+    return parts.length?`<div class="chief-lead-phone">${parts.map(part=>{
       const number=part.replace(/[^\d+]/g,'');
-      return number.length>=5?`<a href="tel:${safe(number)}">${safe(part)}</a>`:safe(part);
-    }).join('<br>'):'—';
+      return number.length>=5?contactAction('tel:'+number,part):`<span>${safe(part)}</span>`;
+    }).join('')}</div>`:'—';
   };
   const action=(name,id,label,pressed)=>`<button type="button" class="chief-lead-icon" data-lead-action="${name}" data-lead-id="${safe(id)}" aria-label="${label}" title="${label}" ${pressed===undefined?'':`aria-pressed="${pressed}"`}>${icon(name)}</button>`;
   function actions(lead){
