@@ -1,23 +1,15 @@
 {
-  "task": "Добавить CRM-раздел «ЛИДЫ» в кабинет главного техника с контактами, статусами и историей коммуникаций.",
-  "baseCommit": "c62bb5cecd8ab5abb5d818e0b6efafda7cb6c4d6",
-  "baseRelease": "20261120T202240Z-c62bb5cecd8a",
+  "task": "Подключить фирменный календарь кабинета к истории коммуникаций лидов.",
+  "baseCommit": "5acedf69baead30adfbe408a59f152ef2de5a245",
+  "baseRelease": "20261121T104900Z-5acedf69baea",
   "files": [
-    "Dockerfile",
     "app.js",
-    "chief-leads.js",
-    "chief-leads.test.js",
     "index.html",
-    "package.json",
-    "portal-data.js",
+    "public/assets/chief-finance.js",
     "public/assets/chief-leads.css",
     "public/assets/chief-leads.js",
-    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "routes.js",
-    "server.js",
-    "technician.js",
-    "worker.js"
+    "technician.js"
   ],
   "removals": []
 }

@@ -1,4 +1,4 @@
-const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=chief-leads-1');
+const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=chief-leads-calendar-1');
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-leads-routes-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
@@ -8,7 +8,7 @@ const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'.
 import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cad-after-preprod-20261118-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=specialty-label-20261119-1';
-const {createChiefFinance}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=10');
+const {createChiefFinance}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=shared-calendar-1');
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';

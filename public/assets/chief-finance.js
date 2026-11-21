@@ -27,15 +27,16 @@ const shiftMonth=(month,offset)=>{
   return isoMonth(date);
 };
 
-function dateField(name,label,value,{today='',max='',clearable=false,locked=false}={}){
+export function dateField(name,label,value,{today='',max='',clearable=false,locked=false,idPrefix='finance'}={}){
+  const id=idPrefix+'-'+name;
   return `<div class="date-picker finance-date" data-finance-date="${name}" data-date-today="${safe(today)}" data-date-max="${safe(max)}"${clearable?' data-date-clearable':''}>
-    <span id="finance-${name}-label">${safe(label)}</span>
+    <span id="${id}-label">${safe(label)}</span>
     <input type="hidden" name="${name}" value="${safe(value)}">
     <button type="button" class="date-picker-trigger${value?' has-value':''}" data-finance-calendar="toggle"
-      aria-labelledby="finance-${name}-label finance-${name}-value" aria-expanded="false" aria-controls="finance-${name}-calendar"${locked?' disabled':''}>
-      <span id="finance-${name}-value" data-finance-date-value>${value?safe(dateLabel(value)):'Выберите дату'}</span><span class="date-picker-icon" aria-hidden="true"></span>
+      aria-labelledby="${id}-label ${id}-value" aria-expanded="false" aria-controls="${id}-calendar"${locked?' disabled':''}>
+      <span id="${id}-value" data-finance-date-value>${value?safe(dateLabel(value)):'Выберите дату'}</span><span class="date-picker-icon" aria-hidden="true"></span>
     </button>
-    <div class="date-picker-popover" id="finance-${name}-calendar" role="group" aria-labelledby="finance-${name}-label" hidden></div>
+    <div class="date-picker-popover" id="${id}-calendar" role="group" aria-labelledby="${id}-label" hidden></div>
   </div>`;
 }
 
@@ -61,8 +62,8 @@ function calendarMarkup({month,yearPage,clearable},value,max,today){
     <button type="button" class="date-picker-back" data-finance-calendar="days">Вернуться к календарю</button>`;
   }
   const leading=(view.getUTCDay()+6)%7;
-  const end=monthStart(shiftMonth(month,1));
-  end.setUTCDate(0);
+  const end=new Date(view);
+  end.setUTCMonth(view.getUTCMonth()+1,0);
   const days=Array.from({length:end.getUTCDate()},(_,index)=>{
     const day=index+1,iso=month+'-'+String(day).padStart(2,'0');
     const blocked=iso>max;
@@ -84,13 +85,115 @@ function calendarMarkup({month,yearPage,clearable},value,max,today){
     </div>`:''}`;
 }
 
+export function createCabinetDatePicker({root,getToday=()=>''}){
+  let calendar=null;
+  function closeCalendar(restoreFocus=false){
+    if(!calendar)return;
+    const {panel,trigger}=calendar;
+    calendar=null;
+    panel.hidden=true;
+    trigger.setAttribute('aria-expanded','false');
+    if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+  }
+
+  function renderCalendar(focus){
+    const {panel,input,max,today,trigger,field}=calendar;
+    panel.innerHTML=calendarMarkup(calendar,input.value,max,today);
+    panel.style.maxHeight='';
+    panel.style.left='';
+    panel.hidden=false;
+    const visual=window.visualViewport;
+    const viewport=visual?.height||window.innerHeight;
+    const leftEdge=visual?.offsetLeft||0,topEdge=visual?.offsetTop||0;
+    const rightEdge=leftEdge+(visual?.width||document.documentElement.clientWidth);
+    const nav=root().querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+    const viewportBottom=topEdge+viewport;
+    const bottom=nav?.height&&nav.top>topEdge?Math.min(viewportBottom,nav.top):viewportBottom;
+    const needed=panel.scrollHeight+2;
+    const space=()=>{
+      const fieldTop=field.getBoundingClientRect().top,triggerBottom=trigger.getBoundingClientRect().bottom;
+      return {above:fieldTop-topEdge-21,below:bottom-triggerBottom-21};
+    };
+    let {above,below}=space();
+    if(Math.max(above,below)<Math.min(needed,380)){
+      trigger.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+      ({above,below}=space());
+    }
+    const openAbove=below<needed&&above>below;
+    panel.classList.toggle('finance-calendar-above',openAbove);
+    panel.style.maxHeight=Math.max(64,openAbove?above:below)+'px';
+    const anchor=field.getBoundingClientRect().left,panelWidth=panel.getBoundingClientRect().width;
+    panel.style.left=Math.max(leftEdge+12,Math.min(anchor,rightEdge-panelWidth-12))-anchor+'px';
+    const target=(focus&&panel.querySelector(focus))||panel.querySelector('.selected:not(:disabled)')||panel.querySelector('.date-picker-day:not(:disabled)');
+    target?.focus({preventScroll:true});
+  }
+
+  function activateCalendar(button){
+    const control=button.closest('[data-finance-date]');
+    const action=button.dataset.financeCalendar;
+    if(action==='toggle'){
+      if(calendar?.trigger===button){closeCalendar(true);return;}
+      closeCalendar();
+      const input=control.querySelector('input');
+      const today=control.dataset.dateToday||getToday();
+      const max=control.dataset.dateMax||today;
+      if(!today||!max)return;
+      const month=(input.value&&input.value<=max?input.value:max).slice(0,7);
+      calendar={field:control,input,max,today,month,clearable:control.hasAttribute('data-date-clearable'),
+        yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
+      button.setAttribute('aria-expanded','true');
+      renderCalendar('.date-picker-day.selected:not(:disabled)');
+      return;
+    }
+
+    if(!calendar?.panel.contains(button))return;
+    if(action==='pick'||action==='clear'){
+      const value=action==='clear'?'':button.dataset.value;
+      if(value>calendar.max)return;
+      const {input,trigger}=calendar;
+      setFinanceDate(input,trigger,value);
+      closeCalendar(true);
+      return;
+    }
+    let focus=`[data-finance-calendar="${action}"]:not(:disabled)`;
+    if(action==='prev'||action==='next'){
+      calendar.month=shiftMonth(calendar.month,action==='prev'?-1:1);
+    }else if(action==='years'){
+      calendar.yearPage=Math.max(1,Math.min(Number(calendar.month.slice(0,4))+6,Number(calendar.max.slice(0,4)))-11);
+      focus='.date-picker-year.selected';
+    }else if(action==='years-prev'||action==='years-next'){
+      calendar.yearPage=Math.max(1,calendar.yearPage+(action==='years-prev'?-12:12));
+    }else if(action==='year'||action==='days'){
+      if(action==='year'){
+        const selected=button.dataset.value.padStart(4,'0')+calendar.month.slice(4);
+        calendar.month=selected<=calendar.max.slice(0,7)?selected:calendar.max.slice(0,7);
+      }
+      calendar.yearPage=null;
+      focus='[data-finance-calendar="years"]';
+    }
+    renderCalendar(focus);
+  }
+
+  function dismissCalendarOutside(target){
+    if(calendar&&!calendar.field.contains(target))closeCalendar();
+  }
+
+  function handleCalendarKey(event){
+    if(event.key!=='Escape'||!calendar?.trigger.isConnected)return;
+    event.preventDefault();
+    closeCalendar(true);
+  }
+
+  return {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey};
+}
+
 export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
   let tabs={expense:newTab(),payout:newTab()};
   let kind='expense';
   let reportView=null;
   let refreshAccounting=false;
-  let calendar=null;
+  const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root,getToday:()=>data?.today});
   let telegram={open:false,status:null,busy:false,error:''};
   const accounting=createChiefAccounting({root,portalToken,isActive:()=>isActive()&&Boolean(reportView),dateField});
 
@@ -99,7 +202,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(token===current)return;
     token=current;
     data=pending=loadError=null;
-    calendar=null;
+    closeCalendar();
     tabs={expense:newTab(),payout:newTab()};
     telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
@@ -425,93 +528,6 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     dialog.showModal();
   }
 
-  function closeCalendar(restoreFocus=false){
-    if(!calendar)return;
-    const {panel,trigger}=calendar;
-    calendar=null;
-    panel.hidden=true;
-    trigger.setAttribute('aria-expanded','false');
-    if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
-  }
-
-  function renderCalendar(focus){
-    const {panel,input,max,today,trigger,field}=calendar;
-    panel.innerHTML=calendarMarkup(calendar,input.value,max,today);
-    panel.style.maxHeight='';
-    panel.style.left='';
-    panel.hidden=false;
-    const visual=window.visualViewport;
-    const viewport=visual?.height||window.innerHeight;
-    const leftEdge=visual?.offsetLeft||0,topEdge=visual?.offsetTop||0;
-    const rightEdge=leftEdge+(visual?.width||document.documentElement.clientWidth);
-    const nav=root().querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
-    const viewportBottom=topEdge+viewport;
-    const bottom=nav?.height&&nav.top>topEdge?Math.min(viewportBottom,nav.top):viewportBottom;
-    const needed=panel.scrollHeight+2;
-    const space=()=>{
-      const fieldTop=field.getBoundingClientRect().top,triggerBottom=trigger.getBoundingClientRect().bottom;
-      return {above:fieldTop-topEdge-21,below:bottom-triggerBottom-21};
-    };
-    let {above,below}=space();
-    if(Math.max(above,below)<Math.min(needed,300)){
-      trigger.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-      ({above,below}=space());
-    }
-    const openAbove=below<needed&&above>below;
-    panel.classList.toggle('finance-calendar-above',openAbove);
-    panel.style.maxHeight=Math.max(64,openAbove?above:below)+'px';
-    const anchor=field.getBoundingClientRect().left,panelWidth=panel.getBoundingClientRect().width;
-    panel.style.left=Math.max(leftEdge+12,Math.min(anchor,rightEdge-panelWidth-12))-anchor+'px';
-    const target=(focus&&panel.querySelector(focus))||panel.querySelector('.selected:not(:disabled)')||panel.querySelector('.date-picker-day:not(:disabled)');
-    target?.focus({preventScroll:true});
-  }
-
-  function activateCalendar(button){
-    const control=button.closest('[data-finance-date]');
-    const action=button.dataset.financeCalendar;
-    if(action==='toggle'){
-      if(calendar?.trigger===button){closeCalendar(true);return;}
-      closeCalendar();
-      const input=control.querySelector('input');
-      const today=control.dataset.dateToday||data?.today;
-      const max=control.dataset.dateMax||today;
-      if(!today||!max)return;
-      const month=(input.value&&input.value<=max?input.value:max).slice(0,7);
-      calendar={field:control,input,max,today,month,clearable:control.hasAttribute('data-date-clearable'),
-        yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
-      button.setAttribute('aria-expanded','true');
-      renderCalendar('.date-picker-day.selected:not(:disabled)');
-      return;
-    }
-
-    if(!calendar?.panel.contains(button))return;
-    if(action==='pick'||action==='clear'){
-      const value=action==='clear'?'':button.dataset.value;
-      if(value>calendar.max)return;
-      const {input,trigger}=calendar;
-      setFinanceDate(input,trigger,value);
-      closeCalendar(true);
-      return;
-    }
-    let focus=`[data-finance-calendar="${action}"]:not(:disabled)`;
-    if(action==='prev'||action==='next'){
-      calendar.month=shiftMonth(calendar.month,action==='prev'?-1:1);
-    }else if(action==='years'){
-      calendar.yearPage=Math.max(1,Math.min(Number(calendar.month.slice(0,4))+6,Number(calendar.max.slice(0,4)))-11);
-      focus='.date-picker-year.selected';
-    }else if(action==='years-prev'||action==='years-next'){
-      calendar.yearPage=Math.max(1,calendar.yearPage+(action==='years-prev'?-12:12));
-    }else if(action==='year'||action==='days'){
-      if(action==='year'){
-        const selected=button.dataset.value.padStart(4,'0')+calendar.month.slice(4);
-        calendar.month=selected<=calendar.max.slice(0,7)?selected:calendar.max.slice(0,7);
-      }
-      calendar.yearPage=null;
-      focus='[data-finance-calendar="years"]';
-    }
-    renderCalendar(focus);
-  }
-
   document.addEventListener('click',event=>{
     const integration=event.target.closest?.('[data-finance-telegram-action]');
     if(isProfileActive()&&integration){
@@ -520,7 +536,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       return;
     }
     const control=event.target.closest?.('[data-chief-finance] button');
-    if(calendar&&!event.target.closest?.('[data-finance-date]'))closeCalendar();
+    dismissCalendarOutside(event.target);
     if(!isActive()||!control)return;
     if(control.dataset.financeCalendar&&(!pending||reportView)){
       activateCalendar(control);
@@ -580,14 +596,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     event.preventDefault();
     void save(event.target);
   });
-  document.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||!calendar?.trigger.isConnected)return;
-    event.preventDefault();
-    closeCalendar(true);
-  });
-  document.addEventListener('focusin',event=>{
-    if(calendar&&!calendar.trigger.closest('[data-finance-date]').contains(event.target))closeCalendar();
-  });
+  document.addEventListener('keydown',handleCalendarKey);
+  document.addEventListener('focusin',event=>dismissCalendarOutside(event.target));
   document.addEventListener('toggle',event=>{
     if(!isProfileActive()||!event.target.isConnected||!event.target.hasAttribute?.('data-finance-telegram'))return;
     telegram.open=event.target.open;

@@ -58,8 +58,14 @@
 .chief-lead-form{gap:14px}
 .chief-lead-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .chief-lead-form label{font-size:13px;font-weight:650}
-.chief-lead-form :is(input,select,textarea){display:block;width:100%;min-width:0;min-height:44px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--line,#e4e5e6);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;font-weight:400}
+.chief-lead-form :is(input:not([type=hidden]),select,textarea){display:block;width:100%;min-width:0;min-height:44px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--line,#e4e5e6);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;font-weight:400}
 .chief-lead-form textarea{resize:vertical}
+.chief-lead-form .finance-date{gap:8px;color:inherit;font-size:13px;font-weight:650}
+.chief-lead-form .finance-date .date-picker-trigger{border:1px solid var(--line,#e4e5e6);border-radius:8px;background:var(--surface,#fff);color:inherit;font-weight:400}
+.chief-lead-form .finance-date button{-webkit-tap-highlight-color:transparent}
+.chief-lead-form .date-picker-trigger[aria-expanded=true]{border-color:var(--lead-secondary)}
+.chief-lead-form .date-picker-popover[hidden]{display:none}
+.chief-lead-form .date-picker-popover :is(.date-picker-day,.date-picker-year).selected{background:#353739;color:#fff}
 .chief-lead-form>button{justify-self:start}
 .chief-lead-history{list-style:none;margin:20px 0 0;padding:0}
 .chief-lead-history li{padding:14px 0;border-top:1px solid var(--line,#e4e5e6)}

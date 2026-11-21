@@ -1,3 +1,5 @@
+import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
+
 const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
 const channels={email:'Письмо',call:'Звонок',message:'Сообщение',meeting:'Встреча',other:'Другое'};
 const fields=[
@@ -22,6 +24,9 @@ const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first
 
 export function createChiefLeadsUI({portalToken,safe,navigate}){
   let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
+  const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root:()=>root.closest('#app')||root});
+  document.addEventListener('click',event=>dismissCalendarOutside(event.target),true);
+  document.addEventListener('focusin',event=>dismissCalendarOutside(event.target));
   const statusLabel=lead=>`<span class="chief-lead-status" data-status="${lead.status}">${statuses[lead.status]}</span>`;
   const external=(url,label)=>url?`<a class="chief-lead-external" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${label}${icon('external')}</a>`:'—';
   const mapLink=(url,detail=false)=>{
@@ -89,6 +94,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   }
   function card(lead){
     const history=[...lead.communications].sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+    const currentDate=today();
     return `<a class="tech-back chief-lead-back" href="${leadPath()}" data-lead-open="">${icon('back')} Все лиды</a>
       <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(lead.name)}</h1><div class="chief-lead-subtitle">${safe(lead.clinic)} ${statusLabel(lead)}</div></div>${actions(lead)}</div>
       <div class="chief-lead-detail">
@@ -99,7 +105,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
         </section>
         <section class="tech-panel chief-lead-communications"><h2>Коммуникации</h2>
           <form data-lead-communication class="chief-lead-form">
-            <div class="chief-lead-form-grid"><label>Дата<input name="date" type="date" required value="${today()}"></label>
+            <div class="chief-lead-form-grid">${dateField('date','Дата',currentDate,{today:currentDate,max:'9999-12-31',idPrefix:'lead-communication'})}
             <label>Вид связи<select name="channel">${Object.entries(channels).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label></div>
             <label>Что произошло<textarea name="note" required maxlength="2000" rows="3" placeholder="Например, отправили письмо с прайсом"></textarea></label>
             <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
@@ -111,6 +117,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   }
   function render({focus=''}={}){
     if(!root?.isConnected)return;
+    closeCalendar();
     const current=rows?.find(lead=>lead.id===requestedId);
     const content=error?`<h1>Лиды</h1><p class="chief-lead-error" role="alert">${safe(error)}</p><button type="button" class="btn outline" data-lead-action="retry">Повторить</button>`:
       !rows?'<h1>Лиды</h1><p class="chief-lead-empty" role="status">Загружаем базу лидов…</p>':
@@ -224,6 +231,8 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   function click(event){
+    const calendarButton=event.target.closest('[data-finance-calendar]');
+    if(calendarButton){activateCalendar(calendarButton);return;}
     const link=event.target.closest('[data-lead-open]');
     if(link){
       if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
@@ -264,6 +273,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     root=element;
     requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
     root.onclick=click;
+    root.onkeydown=handleCalendarKey;
     root.oninput=event=>{
       if(!event.target.matches('[data-lead-search]'))return;
       query=event.target.value;
