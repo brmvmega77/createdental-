@@ -8,7 +8,7 @@ const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'.
 import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cad-after-preprod-20261118-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=specialty-label-20261119-1';
-const {createChiefFinance}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=shared-calendar-1');
+const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=shared-calendar-1');
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
@@ -16,7 +16,7 @@ import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabe
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {workCatalog,rubles,estimateWork,priceUnitsForSelection,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
+import {workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
 import {openPricePrint} from './price-print.js?v=price-sheet-20261120-1';
 import {openOrderPrint} from './order-print.js?v=jaw-services-20261115-1';
@@ -117,6 +117,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const pendingConfirmation=order=>['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(order.stage);
   let confirmingOrderId='';
   let editOrderFields=null,editOrderSaving=false;
+  const orderEditCalendar=createCabinetDatePicker({root:()=>root().querySelector('.tech-order-edit-modal')||root()});
+  document.addEventListener('focusin',event=>orderEditCalendar.dismissCalendarOutside(event.target));
   let overrides={};
   try { overrides=JSON.parse(localStorage.getItem('create-dental-tech-orders') || '{}') || {}; } catch { overrides={}; }
   let team=loadEmployees();
@@ -811,8 +813,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const jawMode=toothMode==='Челюсть';
     const toothSelection=editBridgeStart?[...selectedTeeth,editBridgeStart]:selectedTeeth;
     const selectedJaws=Object.entries(jaws).filter(([,arch])=>arch.every(tooth=>selectedTeeth.includes(tooth))).map(([jaw])=>jaw);
-    const summary=jawMode?selectedJaws.map(jaw=>jaw==='upper'?'Верхняя челюсть':'Нижняя челюсть').join(', '):
-      toothMode==='Мост'&&bridgeRanges.length?bridgeRanges.map(range=>range[0]+'–'+range.at(-1)).join(', '):selectedTeeth.join(', ');
+    const summary=jawMode?selectedJaws.map(jaw=>jaw==='upper'?'Верхняя':'Нижняя'):
+      toothMode==='Мост'&&bridgeRanges.length?bridgeRanges.map(range=>range[0]+'–'+range.at(-1)):selectedTeeth;
     const hint=jawMode?'Нажмите на любой зуб нужной челюсти':toothMode==='Мост'?
       editBridgeStart?`Начало моста — ${editBridgeStart}. Выберите последний зуб на этой челюсти.`:
         'Укажите первый и последний зуб моста. Чтобы снять мост, нажмите на один из его зубов.':
@@ -820,13 +822,23 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const ranges=toothMode==='Мост'&&!bridgeRanges.length&&selectedTeeth.length>1?[selectedTeeth]:bridgeRanges;
     const orderedRanges=ranges.flatMap(range=>Object.values(jaws).map(arch=>arch.filter(number=>range.includes(number))).filter(arch=>arch.length>1));
     const chart=toothChart(true,toothSelection,orderedRanges).replace('role="img"','role="group"').replaceAll('data-tooth=','data-edit-tooth=');
-    return `<fieldset class="tech-edit-teeth-field"><legend>${jawMode?'Челюсть':'Схема зубов'}</legend><div class="tech-edit-jaw-layout">
-      <div class="tech-edit-jaw-chart">${chart}</div><div class="tech-edit-jaw-controls">
-        <p class="tech-edit-jaw-hint" role="status">${hint}</p>
-        ${jawMode?`<div class="jaw-choice">${Object.keys(jaws).map(jaw=>`<button type="button" class="${selectedJaws.includes(jaw)?'selected':''}" data-edit-jaw-toggle="${jaw}" aria-pressed="${selectedJaws.includes(jaw)}">${jaw==='upper'?'Верхняя':'Нижняя'}</button>`).join('')}</div>`:''}
-        ${summary?`<div class="tech-edit-jaw-selection"><span>${toothMode==='Мост'?'Мосты':'Выбрано'}</span><strong>${safe(summary)}</strong></div>`:''}
-        ${toothSelection.length?`<button type="button" class="btn outline tech-edit-jaw-clear" data-edit-clear-teeth>Очистить выбор</button>`:''}
-      </div></div></fieldset>`;
+    return `<fieldset class="tech-edit-teeth-field">
+      <legend class="tech-edit-sr">${jawMode?'Выбор челюсти':'Выбор зубов'}</legend>
+      <div class="tech-edit-jaw-layout">
+        <div class="tech-edit-jaw-controls">
+          <div class="tech-edit-jaw-heading"><h4>${jawMode?'Челюсть':'Схема зубов'}</h4>
+            ${toothSelection.length?'<button type="button" class="tech-edit-jaw-clear" data-edit-clear-teeth>Очистить</button>':''}</div>
+          <p class="tech-edit-jaw-hint" role="status">${hint}</p>
+          ${jawMode?`<div class="jaw-choice">${Object.keys(jaws).map(jaw=>`<button type="button" class="${selectedJaws.includes(jaw)?'selected':''}" data-edit-jaw-toggle="${jaw}" aria-pressed="${selectedJaws.includes(jaw)}">${jaw==='upper'?'Верхняя':'Нижняя'}</button>`).join('')}</div>`:''}
+          <div class="tech-edit-jaw-selection"><span>${toothMode==='Мост'?'Мосты':'Выбрано'}</span>
+            ${summary.length?`<ul>${summary.map(item=>`<li>${safe(item)}</li>`).join('')}</ul>`:'<p>Пока ничего не выбрано</p>'}
+          </div>
+        </div>
+        <figure class="tech-edit-jaw-chart">
+          <span>Верхняя челюсть</span>${chart}<span>Нижняя челюсть</span>
+        </figure>
+      </div>
+    </fieldset>`;
   }
   function refreshEditPicker(card,control){
     const variant=state.editOrderVariants[Number(card.dataset.editVariant)];
@@ -887,17 +899,51 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const modes=editUsesQuantity(variant)?'<option value="Одиночка">Количество</option>':editToothModes.map(mode=>`<option${variant.toothMode===mode?' selected':''}>${mode}</option>`).join('');
       const amount=editVariantPrice(variant);
       return `<article class="tech-edit-variant" data-edit-variant="${index}">
-        <header><div><span>Услуга ${index+1}</span><strong data-edit-card-price>${safe(variant.work||'Новая услуга')}</strong></div>
-          ${variants.length>1?`<button type="button" class="tech-edit-remove" data-tech-order-action="remove-edit-variant" data-index="${index}" aria-label="Удалить услугу">×</button>`:''}</header>
-        <div class="tech-edit-grid"><label>Режим<select aria-label="Режим выбора" data-edit-mode${modeLocked?' disabled':''}>${modes}</select></label>
-          <label>Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label></div>
+        <header class="tech-edit-service-head">
+          <div class="tech-edit-service-title"><h4 data-edit-card-price>${safe(variant.work||'Новая услуга')}</h4><span>Услуга ${index+1}</span></div>
+          <div class="tech-edit-service-actions">
+            <div class="tech-edit-price"><span>Сумма услуги</span><strong data-edit-amount>${amount===null?'Стоимость уточняется':rubles(amount)}</strong></div>
+            ${variants.length>1?`<button type="button" class="tech-edit-remove" data-tech-order-action="remove-edit-variant" data-index="${index}" aria-label="Удалить услугу ${index+1}" title="Удалить услугу">${icon('x',16)}</button>`:''}
+          </div>
+        </header>
+        <div class="tech-edit-grid">
+          <label>Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label>
+          <label>Режим<select aria-label="Режим выбора" data-edit-mode${modeLocked?' disabled':''}>${modes}</select></label>
+        </div>
         <div data-edit-picker>${editToothPicker(variant)}</div>
-        <div class="tech-edit-price"><span>Сумма услуги</span><strong data-edit-amount>${amount===null?'Стоимость уточняется':rubles(amount)}</strong></div>
       </article>`;
     }).join('');
 
     const shades=shadeOptions.includes(draft.shade||'')?shadeOptions:[draft.shade||'',...shadeOptions];
-    return `<div class="tech-dialog-backdrop" data-tech-modal="order-edit"><section class="tech-dialog tech-order-modal tech-order-edit-modal" role="dialog" aria-modal="true" aria-labelledby="tech-order-edit-title"><button class="tech-dialog-close" data-tech-order-action="close-modal" aria-label="Закрыть">×</button><h2 id="tech-order-edit-title">Редактировать заказ ${safe(order.id)}</h2><form id="tech-order-edit-form" class="tech-client-form"><label>ФИО пациента<input name="patient" value="${safe(draft.patient)}" required></label><label>Дата рождения<input name="birth" type="date" value="${safe(draft.birth||'')}"></label><label>Цвет<select name="shade">${shades.map(shade=>`<option ${shade===draft.shade?'selected':''}>${safe(shade)}</option>`).join('')}</select></label><label>Срок<input name="date" value="${safe(draft.date)}" required placeholder="дд.мм.гггг"></label><div class="tech-edit-variants-wrap"><div class="tech-edit-variants-heading"><h3>Услуги и зубы</h3><span>До 10 услуг в одном заказе</span></div>${cards}<button type="button" class="btn outline tech-edit-add" data-tech-order-action="add-edit-variant">＋ Добавить услугу</button></div><label class="tech-edit-comment">Комментарий<textarea name="comment" rows="3">${safe(draft.comment||'')}</textarea></label><div class="tech-client-form-actions"><button type="button" class="btn outline" data-tech-order-action="close-modal">Отмена</button><button type="submit" class="btn primary"${editOrderSaving?' disabled':''}>Сохранить</button></div></form></section></div>`;
+    const today=isoDateLocal(new Date());
+    return `<div class="tech-dialog-backdrop" data-tech-modal="order-edit">
+      <section class="tech-dialog tech-order-modal tech-order-edit-modal" role="dialog" aria-modal="true" aria-labelledby="tech-order-edit-title" aria-describedby="tech-order-edit-id">
+        <header class="tech-edit-dialog-head">
+          <div><h2 id="tech-order-edit-title">Редактировать заказ</h2><p id="tech-order-edit-id">${safe(order.id)}</p></div>
+          <button type="button" class="tech-dialog-close" data-tech-order-action="close-modal" aria-label="Закрыть">${icon('x',18)}</button>
+        </header>
+        <form id="tech-order-edit-form" class="tech-client-form">
+          <div class="tech-edit-dialog-body">
+            <div class="tech-edit-patient-grid">
+              <label>ФИО пациента<input name="patient" value="${safe(draft.patient)}" required></label>
+              ${dateField('birth','Дата рождения',draft.birth||'',{today,max:today,clearable:true,idPrefix:'order-edit'})}
+              <label>Цвет<select name="shade">${shades.map(shade=>`<option value="${safe(shade)}"${shade===(draft.shade||'')?' selected':''}>${shade?safe(shade):'Не указан'}</option>`).join('')}</select></label>
+              <label>Срок<input name="date" value="${safe(draft.date)}" required placeholder="дд.мм.гггг"></label>
+            </div>
+            <section class="tech-edit-variants-wrap" aria-labelledby="tech-edit-variants-title">
+              <div class="tech-edit-variants-heading"><h3 id="tech-edit-variants-title">Услуги и зубы</h3><span>${variants.length} из 10</span></div>
+              ${cards}
+              <button type="button" class="btn outline tech-edit-add" data-tech-order-action="add-edit-variant">${icon('plus',16)} Добавить услугу</button>
+            </section>
+            <label class="tech-edit-comment">Комментарий<textarea name="comment" rows="3">${safe(draft.comment||'')}</textarea></label>
+          </div>
+          <footer class="tech-client-form-actions tech-edit-dialog-footer">
+            <button type="button" class="btn outline" data-tech-order-action="close-modal">Отмена</button>
+            <button type="submit" class="btn primary"${editOrderSaving?' disabled':''}>Сохранить</button>
+          </footer>
+        </form>
+      </section>
+    </div>`;
   }
   function orderDeleteModal(){
     if(!state.confirmOrderDeleteId)return '';
@@ -1690,6 +1736,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
 
   function render(){
+    orderEditCalendar.closeCalendar();
     const orderEditScroll=root().querySelector('.tech-order-edit-modal')?.scrollTop;
     const route=routeFromPath(location.pathname);
     if(route.role==='technician'){state.page=route.page;if(route.orderId)state.orderId=orderById(route.orderId)?.id||route.orderId}
@@ -2066,6 +2113,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       render();
       return;
     }
+    const dateControl=event.target.closest('#tech-order-edit-form [data-finance-calendar]');
+    orderEditCalendar.dismissCalendarOutside(event.target);
+    if(dateControl){orderEditCalendar.activateCalendar(dateControl);return;}
     const toothControl=event.target.closest('#tech-order-edit-form :is([data-edit-tooth],[data-edit-clear-teeth],[data-edit-jaw-toggle])');
     if(toothControl){if(!editOrderSaving)changeEditTeeth(toothControl);return;}
     const modal=event.target.closest('[data-tech-modal]');
@@ -2384,6 +2434,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   });
   document.addEventListener('keydown',event=>{
     if(!isActive())return;
+    if(event.key==='Escape'&&event.target.closest?.('#tech-order-edit-form [data-finance-date]')){
+      orderEditCalendar.handleCalendarKey(event);
+      if(event.defaultPrevented)return;
+    }
     const tooth=event.target.closest?.('#tech-order-edit-form [data-edit-tooth]');
     if(tooth&&['Enter',' '].includes(event.key)){
       event.preventDefault();
