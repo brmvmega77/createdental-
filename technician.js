@@ -2628,7 +2628,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(state.editOrderVariants.some(variant=>!editUsesQuantity(variant)&&!variant.selectedTeeth.length))return toast('Выберите зубы или челюсть для каждой услуги');
     const teeth=sortedEditTeeth(variants.flatMap(variant=>variant.selectedTeeth)),first=variants[0];
     const quantity=variants.reduce((sum,variant)=>sum+priceUnitsForSelection(variant.work,variant.selectedTeeth,editUnits(variant),variant.pricingUnit,variant.workOption),0);
-    const update={...Object.fromEntries(new FormData(form)),patient:form.elements.namedItem('patient').value.trim(),date,variants,quantity,teeth,
+    const update={...Object.fromEntries(new FormData(form)),patient:form.elements.namedItem('patient').value.trim(),date,deadlineOverride:true,variants,quantity,teeth,
       toothMode:variants.length>1?'Несколько услуг':first.toothMode,bridgeRanges:variants.flatMap(variant=>variant.bridgeRanges||[]),
       work:variants.length>1?`Несколько услуг (${variants.length})`:first.work,
       material:variants.map(variant=>variant.workOption).join(' · ')};

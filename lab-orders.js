@@ -112,7 +112,11 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    if(changed.length){parent.variants=variantsOf(parent).filter(v=>!changed.includes(v.labWorkId));for(const id of changed)parent.variants.push(...clone(incomingById.get(id).variants).map(v=>({...v,labWorkId:id})));}
   }
   if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field]));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
-  if(changedKey==='orders'&&state.orders.some(work=>work.parentOrderId===parent.id&&work.deadlineOverride&&oldById.has(work.id)&&work.date!==oldById.get(work.id).date))parent.deadlineOverride=true;
+  if(changedKey==='orders'&&state.orders.some(work=>{
+   if(work.parentOrderId!==parent.id||work.deadlineOverride!==true)return false;
+   const old=oldById.get(work.id);
+   return old&&(old.deadlineOverride!==true||work.date!==old.date);
+  }))parent.deadlineOverride=true;
   if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
   if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id]);if(detail)overrides[parent.id]=detail;

@@ -1,13 +1,15 @@
 {
-  "task": "Оформить редактор заказа главного техника в стиле кабинета и упростить выбор зубов на компьютере и телефоне.",
-  "baseCommit": "9c620f68e2ac254677a234cc2379a5972e327e2d",
-  "baseRelease": "20261121T124427Z-9c620f68e2ac",
+  "task": "Разрешить главному технику сохранять любую календарную дату заказа при ручном выборе срока и изменении услуг.",
+  "baseCommit": "5f2e5fb8e1c0a3acd555bbff4e244a2023e527da",
+  "baseRelease": "20261121T125941Z-5f2e5fb8e1c0",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chief-order-jaws.css",
+    "lab-orders.js",
     "release-intent.json",
-    "technician.js"
+    "server.js",
+    "technician.js",
+    "tools/urgent-work-api.test.mjs"
   ],
   "removals": []
 }

@@ -12,7 +12,7 @@ import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './pr
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
 import {requiresDoctorCadApproval,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
-import {clientRequestConflict,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
+import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handleChiefLeads,initializeChiefLeads} from './chief-leads.js';
 import {handlePayroll} from './payroll-api.js';
@@ -711,12 +711,23 @@ async function handlePortal(req,res,url){
       value=value.map(stripLabProjection);
       for(const parent of snapshot.orders.filter(isLabGroup))if(!value.some(order=>order.id===parent.id))value.push(parent);
       try{value=value.map(order=>{
-        const before=snapshot.orders.find(item=>item.id===order.id);if(!before)return order;
+        const before=snapshot.orders.find(item=>item.id===order.id);
+        if(!before){
+          if(!order.date)return order;
+          const issue=orderDeadlineError(order,order.date,{unrestricted:true});
+          if(issue)throw new Error(issue);
+          return {...order,deadlineOverride:true};
+        }
         const promo=snapshot.promoCodes?.find(item=>item.active!==false&&item.code===before.promoCode);
         if(before.parentOrderId!==order.parentOrderId||before.serviceKey!==order.serviceKey||JSON.stringify(before.labWorkIds)!==JSON.stringify(order.labWorkIds))throw new Error('Связь производственной работы с заказом изменять нельзя');
         const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
-        const serviceChanged=JSON.stringify(before.variants||[])!==JSON.stringify(updated.variants||[]);
-        if(updated.date!==before.date){const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});if(issue)throw new Error(issue);updated.deadlineOverride=true;}else if(serviceChanged){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:updated.urgent||updated.deadlineOverride?undefined:new Date()});if(issue)throw new Error(issue);}
+        const serviceChanged=!samePortalValue(before.variants||[],updated.variants||[]);
+        const manualDeadline=updated.date!==before.date||updated.deadlineOverride===true&&before.deadlineOverride!==true;
+        if(manualDeadline||serviceChanged){
+          const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
+          if(issue)throw new Error(issue);
+          updated.deadlineOverride=true;
+        }
         return updated;
       });
         // A production work can be edited separately from its sibling key.
@@ -899,7 +910,11 @@ async function handleClientRequestDecision(req,res,url){
         const changes=Object.fromEntries(Object.entries(request.changes||{}).filter(([key])=>allowed.has(key)));
         if(!changes.variants&&['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const revised=reviseOrderServices(order,changes,{variantIndex:request.variantIndex??decisionBody.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices||{}});Object.assign(changes,revised);}
         const updated=reconcilePayment(order,withUrgencyPrice({...order,...changes,id:order.id,clinicId:order.clinicId,createdAt:order.createdAt,updatedAt:reviewedAt}));
-        if(changes.date||changes.variants||['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const issue=orderDeadlineError(updated,updated.date,{referenceDate:new Date(),notBefore:changes.date||updated.urgent||updated.deadlineOverride?undefined:new Date(),unrestricted:Boolean(changes.date)||updated.urgent===true||updated.deadlineOverride===true});if(issue)return json(res,400,{error:issue});if(changes.date)updated.deadlineOverride=true;}
+        if(changes.date||hasServiceChanges(changes)){
+          const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
+          if(issue)return json(res,400,{error:issue});
+          updated.deadlineOverride=true;
+        }
         await replacePortalCollection('orders',snapshot.orders.map(item=>item.id===order.id?updated:item),{role:'technician',name:reviewedBy});
       }
     }
