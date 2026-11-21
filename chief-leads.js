@@ -6,6 +6,7 @@ import {isValidIsoDate} from './work-catalog.js';
 
 const states=new Set(['open','won','excluded']);
 const channels=new Set(['email','call','message','meeting','other']);
+const registryTags=['Армяне','Ортодонты','Москва'];
 const fields={name:180,clinic:200,address:300,phone:100,website:2000,map:2000};
 const invalid=message=>Object.assign(new Error(message),{status:400});
 const missing=()=>Object.assign(new Error('Лид не найден'),{status:404});
@@ -22,11 +23,25 @@ function webLink(value){
   if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw invalid('Укажите публичную ссылку на сайт или Яндекс Карты.');
   return url.href;
 }
+function normalizeTags(input){
+  if(!Array.isArray(input)||input.length>20)throw invalid('Укажите не больше 20 тегов.');
+  const tags=new Map();
+  for(const item of input){
+    const label=text(item,48).replace(/\s+/g,' ');
+    if(/[,\u0000-\u001f\u007f]/u.test(label))throw invalid('Запятая используется для разделения тегов.');
+    if(label){
+      const key=label.toLocaleLowerCase('ru');
+      if(!tags.has(key))tags.set(key,label);
+    }
+  }
+  return [...tags.values()];
+}
 function leadFields(input){
   const result=Object.fromEntries(Object.entries(fields).map(([key,max])=>[key,text(input?.[key]??'',max)]));
   if(!result.name||!result.clinic)throw invalid('Укажите ФИО и название клиники.');
   result.website=webLink(result.website);
   result.map=webLink(result.map);
+  if(input?.tags!==undefined)result.tags=normalizeTags(input.tags);
   return result;
 }
 function identity({name,clinic,address}){
@@ -36,7 +51,7 @@ function identity({name,clinic,address}){
 }
 function addLead(rows,fields,id=randomUUID()){
   if(rows.some(lead=>identity(lead)===identity(fields)))throw conflict('Лид с таким ФИО и адресом уже есть в базе.');
-  const lead={...fields,id,status:'open',revision:1,communications:[]};
+  const lead={tags:[],...fields,id,status:'open',revision:1,communications:[]};
   rows.push(lead);
   return lead;
 }
@@ -44,26 +59,44 @@ const seedPath=process.env.CHIEF_LEADS_IMPORT_FILE||path.join(path.dirname(proce
 
 let seedImport;
 export async function initializeChiefLeads(){
-  if((await readChiefLeads()).imported)return;
+  const snapshot=await readChiefLeads();
+  if(snapshot.imported&&snapshot.registryTagsApplied)return;
   if(seedImport)return seedImport;
   seedImport=(async()=>{
-    let input;
-    try{input=JSON.parse(await fs.readFile(seedPath,'utf8'))}catch(error){if(error.code==='ENOENT')return;throw error;}
-    if(!Array.isArray(input)||!input.length||input.length>2000)throw new Error('Invalid private lead registry');
-    const registry=input.map(leadFields);
-    const imported=await changeChiefLeads(draft=>{
-      if(draft.imported)return;
-      const known=new Set(draft.rows.map(identity));
-      for(const lead of registry){
-        const key=identity(lead);
-        if(known.has(key))continue;
-        addLead(draft.rows,lead);
-        known.add(key);
+    let registry;
+    if(!snapshot.imported){
+      let input;
+      try{input=JSON.parse(await fs.readFile(seedPath,'utf8'))}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      if(input!==undefined){
+        if(!Array.isArray(input)||!input.length||input.length>2000)throw new Error('Invalid private lead registry');
+        registry=input.map(leadFields);
       }
-      draft.imported=true;
-      return draft.rows.length;
+    }
+    if(!registry&&(snapshot.registryTagsApplied||!snapshot.rows.length))return;
+    const result=await changeChiefLeads(draft=>{
+      let imported=false;
+      if(registry&&!draft.imported){
+        const known=new Set(draft.rows.map(identity));
+        for(const lead of registry){
+          const key=identity(lead);
+          if(known.has(key))continue;
+          addLead(draft.rows,{...lead,tags:normalizeTags([...registryTags,...(lead.tags||[])])});
+          known.add(key);
+        }
+        draft.imported=true;
+        imported=true;
+      }
+      if(!draft.registryTagsApplied){
+        // These are operator-defined labels for the existing registry.
+        for(const lead of draft.rows)lead.tags=normalizeTags([...registryTags,...(lead.tags||[])]);
+        draft.registryTagsApplied=true;
+        return {imported,tagged:draft.rows.length,total:draft.rows.length};
+      }
+      return {imported,total:draft.rows.length};
     });
-    if(imported!==undefined)console.info('Chief lead registry loaded:',imported);
+    if(result.imported)console.info('Chief lead registry loaded:',result.total);
+    if(result.tagged!==undefined)console.info('Chief lead registry labels applied:',result.tagged);
   })();
   try{await seedImport}finally{seedImport=undefined}
 }
@@ -84,8 +117,13 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
     }
     let body;
     try{body=await readBody(req,10000)}catch{throw invalid('Проверьте данные формы.');}
-    const lead=await changeChiefLeads(({rows})=>{
-      if(!id)return addLead(rows,leadFields(body));
+    const lead=await changeChiefLeads(draft=>{
+      const {rows}=draft;
+      if(!id){
+        const created=addLead(rows,leadFields(body));
+        draft.registryTagsApplied=true;
+        return created;
+      }
       const current=rows.find(item=>item.id===id);
       if(!current)throw missing();
       if(communications){

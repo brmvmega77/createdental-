@@ -1,9 +1,11 @@
 {
-  "task": "Оформить наведение и переход в карточку из строки списка лидов.",
-  "baseCommit": "1328dde169d7d03f9e531001d1e4cd0aeaf0309b",
-  "baseRelease": "20261121T110216Z-1328dde169d7",
+  "task": "Добавить пользовательские теги лидов, фильтр в стиле кабинета и назначить заданные метки текущей базе.",
+  "baseCommit": "b49751c3bbff219653ea2fc099182df537ab9d26",
+  "baseRelease": "20261121T110601Z-b49751c3bbff",
   "files": [
     "app.js",
+    "chief-leads.js",
+    "chief-leads.test.js",
     "index.html",
     "public/assets/chief-leads.css",
     "public/assets/chief-leads.js",

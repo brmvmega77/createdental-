@@ -19,12 +19,18 @@ const pageSize=24;
 const leadPath=id=>'/technician/leads'+(id?'/'+encodeURIComponent(id):'');
 const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
+const tagKey=tag=>tag.toLocaleLowerCase('ru');
 const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first.clinic.localeCompare(second.clinic,'ru');
 
 export function createChiefLeadsUI({portalToken,safe,navigate}){
   let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
+  let tagPanelOpen=false;
+  const selectedTags=new Map();
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root:()=>root.closest('#app')||root});
-  document.addEventListener('click',event=>dismissCalendarOutside(event.target),true);
+  document.addEventListener('click',event=>{
+    dismissCalendarOutside(event.target);
+    if(tagPanelOpen&&!event.target.closest?.('[data-lead-tag-controls]'))setTagPanel(false);
+  },true);
   document.addEventListener('focusin',event=>dismissCalendarOutside(event.target));
   const statusLabel=lead=>`<span class="chief-lead-status" data-status="${lead.status}">${statuses[lead.status]}</span>`;
   const contactAction=(href,label,external=false)=>`<a class="parent-resource-action chief-lead-contact-action" href="${safe(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}><span>${safe(label)}</span>${icon('next')}</a>`;
@@ -54,11 +60,46 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     if(!response.ok)throw Object.assign(new Error(data.error||'Не удалось загрузить данные. Повторите попытку.'),{status:response.status});
     return data;
   }
+  function leadTags(lead){
+    return (lead.tags||[]).map(tag=>`<span class="chief-lead-tag">${safe(tag)}</span>`).join('');
+  }
+  function tagFilterMarkup(){
+    const options=new Map(selectedTags);
+    for(const lead of rows)for(const tag of lead.tags||[])if(!options.has(tagKey(tag)))options.set(tagKey(tag),tag);
+    const labels=[...options.values()].sort((a,b)=>a.localeCompare(b,'ru'));
+    return `<div class="chief-lead-tag-controls" data-lead-tag-controls>
+      <button type="button" class="btn outline tech-filter-button${selectedTags.size?' active':''}" data-lead-tag-panel="toggle" aria-expanded="${tagPanelOpen}" aria-controls="chief-lead-tag-filter">Фильтр${selectedTags.size?' · '+selectedTags.size:''}</button>
+      <div id="chief-lead-tag-filter" class="tech-order-filter-panel chief-lead-tag-panel"${tagPanelOpen?'':' hidden'}>
+        <div role="group" aria-label="Теги"><strong>Теги</strong><div class="chief-lead-tag-options">${labels.length?labels.map(tag=>`<button type="button" class="chief-lead-tag-option" data-lead-tag-option="${safe(tag)}" aria-pressed="${selectedTags.has(tagKey(tag))}">${safe(tag)}</button>`).join(''):'<p>Тегов пока нет.</p>'}</div></div>
+        <div class="tech-order-filter-actions"><button type="button" class="btn outline" data-lead-tag-panel="reset">Сбросить</button><button type="button" class="btn primary" data-lead-tag-panel="close">Готово</button></div>
+      </div></div>`;
+  }
+  function setTagPanel(open,focus=false){
+    tagPanelOpen=open;
+    const panel=root?.querySelector('#chief-lead-tag-filter');
+    const toggle=root?.querySelector('[data-lead-tag-panel="toggle"]');
+    if(!panel||!toggle)return;
+    panel.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+    if(focus)toggle.focus();
+  }
+  function updateTagResults(){
+    const toggle=root.querySelector('[data-lead-tag-panel="toggle"]');
+    toggle.textContent=selectedTags.size?'Фильтр · '+selectedTags.size:'Фильтр';
+    toggle.classList.toggle('active',selectedTags.size>0);
+    for(const button of root.querySelectorAll('[data-lead-tag-option]')){
+      button.setAttribute('aria-pressed',String(selectedTags.has(tagKey(button.dataset.leadTagOption))));
+    }
+    page=0;
+    root.querySelector('[data-lead-results]').innerHTML=listResults();
+  }
   function filterRows(){
     const needle=query.trim().toLowerCase().replaceAll('ё','е');
     const digits=needle.replace(/\D/g,'');
+    const wanted=[...selectedTags.keys()];
     return rows.filter(lead=>{
       if(filter!=='all'&&lead.status!==filter)return false;
+      if(wanted.length&&!wanted.every(tag=>(lead.tags||[]).some(value=>tagKey(value)===tag)))return false;
       return !needle||[lead.name,lead.address,lead.clinic,lead.phone].join(' ').toLowerCase().replaceAll('ё','е').includes(needle)||
         (digits.length>=3&&/^[+\d()\s-]+$/.test(needle)&&lead.phone.replace(/\D/g,'').includes(digits));
     }).sort(sortName);
@@ -72,7 +113,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     return `<table class="chief-lead-table">
       <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Яндекс Карты</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
       <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
-        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}"><span>${safe(lead.name)}</span>${icon('next')}</a>${statusLabel(lead)}</td>
+        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}"><span>${safe(lead.name)}</span>${icon('next')}</a>${statusLabel(lead)}${lead.tags?.length?`<div class="chief-lead-tags">${leadTags(lead)}</div>`:''}</td>
         <td data-label="Клиника">${safe(lead.clinic)}</td><td data-label="Адрес">${safe(lead.address||'—')}</td>
         <td data-label="Телефон">${phone(lead.phone)}</td>
         <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
@@ -87,7 +128,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       <section class="chief-lead-list" aria-label="База лидов">
         <div class="chief-lead-toolbar">
           <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join('')}</div>
-          <label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>
+          <div class="chief-lead-toolbar-actions"><label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>${tagFilterMarkup()}</div>
         </div>
         <div data-lead-results>${listResults()}</div>
       </section>`;
@@ -96,7 +137,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     const history=[...lead.communications].sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
     const currentDate=today();
     return `<a class="tech-back chief-lead-back" href="${leadPath()}" data-lead-open="">${icon('back')} Все лиды</a>
-      <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(lead.name)}</h1><div class="chief-lead-subtitle">${safe(lead.clinic)} ${statusLabel(lead)}</div></div>${actions(lead)}</div>
+      <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(lead.name)}</h1><div class="chief-lead-subtitle">${safe(lead.clinic)} ${statusLabel(lead)}</div>${lead.tags?.length?`<div class="chief-lead-tags" aria-label="Теги">${leadTags(lead)}</div>`: ''}</div>${actions(lead)}</div>
       <div class="chief-lead-detail">
         <section class="tech-panel chief-lead-contacts"><h2>Контакты</h2>
           <dl><div><dt>Клиника</dt><dd>${safe(lead.clinic)}</dd></div><div><dt>Адрес</dt><dd>${safe(lead.address||'—')}</dd></div>
@@ -145,12 +186,14 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     dialog.innerHTML=`<form data-lead-editor class="chief-lead-form">
       <header><h2 id="chief-lead-dialog-title">${lead?'Редактировать лид':'Добавить лид'}</h2><button type="button" class="chief-lead-icon" data-lead-cancel aria-label="Закрыть">${icon('x')}</button></header>
       <div class="chief-lead-form-grid">${fields.map(([key,label,max,type,required])=>`<label>${label}<input name="${key}" type="${type}" maxlength="${max}" value="${safe(lead?.[key]||'')}" ${required?'required':''}></label>`).join('')}</div>
+      <label>Теги <input name="tags" type="text" maxlength="1000" placeholder="Через запятую" value="${safe((lead?.tags||[]).join(', '))}"></label>
       <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
       <footer><button type="button" class="btn outline" data-lead-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></footer>
     </form>`;
     const form=dialog.querySelector('form');
     form.addEventListener('submit',event=>{
       const payload=Object.fromEntries(new FormData(form));
+      payload.tags=payload.tags.split(',').map(tag=>tag.trim()).filter(Boolean);
       if(lead)payload.revision=lead.revision;
       saveForm(event,lead?'/'+lead.id:'',lead?'PATCH':'POST',payload,updated=>{
         dialog.close();
@@ -231,6 +274,21 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   function click(event){
+    const option=event.target.closest('[data-lead-tag-option]');
+    if(option){
+      const label=option.dataset.leadTagOption,key=tagKey(label);
+      if(selectedTags.has(key))selectedTags.delete(key);
+      else selectedTags.set(key,label);
+      updateTagResults();
+      return;
+    }
+    const panelAction=event.target.closest('[data-lead-tag-panel]')?.dataset.leadTagPanel;
+    if(panelAction){
+      if(panelAction==='toggle')setTagPanel(!tagPanelOpen);
+      if(panelAction==='close')setTagPanel(false,true);
+      if(panelAction==='reset'){selectedTags.clear();updateTagResults();}
+      return;
+    }
     const calendarButton=event.target.closest('[data-finance-calendar]');
     if(calendarButton){activateCalendar(calendarButton);return;}
     const link=event.target.closest('[data-lead-open]');
@@ -269,11 +327,18 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   function mount(element){
     if(!element)return;
     const currentToken=portalToken();
-    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';}
+    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;selectedTags.clear();}
     root=element;
     requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
     root.onclick=click;
-    root.onkeydown=handleCalendarKey;
+    root.onkeydown=event=>{
+      if(event.key==='Escape'&&tagPanelOpen&&event.target.closest('[data-lead-tag-controls]')){
+        event.preventDefault();
+        setTagPanel(false,true);
+        return;
+      }
+      handleCalendarKey(event);
+    };
     root.oninput=event=>{
       if(!event.target.matches('[data-lead-search]'))return;
       query=event.target.value;
