@@ -1,4 +1,5 @@
 const allowedFiles=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|3fr|arq|arw|bay|bmq|cap|cr2|cr3|crw|cs1|dc2|dcr|dcs|dng|drf|dsc|dxo|eip|erf|fff|gpr|hdr|ia|iiq|k25|kc2|kdc|lfp|lfr|mdc|mef|mfw|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|qtk|raf|raw|rdc|rw2|rwl|rwz|sr2|srf|srw|sti|tif|tiff|x3f|cip|crn|ply|constructionInfo|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;
+export const isClinicDraftFileAllowed=file=>Boolean(file&&file.size>0&&file.size<=200*1024*1024&&allowedFiles.test(file.name)&&!/\.html$/i.test(file.name));
 const fileKey=file=>JSON.stringify([file.name,file.size,file.lastModified]);
 export const canUploadQueue=dialog=>Boolean(dialog&&!dialog.uploading&&dialog.files.some(item=>item.status==='waiting'||item.status==='error'));
 export function appendUploadQueue(dialog,selected){

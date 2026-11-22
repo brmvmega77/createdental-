@@ -4,10 +4,18 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const action=source.slice(source.indexOf('async function createOrder(){'),source.indexOf('function repeatOrder(',source.indexOf('async function createOrder(){')));
+const draftUploads=source.slice(source.indexOf('function draftFileStatus('),source.indexOf('function extraStep('));
 const loading=source.slice(source.indexOf('function showOrderCreationLoading(){'),source.indexOf('async function createOrder(){'));
 function harness(options={}){
- const events=[],orders=[],context={orderCreationInFlight:false,state:{form:{doctorId:'doctor'},cart:[],page:'new'},orders,activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',pendingFiles:options.files||[]})),savePortal:options.savePortal|| (async()=>{}),uploadOrderFile:options.uploadOrderFile|| (async()=>{}),releaseUploadPreview:file=>events.push('release:'+file.name),resetOrderDraft:()=>events.push('reset'),navigate:path=>events.push('navigate:'+path),pathFor:()=>'/clinic/orders/TEST',notify:text=>events.push(text),render:()=>events.push('render')};
- vm.createContext(context);vm.runInContext(action,context);return {context,events,orders};
+ const events=[],orders=[],files=options.files||[],context={
+  orderCreationInFlight:false,state:{form:{doctorId:'doctor'},cart:[],page:'new',uploaded:files},orders,
+  activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},
+  currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',draftUploadIds:files.map(file=>file.uploadId)})),
+  savePortal:options.savePortal||(async()=>{}),loadPortalSection:options.loadPortalSection||(async()=>({orders:[]})),
+  resetOrderDraft:()=>events.push('reset'),navigate:path=>events.push('navigate:'+path),pathFor:()=>'/clinic/orders/TEST',
+  notify:text=>events.push(text),render:()=>events.push('render'),document:{querySelector:()=>null}
+ };
+ vm.createContext(context);vm.runInContext(draftUploads+action,context);return {context,events,orders};
 }
 test('creation displays loading immediately, blocks a duplicate submit and clears loading after saving',async()=>{
  let resolve,calls=0;const pending=new Promise(done=>resolve=done),{context,events,orders}=harness({savePortal:()=>{calls++;return pending}});
@@ -15,11 +23,44 @@ test('creation displays loading immediately, blocks a duplicate submit and clear
  await context.createOrder();assert.equal(calls,1);resolve();await first;
  assert.equal(context.orderCreationInFlight,false);assert.equal(events.at(-1),'hide');assert.equal(orders.length,1);assert.equal(context.state.page,'detail');
 });
-test('loading stays visible until attached files finish and is removed even when an upload fails',async()=>{
- let resolve;const pending=new Promise(done=>resolve=done),{context,events}=harness({files:[{name:'model.stl'}],uploadOrderFile:()=>pending});
- const creating=context.createOrder();await Promise.resolve();assert.equal(context.orderCreationInFlight,true);assert(!events.includes('hide'));
- resolve();await creating;assert(events.includes('release:model.stl'));assert.equal(events.at(-1),'hide');
- const failed=harness({files:[{name:'failed.stl'}],uploadOrderFile:async()=>{throw Error('network')}});await failed.context.createOrder();assert.equal(failed.events.at(-1),'hide');assert(failed.events.some(event=>event.includes('не загружены файлы')));
+test('creation submits confirmed IDs, waits for attachments to be linked and excludes private draft IDs from the saved order',async()=>{
+ let resolve;
+ const pending=new Promise(done=>resolve=done);
+ const {context,events,orders}=harness({files:[{uploadId:'ready',status:'success'}],savePortal:(key,submitted)=>{
+  assert.equal(key,'orders');assert.equal(submitted[0].draftUploadIds[0],'ready');
+  return pending;
+ }});
+ const creating=context.createOrder();assert.equal(context.orderCreationInFlight,true);assert(!events.includes('hide'));
+ resolve();await creating;
+ assert.equal(events.at(-1),'hide');assert.equal(orders[0].id,'TEST');assert(!Object.hasOwn(orders[0],'draftUploadIds'));
+ for(const status of ['waiting','uploading','error']){
+  const blocked=harness({files:[{status}],savePortal:()=>assert.fail('files are not ready')});
+  await blocked.context.createOrder();assert(!blocked.events.includes('show'));assert.equal(blocked.orders.length,0);
+ }
+});
+test('each selected file starts uploading before order creation and reports its own status',async()=>{
+ const input=[{name:'scan.stl'},{name:'photo.NEF'},{name:'photo.CR3'},{name:'scan.ply'}];
+ const done=new Map(),progress=new Map();
+ const context={
+  state:{uploaded:input.map((file,id)=>({id,file,status:'waiting',progress:0}))},AbortController,
+  document:{querySelector:()=>null},
+  uploadClinicDraftFile:(file,options)=>new Promise(resolve=>{done.set(file.name,resolve);progress.set(file.name,options.onProgress)})
+ };
+ vm.createContext(context);vm.runInContext(draftUploads,context);
+ context.pumpClinicDraftUploads();
+ assert.equal(done.size,3);
+ progress.get('photo.NEF')(42);
+ assert.equal(context.state.uploaded[1].progress,42);
+ assert.equal(context.state.uploaded[0].progress,0);
+ done.get('photo.NEF')({file:{id:'ready'},expiresAt:'2030-01-01'});
+ await new Promise(setImmediate);
+ assert.equal(context.state.uploaded[1].status,'success');
+ assert.equal(context.state.uploaded[1].uploadId,'ready');
+ assert(done.has('scan.ply'));
+});
+test('a lost response is recovered using the same order number',async()=>{
+ const {context,orders}=harness({savePortal:async()=>{throw Error('connection lost')},loadPortalSection:async()=>({orders:[{id:'TEST',sum:'9 000 ₽'}]})});
+ await context.createOrder();assert.equal(orders.length,1);assert.equal(orders[0].sum,'9 000 ₽');assert.equal(context.state.page,'detail');
 });
 test('save and draft conversion failures remove loading, preserve the form and allow another submission',async()=>{
  for(const failure of [{savePortal:async()=>{throw Error('network')}},{orderFromDraft:()=>{throw Error('draft')}}]){

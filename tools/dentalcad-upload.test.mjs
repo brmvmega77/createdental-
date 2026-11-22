@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import vm from 'node:vm';
 import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath,pathToFileURL} from 'node:url';
-import {appendUploadQueue} from '../public/assets/order-upload-queue.js';
+import {appendUploadQueue,isClinicDraftFileAllowed} from '../public/assets/order-upload-queue.js';
 import {workCatalog} from '../work-catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const source=name=>fs.readFileSync(path.join(root,name),'utf8');
@@ -17,6 +17,7 @@ test('dentalCAD passes every general file picker and queue, while CAD review sti
  for(const module of ['app.js','technician.js','worker.js','large-upload.html']){
   for(const [,accept] of source(module).matchAll(/accept="([^"]+)"/g))if(accept.includes('.stl'))assert(accept.includes('.dentalCAD'),module);
  }
+ for(const name of names)assert(isClinicDraftFileAllowed({name,size:123}));
  const dialog={files:[],uploading:false};assert.equal(appendUploadQueue(dialog,names.map(name=>({name,size:123}))),0);assert.equal(dialog.files.length,3);
  assert.equal(appendUploadQueue(dialog,[{name:'fake.dentalCAD.exe',size:123},{name:'huge.dentalCAD',size:201*1024*1024}]),2);
  const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name:names[0],size:123}]),1);assert.equal(cad.files.length,0);
@@ -27,8 +28,10 @@ test('camera RAW passes all file pickers, source photos and queues without attem
   assert(patterns.length>0,module);for(const match of patterns){const allowed=vm.runInNewContext(match[0]);for(const name of rawNames)assert(allowed.test(name),module+': '+name);assert(!allowed.test('patient.NEF.exe'));}
  }
  for(const module of ['app.js','technician.js','worker.js','large-upload.html'])for(const [,accept] of source(module).matchAll(/accept="([^"]+)"/g))if(accept.includes('.stl')||accept.includes('.raw'))for(const ext of rawExtensions)assert(accept.includes('.'+ext),module+': '+ext);
+ assert(!isClinicDraftFileAllowed({name:'review.html',size:123}));
+ assert(!isClinicDraftFileAllowed({name:'empty.NEF',size:0}));
  assert.match(source('technician.js'),/id="tech-source-photo" accept="[^"]*\.nef/);
- for(const name of rawNames){const dialog={files:[],uploading:false};assert.equal(appendUploadQueue(dialog,[{name,size:123}]),0);assert.equal(dialog.files[0].file.name,name);const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name,size:123}]),1);}
+ for(const name of rawNames){assert(isClinicDraftFileAllowed({name,size:123}));const dialog={files:[],uploading:false};assert.equal(appendUploadQueue(dialog,[{name,size:123}]),0);assert.equal(dialog.files[0].file.name,name);const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name,size:123}]),1);}
  for(const [module,functionName,next] of [['app.js','imageChatPreview','async function selectChatAttachment'],['technician.js','messageImagePreview','async function selectMessageAttachment']]){
   const text=source(module),start=text.indexOf('function '+functionName+'('),end=text.indexOf(next,start),preview=Function(text.slice(start,end)+';return '+functionName+';')();
   for(const name of rawNames)assert.equal(await preview({name,type:'image/x-camera-raw'}),'');

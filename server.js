@@ -177,6 +177,10 @@ const maximumAttachmentSize=200*1024*1024;
 const maximumLargeUploadFiles=10;
 const uploadSessionLifetime=2*60*60*1000;
 const diskUploadSessions=new Map();
+const clinicDraftUploadLifetime=24*60*60*1000;
+const clinicDraftUploads=new Map();
+const clinicDraftBusy=new Set();
+const clinicDraftMetaKey='@clinicWebDrafts';
 const largeUploadLinks=new Map();
 const largeUploadLinksFile=process.env.LARGE_UPLOAD_LINKS_FILE||path.join(process.env.DATA_DIR||path.join(root,'.data'),'large-upload-links.json');
 try{const saved=JSON.parse(fs.readFileSync(largeUploadLinksFile,'utf8'));for(const [key,item] of Object.entries(saved||{}))if(item&&item.expiresAt>Date.now())largeUploadLinks.set(key,item)}catch(error){if(error.code!=='ENOENT')console.error('Large upload link state load failed:',error.message)}
@@ -269,7 +273,7 @@ let notificationReadQueue=Promise.resolve();
 let telegramBridge=null;
 let employeeTelegramBridge=null;
 let financeTelegramBridge=null;
-try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
+try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const item of orderFiles[clinicDraftMetaKey]||[])clinicDraftUploads.set(item.id,item);delete orderFiles[clinicDraftMetaKey];for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
 try{notificationReads=JSON.parse(fs.readFileSync(notificationReadFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
 const locationCache=new Map();
 try{clinicChats=JSON.parse(fs.readFileSync(clinicMessagesFile,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
@@ -543,6 +547,7 @@ async function handlePortal(req,res,url){
     if(user.role==='worker'&&key!=='orderOverrides')return json(res,403,{error:'Доступ запрещён'});
     let value;
     try {value=await readBody(req,500000)} catch {return json(res,400,{error:'Неверные данные'})}
+    const draftFilesByOrder=new Map();
     if(user.role==='clinic'){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
@@ -570,8 +575,26 @@ async function handlePortal(req,res,url){
         // clinic UI sends the service subtotal, but the API recomputes the
         // delivery amount before persisting a new order so stale clients
         // cannot save a mismatched total.
+        const selectedDraftIds=new Set();
+        for(const order of additions){
+          if(order.draftUploadIds===undefined)continue;
+          if(!Array.isArray(order.draftUploadIds))return json(res,400,{error:'Проверьте список файлов заказа'});
+          for(const id of order.draftUploadIds){
+            if(typeof id!=='string'||!isClinicDraftId(id)||selectedDraftIds.has(id))return json(res,400,{error:'Проверьте список файлов заказа'});
+            selectedDraftIds.add(id);
+          }
+          if(order.draftUploadIds.length)draftFilesByOrder.set(order.id,order.draftUploadIds);
+        }
+        if(draftFilesByOrder.size){
+          const folderIds=new Set(snapshot.orders.filter(order=>!isLabWork(order)).map(order=>displayOrderId(order.id).toUpperCase()));
+          for(const order of additions){
+            const folderId=displayOrderId(order.id).toUpperCase();
+            if(!/^CD-[A-Z0-9_-]{1,76}$/.test(order.id)||!folderId||folderIds.has(folderId))return json(res,409,{error:'Номер заказа уже используется или неверен. Обновите форму заказа.'});
+            folderIds.add(folderId);
+          }
+        }
         const normalizedAdditions=additions.map(raw=>{
-          const order=stripLabProjection(raw);delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
+          const order=stripLabProjection(raw);delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===user.subjectId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
             priced.variants=priced.variants.map(variant=>isSiliconeKeySelection(variant.work,variant.workOption)?{...variant,units:siliconeKeyJaws(variant).length,pricingUnit:'jaw',toothMode:'Челюсть',bridgeRanges:[]}:variant);
@@ -742,7 +765,22 @@ async function handlePortal(req,res,url){
       }catch(error){return json(res,400,{error:error.message})}
     }
     const newOrders=key==='orders'&&Array.isArray(value)?value.filter(order=>!snapshot.orders.some(existing=>existing.id===order.id)):[];
+    const draftIds=[...draftFilesByOrder.values()].flat();
+    const stagedItems=[];
+    const draftOrderFolders=new Map();
+    let ordersCommitted=false,draftsLocked=false;
     try {
+      if(draftIds.length){
+        for(const [orderId,ids] of draftFilesByOrder)for(const id of ids){
+          const item=clinicDraftUploads.get(id);
+          if(!item||item.owner!==uploadOwner(user)||item.status!=='ready'||item.expiresAt<Date.now()||item.claim&&item.claim.orderId!==orderId||draftAlreadyAttached(item))return json(res,409,{error:'Файл черновика недоступен. Удалите его из списка и загрузите заново.'});
+          if(clinicDraftBusy.has(id))return json(res,409,{error:'Файл уже обрабатывается. Повторите оформление через несколько секунд.'});
+          stagedItems.push(item);
+        }
+        for(const item of stagedItems)clinicDraftBusy.add(item.id);
+        draftsLocked=true;
+        await stageClinicOrderFiles(newOrders,draftFilesByOrder,draftOrderFolders);
+      }
       await replacePortalCollection(key,value,{role:user.role,name:actorName(user)},{expectedVersion:req.headers['x-portal-version']===undefined?(snapshot.collectionVersions?.[key]||0):Number(req.headers['x-portal-version']),...(key==='promoCodes'&&req.headers['x-portal-clients-version']!==undefined?{expectedClientsVersion:Number(req.headers['x-portal-clients-version'])}:{})});
       if(key==='clients'&&Array.isArray(value)){
         for(const clinic of value){
@@ -752,7 +790,14 @@ async function handlePortal(req,res,url){
           }
         }
       }
-      if(newOrders.length){
+      ordersCommitted=true;
+      for(const [orderId,folderUrl] of draftOrderFolders)publicOrderFolderLinks.set(orderId,folderUrl);
+      if(draftIds.length){
+        for(const item of stagedItems){
+          void discardClinicDraftUpload(item).catch(error=>console.error('Clinic draft cleanup failed:',error.message));
+          void recordPortalEvent(item.claim.orderId,{role:'clinic',name:actorName(user)},'file_uploaded',{summary:'Добавлен файл к заказу',fileName:item.name,purpose:'order-file',clinicId:user.subjectId}).catch(()=>{});
+        }
+      }else if(newOrders.length){
         const created=await Promise.allSettled(newOrders.map(order=>ensurePublicOrderFolder(order.id)));
         const failed=created.find(result=>result.status==='rejected');
         if(failed){
@@ -791,7 +836,13 @@ async function handlePortal(req,res,url){
       if(error.message==='invalid_doctor')return json(res,400,{error:'Выберите действующего врача вашей клиники'});
       if(error.message==='invalid_order_service')return json(res,400,{error:'Выберите услугу из актуального прайса'});
       if(error.message==='order_folder_failed')return json(res,502,{error:'Не удалось создать папку заказа на Яндекс Диске. Заказ не создан'});
+      if(error.message==='draft_attach_failed')return json(res,502,{error:'Не удалось прикрепить файлы. Повторите оформление, загружать их заново не нужно.'});
       return json(res,error.message==='invalid_collection'?400:500,{error:error.message==='invalid_collection'?'Неверные данные':'Не удалось сохранить'});
+    }finally{
+      if(draftsLocked){
+        if(!ordersCommitted)await rollbackClinicOrderFiles(stagedItems).catch(error=>console.error('Clinic draft order cleanup failed:',error.message));
+        for(const item of stagedItems)clinicDraftBusy.delete(item.id);
+      }
     }
   }
   return json(res,404,{error:'Не найдено'});
@@ -931,7 +982,7 @@ async function handleClientRequestDecision(req,res,url){
 async function persistOrderFiles(){
   orderFilesQueue=orderFilesQueue.catch(()=>{}).then(async()=>{
     await fs.promises.mkdir(path.dirname(uploadMetaFile),{recursive:true,mode:0o700});
-    await fs.promises.writeFile(uploadMetaFile+'.tmp',JSON.stringify(orderFiles),{mode:0o600});
+    await fs.promises.writeFile(uploadMetaFile+'.tmp',JSON.stringify({...orderFiles,[clinicDraftMetaKey]:[...clinicDraftUploads.values()]}),{mode:0o600});
     await fs.promises.rename(uploadMetaFile+'.tmp',uploadMetaFile);
   });
   await orderFilesQueue;
@@ -1166,11 +1217,119 @@ uploadEmployeeCadFile.findLatest=async(orderId)=>{
   const file=[...(orderFiles[String(orderId)]||[])].reverse().find(item=>item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
   return file?publicUploadRecord(file):null;
 };
+const isClinicDraftId=id=>/^[a-f0-9]{36}$/.test(id);
+function draftAlreadyAttached(item){
+  const orderId=item.claim?.orderId;
+  return Boolean(orderId&&portalSnapshot().orders.some(order=>order.id===orderId)&&orderFiles[orderId]?.some(file=>file.id===item.id));
+}
+async function stageClinicOrderFiles(orders,draftFilesByOrder,folders){
+  const token=readIntegrationSecret('yandexDiskToken');
+  if(!token)throw new Error('draft_attach_failed');
+  try{
+    for(const order of orders){
+      const folder=orderDiskFolderPath(order.id,orders);
+      const files=(draftFilesByOrder.get(order.id)||[]).map(id=>clinicDraftUploads.get(id));
+      for(const item of files)item.claim={orderId:order.id,diskPath:`${folder}/${path.basename(item.diskPath)}`};
+      await persistOrderFiles();
+      await ensureDiskFolder(token,folder);
+      for(let index=0;index<files.length;index+=4){
+        const copies=await Promise.allSettled(files.slice(index,index+4).map(item=>copyDiskResource(token,item.diskPath,item.claim.diskPath,{overwrite:true,folderReady:true})));
+        const failed=copies.find(result=>result.status==='rejected');
+        if(failed)throw failed.reason;
+      }
+      folders.set(order.id,await publishDiskResource(token,folder));
+      if(files.length){
+        const ids=new Set(files.map(item=>item.id));
+        const records=files.map(item=>({
+          id:item.id,name:item.name,size:item.size,type:item.type,md5:item.md5,uploadedAt:item.uploadedAt,uploadedBy:item.uploadedBy,
+          uploadedById:item.owner,purpose:'order-file',storage:'yandex-disk',diskPath:item.claim.diskPath
+        }));
+        orderFiles[order.id]=[...(orderFiles[order.id]||[]).filter(file=>!ids.has(file.id)),...records];
+        await persistOrderFiles();
+      }
+    }
+  }catch(error){
+    console.error('Clinic draft attachment failed:',error.message);
+    throw new Error('draft_attach_failed');
+  }
+}
+async function clearUncommittedClinicFiles(items){
+  let changed=false;
+  for(const item of items){
+    const orderId=item.claim?.orderId;
+    if(!orderId||!orderFiles[orderId]||portalSnapshot().orders.some(order=>order.id===orderId))continue;
+    const remaining=orderFiles[orderId].filter(file=>file.id!==item.id);
+    if(remaining.length===orderFiles[orderId].length)continue;
+    if(remaining.length)orderFiles[orderId]=remaining;else delete orderFiles[orderId];
+    changed=true;
+  }
+  if(changed)await persistOrderFiles();
+}
+async function rollbackClinicOrderFiles(items){
+  const token=readIntegrationSecret('yandexDiskToken');
+  await clearUncommittedClinicFiles(items);
+  await Promise.allSettled(items.filter(item=>item.claim&&!draftAlreadyAttached(item)).map(item=>deleteDiskResource(token,item.claim.diskPath)));
+}
+async function discardClinicDraftUpload(item){
+  const token=readIntegrationSecret('yandexDiskToken');
+  const attached=draftAlreadyAttached(item);
+  if(item.claim&&!attached){
+    await deleteDiskResource(token,item.claim.diskPath);
+    await clearUncommittedClinicFiles([item]);
+  }
+  await deleteDiskResource(token,item.diskPath);
+  clinicDraftUploads.delete(item.id);
+  try{await persistOrderFiles()}catch(error){clinicDraftUploads.set(item.id,item);throw error}
+}
+async function beginClinicDraftUpload(user,description){
+  const id=randomBytes(18).toString('hex'),expiresAt=Date.now()+uploadSessionLifetime;
+  const diskPath=`/Клиенты/Черновики заказов/${safeDiskSegment(user.subjectId)}/${id}-${description.name}`;
+  const upload=await createDiskUpload(readIntegrationSecret('yandexDiskToken'),diskPath);
+  const item={...description,id,owner:uploadOwner(user),diskPath,expiresAt,status:'uploading'};
+  clinicDraftUploads.set(id,item);
+  try{await persistOrderFiles()}catch(error){clinicDraftUploads.delete(id);throw error}
+  return {mode:'direct',uploadId:id,href:upload.href,method:upload.method,expiresAt:new Date(expiresAt).toISOString()};
+}
+function completeClinicDraftResult(item){
+  return {file:{id:item.id,name:item.name,size:item.size,type:item.type},expiresAt:new Date(item.expiresAt).toISOString()};
+}
+async function handleClinicDraftUpload(req,res,user,item){
+  if(!item||item.owner!==uploadOwner(user))return json(res,404,{error:'Файл черновика не найден'});
+  if(clinicDraftBusy.has(item.id))return json(res,409,{error:'Файл уже обрабатывается'});
+  clinicDraftBusy.add(item.id);
+  try{
+    if(req.method==='DELETE'){
+      await discardClinicDraftUpload(item);
+      return json(res,200,{ok:true});
+    }
+    if(item.expiresAt<Date.now())return json(res,404,{error:'Ссылка загрузки истекла'});
+    if(item.status==='ready')return json(res,200,completeClinicDraftResult(item));
+    const metadata=await diskMetadata(readIntegrationSecret('yandexDiskToken'),item.diskPath);
+    if(Number(metadata.size)!==item.size)return json(res,400,{error:'Размер загруженного файла не совпадает'});
+    const ready={...item,status:'ready',md5:metadata.md5||'',uploadedAt:new Date().toISOString(),uploadedBy:actorName(user),expiresAt:Date.now()+clinicDraftUploadLifetime};
+    clinicDraftUploads.set(item.id,ready);
+    try{await persistOrderFiles()}catch(error){clinicDraftUploads.set(item.id,item);throw error}
+    return json(res,201,completeClinicDraftResult(ready));
+  }finally{clinicDraftBusy.delete(item.id)}
+}
+async function cleanupClinicDraftUploads(){
+  for(const item of clinicDraftUploads.values()){
+    if(item.expiresAt>Date.now()||clinicDraftBusy.has(item.id))continue;
+    clinicDraftBusy.add(item.id);
+    try{await discardClinicDraftUpload(item)}catch(error){console.error('Expired clinic draft cleanup failed:',error.message)}
+    finally{clinicDraftBusy.delete(item.id)}
+  }
+}
 async function handleUploads(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(req.method==='POST'&&url.pathname==='/api/uploads/init'){
     let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные файла'})}
     let description;try{description=validateUploadDescription({name:body.name,size:body.size,type:body.type,purpose:body.purpose||(body.target==='message'?'message-file':'order-file')})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
+    if(body.target==='clinic-order-draft'){
+      if(user.role!=='clinic'||description.purpose!=='order-file'||!portalClient(user.subjectId))return json(res,403,{error:'Доступ запрещён'});
+      try{return json(res,200,await beginClinicDraftUpload(user,description))}
+      catch(error){console.error('Clinic draft upload init failed:',error.message);return json(res,502,{error:'Не удалось подготовить загрузку на Яндекс Диск'})}
+    }
     const target=body.target==='message'?'message':'order';
     if(target==='order'){
       const order=portalSnapshot().orders.find(item=>item.id===String(body.orderId||''));
@@ -1189,7 +1348,11 @@ async function handleUploads(req,res,url){
     try{return json(res,200,await beginDiskUpload({...description,target,clinicId,owner:uploadOwner(user),actorRole:user.role}))}catch(error){console.error('Yandex Disk message upload init failed:',error.message);return json(res,502,{error:'Не удалось подготовить загрузку на Яндекс Диск'})}
   }
   const match=url.pathname.match(/^\/api\/uploads\/([a-f0-9]{36})\/complete$/);
+  const draftDelete=req.method==='DELETE'&&url.pathname.match(/^\/api\/uploads\/([a-f0-9]{36})$/);
+  if(draftDelete)return handleClinicDraftUpload(req,res,user,clinicDraftUploads.get(draftDelete[1]));
   if(match&&req.method==='POST'){
+    const draft=clinicDraftUploads.get(match[1]);
+    if(draft)return handleClinicDraftUpload(req,res,user,draft);
     const item=diskUploadSessions.get(match[1]);
     if(!item||item.expiresAt<Date.now()||item.owner!==uploadOwner(user))return json(res,404,{error:'Ссылка загрузки истекла'});
     if(item.target==='order'&&!canAccessOrder(user,portalSnapshot().orders.find(order=>order.id===item.orderId)))return json(res,404,{error:'Заказ не найден'});
@@ -2373,7 +2536,7 @@ server.listen(port,host,()=>{
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
   const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if(message.from==='support'&&message.deliveryStatus==='error'&&(Number(message.deliveryAttempts)||0)<5)void deliverSupportMessage(clinicId,message)},60*1000);deliveryTimer.unref();
   void cleanupOrphanMessageFiles();const cleanupTimer=setInterval(()=>void cleanupOrphanMessageFiles(),6*60*60*1000);cleanupTimer.unref();
-  const uploadCleanupTimer=setInterval(()=>{const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(item.target!=='staff-message'||!item.completed)void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
+  const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(item.target!=='staff-message'||!item.completed)void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
   void (async()=>{
     for(const order of portalSnapshot().orders){
       await ensureOrderFilesOnDisk(order.id).catch(error=>console.error('Legacy order file migration failed:',error.message));

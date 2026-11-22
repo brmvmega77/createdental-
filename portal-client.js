@@ -93,7 +93,7 @@ export const loadCadReviewHtml=async fileId=>{
   if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.error||'Не удалось открыть CAD-файл')}
   return response.text();
 };
-function sendToDisk(file,prepared,onProgress){
+function sendToDisk(file,prepared,onProgress,signal){
   return new Promise((resolve,reject)=>{
     const xhr=new XMLHttpRequest();
     xhr.open(prepared.method||'PUT',prepared.href);
@@ -101,6 +101,14 @@ function sendToDisk(file,prepared,onProgress){
     xhr.addEventListener('load',()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error('Яндекс Диск не принял файл. Повторите загрузку')));
     xhr.addEventListener('error',()=>reject(new Error('Не удалось связаться с Яндекс Диском')));
     xhr.addEventListener('abort',()=>reject(new Error('Загрузка отменена')));
+    if(signal){
+      xhr.timeout=2*60*60*1000;
+      xhr.addEventListener('timeout',()=>reject(new Error('Загрузка заняла слишком много времени')));
+      const abort=()=>xhr.abort();
+      if(signal.aborted){reject(signal.reason);return}
+      signal.addEventListener('abort',abort,{once:true});
+      xhr.addEventListener('loadend',()=>signal.removeEventListener('abort',abort),{once:true});
+    }
     xhr.send(file);
   });
 }
@@ -118,6 +126,24 @@ export const uploadOrderFile=async(orderId,file,{purpose='order-file',onProgress
   const result=await uploadDirect(file,{target:'order',orderId,purpose},{onProgress});
   return result.file;
 };
+export const discardClinicDraftFile=id=>request(`/api/uploads/${encodeURIComponent(id)}`,{method:'DELETE'});
+export async function uploadClinicDraftFile(file,{onProgress,signal}){
+  // Let initialization return its ID even after cancellation, so the private
+  // temporary file can be removed instead of waiting for scheduled cleanup.
+  const prepared=await request('/api/uploads/init',{method:'POST',signal:AbortSignal.timeout(45000),headers:{'Content-Type':'application/json'},body:JSON.stringify({target:'clinic-order-draft',name:file.name,size:file.size,type:file.type||'application/octet-stream'})});
+  try{
+    if(prepared.mode!=='direct'||!prepared.href)throw new Error('Загрузка доступна только через Яндекс Диск');
+    signal.throwIfAborted();
+    await sendToDisk(file,prepared,onProgress,signal);
+    signal.throwIfAborted();
+    onProgress(99);
+    // Keep this request alive so a concurrent removal can delete a confirmed upload.
+    return await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST',signal:AbortSignal.timeout(45000)});
+  }catch(error){
+    void discardClinicDraftFile(prepared.uploadId).catch(()=>{});
+    throw error;
+  }
+}
 export const loadOrderFilePreview=async fileId=>{
   const response=await fetch(`/api/order-files/${encodeURIComponent(fileId)}?download=1`,{headers:{'X-Portal-Token':portalToken()}});
   if(!response.ok)throw new Error('Не удалось открыть фото результата');

@@ -1,15 +1,20 @@
 {
-  "task": "Разрешить главному технику сохранять любую календарную дату заказа при ручном выборе срока и изменении услуг.",
-  "baseCommit": "5f2e5fb8e1c0a3acd555bbff4e244a2023e527da",
-  "baseRelease": "20261121T125941Z-5f2e5fb8e1c0",
+  "task": "Загружать файлы сразу после выбора в форме клиники, показывать прогресс каждого файла и прикреплять готовые файлы при создании заказа.",
+  "baseCommit": "2c1443ea6b3b134518a7d3422f28c36bf545c8ea",
+  "baseRelease": "20261122T005044Z-2c1443ea6b3b",
   "files": [
     "app.js",
+    "catalog-order.test.js",
     "index.html",
-    "lab-orders.js",
+    "portal-client.js",
+    "public/assets/order-upload-queue.js",
     "release-intent.json",
     "server.js",
-    "technician.js",
-    "tools/urgent-work-api.test.mjs"
+    "styles.css",
+    "tools/clinic-draft-upload.test.mjs",
+    "tools/dentalcad-upload.test.mjs",
+    "tools/order-creation-loading.test.mjs",
+    "yandex-disk-storage.js"
   ],
   "removals": []
 }
