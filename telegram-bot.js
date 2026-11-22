@@ -1221,7 +1221,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
         telegramActionId:item.id,
         createdAt:new Date().toISOString()
       };
-      await replacePortalCollection('clientRequests',[request,...current.clientRequests],actor);
+      await replacePortalCollection('clientRequests',[request,...current.clientRequests],actor,{expectedVersion:current.collectionVersions?.clientRequests||0});
       await recordPortalEvent(order.id,actor,'client_change_requested',{clinicId:clinic.id,summary:`Запрос на ${type==='cancel'?'отмену заказа':type==='deadline'?'изменение срока':'изменение заказа'} отправлен главному технику`,clientRequestId:request.id}).catch(()=>{});
       return request;
     };

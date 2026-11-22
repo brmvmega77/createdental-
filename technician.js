@@ -762,14 +762,14 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const requestsPage=state.page==='requests';
     const clinics=[...new Set(all.map(order=>order.clinic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
     const months=[...new Set(all.map(orderMonthKey))].sort().reverse();
-    const employeeSource=['intake','quality'].includes(state.page)
+    const employeeSource=requestsPage?[]:['intake','quality'].includes(state.page)
       ? all.map(qualitySubmitter).filter(person=>person&&(
         person.name==='Главный техник'||
         team.some(employee=>employee.id===person.id||employee.name===person.name||employee.originalName===person.name)
       ))
       : all.flatMap(order=>order.participants);
     const employees=[...new Map(employeeSource.map(person=>[person.id,person])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-    const workTypes=[...new Set(all.flatMap(order=>order.workTypes))].sort((a,b)=>a.localeCompare(b,'ru'));
+    const workTypes=requestsPage?[]:[...new Set(all.flatMap(order=>order.workTypes))].sort((a,b)=>a.localeCompare(b,'ru'));
     const activeCount=(requestsPage
       ? [filterState.orderClinicFilter,filterState.orderMonthFilter,filterState.orderDoctorFilter]
       : [filterState.orderClinicFilter,filterState.orderMonthFilter,filterState.orderDoctorFilter,filterState.orderEmployeeFilter,filterState.orderWorkFilter]
@@ -1327,6 +1327,21 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(field==='bridgeRanges')return (order?.bridgeRanges||[]).map(range=>range.join('–')).join(', ');
     return requestValue(order?.[field]);
   }
+  function confirmClientRequestDeletion(request){
+    const dialog=document.createElement('dialog');
+    dialog.className='tech-dialog tech-request-delete-dialog';
+    dialog.setAttribute('aria-labelledby','tech-request-delete-title');
+    dialog.innerHTML=`<h2 id="tech-request-delete-title">Удалить запрос?</h2><p>Запрос по заказу <strong>${safe(request.orderId)}</strong> будет удалён без возможности восстановления. Удаление запроса не влияет на заказ.</p><div><button type="button" class="btn outline" value="cancel" autofocus>Отмена</button><button type="button" class="btn danger" value="delete">Удалить запрос</button></div>`;
+    dialog.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>dialog.close(button.value)));
+    return new Promise(resolve=>{
+      dialog.addEventListener('close',()=>{
+        dialog.remove();
+        resolve(dialog.returnValue==='delete');
+      },{once:true});
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
   function clientRequestsPage(){
     const rank={pending:0,archived:1,rejected:1,approved:1};
     const requests=[...clientRequests()].sort((a,b)=>(rank[a.status]??2)-(rank[b.status]??2)||(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
@@ -1359,9 +1374,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
           ?`<div class="tech-request-reason"><span>Просьба клиента</span><strong>${safe(request.reason)}</strong></div>`
         :`<div class="tech-request-changes">${changes.map(([field,value])=>`<div><span>${safe(requestFieldLabel(field))}</span><del>${safe(Object.prototype.hasOwnProperty.call(request.before||{},field)?requestValue(request.before[field]):currentRequestValue(order,field))}</del><b>→</b><ins>${safe(requestValue(value))}</ins></div>`).join('')||'<p class="tech-empty">Изменения не распознаны</p>'}</div>`;
       const archived=isArchived(request);
-      const actions=request.status==='pending'
-        ?`<div class="tech-request-actions"><button class="btn outline" data-tech-client-request="reject" data-request-id="${safe(request.id)}">Отклонить</button><button class="btn primary" data-tech-client-request="approve" data-request-id="${safe(request.id)}">Одобрить</button></div>`
-        :`<div class="tech-request-reviewed">Решение: ${request.decision==='rejected'||request.status==='rejected'?'Отклонено':'Одобрено'} · Create Dental Team · ${shortDate(request.reviewedAt)}</div>`;
+      const review=request.status==='pending'
+        ?order?`<button class="btn outline" data-tech-client-request="reject" data-request-id="${safe(request.id)}">Отклонить</button><button class="btn primary" data-tech-client-request="approve" data-request-id="${safe(request.id)}">Одобрить</button>`:'<span class="tech-request-reviewed">Заказ недоступен</span>'
+        :`<span class="tech-request-reviewed">Решение: ${request.decision==='rejected'||request.status==='rejected'?'Отклонено':'Одобрено'} · Create Dental Team · ${shortDate(request.reviewedAt)}</span>`;
+      const actions=`<div class="tech-request-actions"><button class="btn outline tech-request-delete" type="button" data-tech-client-request="delete" data-request-id="${safe(request.id)}">Удалить запрос</button>${review}</div>`;
       const sender=request.confirmedBy&&request.confirmedBy!==request.requestedBy?`<span>Отправил запрос: <strong>${safe('Create Dental Team')}</strong></span>`:'';
       return `<article class="tech-request-card ${safe(archived?'archived':request.status)}"><header><div><span class="tech-request-type">${safe(typeLabel[request.type]||'Правка')}</span><h2>${safe(order?.patient||request.orderId)}</h2><p>${safe(clinic?.name||order?.clinic||'Клиника')} · заказ ${safe(request.orderId)}</p></div><span class="tech-request-status ${safe(archived?'archived':request.status)}">${archived?'Архив':safe(statusLabel[request.status]||request.status)}</span></header><div class="tech-request-meta"><span>Запросил: <strong>${safe(request.requestedBy||'Клиент')}</strong></span>${sender}<span>${shortDate(request.createdAt)}</span></div>${details}${actions}</article>`;
     }).join('');
@@ -2017,18 +2033,26 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const clientRequestAction=event.target.closest('[data-tech-client-request]');
     if(clientRequestAction){
       const action=clientRequestAction.dataset.techClientRequest,id=clientRequestAction.dataset.requestId;
-      clientRequestAction.disabled=true;
+      if(action==='delete'){
+        const request=clientRequests().find(item=>item.id===id);
+        if(!request||!await confirmClientRequestDeletion(request))return;
+      }
+      const cardButtons=clientRequestAction.closest('.tech-request-card').querySelectorAll('[data-tech-client-request]');
+      cardButtons.forEach(button=>{button.disabled=true});
       try{
-        const response=await fetch(`/api/client-requests/${encodeURIComponent(id)}/${action}`,{method:'POST',headers:{'X-Portal-Token':portalToken()}});
+        const response=await fetch(`/api/client-requests/${encodeURIComponent(id)}${action==='delete'?'':`/${action}`}`,{method:action==='delete'?'DELETE':'POST',headers:{'X-Portal-Token':portalToken()}});
         const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Не удалось обработать запрос');
-        if(data.portal){
+        if(action==='delete'){
+          const list=clientRequests();list.splice(0,list.length,...data.clientRequests);
+        }else if(data.portal){
           if(Array.isArray(data.portal.orders))orders.splice(0,orders.length,...data.portal.orders);
           if(data.portal.orderOverrides){overrides=data.portal.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides))}
           if(Array.isArray(data.portal.clientRequests)){const list=clientRequests();list.splice(0,list.length,...data.portal.clientRequests)}
           if(Array.isArray(data.portal.orderHistory)){const history=orderHistory();history.splice(0,history.length,...data.portal.orderHistory)}
         }
-        toast(action==='approve'?'Запрос одобрен, заказ обновлён':'Запрос отклонён, заказ не изменён');
-      }catch(error){toast(error.message)}finally{if(clientRequestAction.isConnected)clientRequestAction.disabled=false}
+        toast(action==='delete'?'Запрос удалён':action==='approve'?'Запрос одобрен, заказ обновлён':'Запрос отклонён, заказ не изменён');
+        if(action==='delete')root().querySelector('#tech-request-search')?.focus({preventScroll:true});
+      }catch(error){toast(error.message)}finally{cardButtons.forEach(button=>{button.disabled=false})}
       return;
     }
     const botAction=event.target.closest('[data-tech-bot-action]');

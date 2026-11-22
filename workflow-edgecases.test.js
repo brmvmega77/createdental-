@@ -15,6 +15,8 @@ orderOverrides.REASSIGN={stage:'Изготовление',manufacturingStatus:'�
 orderOverrides.QCAM={stage:'Контроль качества',manufacturingStatus:'В работе у Каркасиста',frameTechnician:'cam',technician:'cam',frameTechnicianStatus:'ОТК',milling:{completedAt:at},qualityRequest:{kind:'cam',employeeId:'cam',requestedAt:at}};
 orderOverrides.DONE={stage:'Принято доктором',doctorAcceptedAt:at};
 const clientRequests=[{id:'tg-multi',orderId:'MULTI',clinicId:'a',type:'edit',status:'pending',changes:{teeth:[21,22],quantity:2},before:{},source:'telegram',requestedBy:'Tester',createdAt:at},{id:'tg-stale',orderId:'STALE',clinicId:'a',type:'edit',status:'pending',changes:{patient:'Старый Пациент'},before:{patient:'Пациент Тестовый'},source:'telegram',requestedBy:'Tester',createdAt:at}];
+const orphan={id:'orphan-request',orderId:'DELETED-ORDER',clinicId:'a',type:'cancel',status:'pending',changes:{},createdAt:at};
+clientRequests.push(orphan);
 fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders,orderOverrides,employees,clients:[{id:'a',name:'Test Clinic',originalName:'Test Clinic',approved:true,telegramCode:'CD-CL-12345678'}],orderHistory:[],clientRequests,tasks:[],payrollVersion:1,salaryAccruals:[],payrollSettings:{revision:0,rates:{}}}));fs.writeFileSync(path.join(data,'accounts.json'),'[]');
 fs.writeFileSync(path.join(data,'sessions.json'),JSON.stringify(['chief','a',...employees.map(e=>e.id)].map(id=>['sha256:'+createHash('sha256').update('audit-'+id).digest('hex'),{role:id==='chief'?'technician':id==='a'?'clinic':'worker',subjectId:id,expires:Date.now()+3600000}])));
 
@@ -36,4 +38,18 @@ ok(await api('/api/client-requests/tg-multi/approve','chief',{orderRevision:revi
 const bridge=ok(await api('/api/orders/MULTI/client-request','a',{type:'edit',field:'mode',value:'bridge',variantIndex:1},'POST'));assert.deepEqual(bridge.request.changes.variants[1].bridgeRanges,[[21,22]]);ok(await api('/api/client-requests/'+bridge.request.id+'/approve','chief',{},'POST'));assert.equal((await api('/api/orders/MULTI/client-request','a',{type:'edit',field:'mode',value:'bridge',variantIndex:0},'POST')).status,400);
 for(const date of ['2026-10-24','2026-10-23','2027-02-31'])assert.equal((await api('/api/orders/DATE/client-request','a',{type:'edit',field:'date',value:date},'POST')).status,400,date);
 const request=ok(await api('/api/orders/PRICE/client-request','a',{type:'edit',field:'teeth',value:'11, 21'},'POST'));assert.equal(request.request.changes.servicesTotal,7000);assert.equal(request.request.changes.variants[0].unitPrice,3500);ok(await api('/api/client-requests/'+request.request.id+'/approve','chief',{},'POST'));assert.equal((await get()).orders.find(o=>o.id==='PRICE').servicesTotal,7000);
+
+const beforeDeletion=await get();
+const orphanPath='/api/client-requests/'+orphan.id;
+assert.equal((await api(orphanPath,'a',undefined,'DELETE')).status,403);
+assert.equal((await api(orphanPath,'cad',undefined,'DELETE')).status,403);
+assert.equal((await api(orphanPath+'/approve','chief',{},'POST')).status,404);
+ok(await api(orphanPath,'chief',undefined,'DELETE'));
+assert.equal((await api(orphanPath,'chief',undefined,'DELETE')).status,404);
+assert.ok(!(await get()).clientRequests.some(item=>item.id===orphan.id));
+ok(await api('/api/client-requests/'+request.request.id,'chief',undefined,'DELETE'));
+const afterDeletion=await get();
+assert.deepEqual(afterDeletion.orders,beforeDeletion.orders);
+assert.deepEqual(afterDeletion.orderOverrides,beforeDeletion.orderOverrides);
+assert.deepEqual(afterDeletion.clientRequests,beforeDeletion.clientRequests.filter(item=>item.id!==request.request.id&&item.id!==orphan.id));
 });

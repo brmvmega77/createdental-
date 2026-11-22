@@ -927,21 +927,39 @@ async function handleClientRequestCreate(req,res,url){
   const before=Object.fromEntries(Object.keys(changes).map(key=>[key,order[key]??'']));
   const request={id:`cr-${randomBytes(10).toString('hex')}`,baseOrderRevision:order._revision||0,...(manual?{manual:true}:{}),...(body.variantIndex!==undefined?{variantIndex:Number(body.variantIndex)}:{}),orderId:order.id,clinicId:order.clinicId,type:requestType,status:'pending',requestedBy,confirmedBy:requestedBy,summary,reason,changes,before,createdAt,source:'portal'};
   try{
-    await replacePortalCollection('clientRequests',[request,...snapshot.clientRequests],{role:'clinic',name:requestedBy});
+    await replacePortalCollection('clientRequests',[request,...snapshot.clientRequests],{role:'clinic',name:requestedBy},{expectedVersion:snapshot.collectionVersions?.clientRequests||0});
     await recordPortalEvent(order.id,{role:'clinic',name:requestedBy},'client_change_requested',{clinicId:order.clinicId,summary:`Запрошено ${clientRequestLabel(requestType)}`,clientRequestId:request.id}).catch(()=>{});
     return json(res,201,{ok:true,request});
-  }catch(error){console.error('Client request creation failed:',error.message);return json(res,500,{error:'Не удалось отправить запрос'})}
+  }catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Список запросов изменился. Повторите отправку.'});console.error('Client request creation failed:',error.message);return json(res,500,{error:'Не удалось отправить запрос'})}
 }
 
+const clientRequestBusy=new Set();
 async function handleClientRequestDecision(req,res,url){
   const user=session(req);
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.role!=='technician')return json(res,403,{error:'Решение может принять только главный техник'});
-  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
-  const match=url.pathname.match(/^\/api\/client-requests\/([A-Za-z0-9_-]{1,80})\/(approve|reject)$/);
+  const match=url.pathname.match(/^\/api\/client-requests\/([A-Za-z0-9_-]{1,80})(?:\/(approve|reject))?$/);
   if(!match)return json(res,404,{error:'Запрос не найден'});
+  const [,requestId,decision]=match;
+  if(req.method!==(decision?'POST':'DELETE'))return json(res,405,{error:'Метод не поддерживается'});
+  if(clientRequestBusy.has(requestId))return json(res,409,{error:'Запрос уже обрабатывается. Повторите действие.'});
+  clientRequestBusy.add(requestId);
+  try{
+    if(decision)return await reviewClientRequest(req,res,user,requestId,decision);
+    const snapshot=portalSnapshot();
+    if(!snapshot.clientRequests.some(item=>item.id===requestId))return json(res,404,{error:'Запрос не найден'});
+    const portal=await replacePortalCollection('clientRequests',snapshot.clientRequests.filter(item=>item.id!==requestId),{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.clientRequests||0});
+    return json(res,200,{ok:true,clientRequests:portal.clientRequests});
+  }catch(error){
+    if(error.message==='collection_conflict')return json(res,409,{error:'Список запросов изменился. Повторите удаление.'});
+    console.error('Client request deletion failed:',error.message);
+    return json(res,500,{error:'Не удалось удалить запрос'});
+  }finally{clientRequestBusy.delete(requestId)}
+}
+
+async function reviewClientRequest(req,res,user,requestId,decision){
   let decisionBody={};try{decisionBody=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные решения'})}
-  const [,requestId,decision]=match,snapshot=portalSnapshot();
+  const snapshot=portalSnapshot();
   const request=snapshot.clientRequests.find(item=>item.id===requestId);
   if(!request)return json(res,404,{error:'Запрос не найден'});
   if(request.status!=='pending')return json(res,409,{error:'По этому запросу уже принято решение'});
@@ -970,13 +988,18 @@ async function handleClientRequestDecision(req,res,url){
         await replacePortalCollection('orders',snapshot.orders.map(item=>item.id===order.id?updated:item),{role:'technician',name:reviewedBy});
       }
     }
-    const current=portalSnapshot();
-    const reviewed=current.clientRequests.map(item=>item.id===request.id?{...item,status,decision:decisionResult,reviewedAt,reviewedBy}:item);
-    await replacePortalCollection('clientRequests',reviewed,{role:'technician',name:reviewedBy});
+    const reviewedRequest={...request,status,decision:decisionResult,reviewedAt,reviewedBy};
+    for(let attempt=0;attempt<3;attempt++){
+      const current=portalSnapshot();
+      try{
+        await replacePortalCollection('clientRequests',current.clientRequests.map(item=>item.id===request.id?reviewedRequest:item),{role:'technician',name:reviewedBy},{expectedVersion:current.collectionVersions?.clientRequests||0});
+        break;
+      }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}
+    }
     await recordPortalEvent(order.id,{role:'technician',name:reviewedBy},decision==='approve'?'client_request_approved':'client_request_rejected',{clinicId:order.clinicId,summary:request.manual&&decision==='approve'?'Правки по запросу клиники внесены':`Запрос на ${clientRequestLabel(request.type)} ${decision==='approve'?'одобрен':'отклонён'}`,clientRequestId:request.id}).catch(()=>{});
     const resultText=decision==='approve'?(request.manual?`Правки по заказу ${order.id} внесены главным техником.`:`Запрос на ${clientRequestLabel(request.type)} по заказу ${order.id} одобрен главным техником.`):`Запрос на ${clientRequestLabel(request.type)} по заказу ${order.id} отклонён главным техником.`;
     void telegramBridge?.sendAutomatedMessage(order.clinicId,resultText).catch(error=>console.error('Telegram client request notification failed:',error.message));
-    return json(res,200,{ok:true,request:reviewed.find(item=>item.id===request.id),portal:portalSnapshot()});
+    return json(res,200,{ok:true,request:reviewedRequest,portal:portalSnapshot()});
   }catch(error){if(error.status===400)return json(res,400,{error:error.message});if(error.message==='collection_conflict')return json(res,409,{error:'Данные заказа изменились. Обновите страницу.'});console.error('Client request decision failed:',error.message);return json(res,500,{error:'Не удалось обработать запрос'})}
 }
 
