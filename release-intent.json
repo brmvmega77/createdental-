@@ -1,13 +1,11 @@
 {
-  "task": "Считать Пульс по открытым заказам и их текущим работам, сохранить черновик ответа при временном сбое чата.",
-  "baseCommit": "8a2ad8097e1d8431d935d737bddc341cb6e8502c",
-  "baseRelease": "20261122T191855Z-8a2ad8097e1d",
+  "task": "Перенести карточку срочности над файлами в правую колонку заказа главного техника.",
+  "baseCommit": "e0bb974b81b66048ed4bb0f4180328fac5d2d729",
+  "baseRelease": "20261122T192500Z-e0bb974b81b6",
   "files": [
     "app.js",
-    "company-pulse.js",
-    "company-pulse.test.js",
     "index.html",
-    "portal-client.js",
+    "public/assets/chief-restore.css",
     "release-intent.json",
     "technician.js"
   ],
