@@ -1,10 +1,12 @@
 import test from 'node:test';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {addWorkingDays,isoDateLocal} from './work-catalog.js';
 const repo=path.dirname(fileURLToPath(import.meta.url));
 test('HTTP: agreed totals, reassignment, QC guards, Telegram conflicts, positions and deadline edits',async t=>{
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cd-followup-audit-'));const data=path.join(temp,'.data');fs.mkdirSync(data);
 const at='2026-10-22T12:00:00Z';
+const due=isoDateLocal(addWorkingDays(new Date(),30)).split('-').reverse().join('.');
 const employees=['cad','cam','esthetic','preprod','cam2','esthetic2','preprod2'].map(id=>({id,name:id,originalName:id,specialty:{cad:'CAD оператор',cam:'CAM оператор',esthetic:'Эстетист',preprod:'Гипсовщик'}[id.replace('2','')],status:'active',rank:1}));
-const orders=['REASSIGN','QCAM','MULTI','DATE','STALE','PRICE','DONE','NOTE'].map(id=>({id,clinicId:'a',clinic:'Test Clinic',patient:'Пациент Тестовый',work:'Вкладки',material:'Вкладка культевая',sum:'4 000 ₽',status:'Новый',date:'30.11.2026',teeth:[11],createdAt:at,variants:[{work:'Вкладки',workOption:'Вкладка культевая',selectedTeeth:[11],toothMode:'Одиночка',unitPrice:4000}]}));
+const orders=['REASSIGN','QCAM','MULTI','DATE','STALE','PRICE','DONE','NOTE'].map(id=>({id,clinicId:'a',clinic:'Test Clinic',patient:'Пациент Тестовый',work:'Вкладки',material:'Вкладка культевая',sum:'4 000 ₽',status:'Новый',date:due,teeth:[11],createdAt:at,variants:[{work:'Вкладки',workOption:'Вкладка культевая',selectedTeeth:[11],toothMode:'Одиночка',unitPrice:4000}]}));
 // Reassignment of an esthetician belongs to a restoration route.
 const restoration=orders.find(o=>o.id==='REASSIGN');Object.assign(restoration,{work:'Реставрации',material:'PMMA коронка CAD/CAM',variants:[{...restoration.variants[0],work:'Реставрации',workOption:'PMMA коронка CAD/CAM'}]});
 const multi=orders.find(o=>o.id==='MULTI');multi.work='Несколько услуг (2)';multi.material='Вкладка культевая · Вкладка культевая';multi.teeth=[11,21];multi.variants.push({...multi.variants[0],selectedTeeth:[21]});

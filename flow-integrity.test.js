@@ -4,7 +4,7 @@ import {qualityReworkChange,qualityApprovalChange} from './technician.js';
 import {cadDecisionChange,reworkRouteChange,workerTransitionAllowed,releaseEmployeeAssignments,repairLegacyFlowState} from './flow-rules.js';
 import {availableClinicDoctors} from './clinic-doctors.js';
 import {versionCollection} from './collection-concurrency.js';
-import {workCatalog,normalizeWorkCatalog,priceUnitsForSelection} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,priceUnitsForSelection,addWorkingDays,isoDateLocal} from './work-catalog.js';
 import {payrollServiceKey,payrollRate} from './payroll.js';
 import {reviseOrderServices} from './order-revision.js';
 import {calculateCompanyPulse} from './company-pulse.js';
@@ -67,9 +67,10 @@ test('HTTP regression: digital and analog routes, scoped visibility, conflicts, 
 const audit=path.dirname(fileURLToPath(import.meta.url));
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cd-flow-fixture-'));fs.mkdirSync(path.join(temp,'.data'));
 const at='2026-10-22T12:00:00.000Z';
+const due=isoDateLocal(addWorkingDays(new Date(),30)).split('-').reverse().join('.');
 const names={cam:'CAM User',esthetic:'Esthetic User',cad:'CAD User',preprod:'Gypsum User'};
 const specialties={cam:'CAM оператор',esthetic:'Эстетист',cad:'CAD оператор',preprod:'Гипсовщик'};
-const orders=['QCAM','QESTH','QFINAL','QCAD','DELIVERED','EDIT-A','EDIT-B','CANCELLED','HAPPY','ANALOG'].map(id=>({id,patient:'Пациент Тестовый',clinicId:'a',clinic:'Clinic A',work:'Вкладки',material:'Вкладка культевая',sum:'4 000 ₽',status:'Новый',date:'30.11.2026',teeth:[11],createdAt:at}));
+const orders=['QCAM','QESTH','QFINAL','QCAD','DELIVERED','EDIT-A','EDIT-B','CANCELLED','HAPPY','ANALOG'].map(id=>({id,patient:'Пациент Тестовый',clinicId:'a',clinic:'Clinic A',work:'Вкладки',material:'Вкладка культевая',sum:'4 000 ₽',status:'Новый',date:due,teeth:[11],createdAt:at}));
 const base={assignee:names.cad,cadOperator:names.cad,frameTechnician:names.cam,painter:names.esthetic,productionType:'digital',milling:{sentAt:at,completedAt:at},manufacturingStatus:'В работе у Каркасиста'};
 const overrides={};
 for(const [id,kind] of [['QCAM','cam'],['QESTH','esthetic'],['QFINAL','final'],['QCAD','cad']])overrides[id]={...base,stage:'Контроль качества',manufacturingStatus:kind==='cam'?'В работе у Каркасиста':'В работе у Красильщика',frameTechnicianStatus:kind==='cam'?'ОТК':'Работа сдана',painterStatus:kind==='final'?'Работа сдана':'ОТК',qualityRequest:{kind,employeeId:kind==='final'?'esthetic':kind,requestedAt:at}};
@@ -103,7 +104,7 @@ ok(await updateOwn('cam','QCAM',{stage:'Изготовление',frameTechnicia
 ok(await api('/api/orders/DELIVERED/rework','a',{reason:'Исправить цвет конструкции'},'POST'));all=await get();assert.equal(all.orderOverrides.DELIVERED.reworkNeedsAssignment,true);assert.equal(all.orderOverrides.DELIVERED.reworkKind,'pending');
 const painterPending=ok(await api('/api/portal','esthetic'));assert.equal((await updateOwn('esthetic','DELIVERED',{stage:'Изготовление',painterStatus:'В работе'})).status,409);
 // Hidden doctors allow an empty doctor selection; file storage remains a separate integration requirement.
-const own=ok(await api('/api/portal','a'));const hidden=await api('/api/portal/orders','a',[{...orders[0],id:'NEW-HIDDEN',doctorId:'',doctor:'',shade:'A2',date:'30.11.2026'},...own.orders]);assert.notEqual(hidden.body.error,'invalid_doctor');assert.ok(!/врача/i.test(hidden.body.error||''),JSON.stringify(hidden));if(hidden.status>=400)assert.equal((await get()).orders.some(o=>o.id==='NEW-HIDDEN'),false,'failed cloud folder creation must remove only the attempted new order');
+const own=ok(await api('/api/portal','a'));const hidden=await api('/api/portal/orders','a',[{...orders[0],id:'NEW-HIDDEN',doctorId:'',doctor:'',shade:'A2',date:due},...own.orders]);assert.notEqual(hidden.body.error,'invalid_doctor');assert.ok(!/врача/i.test(hidden.body.error||''),JSON.stringify(hidden));if(hidden.status>=400)assert.equal((await get()).orders.some(o=>o.id==='NEW-HIDDEN'),false,'failed cloud folder creation must remove only the attempted new order');
 all=await get();let priceOrders=all.orders.map(o=>o.id==='EDIT-A'?{...o,teeth:upper,variants:[{work:'Вкладки',workOption:'Вкладка культевая',selectedTeeth:upper,toothMode:'Челюсть'}]}:o);ok(await api('/api/portal/orders','chief',priceOrders));
 const request=ok(await api('/api/orders/EDIT-A/client-request','a',{type:'edit',field:'service',value:'Каппы|||Каппа для отбеливания'},'POST'));ok(await api('/api/client-requests/'+request.request.id+'/approve','chief',{},'POST'));
 const edited=(await get()).orders.find(o=>o.id==='EDIT-A');assert.equal(edited.servicesTotal,5000);assert.equal(edited.variants[0].work,'Каппы');assert.equal(edited.quantity,1);

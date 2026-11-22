@@ -3,43 +3,14 @@
   --button-hover-foreground:#fff;
 }
 
-/* Action buttons share this hover state. Navigation keeps its own styling. */
+/* Apply the graphite hover only to filled primary buttons. */
 @layer button-hover{
   @media (any-hover:hover){
-    :is(
-      button,
-      input:is([type="button"],[type="submit"],[type="reset"]),
-      :not(.tooth)[role="button"],
-      a:is(.btn,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
-      label:is(.btn,.chat-attach-button,.upload-zone,.upload-dialog-picker,.attachment-add,.drop)
-    ):not(:where(nav,menu,[role="navigation"],[role="menu"],.sidebar,.language-menu) *,
-      .nav-link,.mobile-bottom-item,.mobile-menu,.sidebar-collapse-toggle,.brand-home
-    ):not(:disabled,[aria-disabled="true"],[inert] *,label:has(input:disabled)):hover{
+    :is(button.primary,a.btn.primary,a.action-primary):not(:disabled,[aria-disabled="true"],[inert] *):hover{
       background-color:var(--button-hover-background)!important;
-      background-image:none!important;
       border-color:var(--button-hover-background)!important;
       color:var(--button-hover-foreground)!important;
       -webkit-text-fill-color:currentColor!important;
-    }
-
-    :is(
-      button,:not(.tooth)[role="button"],
-      a:is(.btn,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
-      label:is(.btn,.chat-attach-button,.upload-zone,.upload-dialog-picker,.attachment-add,.drop)
-    ):not(:where(nav,menu,[role="navigation"],[role="menu"],.sidebar,.language-menu) *,
-      .nav-link,.mobile-bottom-item,.mobile-menu,.sidebar-collapse-toggle,.brand-home
-    ):not(:disabled,[aria-disabled="true"],[inert] *,label:has(input:disabled)):hover
-      :where(svg,span,small,strong,b,em,p,time):not(:is(.badge,.tech-stage,.worker-stage,.tech-nav-count),:is(.badge,.tech-stage,.worker-stage,.tech-nav-count) *){
-      color:var(--button-hover-foreground)!important;
-      -webkit-text-fill-color:currentColor!important;
-    }
-
-    .tooth[role="button"]:not([aria-disabled="true"]):hover .tooth-image{
-      filter:grayscale(1) brightness(.48)!important;
-    }
-    .tooth[role="button"]:not([aria-disabled="true"]):hover text{
-      fill:var(--button-hover-foreground)!important;
-      stroke:var(--button-hover-background)!important;
     }
   }
 }
