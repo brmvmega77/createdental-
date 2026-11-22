@@ -1,13 +1,16 @@
 {
-  "task": "Оформить карточку срочной работы в стиле кабинета главного техника с отдельными строками дат и компактной кнопкой.",
-  "baseCommit": "bbb87f40dbad6e4c200966f8ebd85ec186661599",
-  "baseRelease": "20261122T193402Z-bbb87f40dbad",
+  "task": "Применить единый графитовый ховер для кнопок сайта и всех кабинетов.",
+  "baseCommit": "01c556d391b098e2e48638d60fc33d757687e24e",
+  "baseRelease": "20261122T193746Z-01c556d391b0",
   "files": [
-    "app.js",
+    "cad-preview.html",
     "index.html",
-    "public/assets/chief-restore.css",
+    "landing.html",
+    "large-upload.html",
+    "owner.html",
+    "public/assets/button-hover.css",
     "release-intent.json",
-    "technician.js"
+    "support.html"
   ],
   "removals": []
 }
