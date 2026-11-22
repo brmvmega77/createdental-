@@ -565,6 +565,7 @@ async function handlePortal(req,res,url){
         const additions=value.filter(item=>!existing.has(item.id));
         if(!additions.length||additions.length>20||value.length!==snapshot.orders.filter(item=>item.clinicId===user.subjectId&&!isLabWork(item)).length+additions.length||additions.some(item=>item.clinicId!==user.subjectId||snapshot.orders.some(existingOrder=>existingOrder.id===item.id)))return json(res,403,{error:'Можно добавить до 20 своих заказов за один раз'});
         if(additions.some(order=>!orderCatalogIsValid(order)))return json(res,400,{error:'Выберите услугу из актуального прайса'});
+        if(additions.some(order=>typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
         const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}],{requireTeeth:true})).find(Boolean);
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
@@ -594,7 +595,7 @@ async function handlePortal(req,res,url){
           }
         }
         const normalizedAdditions=additions.map(raw=>{
-          const order=stripLabProjection(raw);delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
+          const order=stripLabProjection(raw);order.shade=order.shade.trim();delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===user.subjectId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
             priced.variants=priced.variants.map(variant=>isSiliconeKeySelection(variant.work,variant.workOption)?{...variant,units:siliconeKeyJaws(variant).length,pricingUnit:'jaw',toothMode:'Челюсть',bridgeRanges:[]}:variant);

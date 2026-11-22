@@ -66,7 +66,7 @@ if(location.pathname.split('/').filter(Boolean).length>0&&['ru','am','uz','kz','
   const canonical=initialRoute.role?pathFor(initialRoute.role,initialRoute.page,initialRoute.orderId):pathFor(null,initialRoute.mode);
   navigate(canonical,{replace:true});
 }
-const state = {role:initialRoute.role||'clinic',page:initialRoute.role==='clinic'?initialRoute.page:'home',step:0,filter:'Все',query:'',dueDateFilter:'',orderMonthFilter:'',orderWorkFilter:'',orderStatusFilter:'',orderFilterOpen:false,sortKey:'',sortDirection:'asc',orderId:initialRoute.orderId||'',detailTab:'Обзор',fileTab:'Все файлы',clinicTab:'Основная информация',clinicMobileSection:'',clinicDrafts:{},selectedTeeth:[],bridgeRanges:[],bridgeStart:null,dentition:'Постоянные зубы',toothMode:'Одиночка',work:'',workOption:'',orderVariants:[],cart:[],messages:[],chatText:'',chatAttachment:null,chatStatus:'Служба поддержки онлайн · отвечаем 10:00–21:00 МСК',calendarMonth:new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarDay:new Date().getDate(),datePickerOpen:false,datePickerField:'due',datePickerMonth:'',datePickerYearOpen:false,uploaded:[],orderFiles:[],orderFolderUrl:'',filesFor:'',orderUpload:null,reworkOrderId:'',cadReturnOrderId:'',cadReturnTargetId:'',cadReturnComment:'',cadReturnAttachments:[],cadPreview:null,clientRequest:null,form:{doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due:new Date(Date.now()+14*86400000).toISOString().slice(0,10),shade:'A1',comment:''},toast:''};
+const state = {role:initialRoute.role||'clinic',page:initialRoute.role==='clinic'?initialRoute.page:'home',step:0,filter:'Все',query:'',dueDateFilter:'',orderMonthFilter:'',orderWorkFilter:'',orderStatusFilter:'',orderFilterOpen:false,sortKey:'',sortDirection:'asc',orderId:initialRoute.orderId||'',detailTab:'Обзор',fileTab:'Все файлы',clinicTab:'Основная информация',clinicMobileSection:'',clinicDrafts:{},selectedTeeth:[],bridgeRanges:[],bridgeStart:null,dentition:'Постоянные зубы',toothMode:'Одиночка',work:'',workOption:'',orderVariants:[],cart:[],messages:[],chatText:'',chatAttachment:null,chatStatus:'Служба поддержки онлайн · отвечаем 10:00–21:00 МСК',calendarMonth:new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarDay:new Date().getDate(),datePickerOpen:false,datePickerField:'due',datePickerMonth:'',datePickerYearOpen:false,uploaded:[],orderFiles:[],orderFolderUrl:'',filesFor:'',orderUpload:null,reworkOrderId:'',cadReturnOrderId:'',cadReturnTargetId:'',cadReturnComment:'',cadReturnAttachments:[],cadPreview:null,clientRequest:null,form:{doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due:new Date(Date.now()+14*86400000).toISOString().slice(0,10),shade:'',comment:''},toast:''};
 let cadPreviewRequest=0;
 let messagesRequestController=null;
 let orderCreationInFlight=false;
@@ -940,14 +940,15 @@ function positionDatePicker(){
 
 function textInput(value='',placeholder='',key=''){return `<input ${key?`data-field="${key}"`:''} value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}">`}
 function selectInput(options,key=''){const choices=key&&state.form[key]&&!options.includes(state.form[key])?[state.form[key],...options]:options;return `<select ${key?`data-field="${key}"`:''}>${choices.map(o=>`<option ${state.form[key]===o?'selected':''}>${o}</option>`).join('')}</select>`}
-function shadeSelectInput(options,key='shade'){
+function shadeSelectInput(){
   const groups=[
     ['VITA classical', ['A1','A2','A3','A3.5','A4','B1','B2','B3','B4','C1','C2','C3','C4','D2','D3','D4']]
   ];
-  const value=state.form[key]||'A1';
+  const value=state.form.shade;
+  const label=value||'Выберите цвет / оттенок';
   const choice=o=>`<button type="button" class="vita-picker-option${value===o?' selected':''}" data-action="shade-option" data-value="${escapeHtml(o)}" aria-pressed="${value===o}">${escapeHtml(o)}</button>`;
-  const known=groups.flatMap(([,shades])=>shades).includes(value)||value==='Не требуется';
-  return `<div class="shade-select" data-shade-select data-field="${key}"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="Цвет реставрации: ${escapeHtml(value)}"><span>${escapeHtml(value)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${groups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${!known?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}<div class="vita-picker-none">${choice('Не требуется')}</div></div></dialog></div>`;
+  const customValue=value&&value!=='Не требуется'&&!groups.some(([,shades])=>shades.includes(value));
+  return `<div class="shade-select" data-shade-select data-field="shade"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="${escapeHtml(value?`Цвет реставрации: ${value}`:label)}"><span>${escapeHtml(label)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${groups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${customValue?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}<div class="vita-picker-none">${choice('Не требуется')}</div></div></dialog></div>`;
 }
 const activeClinicDoctors=()=> (clinicRecord()?.doctors||[]).filter(item=>item.active!==false);
 function doctorChoice(){
@@ -1086,7 +1087,7 @@ function releaseClinicDraftFile(item,{attached=false}={}){
   if(item.uploadId&&!attached)void discardClinicDraftFile(item.uploadId).catch(()=>{});
   releaseUploadPreview(item.file);
 }
-function extraStep(){return `<h2>Дополнительная информация</h2><div class="form-grid">${field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}<button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button></div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`)}${field('Цвет/оттенок (например, Vita)',shadeSelectInput(['A1','A2','A3','B1','B2','Не требуется'],'shade'))}</div><div class="form-grid extra-fields"><div class="field"><span>Файлы заказа — сканы, КТ и фото</span><label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span><input type="file" id="upload-input" accept="*/*" multiple hidden></label><small class="hint">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}</div>${field('Комментарий к заказу',`<textarea rows="5" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`)}</div>${urgentWorkDialog()}`}
+function extraStep(){return `<h2>Дополнительная информация</h2><div class="form-grid">${field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}<button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button></div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`)}${field('Цвет / оттенок · обязательно',shadeSelectInput())}</div><div class="form-grid extra-fields"><div class="field"><span>Файлы заказа — сканы, КТ и фото</span><label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span><input type="file" id="upload-input" accept="*/*" multiple hidden></label><small class="hint">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}</div>${field('Комментарий к заказу',`<textarea rows="5" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`)}</div>${urgentWorkDialog()}`}
 function urgentWorkDialog(){
   if(!state.urgentDialog)return '';
   return `<div class="urgent-work-backdrop"><section class="urgent-work-dialog" role="dialog" aria-modal="true" aria-labelledby="urgent-work-title"><header><h2 id="urgent-work-title">Срочная работа</h2><button type="button" class="urgent-work-close" data-action="urgent-cancel" aria-label="Закрыть">${icon('x',20)}</button></header><p>Выберите желаемый срок. Главный техник подтвердит его или предложит другую дату.</p><div class="urgent-work-price"><span>Наценка за срочность</span><strong>+${currentUrgencyPercent()}%</strong></div>${datePickerControl('urgentDue')}<div class="urgent-work-actions">${state.form.urgent?'<button type="button" class="btn outline" data-action="urgent-remove">Обычный срок</button>':'<button type="button" class="btn outline" data-action="urgent-cancel">Отмена</button>'}<button type="button" class="btn primary" data-action="urgent-apply" ${dateValueParts(state.form.urgentDue)&&state.form.urgentDue>=isoDateLocal(new Date())?'':'disabled'}>Применить</button></div></section></div>`;
@@ -1545,7 +1546,7 @@ async function hydratePortal(){
 }
 function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
 function resetCurrentVariant(keepWork=false){const work=keepWork?state.work:'';state.currentVariantBase=null;state.prostheticAddonDraft=null;state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work=work;state.workOption='';state.form.construction=work;state.form.material='';state.form.quantity='1'}
-function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>releaseClinicDraftFile(item,{attached}));clinicOrderIdentity=null;const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'A1',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
+function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>releaseClinicDraftFile(item,{attached}));clinicOrderIdentity=null;const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
 function persistCurrentVariant(){
   const variant=currentVariant();
   if(!variantIsComplete(variant)||state.toothMode==='Мост'&&state.bridgeStart)return false;
@@ -1730,8 +1731,15 @@ function showOrderCreationLoading(){
     target?.focus({preventScroll:true});
   };
 }
+function requireOrderShade(){
+  if(state.form.shade.trim())return true;
+  state.step=2;
+  notify('Выберите цвет / оттенок или укажите «Не требуется».');
+  document.querySelector('.shade-select-trigger')?.focus();
+  return false;
+}
 async function createOrder(){
-  if(orderCreationInFlight)return;
+  if(orderCreationInFlight||!requireOrderShade())return;
   for(const item of state.uploaded)if(item.status==='success'&&item.expiresAt<=Date.now()){
     item.status='error';item.error='Срок хранения файла истёк';syncClinicDraftFile(item);
   }
@@ -1773,7 +1781,7 @@ function repeatOrder(orderId){
   const order=currentOrders().find(item=>item.id===orderId);
   if(!order)return;
   const due=new Date();due.setDate(due.getDate()+14);
-  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:order.shade||'A1',comment:order.comment||''};
+  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:'',comment:order.comment||''};
   state.work=order.work||'';state.workOption=order.material||'';state.toothMode=order.toothMode||'Одиночка';
   state.bridgeRanges=state.toothMode==='Мост'?(Array.isArray(order.bridgeRanges)&&order.bridgeRanges.length?order.bridgeRanges.map(range=>[...range]):Array.isArray(order.teeth)&&order.teeth.length?[[...order.teeth]]:[]):[];
   state.bridgeStart=null;
@@ -1861,6 +1869,7 @@ function advanceOrderStep(){
     if(!state.form.urgent&&!isWorkingDay(due)){notify('Срок сдачи должен приходиться на рабочий день');return false}
     if(!state.form.urgent&&minimumDue&&dueIso<minimumDue){notify(`Для выбранных услуг минимальный срок — ${displayIsoDate(minimumDue)}`);return false}
   }
+  if(state.step===2&&!requireOrderShade())return false;
   if(state.step<steps.length-1){state.step++;return true}
   createOrder();return false;
 }

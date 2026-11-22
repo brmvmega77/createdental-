@@ -1,20 +1,17 @@
 {
-  "task": "Загружать файлы сразу после выбора в форме клиники, показывать прогресс каждого файла и прикреплять готовые файлы при создании заказа.",
-  "baseCommit": "2c1443ea6b3b134518a7d3422f28c36bf545c8ea",
-  "baseRelease": "20261122T005044Z-2c1443ea6b3b",
+  "task": "Убрать оттенок по умолчанию и требовать явный выбор цвета при создании заказа в кабинете клиники.",
+  "baseCommit": "54cc819309225bbd46bad121aa149772a6501541",
+  "baseRelease": "20261122T010105Z-54cc81930922",
   "files": [
     "app.js",
-    "catalog-order.test.js",
+    "flow-integrity.test.js",
     "index.html",
-    "portal-client.js",
-    "public/assets/order-upload-queue.js",
+    "lab-orders.test.js",
     "release-intent.json",
     "server.js",
-    "styles.css",
     "tools/clinic-draft-upload.test.mjs",
-    "tools/dentalcad-upload.test.mjs",
     "tools/order-creation-loading.test.mjs",
-    "yandex-disk-storage.js"
+    "tools/pricing-sync-api.test.mjs"
   ],
   "removals": []
 }
