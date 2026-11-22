@@ -22,7 +22,12 @@ async function request(path,options={}){
       const response=await fetch(path,{...options,signal:controller.signal,headers:{'X-Portal-Token':portalToken(),...(options.headers||{})}});
       if(retryable&&[502,503,504].includes(response.status)){const error=new Error('Сервер временно недоступен');error.status=response.status;throw error}
       let data;
-      try{data=await response.json()}catch(error){if(controller.signal.aborted)throw error;throw new Error('Сервер вернул неверный ответ')}
+      try{data=await response.json()}catch(error){
+        if(controller.signal.aborted)throw error;
+        const failure=new Error([502,503,504].includes(response.status)?'Сервер временно недоступен':'Сервер вернул неверный ответ');
+        failure.status=response.ok?undefined:response.status;
+        throw failure;
+      }
       if(!response.ok){const error=new Error(data.error||'Ошибка связи с сервером');error.status=response.status;throw error}
       if(data.collectionVersions)versionsByToken.set(portalToken(),data.collectionVersions);
       return data;
@@ -42,6 +47,9 @@ export const loadPortal=(view='')=>request(view?`/api/portal?view=${encodeURICom
 // Large portal collections can be requested independently so a cabinet can
 // load only the data needed for its current page.
 export const loadPortalSection=section=>request(`/api/portal/${encodeURIComponent(section)}`);
+export const loadChiefConversations=()=>request('/api/chief/conversations',{cache:'no-store'});
+export const loadChiefConversation=clinicId=>request(`/api/chief/conversations/${encodeURIComponent(clinicId)}`,{cache:'no-store'});
+export const replyToClinic=(clinicId,reply)=>request(`/api/chief/conversations/${encodeURIComponent(clinicId)}/reply`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(reply)});
 function applySaved(collection,value,saved){
  if(!saved||!value||typeof value!=='object')return;
  if(Array.isArray(value)&&Array.isArray(saved))value.splice(0,value.length,...saved);

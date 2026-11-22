@@ -13,7 +13,7 @@ const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'.
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
-import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling} from './portal-client.js?v=milling-mail-20261118-1';
+import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-chat-recovery-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
@@ -24,7 +24,8 @@ const surgicalTemplateUtilities = await import(import.meta.url.startsWith('file:
   ? './public/assets/surgical-template-utils.js'
   : '/assets/surgical-template-utils.js?v=surgical-sockets-4');
 const {isSurgicalSocket,isSurgicalTemplate,surgicalVariantUnits}=surgicalTemplateUtilities;
-import {calculateCompanyPulse} from './company-pulse.js?v=clinic-accordion-fix-20261112';
+import {calculateCompanyPulse} from './company-pulse.js?v=current-works-1';
+import {commercialOrdersForLab} from './lab-orders.js';
 import {taskStatuses,taskPriorities,taskStatusLabel,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
 import {productionStages,productionStageIndex,compactStageLabel,productionStageLabel} from './production-stages.js?v=order-intake-20261117-1';
 import {qualityReturnChange} from './flow-rules.js?v=cad-return-source-20261117-1';
@@ -198,7 +199,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     clearProductionDrag();
     render();
   };
-  let messagesRequest=0;
+  let messagesRequest=0,messageSending=false,messageDraft='',messageSendError='';
   let productionRefreshInFlight=false;
   const chiefAvatarKey='create-dental-chief-avatar';
   let pricingDrag=null,pricingPointerDrag=null,pricingCategoryDrag=null,pricingCategoryPointerDrag=null;
@@ -1036,7 +1037,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Доска производства</h1></div></div><section class="tech-panel production-panel"><div class="production-toolbar"><div class="tech-segment" aria-label="Какие заказы показать"><button type="button" data-production-scope="all" class="${state.productionScope==='all'?'active':''}" aria-pressed="${state.productionScope==='all'}">Все</button><button type="button" data-production-scope="active" class="${state.productionScope==='active'?'active':''}" aria-pressed="${state.productionScope==='active'}">Незавершённые</button></div><input id="production-search" type="search" aria-label="Поиск заказов на доске" placeholder="Поиск по доске" value="${safe(state.productionSearch)}"><div class="production-filter-wrap">${productionFilterPanel(all)}</div><span class="production-total">${list.length} заказов</span></div>${stagePicker}<div class="production-board" role="region" aria-label="Канбан-доска производства" tabindex="0">${columns}</div></section>`;
   }
   function pulsePage(){
-    const orders=allOrders(),pulse=calculateCompanyPulse(orders,activeTeam(),new Date(),orderHistory(),clientRequests());
+    const orders=allOrders(),commercialOrders=commercialOrdersForLab(orders),pulse=calculateCompanyPulse(orders,activeTeam(),new Date(),orderHistory(),clientRequests(),commercialOrders);
     const score=pulse.score;
     const status=score===null?'Недостаточно данных':pulse.critical?'Нужны действия':score>=85?'Ритм стабильный':score>=65?'Есть зоны внимания':'Нужны действия';
     const ranked=[['сроки',pulse.deadlines.score],['поток заказов',pulse.flow.score],['качество',pulse.quality.score],['назначения',pulse.staffing.score],['оплаты',pulse.payments.score]].filter(([,value])=>value!==null).sort((a,b)=>a[1]-b[1]);
@@ -1050,11 +1051,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const assignmentItems=pulse.staffing.unassigned.slice(0,5).map(order=>orderLink(order,'Нет активного специалиста'));
     const overloadedItems=pulse.staffing.overloaded.slice(0,5).flatMap(({name,count,limit,orders})=>orders.slice(0,1).map(order=>orderLink(order,`${name}: ${count} из ${limit} допустимых`)));
     const paymentItems=pulse.payments.unpaid.slice(0,5).map(({order,amount,daysLate})=>orderLink(order,`${daysLate===null?'Срок оплаты не задан':daysLate>0?`Просрочено ${daysLate} дн.`:'Ожидает оплаты'} · ${money(amount)}`));
-    const requests=pulse.amendments.pending.slice(0,5).map(request=>{const order=orders.find(item=>item.id===request.orderId);return order?orderLink(order,'Ожидает решения по правке'):''}).filter(Boolean);
+    const requests=pulse.amendments.pending.slice(0,5).map(request=>{const order=orders.find(item=>item.id===request.orderId)||commercialOrders.find(item=>item.id===request.orderId);return order?orderLink(order,'Ожидает решения по правке'):''}).filter(Boolean);
     const failures=pulse.quality.recentFailures.slice(0,5).map(event=>{const order=orders.find(item=>item.id===event.orderId);return order?orderLink(order,`${event.reasonCategory||'Возврат ОТК'} · ${event.kind.toUpperCase()}`):''}).filter(Boolean);
     const loads=pulse.staffing.loads.slice(0,8).map(({name,count,limit})=>`<div class="pulse-load"><span>${safe(name)}</span><strong class="${limit&&count>limit?'pulse-overloaded':''}">${count}${limit?` / ${limit}`:''} заказов</strong></div>`).join('');
     const reasons=pulse.quality.reasons.slice(0,5).map(({label,count})=>`<div class="pulse-load"><span>${safe(label)}</span><strong>${count}</strong></div>`).join('');
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">АНАЛИТИКА ЛАБОРАТОРИИ</span><h1>Пульс компании</h1><p>Сроки, поток, качество, команда и оплаты</p></div></div><div class="pulse-layout"><section class="tech-panel pulse-score-card"><div class="pulse-score-head"><div class="pulse-ring ${score===null?'is-empty':''}" style="--pulse-value:${score??0}"><div><strong>${score===null?'—':score+'%'}</strong><small>общий ритм</small></div></div><div><h2>${status}</h2><p>${summary}</p><span class="pulse-live">По данным текущих заказов · обновляется при открытии</span></div></div><div class="pulse-metrics">${metric('СРОКИ',pulse.deadlines.score,pulse.deadlines.total?`${pulse.deadlines.overdue} просрочено · ${pulse.deadlines.soon} скоро`:'Нет заказов с датой срока','Незавершённые заказы с указанным сроком.')}${metric('ПОТОК',pulse.flow.score,pulse.flow.total?`${pulse.flow.stalled.length} заказов задержались на этапе`:'Нет известных дат перехода на этап','Порог: 24 ч на ОТК, 48 ч в производстве.')}${metric('КАЧЕСТВО',pulse.quality.score,pulse.quality.sample?`${pulse.quality.passedFirstTime} из ${pulse.quality.sample} с первого раза`:'Нет решений ОТК за 30 дней',pulse.quality.sample<5?'Оценка появится после 5 решений ОТК.':'Первое решение ОТК по заказу и виду проверки.')}${metric('НАЗНАЧЕНИЯ',pulse.staffing.score,pulse.staffing.total?`${pulse.staffing.assigned} из ${pulse.staffing.total} работ назначены`:'Нет работ на этапе специалиста','Перегрузка видна, если задан лимит сотрудника.')}${metric('ОПЛАТЫ',pulse.payments.score,pulse.payments.total?`${money(pulse.payments.paidAmount)} из ${money(pulse.payments.totalAmount)}`:'Нет доставленных заказов с суммой','Доля оплаченной суммы; просрочка только при сроке оплаты.')}</div></section></div><div class="pulse-detail-grid"><section class="tech-panel pulse-attention"><h2>Требуют внимания</h2><p>Откройте карточку и выполните следующий шаг.</p>${actionGroup('Сроки',pulse.deadlines.risks.length,deadlineItems,'Срочных заказов нет.')}${actionGroup('Задержка этапа',pulse.flow.stalled.length,stalledItems,'Этапы идут в пределах выбранного порога.')}${actionGroup('Ожидают ОТК',pulse.quality.pending.length,qualityItems,'Заказов на проверке нет.')}${actionGroup('Без исполнителя',pulse.staffing.unassigned.length,assignmentItems,pulse.staffing.total?'Все текущие работы назначены.':'Нет работ на этапе специалиста.')}${pulse.staffing.overloaded.length?actionGroup('Перегрузка специалистов',pulse.staffing.overloaded.length,overloadedItems,''):''}${pulse.payments.unpaid.length?actionGroup('Неоплаченные заказы',pulse.payments.unpaid.length,paymentItems,''):''}${pulse.amendments.pending.length?actionGroup('Клиентские правки',pulse.amendments.pending.length,requests,'Откройте раздел клиентских правок.'):''}${pulse.quality.recentFailures.length?actionGroup('Возвраты с ОТК за 30 дней',pulse.quality.rejected,failures,''):''}</section><aside class="tech-panel pulse-side"><h2>Загрузка команды</h2><p>Текущие заказы / личный лимит. Лимит задаётся в карточке сотрудника.</p>${loads||'<div class="pulse-side-empty">Нет назначенных текущих работ.</div>'}${pulse.staffing.limitsMissing?`<p class="pulse-data-note">У ${pulse.staffing.limitsMissing} сотрудников лимит ещё не задан.</p>`:''}<button class="pulse-side-link" data-tech-page="team">Настроить команду ${icon('chevron',14)}</button><h2 class="pulse-side-subtitle">Качество и правки</h2><div class="pulse-load"><span>Возвратов с ОТК за 30 дней</span><strong>${pulse.quality.rejected}</strong></div><div class="pulse-load"><span>Клиентских правок за 30 дней</span><strong>${pulse.amendments.recent.length}${pulse.amendments.rate===null?'':` · ${pulse.amendments.rate}%`}</strong></div>${reasons||'<p class="pulse-side-empty">Причины возвратов появятся после решений ОТК.</p>'}<button class="pulse-side-link" data-tech-page="requests">Клиентские правки ${icon('chevron',14)}</button>${pulse.flow.externalWaiting.length?`<h2 class="pulse-side-subtitle">Ожидание врача</h2>${pulse.flow.externalWaiting.slice(0,3).map(({order,hours})=>orderLink(order,`${hours} ч`)).join('')}`:''}<details class="pulse-method"><summary>Как рассчитываются показатели</summary><p>Общий балл: сроки 30%, поток 20%, качество 30%, назначения 10%, оплаты 10%. Показатели без достаточных данных исключаются с перерасчётом весов. Качество — доля первых успешных решений ОТК за 30 дней, минимум 5 проверок. Задержка этапа — более 24 ч на ОТК и в начале заказа, более 48 ч в производстве. Ожидание врача показывается отдельно. Перегрузка требует личного лимита в карточке сотрудника. Просрочка оплаты определяется только при указанном сроке оплаты. Проценты помогают заметить риск, а не заменяют проверку заказа.</p></details></aside></div>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">АНАЛИТИКА ЛАБОРАТОРИИ</span><h1>Пульс компании</h1><p>Сроки, поток, качество, команда и оплаты</p></div></div><div class="pulse-layout"><section class="tech-panel pulse-score-card"><div class="pulse-score-head"><div class="pulse-ring ${score===null?'is-empty':''}" style="--pulse-value:${score??0}"><div><strong>${score===null?'—':score+'%'}</strong><small>общий ритм</small></div></div><div><h2>${status}</h2><p>${summary}</p><span class="pulse-live">По открытым заказам и их работам · обновляется при открытии</span></div></div><div class="pulse-metrics">${metric('СРОКИ',pulse.deadlines.score,pulse.deadlines.total?`${pulse.deadlines.overdue} просрочено · ${pulse.deadlines.soon} скоро`:'Нет заказов с датой срока','Незавершённые заказы с указанным сроком.')}${metric('ПОТОК',pulse.flow.score,pulse.flow.total?`${pulse.flow.stalled.length} заказов задержались на этапе`:'Нет известных дат перехода на этап','Порог: 24 ч на ОТК, 48 ч в производстве.')}${metric('КАЧЕСТВО',pulse.quality.score,pulse.quality.sample?`${pulse.quality.passedFirstTime} из ${pulse.quality.sample} с первого раза`:'Нет решений ОТК за 30 дней',pulse.quality.sample<5?'Оценка появится после 5 решений ОТК.':'Первое решение ОТК по заказу и виду проверки.')}${metric('НАЗНАЧЕНИЯ',pulse.staffing.score,pulse.staffing.total?`${pulse.staffing.assigned} из ${pulse.staffing.total} работ назначены`:'Нет работ на этапе специалиста','Перегрузка видна, если задан лимит сотрудника.')}${metric('ОПЛАТЫ',pulse.payments.score,pulse.payments.total?`${money(pulse.payments.paidAmount)} из ${money(pulse.payments.totalAmount)}`:'Нет открытых заказов на выдаче или в доставке с указанной суммой','Доля оплаченной суммы; просрочка только при сроке оплаты.')}</div></section></div><div class="pulse-detail-grid"><section class="tech-panel pulse-attention"><h2>Требуют внимания</h2><p>Откройте карточку и выполните следующий шаг.</p>${actionGroup('Сроки',pulse.deadlines.risks.length,deadlineItems,'Срочных заказов нет.')}${actionGroup('Задержка этапа',pulse.flow.stalled.length,stalledItems,'Этапы идут в пределах выбранного порога.')}${actionGroup('Ожидают ОТК',pulse.quality.pending.length,qualityItems,'Заказов на проверке нет.')}${actionGroup('Без исполнителя',pulse.staffing.unassigned.length,assignmentItems,pulse.staffing.total?'Все текущие работы назначены.':'Нет работ на этапе специалиста.')}${pulse.staffing.overloaded.length?actionGroup('Перегрузка специалистов',pulse.staffing.overloaded.length,overloadedItems,''):''}${pulse.payments.unpaid.length?actionGroup('Неоплаченные заказы',pulse.payments.unpaid.length,paymentItems,''):''}${pulse.amendments.pending.length?actionGroup('Клиентские правки',pulse.amendments.pending.length,requests,'Откройте раздел клиентских правок.'):''}${pulse.quality.recentFailures.length?actionGroup('Возвраты с ОТК за 30 дней',pulse.quality.rejected,failures,''):''}</section><aside class="tech-panel pulse-side"><h2>Загрузка команды</h2><p>Текущие заказы / личный лимит. Лимит задаётся в карточке сотрудника.</p>${loads||'<div class="pulse-side-empty">Нет назначенных текущих работ.</div>'}${pulse.staffing.limitsMissing?`<p class="pulse-data-note">У ${pulse.staffing.limitsMissing} сотрудников лимит ещё не задан.</p>`:''}<button class="pulse-side-link" data-tech-page="team">Настроить команду ${icon('chevron',14)}</button><h2 class="pulse-side-subtitle">Качество и правки</h2><div class="pulse-load"><span>Возвратов с ОТК за 30 дней</span><strong>${pulse.quality.rejected}</strong></div><div class="pulse-load"><span>Клиентских правок за 30 дней</span><strong>${pulse.amendments.recent.length}${pulse.amendments.rate===null?'':` · ${pulse.amendments.rate}%`}</strong></div>${reasons||'<p class="pulse-side-empty">Причины возвратов появятся после решений ОТК.</p>'}<button class="pulse-side-link" data-tech-page="requests">Клиентские правки ${icon('chevron',14)}</button>${pulse.flow.externalWaiting.length?`<h2 class="pulse-side-subtitle">Ожидание врача</h2>${pulse.flow.externalWaiting.slice(0,3).map(({order,hours})=>orderLink(order,`${hours} ч`)).join('')}`:''}<details class="pulse-method"><summary>Как рассчитываются показатели</summary><p>Общий балл: сроки 30%, поток 20%, качество 30%, назначения 10%, оплаты 10%. Показатели без достаточных данных исключаются с перерасчётом весов. Качество — доля первых успешных решений ОТК по текущим работам за 30 дней, минимум 5 проверок. Задержка этапа — более 24 ч на ОТК и в начале заказа, более 48 ч в производстве. Ожидание врача показывается отдельно. Перегрузка требует личного лимита в карточке сотрудника. Просрочка оплаты определяется только при указанном сроке оплаты. Проценты помогают заметить риск, а не заменяют проверку заказа.</p></details></aside></div>`;
   }
   function taskFilterPanel(activeTeam){
     const count=[state.taskEmployeeFilter,state.taskStatusFilter,state.taskPriorityFilter].filter(Boolean).length;
@@ -1527,7 +1528,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const messageFileSize=size=>size>=1024*1024?`${(size/1024/1024).toFixed(1)} МБ`:`${Math.max(1,Math.ceil(size/1024))} КБ`;
   function messageAttachmentMarkup(attachment,pending=false){if(!attachment)return '';const preview=attachment.preview?`<img src="${safe(attachment.preview)}" loading="lazy" decoding="async" alt="">`:'<span class="chat-file-icon">📄</span>';return `<${pending?'div':'button'} class="chat-attachment ${pending?'pending':''}" ${pending?'':`type="button" data-chief-chat-file="${safe(attachment.id)}"`}>${preview}<span><strong>${safe(attachment.name)}</strong><small>${messageFileSize(attachment.size)}</small></span>${pending?'<button type="button" data-tech-message-attachment="remove" aria-label="Убрать файл">×</button>':''}</${pending?'div':'button'}>`}
   function messageImagePreview(file){return new Promise((resolve,reject)=>{if(!/\.(jpg|jpeg|png|webp)$/i.test(file.name))return resolve('');const image=new Image(),url=URL.createObjectURL(file);image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Не удалось открыть изображение'))};image.onload=()=>{const scale=Math.min(1,240/image.width,180/image.height),canvas=document.createElement('canvas'),context=canvas.getContext('2d');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));context.drawImage(image,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);resolve(canvas.toDataURL('image/jpeg',.72))};image.src=url})}
-  async function selectMessageAttachment(file){if(!file)return;const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|3fr|arq|arw|bay|bmq|cap|cr2|cr3|crw|cs1|dc2|dcr|dcs|dng|drf|dsc|dxo|eip|erf|fff|gpr|hdr|ia|iiq|k25|kc2|kdc|lfp|lfr|mdc|mef|mfw|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|qtk|raf|raw|rdc|rw2|rwl|rwz|sr2|srf|srw|sti|tif|tiff|x3f|cip|crn|ply|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;if(!allowed.test(file.name))return toast('Выберите изображение, PDF, 3D-файл, архив, Word, Excel или текстовый документ');if(file.size>200*1024*1024)return toast('Файл должен быть не больше 200 МБ');try{state.messageAttachment={file,name:file.name,size:file.size,type:file.type||'application/octet-stream',preview:await messageImagePreview(file)};render()}catch(error){toast(error.message)}}
+  async function selectMessageAttachment(file){if(!file)return;const allowed=/\.(jpg|jpeg|png|webp|pdf|stl|dentalCAD|3fr|arq|arw|bay|bmq|cap|cr2|cr3|crw|cs1|dc2|dcr|dcs|dng|drf|dsc|dxo|eip|erf|fff|gpr|hdr|ia|iiq|k25|kc2|kdc|lfp|lfr|mdc|mef|mfw|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|qtk|raf|raw|rdc|rw2|rwl|rwz|sr2|srf|srw|sti|tif|tiff|x3f|cip|crn|ply|zip|rar|7z|doc|docx|xls|xlsx|txt|rtf|html)$/i;if(!allowed.test(file.name))return toast('Выберите изображение, PDF, 3D-файл, архив, Word, Excel или текстовый документ');if(file.size>200*1024*1024)return toast('Файл должен быть не больше 200 МБ');const clinicId=state.activeConversation;try{const preview=await messageImagePreview(file);if(state.activeConversation!==clinicId||state.page!=='messages')return;state.messageAttachment={file,name:file.name,size:file.size,type:file.type||'application/octet-stream',preview};render()}catch(error){toast(error.message)}}
   function chiefMessagesMarkup(messages){
     let previous='';
     return messages.map(message=>{
@@ -1543,7 +1544,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function messagesPage(){
     const active=state.conversations.find(item=>item.id===state.activeConversation);
     const avatar=(item)=>`<span class="contact-avatar ${item.logo?'has-image':''}">${item.logo?`<img src="${safe(item.logo)}" alt="">`:safe(item.name.slice(0,2).toUpperCase())}</span>`;
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">КЛИНИКИ</span><h1>Сообщения</h1></div></div><div class="messages-layout chief-messages ${state.conversations.length?'':'is-empty'} ${active&&state.mobileConversationOpen?'chief-thread-open':''}"><div class="contacts">${state.conversations.map(item=>`<button class="contact ${item.id===state.activeConversation?'active':''}" data-tech-conversation="${safe(item.id)}">${avatar(item)}<span><strong>${safe(item.name)}</strong><small>${safe(item.lastMessage)}</small></span></button>`).join('')}</div><div class="conversation">${active?`<div class="conversation-head"><button type="button" class="chief-chat-back" data-chief-chat-back aria-label="К списку диалогов">${icon('chevron',18)}</button>${avatar(active)}<span><strong>${safe(active.name)}</strong><small>Диалог с клиникой</small></span></div><div class="chat-bubbles" id="chief-chat-bubbles">${state.conversationMessages.length?chiefMessagesMarkup(state.conversationMessages):'<p class="chat-empty">Сообщений пока нет.</p>'}</div><form class="chat-compose chat-compose-files" id="chief-chat-form">${state.messageAttachment?`<div class="chat-pending-file">${messageAttachmentMarkup(state.messageAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="chief-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.dentalCAD,.3fr,.arq,.arw,.bay,.bmq,.cap,.cr2,.cr3,.crw,.cs1,.dc2,.dcr,.dcs,.dng,.drf,.dsc,.dxo,.eip,.erf,.fff,.gpr,.hdr,.ia,.iiq,.k25,.kc2,.kdc,.lfp,.lfr,.mdc,.mef,.mfw,.mos,.mrw,.nef,.nrw,.orf,.ori,.pef,.ptx,.pxn,.qtk,.raf,.raw,.rdc,.rw2,.rwl,.rwz,.sr2,.srf,.srw,.sti,.tif,.tiff,.x3f,.cip,.crn,.ply,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input name="text" maxlength="2000" placeholder="Напишите ответ..." autocomplete="off"><button class="send-btn" aria-label="Отправить ответ">➤</button></form>`:state.conversations.length?'<p class="chat-empty">Выберите клинику из списка.</p>':'<p class="chat-empty">Сообщений от клиник пока нет. Здесь появятся новые диалоги.</p>'}${state.messagesError?`<p class="chat-error">${safe(state.messagesError)}</p>`:''}</div></div>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">КЛИНИКИ</span><h1>Сообщения</h1></div></div><div class="messages-layout chief-messages ${state.conversations.length?'':'is-empty'} ${active&&state.mobileConversationOpen?'chief-thread-open':''}"><div class="contacts">${state.conversations.map(item=>`<button class="contact ${item.id===state.activeConversation?'active':''}" data-tech-conversation="${safe(item.id)}">${avatar(item)}<span><strong>${safe(item.name)}</strong><small>${safe(item.lastMessage)}</small></span></button>`).join('')}</div><div class="conversation">${active?`<div class="conversation-head"><button type="button" class="chief-chat-back" data-chief-chat-back aria-label="К списку диалогов">${icon('chevron',18)}</button>${avatar(active)}<span><strong>${safe(active.name)}</strong><small>Диалог с клиникой</small></span></div><div class="chat-bubbles" id="chief-chat-bubbles">${state.conversationMessages.length?chiefMessagesMarkup(state.conversationMessages):'<p class="chat-empty">Сообщений пока нет.</p>'}</div><form class="chat-compose chat-compose-files" id="chief-chat-form">${state.messageAttachment?`<div class="chat-pending-file">${messageAttachmentMarkup(state.messageAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="chief-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.dentalCAD,.3fr,.arq,.arw,.bay,.bmq,.cap,.cr2,.cr3,.crw,.cs1,.dc2,.dcr,.dcs,.dng,.drf,.dsc,.dxo,.eip,.erf,.fff,.gpr,.hdr,.ia,.iiq,.k25,.kc2,.kdc,.lfp,.lfr,.mdc,.mef,.mfw,.mos,.mrw,.nef,.nrw,.orf,.ori,.pef,.ptx,.pxn,.qtk,.raf,.raw,.rdc,.rw2,.rwl,.rwz,.sr2,.srf,.srw,.sti,.tif,.tiff,.x3f,.cip,.crn,.ply,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input name="text" maxlength="2000" placeholder="Напишите ответ..." autocomplete="off" value="${safe(messageDraft)}" ${messageSending?'readonly':''}><button class="send-btn" aria-label="Отправить ответ" ${messageSending?'disabled':''}>➤</button></form>`:state.conversations.length?'<p class="chat-empty">Выберите клинику из списка.</p>':'<p class="chat-empty">Сообщений от клиник пока нет. Здесь появятся новые диалоги.</p>'}<p class="chat-error" data-chief-chat-error role="status" ${messageSendError||state.messagesError?'':'hidden'}>${safe(messageSendError||state.messagesError)}</p></div></div>`;
   }
   function scrollChiefChat(){const box=root().querySelector('#chief-chat-bubbles');if(box)box.scrollTop=box.scrollHeight}
   function decorateOrderMessaging(){
@@ -1571,19 +1572,31 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(!isActive()||state.page!=='messages')return;
     const requestId=++messagesRequest;
     try{
-      const headers={'X-Portal-Token':portalToken()};
-      const response=await fetch('/api/chief/conversations',{headers,cache:'no-store'});
-      if(!response.ok)throw new Error('Не удалось загрузить диалоги');
-      const data=await response.json();
-      const conversations=data.conversations||[];
+      const {conversations=[]}=await loadChiefConversations();
       const selected=conversations.some(item=>item.id===state.activeConversation)?state.activeConversation:conversations[0]?.id||null;
-      let messages=[];
-      if(selected){const thread=await fetch('/api/chief/conversations/'+encodeURIComponent(selected),{headers,cache:'no-store'});if(!thread.ok)throw new Error('Не удалось загрузить сообщения');messages=(await thread.json()).messages||[]}
+      const messages=selected?(await loadChiefConversation(selected)).messages||[]:[];
       if(requestId!==messagesRequest||!isActive()||state.page!=='messages')return;
       const changed=JSON.stringify([conversations,selected,messages])!==JSON.stringify([state.conversations,state.activeConversation,state.conversationMessages]);
-      state.conversations=conversations;state.activeConversation=selected;state.conversationMessages=messages;state.messagesError='';
-      if(changed&&state.page==='messages'&&!root().querySelector('#chief-chat-form input:focus')){shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat)}
-    }catch(error){if(requestId!==messagesRequest)return;state.messagesError=error.message;if(state.page==='messages'&&!root().querySelector('#chief-chat-form input:focus'))shell(messagesPage())}
+      selectChiefConversation(selected);
+      state.conversations=conversations;state.conversationMessages=messages;state.messagesError='';
+      if(changed&&!messageSending&&!root().querySelector('#chief-chat-form input:focus')){shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat)}
+      else showChiefChatError();
+    }catch(error){
+      if(requestId!==messagesRequest||!isActive()||state.page!=='messages')return;
+      state.messagesError=error.status===401?'Сеанс завершился. Войдите в кабинет снова.':'Не удалось обновить диалог. Повторим автоматически.';
+      showChiefChatError();
+    }
+  }
+  function showChiefChatError(){
+    const error=root().querySelector('[data-chief-chat-error]');
+    if(!error)return;
+    error.textContent=messageSendError||state.messagesError;
+    error.hidden=!error.textContent;
+  }
+  function selectChiefConversation(clinicId){
+    if(state.activeConversation===clinicId)return;
+    messageDraft='';messageSendError='';state.messageAttachment=null;state.messageOrderId='';
+    state.activeConversation=clinicId;state.conversationMessages=[];
   }
   function portalFooter(){return `<footer class="portal-footer"><span class="portal-footer-copy">© 2019–2026 Create Dental</span><span class="portal-footer-tagline">Для клиник, которым важен результат</span><a class="portal-footer-email" href="mailto:orders@createdental.io">orders@createdental.io</a><nav class="portal-footer-legal" aria-label="Правовые документы"><a href="/assets/legal/privacy.html">Политика конфиденциальности</a><a href="/assets/legal/consent-data.html">Согласие на обработку персональных данных</a></nav></footer>`}
   function shell(content){
@@ -1993,7 +2006,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       root().querySelector('.chief-messages .contact.active')?.focus({preventScroll:true});
       return;
     }
-    if(conversation){state.mobileConversationOpen=true;state.activeConversation=conversation.dataset.techConversation;state.conversationMessages=[];state.messageOrderId='';render();return}
+    if(conversation){
+      state.mobileConversationOpen=true;
+      selectChiefConversation(conversation.dataset.techConversation);
+      render();return;
+    }
     const orderSort=event.target.closest('[data-tech-order-sort]');
     if(orderSort){const key=orderSort.dataset.techOrderSort;state.orderSortDirection=state.orderSortKey===key&&state.orderSortDirection==='asc'?'desc':'asc';state.orderSortKey=key;render();return}
     const orderView=event.target.closest('[data-tech-order-view]');
@@ -2156,7 +2173,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(action==='message-clinic'){
         const order=orderById(id);
         if(!order)return;
-        state.activeConversation=order.clinicId||'';
+        selectChiefConversation(order.clinicId||'');
         state.messageOrderId=order.id;
         state.mobileConversationOpen=true;
         state.conversationMessages=[];
@@ -2668,29 +2685,44 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }
   });
   document.addEventListener('submit',async event=>{
-    if(!isActive()||event.target.id!=='chief-chat-form'||!state.messageOrderId)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const form=event.target,text=form.elements.namedItem('text').value.trim(),pending=state.messageAttachment;
-    if(!text&&!pending||!state.activeConversation)return;
-    const button=form.querySelector('.send-btn');button.disabled=true;
-    try{
-      const uploaded=pending?(pending.uploaded||await uploadClinicMessageFile(pending.file,state.activeConversation)):null;
-      if(pending&&!pending.uploaded)state.messageAttachment={...pending,uploaded};
-      const attachment=uploaded?{...uploaded,preview:pending.preview||''}:null;
-      const response=await fetch('/api/chief/conversations/'+encodeURIComponent(state.activeConversation)+'/reply',{method:'POST',headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text,attachment,orderId:state.messageOrderId})});
-      if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.error||'Не удалось отправить ответ')}
-      const data=await response.json();form.reset();state.messageAttachment=null;state.conversationMessages=[...state.conversationMessages,data.message];state.conversations=state.conversations.map(item=>item.id===state.activeConversation?{...item,lastMessage:data.message.text||`📎 ${data.message.attachment?.name||'Файл'}`,updatedAt:data.message.time}:item).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat);refreshMessages();
-    }catch(error){state.messagesError=error.message;shell(messagesPage());decorateOrderMessaging()}
-    finally{if(button.isConnected)button.disabled=false}
-  },true);
-  document.addEventListener('submit',async event=>{
     if(!isActive()||event.target.id!=='chief-chat-form')return;
-    event.preventDefault();
-    const form=event.target,text=form.elements.namedItem('text').value.trim(),pending=state.messageAttachment;
-    if(!text&&!pending||!state.activeConversation)return;
-    const button=form.querySelector('.send-btn');button.disabled=true;
-    try{const uploaded=pending?(pending.uploaded||await uploadClinicMessageFile(pending.file,state.activeConversation)):null;if(pending&&!pending.uploaded)state.messageAttachment={...pending,uploaded};const attachment=uploaded?{...uploaded,preview:pending.preview||''}:null;const response=await fetch('/api/chief/conversations/'+encodeURIComponent(state.activeConversation)+'/reply',{method:'POST',headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text,attachment})});if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.error||'Не удалось отправить ответ')}const data=await response.json();form.reset();state.messageAttachment=null;state.conversationMessages=[...state.conversationMessages,data.message];state.conversations=state.conversations.map(item=>item.id===state.activeConversation?{...item,lastMessage:data.message.text||`📎 ${data.message.attachment?.name||'Файл'}`,updatedAt:data.message.time}:item).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));shell(messagesPage());queueMicrotask(scrollChiefChat);refreshMessages()}catch(error){state.messagesError=error.message;shell(messagesPage())}finally{if(button.isConnected)button.disabled=false}
-  });
+    event.preventDefault();event.stopImmediatePropagation();
+    const form=event.target,input=form.elements.namedItem('text'),text=input.value.trim();
+    const pending=state.messageAttachment,clinicId=state.activeConversation;
+    if(messageSending||(!text&&!pending)||!clinicId)return;
+    const reply={text,orderId:state.messageOrderId};
+    messageDraft=input.value;
+    messageSending=true;messageSendError='';showChiefChatError();
+    form.querySelector('.send-btn').disabled=true;input.readOnly=true;
+    const currentThread=()=>isActive()&&state.page==='messages'&&state.activeConversation===clinicId;
+    let replyStarted=false;
+    try{
+      const uploaded=pending?(pending.uploaded||await uploadClinicMessageFile(pending.file,clinicId)):null;
+      if(pending&&state.messageAttachment===pending)pending.uploaded=uploaded;
+      const attachment=uploaded?{...uploaded,preview:pending.preview||''}:null;
+      replyStarted=true;
+      const {message}=await replyToClinic(clinicId,{...reply,attachment});
+      if(!message?.id)throw new Error('Не удалось подтвердить отправку');
+      if(currentThread()){
+        messageDraft='';state.messagesError='';
+        if(state.messageAttachment===pending)state.messageAttachment=null;
+        if(!state.conversationMessages.some(item=>item.id===message.id))state.conversationMessages.push(message);
+        state.conversations=state.conversations.map(item=>item.id===clinicId?{...item,lastMessage:message.text||message.attachment?.name||'Файл',updatedAt:message.time}:item)
+          .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+      }
+    }catch(error){
+      if(currentThread()){
+        messageSendError=replyStarted&&(!error.status||error.status>=500)
+          ?'Не удалось подтвердить отправку. Проверьте диалог перед повтором.'
+          :error instanceof TypeError?'Не удалось соединиться с сервером. Попробуйте ещё раз.':error.message;
+      }
+    }finally{
+      messageSending=false;
+      if(isActive()&&state.page==='messages'){
+        shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat);void refreshMessages();
+      }
+    }
+  },true);
   document.addEventListener('submit',async event=>{
     if(!isActive()||event.target.id!=='tech-sent-mail-form')return;
     event.preventDefault();if(state.sentMailSaving)return;
@@ -2849,6 +2881,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     else if(state.promoOpenIndex===index)state.promoOpenIndex=-1;
   },true);
   document.addEventListener('input',event=>{
+    if(isActive()&&event.target.matches('#chief-chat-form [name=text]')){messageDraft=event.target.value;return}
     if(isActive()&&event.target.form?.id==='tech-order-edit-form'){
       const field=event.target;
       if(editOrderFields&&Object.hasOwn(editOrderFields,field.name))editOrderFields[field.name]=field.value;

@@ -1,7 +1,7 @@
 import {completedOrderStages} from './flow-rules.js?v=clinic-accordion-fix-20261112';
 import {parseMoneyAmount} from './money.js';
-const finishedStages = new Set(['Работа принята', 'В доставке', 'Принято доктором', 'Готово к выдаче']);
-const paymentStages = new Set(['В доставке', 'Принято доктором', 'Готово к выдаче']);
+const closedStages = new Set(['Принято доктором', 'Отменён', 'Отменен', 'Удалён', 'Удален']);
+const paymentStages = new Set(['В доставке', 'Готово к выдаче']);
 const initialStages = new Set(['Черновик из Telegram', 'Ожидает распределения', 'Ожидает подтверждения']);
 const dayMs = 86400000;
 const roundPercent = (part, total) => total > 0 ? Math.round(part / total * 100) : null;
@@ -46,7 +46,12 @@ function stageSince(order, events) {
 export function calculateCompanyPulse(orders, team, now = new Date(), history = [], clientRequests = [], commercialOrders = orders) {
   const current = now instanceof Date ? now : new Date(now);
   const currentTime = current.getTime(), today = new Date(current.getFullYear(), current.getMonth(), current.getDate()).getTime();
-  const active = orders.filter(order => !completedOrderStages.has(order.stage));
+  const openOrder = order => !closedStages.has(order.stage) && !closedStages.has(order.status);
+  const currentOrders = orders.filter(openOrder);
+  const currentCommercialOrders = commercialOrders.filter(openOrder);
+  const currentWorkIds = new Set(currentOrders.map(order => order.id));
+  const currentOrderIds = new Set([...currentWorkIds, ...currentCommercialOrders.map(order => order.id)]);
+  const active = currentOrders.filter(order => !completedOrderStages.has(order.stage));
   const deadlines = {score:null, total:0, onTrack:0, soon:0, overdue:0, noDate:0, risks:[]};
   let deadlinePoints = 0;
   for (const order of active) {
@@ -104,7 +109,7 @@ export function calculateCompanyPulse(orders, team, now = new Date(), history = 
   flow.externalWaiting.sort((a,b) => b.hours - a.hours);
 
   const quality = {score:null, sample:0, passedFirstTime:0, rejected:0, pending:[], recentFailures:[], reasons:[]};
-  const decisions = history.filter(event => ['quality_check_approved','quality_check_rejected'].includes(event.action) && event.kind && validTime(event.at)).sort((a,b) => validTime(a.at) - validTime(b.at));
+  const decisions = history.filter(event => currentWorkIds.has(event.orderId) && ['quality_check_approved','quality_check_rejected'].includes(event.action) && event.kind && validTime(event.at)).sort((a,b) => validTime(a.at) - validTime(b.at));
   const firstDecisions = new Map();
   for (const event of decisions) {
     const key = `${event.orderId}:${event.kind}`;
@@ -130,7 +135,7 @@ export function calculateCompanyPulse(orders, team, now = new Date(), history = 
   quality.pending = active.filter(order => order.stage === 'Контроль качества').map(order => ({order,since:validTime(order.qualityRequest?.requestedAt)}));
 
   const payments = {score:null, total:0, paid:0, totalAmount:0, paidAmount:0, outstandingAmount:0, unknownAmount:0, unpaid:[], overdue:[]};
-  for (const order of commercialOrders) {
+  for (const order of currentCommercialOrders) {
     if (!paymentStages.has(order.stage)) continue;
     const amount = amountOf(order.sum);
     if (!amount) { payments.unknownAmount++; continue; }
@@ -153,9 +158,10 @@ export function calculateCompanyPulse(orders, team, now = new Date(), history = 
   payments.overdue.sort((a,b) => b.daysLate - a.daysLate);
 
   const amendments = {recent:[], pending:[], rate:null, orderCount:0};
-  amendments.recent = clientRequests.filter(request => {const at=validTime(request.createdAt);return at && at >= monthAgo && at <= currentTime;});
-  amendments.pending = clientRequests.filter(request => request.status === 'pending');
-  amendments.orderCount = orders.filter(order => {const at=validTime(order.createdAt);return at && at >= monthAgo && at <= currentTime;}).length;
+  const currentRequests = clientRequests.filter(request => currentOrderIds.has(request.orderId));
+  amendments.recent = currentRequests.filter(request => {const at=validTime(request.createdAt);return at && at >= monthAgo && at <= currentTime;});
+  amendments.pending = currentRequests.filter(request => request.status === 'pending');
+  amendments.orderCount = currentCommercialOrders.filter(order => {const at=validTime(order.createdAt);return at && at >= monthAgo && at <= currentTime;}).length;
   amendments.rate = amendments.orderCount ? Math.round(amendments.recent.length / amendments.orderCount * 100) : null;
 
   const weighted = [[deadlines.score,.30],[flow.score,.20],[quality.score,.30],[staffing.score,.10],[payments.score,.10]].filter(([value]) => value !== null);
