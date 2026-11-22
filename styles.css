@@ -2362,7 +2362,9 @@ html[data-theme="dark"] .tech-orders-table th[aria-sort="descending"] .order-sor
 }
 .sidebar.sidebar-collapsed .nav-link:hover,
 .sidebar.sidebar-collapsed .nav-link.active{background:#f1f2f3;color:#333}
-.sidebar.sidebar-collapsed .nav-link:hover::after{
+.sidebar.sidebar-collapsed .nav-link:hover::after,
+.tech-sidebar.sidebar-collapsed .sidebar-nav>.nav-link:focus-visible::after,
+.tech-sidebar.sidebar-collapsed .tech-nav-group:not([open])>summary:is(:hover,:focus-visible)::after{
   content:attr(data-sidebar-label);
   position:absolute;
   left:calc(100% + 12px);

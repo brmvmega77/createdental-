@@ -1,16 +1,14 @@
 {
-  "task": "Добавить удаление клиентских запросов в кабинете главного техника, в том числе для отсутствующих заказов.",
-  "baseCommit": "01879aa4e05c7f97264ae2c056005e0ee597ed7e",
-  "baseRelease": "20261122T010602Z-01879aa4e05c",
+  "task": "Исправить ширину пунктов бокового меню, выравнивание счётчиков и подсказки в кабинете главного техника.",
+  "baseCommit": "d0185b8775ac651a05462c560670442f12e3ad85",
+  "baseRelease": "20261122T190640Z-d0185b8775ac",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/chief-restore.css",
     "release-intent.json",
-    "server.js",
     "styles.css",
-    "technician.js",
-    "telegram-bot.js",
-    "workflow-edgecases.test.js"
+    "technician.js"
   ],
   "removals": []
 }
