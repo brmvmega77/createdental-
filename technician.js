@@ -1594,7 +1594,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const intakeOrders=allOrders().filter(order=>order.stage==='Контроль качества').length;
     const newClients=clients.filter(client=>client.approved===false).length;
     const navPage=state.page==='quality'?'intake':state.page==='detail'?state.detailReturnPage:state.page;
-    const crmItems=[['orders','Заказы','orders',newOrders],['clients','Клиентская база','clinic',newClients],['leads','ЛИДЫ','users'],['messages','Сообщения','message']];
+    const crmItems=[['orders','Заказы','orders',newOrders],['clients','Клиентская база','clinic',newClients],['leads','Лиды','users'],['messages','Сообщения','message']];
     const managementItems=[['pulse','Пульс компании','pulse'],['tasks','Задачи','check',tasks().filter(task=>task.status!=='done').length],['team','Команда','users'],['pricing','Прайс и сроки','tag'],['salary','Зарплаты','wallet']];
     const productionItems=[['production','Производство','grid'],['production-settings','Пути производства','edit'],['cam-settings','Настроить CAM','sliders'],['requests','Клиентские правки','file',pendingRequests],['intake','Отдел качества','shieldCheck',intakeOrders]];
     const navButton=([page,label,ico,count])=>`<a class="nav-link ${navPage===page?'active':''}" href="${pathFor('technician',page)}" data-tech-page="${page}" data-sidebar-label="${label}" aria-label="${label}${count?`, ${count}`:''}" ${navPage===page?'aria-current="page"':''}>${navIcon(ico,20)}<span>${label}</span>${page==='staff-messages'?staffChat.badge():''}${count?`<i class="tech-nav-count">${count>99?'99+':count}</i>`:''}</a>`;

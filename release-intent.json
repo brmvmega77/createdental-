@@ -1,13 +1,11 @@
 {
-  "task": "Исправить ширину пунктов бокового меню, выравнивание счётчиков и подсказки в кабинете главного техника.",
-  "baseCommit": "d0185b8775ac651a05462c560670442f12e3ad85",
-  "baseRelease": "20261122T190640Z-d0185b8775ac",
+  "task": "Привести подпись «Лиды» в меню главного техника к регистру соседних пунктов.",
+  "baseCommit": "ccf2cab52e7a1bbc2cb949bd8152d2e10153f2bb",
+  "baseRelease": "20261122T191408Z-ccf2cab52e7a",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chief-restore.css",
     "release-intent.json",
-    "styles.css",
     "technician.js"
   ],
   "removals": []
