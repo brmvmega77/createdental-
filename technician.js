@@ -128,7 +128,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=urgent-order-placement-1';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=urgent-order-design-1';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -882,8 +882,21 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function urgencyChiefMarkup(order){
     if(!order.urgent||order.parentOrderId)return '';
-    const decision=overrides[order.id]?.urgencyDecision;
-    return `<section class="tech-panel urgent-order-review"><h2>Срочная работа · +${safe(order.urgency?.percent??30)}%</h2><p>Клиника запросила: <strong>${safe(order.urgency?.requestedDate||order.date)}</strong>. ${decision?.status==='approved'?'Подтверждён срок: '+safe(order.date):'Требуется ваше подтверждение срока.'}</p><button type="button" class="btn outline" data-tech-order-action="edit" data-id="${safe(order.id)}">Изменить срок</button></section>`;
+    const approved=overrides[order.id]?.urgencyDecision?.status==='approved'||
+      Boolean(order.serviceWorks?.length&&order.serviceWorks.every(work=>work.confirmedAt));
+    const percent=order.urgency?.percent??30;
+    return `<section class="tech-panel urgent-order-review" aria-labelledby="urgent-order-title">
+      <header class="urgent-order-heading">
+        <span class="urgent-order-icon" aria-hidden="true">${icon('clock',18)}</span>
+        <h2 id="urgent-order-title">Срочная работа</h2>
+        <span class="urgent-order-rate">${Number(percent)===0?'Без наценки':`+${safe(percent)}%`}</span>
+      </header>
+      <dl class="urgent-order-dates">
+        <div><dt>Запрошено клиникой</dt><dd>${safe(order.urgency?.requestedDate||order.date||'—')}</dd></div>
+        <div><dt>Подтверждённый срок</dt><dd class="${approved?'':'urgent-order-pending'}">${approved?safe(order.date||'—'):'Ожидает подтверждения'}</dd></div>
+      </dl>
+      <button type="button" class="btn outline urgent-order-edit" data-tech-order-action="edit" data-id="${safe(order.id)}">Изменить срок ${navIcon('edit',14)}</button>
+    </section>`;
   }
   function orderEditModal(){
     if(!state.editOrderId)return '';
