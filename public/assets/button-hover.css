@@ -3,16 +3,17 @@
   --button-hover-foreground:#fff;
 }
 
-/* The shared interaction state takes precedence over page-level button colors. */
+/* Action buttons share this hover state. Navigation keeps its own styling. */
 @layer button-hover{
   @media (any-hover:hover){
     :is(
       button,
       input:is([type="button"],[type="submit"],[type="reset"]),
-      summary,
       :not(.tooth)[role="button"],
-      a:is(.btn,.nav-link,.landing-login,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
+      a:is(.btn,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
       label:is(.btn,.chat-attach-button,.upload-zone,.upload-dialog-picker,.attachment-add,.drop)
+    ):not(:where(nav,menu,[role="navigation"],[role="menu"],.sidebar,.language-menu) *,
+      .nav-link,.mobile-bottom-item,.mobile-menu,.sidebar-collapse-toggle,.brand-home
     ):not(:disabled,[aria-disabled="true"],[inert] *,label:has(input:disabled)):hover{
       background-color:var(--button-hover-background)!important;
       background-image:none!important;
@@ -22,9 +23,11 @@
     }
 
     :is(
-      button,summary,:not(.tooth)[role="button"],
-      a:is(.btn,.nav-link,.landing-login,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
+      button,:not(.tooth)[role="button"],
+      a:is(.btn,.action-primary,.action-secondary,.project-dialog-cta,.parent-resource-action,#external),
       label:is(.btn,.chat-attach-button,.upload-zone,.upload-dialog-picker,.attachment-add,.drop)
+    ):not(:where(nav,menu,[role="navigation"],[role="menu"],.sidebar,.language-menu) *,
+      .nav-link,.mobile-bottom-item,.mobile-menu,.sidebar-collapse-toggle,.brand-home
     ):not(:disabled,[aria-disabled="true"],[inert] *,label:has(input:disabled)):hover
       :where(svg,span,small,strong,b,em,p,time):not(:is(.badge,.tech-stage,.worker-stage,.tech-nav-count),:is(.badge,.tech-stage,.worker-stage,.tech-nav-count) *){
       color:var(--button-hover-foreground)!important;
