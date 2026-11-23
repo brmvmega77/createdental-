@@ -11,12 +11,12 @@ const counterpart=(user,record)=>members(record).find(key=>key!==readKey(user));
 const samePair=(left,right)=>members(left).join('|')===members(right).join('|');
 const authorKey=(message,thread)=>`${message.fromRole}:${message.fromId||(message.fromRole==='worker'?thread.employeeId:thread.chiefId)}`;
 const userFromKey=key=>{const [role,...id]=key.split(':');return {role,subjectId:id.join(':')}};
-export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,now=()=>new Date().toISOString()}){
+export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,workerAvatar=()=>'',now=()=>new Date().toISOString()}){
  let state={threads:[],files:[]},queue=Promise.resolve();
  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(saved.threads))throw Error('Invalid staff chat storage');state={...saved,files:Array.isArray(saved.files)?saved.files:[]}}catch(error){if(error.code!=='ENOENT')throw error}
  const people=(data=snapshot())=>[
   ...chiefs().map(person=>({...person,id:`technician:${person.id}`,subjectId:person.id,role:'technician',specialty:'Главный техник'})),
-  ...data.employees.filter(employee=>employee.status==='active'&&!employee.deleted).map(employee=>({id:`worker:${employee.id}`,subjectId:employee.id,role:'worker',name:employee.name||employee.originalName||'Сотрудник',specialty:employee.specialty||'',avatar:employee.avatar||''}))
+  ...data.employees.filter(employee=>employee.status==='active'&&!employee.deleted).map(employee=>({id:`worker:${employee.id}`,subjectId:employee.id,role:'worker',name:employee.name||employee.originalName||'Сотрудник',specialty:employee.specialty||'',avatar:workerAvatar(employee.id)||employee.avatar||''}))
  ];
  function authorize(user){if(!user||!['worker','technician'].includes(user.role))throw new StaffChatError('Внутренняя переписка доступна только сотрудникам',403);if(!people().some(person=>person.id===readKey(user)))throw new StaffChatError('Доступ сотрудника отключён',403)}
  function peerKey(user,id){

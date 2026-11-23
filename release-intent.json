@@ -1,15 +1,12 @@
 {
-  "task": "Миниатюры изображений и актуальные специальности в рабочих диалогах",
-  "baseCommit": "39a6e9c6a375a2173865eba83e8b9c31b7c6f427",
-  "baseRelease": "20261123T193405Z-39a6e9c6a375",
+  "task": "Показывать аватары из профилей сотрудников в рабочих диалогах",
+  "baseCommit": "37fd9a930e48bc1844560b34c380375ae00b8dab",
+  "baseRelease": "20261123T193958Z-37fd9a930e48",
   "files": [
-    "app.js",
-    "index.html",
-    "public/assets/staff-chat-ui.js",
-    "public/assets/staff-chat.css",
     "release-intent.json",
-    "technician.js",
-    "worker.js"
+    "server.js",
+    "staff-chat-store.js",
+    "tools/staff-chat.test.mjs"
   ],
   "removals": []
 }

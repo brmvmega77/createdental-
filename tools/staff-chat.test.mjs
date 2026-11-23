@@ -12,6 +12,16 @@ function fixture(t){
  const options={file:path.join(dir,'chat.json'),snapshot:()=>data,chiefs:()=>[{id:'c1',name:'Главный 1'},{id:'c2',name:'Главный 2'}],canAccessOrder:(user,order)=>order.employee===user.subjectId||order.employees?.includes(user.subjectId)};
  return {data,options,store:createStaffChatStore(options),w1:{role:'worker',subjectId:'w1'},w2:{role:'worker',subjectId:'w2'},c1:{role:'technician',subjectId:'c1'},c2:{role:'technician',subjectId:'c2'}};
 }
+test('staff directory and open thread use the current profile avatar',t=>{
+ const {options,data,c1}=fixture(t);
+ let avatar='first';
+ data.employees[0].avatar='directory-photo';
+ const store=createStaffChatStore({...options,workerAvatar:id=>id==='w1'?avatar:''});
+ assert.equal(store.directory(c1).find(person=>person.id==='worker:w1').avatar,'first');
+ avatar='updated';
+ assert.equal(store.thread(c1,'worker:w1').peer.avatar,'updated');
+ assert.equal(store.thread(c1,'worker:w2').peer.avatar,'');
+});
 test('private pairs, order authorization, safe parent links and read markers survive restart',async t=>{
  const {data,options,store,w1,w2,c1,c2}=fixture(t);
  assert.deepEqual(store.directory(w1).map(p=>p.id),['technician:c1','technician:c2','worker:w2']);assert.deepEqual(store.directory(c1,'P').map(p=>p.id),['technician:c2','worker:w1','worker:w2']);

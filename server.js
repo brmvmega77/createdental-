@@ -1790,7 +1790,7 @@ async function persistNotificationReads(){
   });
   await notificationReadQueue;
 }
-const staffChats=createStaffChatStore({file:path.join(root,'.data','staff-chats.json'),snapshot:portalSnapshot,chiefs:chiefMessageRecipients,canAccessOrder});
+const staffChats=createStaffChatStore({file:path.join(root,'.data','staff-chats.json'),snapshot:portalSnapshot,chiefs:chiefMessageRecipients,canAccessOrder,workerAvatar:id=>workerAccountProfile(id).avatar});
 async function handleStaffChats(req,res,url){
  const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
  if(!['worker','technician'].includes(user.role))return json(res,403,{error:'Внутренняя переписка доступна только сотрудникам'});
