@@ -11,10 +11,10 @@ export function downwardMenuLayout(rect,viewport){
   return {top:rect.bottom+gap,left:Math.max(inset,Math.min(rect.left,viewport.width-width-inset)),width,maxHeight:Math.max(36,Math.min(280,viewport.height-rect.bottom-gap-inset))};
 }
 
-export function installDownwardSelects(root){
-  const doc=root.ownerDocument||root,win=doc.defaultView;
-  if(!win||doc.documentElement.dataset.downwardSelects==='ready')return;
-  doc.documentElement.dataset.downwardSelects='ready';
+export function installDialogDismissal(doc){
+  const win=doc.defaultView;
+  if(!win||doc.documentElement.dataset.dialogDismissal==='ready')return;
+  doc.documentElement.dataset.dialogDismissal='ready';
   let backdropPress=null;
   function isBackdrop(event,dialog){
     if(event.target!==dialog||!dialog.matches(':modal'))return false;
@@ -35,6 +35,12 @@ export function installDownwardSelects(root){
     if(dialog.dispatchEvent(new win.Event('cancel',{cancelable:true})))dialog.close();
   },true);
 
+}
+
+export function installDownwardSelects(root){
+  const doc=root.ownerDocument||root,win=doc.defaultView;
+  if(!win||doc.documentElement.dataset.downwardSelects==='ready')return;
+  doc.documentElement.dataset.downwardSelects='ready';
   const registry=new Map();let active=null,sequence=0,queued=false,typeBuffer='',typeTimer;
   const viewport=()=>({width:win.visualViewport?.width||win.innerWidth,height:win.visualViewport?.height||win.innerHeight});
   const choices=select=>[...select.options].filter(option=>!option.hidden).map(option=>({option,index:option.index,disabled:option.disabled||option.parentElement?.disabled===true}));
@@ -133,4 +139,7 @@ export function installDownwardSelects(root){
   win.addEventListener('scroll',position,true);win.addEventListener('resize',position);scan();
 }
 
-if(typeof document!=='undefined')installDownwardSelects(document);
+if(typeof document!=='undefined'){
+  installDialogDismissal(document);
+  installDownwardSelects(document);
+}
