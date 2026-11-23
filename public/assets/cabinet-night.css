@@ -3,10 +3,10 @@
 html[data-theme="dark"] .theme-toggle .night-sun { display:inline; }
 html[data-theme="dark"] {
   color-scheme:dark;
-  --night-bg:#181b1e; --night-card:#22262a; --night-raised:#2b3035;
-  --night-line:#41484f; --night-text:#e9edf0; --night-muted:#b2bbc3; --night-focus:#a8c9dd;
+  --night-bg:#191b1d; --night-card:#222426; --night-raised:#2d3033;
+  --night-line:#393d40; --night-text:#e9edf0; --night-muted:#b2bbc3; --night-focus:#a8c9dd;
   --surface:var(--night-card); --text:var(--night-text); --line:var(--night-line);
-  --button-hover-background:#d4e3ec; --button-hover-foreground:#182128;
+  --button-hover-background:#d9dcde; --button-hover-foreground:#202224;
 }
 html[data-theme="dark"] body { background:var(--night-bg); color:var(--night-text); }
 html[data-theme="dark"] :is(.shell,.main,.tech-content,.owner-content,.portal-login) {background-color:var(--night-bg);color:var(--night-text)}
@@ -18,7 +18,61 @@ html[data-theme="dark"] :is(.payroll-bulk,.payroll-rate-row,.tech-team-snapshot>
 html[data-theme="dark"] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit]),select,textarea) {background-color:#1b1f23;color:var(--night-text);border-color:var(--night-line)}
 html[data-theme="dark"] :is(input,textarea)::placeholder {color:#9aa5ae}
 html[data-theme="dark"] :is(.btn.outline,.theme-toggle[data-theme-toggle],.chief-lead-filters,.chief-lead-tag,.tech-segment) {background-color:var(--night-raised);border-color:var(--night-line);color:var(--night-text)}
-html[data-theme="dark"] :is(.btn.primary,.tech-segment button.active) {background-color:#c1d0da;border-color:#c1d0da;color:#182128}
+html[data-theme="dark"] .btn.primary {background-color:#c8ccce;border-color:#c8ccce;color:#202224}
 html[data-theme="dark"] :focus-visible {outline:2px solid var(--night-focus);outline-offset:3px}
 html[data-theme="dark"] ::selection {background:#445f71;color:white}
 @media(max-width:760px){.theme-toggle[data-theme-toggle]{width:44px;height:44px}}
+
+/* The cabinet canvas runs continuously behind the header and content. */
+html[data-theme="dark"] :is(.shell,.tech-shell,.main,.tech-content,.owner-content) {background:var(--night-bg)}
+html[data-theme="dark"] .sidebar {background:#1d1f21;box-shadow:none}
+html[data-theme="dark"] :is(.topbar,.tech-panel,.tech-kpis article,.dashboard-card) {box-shadow:none}
+html[data-theme="dark"] :is(.brand,.tech-sidebar .brand,.portal-login) .portal-logo {
+  content:url('/assets/create-dental-logo-transparent.png');background:transparent;filter:brightness(0) invert(.92)
+}
+html[data-theme="dark"] :is(.tech-sidebar,.chief-mobile-menu) .tech-nav-group>summary {color:var(--night-text)}
+html[data-theme="dark"] :is(.tech-sidebar,.chief-mobile-menu) .tech-nav-group>summary svg {color:var(--night-muted)}
+html[data-theme="dark"] :is(.tech-sidebar,.chief-mobile-menu) .tech-nav-group[open]>summary,
+html[data-theme="dark"] :is(.tech-sidebar,.chief-mobile-menu) .tech-nav-group>summary:hover {background:var(--night-raised);color:var(--night-text)}
+html[data-theme="dark"] :is(.tech-eyebrow,.tech-side-label,.calendar-weekday,.tech-demo-note,.down-select-group) {color:var(--night-muted)}
+html[data-theme="dark"] .tech-segment button {color:var(--night-muted)}
+html[data-theme="dark"] .tech-segment button.active,
+html[data-theme="dark"] .chief-lead-filters button[aria-pressed="true"] {background:#44484c;color:#fafafa;box-shadow:0 1px 3px #0003}
+html[data-theme="dark"] .down-select-trigger,
+html[data-theme="dark"] .date-picker-trigger {background:var(--night-raised);color:var(--night-text);border-color:#505559}
+html[data-theme="dark"] .down-select-trigger>svg {color:var(--night-muted)}
+html[data-theme="dark"] .down-select-trigger[aria-expanded="true"] {border-color:var(--night-focus)}
+html[data-theme="dark"] :is(.down-select-menu,.date-picker-popover) {background:var(--night-card);color:var(--night-text);border-color:#505559;box-shadow:0 8px 24px #0004}
+html[data-theme="dark"] .down-select-option[aria-selected="true"] {background:#393d40;color:var(--night-text)}
+html[data-theme="dark"] .down-select-option:is(:hover,.is-focused) {background:#454a4e;color:#fff}
+html[data-theme="dark"] .down-select-trigger:disabled,
+html[data-theme="dark"] .down-select-option[aria-disabled="true"] {background:var(--night-card);color:#90969c}
+html[data-theme="dark"] .down-select-trigger[aria-invalid="true"] {border-color:#de9898}
+html[data-theme="dark"] :is(.down-select-error,.form-error,.chief-lead-error) {color:#f3aaaa}
+html[data-theme="dark"] .calendar-day {background:transparent;color:var(--night-text)}
+html[data-theme="dark"] .calendar-day:hover {background:var(--night-raised)}
+html[data-theme="dark"] .calendar-day.selected {background:#c9cdcf;color:#202224;box-shadow:none}
+html[data-theme="dark"] .calendar-markers b {background:#b4bec5}
+html[data-theme="dark"] .calendar-day.selected .calendar-markers b {background:#363b40}
+html[data-theme="dark"] .tech-chart .tech-bar-track i {background:#666d72}
+html[data-theme="dark"] .tech-chart .tech-bar.active .tech-bar-track i {background:#d2d6d8}
+html[data-theme="dark"] .tech-chart .tech-bar.active small {color:var(--night-text)}
+html[data-theme="dark"] .tech-dialog.tech-order-edit-modal {
+  --edit-paper:var(--night-card);--edit-soft:var(--night-raised);--edit-line:var(--night-line);
+  --edit-ink:var(--night-text);--edit-muted:var(--night-muted)
+}
+html[data-theme="dark"] .messages-layout {
+  --chat-ink:var(--night-text);--chat-muted:var(--night-muted);--chat-line:var(--night-line);--chat-surface:var(--night-raised)
+}
+html[data-theme="dark"] .messages-layout .conversation .chat-bubbles .bubble {
+  --bubble-text:var(--night-text);--bubble-muted:#b9c0c5;--bubble-rule:#4b5054;background:#303336!important
+}
+html[data-theme="dark"] .messages-layout .conversation .chat-bubbles .bubble.me {
+  --bubble-text:#f3f5f6;--bubble-muted:#d1d6da;--bubble-rule:#62696f;background:#44494e!important
+}
+html[data-theme="dark"] .messages-layout .conversation .chat-compose-files,
+html[data-theme="dark"] .messages-layout .conversation .chat-bubbles .bubble .chat-attachment,
+html[data-theme="dark"] .staff-message-file {background:var(--night-raised);border-color:var(--night-line);color:var(--night-text)}
+html[data-theme="dark"] .staff-message-file svg {background:#404449;color:var(--night-text)}
+html[data-theme="dark"] .messages-layout .conversation .chat-bubbles .bubble .chat-attachment strong {color:var(--night-text)}
+html[data-theme="dark"] :is(.down-select-trigger,.tech-nav-group>summary,.tech-segment button):focus-visible {outline:2px solid var(--night-focus);outline-offset:2px}

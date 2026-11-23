@@ -1,17 +1,15 @@
 {
-  "task": "Ночная тема кабинетов Create Dental с переключением и сохранением выбора",
-  "baseCommit": "2c24fd37d97ded946f9d009d2a2b58ca6a829ddb",
-  "baseRelease": "20261123T204957Z-2c24fd37d97d",
+  "task": "Согласовать ночные состояния навигации, форм, графиков, календарей, сообщений, таблиц заказов и прайса с оформлением кабинетов",
+  "baseCommit": "633f949ff1be81080f4c927dbfcfe4e3caa5f491",
+  "baseRelease": "20261123T205304Z-633f949ff1be",
   "files": [
     "app.js",
     "index.html",
     "owner.html",
-    "owner.js",
     "public/assets/cabinet-night.css",
+    "public/assets/chief-restore.css",
     "release-intent.json",
-    "technician.js",
-    "theme.js",
-    "worker.js"
+    "technician.js"
   ],
   "removals": []
 }
