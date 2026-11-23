@@ -182,9 +182,8 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
   }
   function menuMarkup(){
     return {inline_keyboard:[
-      [{text:'Моя работа',callback_data:'emp:orders'}],
-      [{text:'Задачи',callback_data:'emp:tasks'},{text:'Зарплата',callback_data:'emp:salary'}],
-      [{text:'Настройки',callback_data:'emp:settings'}]
+      [{text:'Моя работа',callback_data:'emp:orders'},{text:'Задачи',callback_data:'emp:tasks'}],
+      [{text:'Зарплата',callback_data:'emp:salary'},{text:'Настройки',callback_data:'emp:settings'}]
     ]};
   }
   function showMenu(chatId,messageId=null){

@@ -1,11 +1,9 @@
 {
-  "task": "Оформление Феликса: типографика карточек, компактная зарплата, отдельные правила расчёта и единая навигация",
-  "baseCommit": "27245aee3d272f333ed02a5a05e92fd22810730e",
-  "baseRelease": "20261123T233041Z-27245aee3d27",
+  "task": "Главное меню Феликса: две строки по две кнопки",
+  "baseCommit": "e474e25184a6cec3d3146291aefc660a8c4076d0",
+  "baseRelease": "20261123T234718Z-e474e25184a6",
   "files": [
     "employee-telegram-bot.js",
-    "employee-telegram-presentation.js",
-    "payroll-telegram.test.js",
     "release-intent.json"
   ],
   "removals": []
