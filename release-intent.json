@@ -1,7 +1,7 @@
 {
-  "task": "Кнопка прибавления одной штуки в форме расхода",
-  "baseCommit": "c85fb9670045213b70d3ac322cc96ebe3ed5a8f3",
-  "baseRelease": "20261123T175208Z-c85fb9670045",
+  "task": "Уменьшение количества в расходах кнопкой минус",
+  "baseCommit": "ff99cc2ecaa3768636831ff92a74a640681eb319",
+  "baseRelease": "20261123T175349Z-ff99cc2ecaa3",
   "files": [
     "app.js",
     "index.html",

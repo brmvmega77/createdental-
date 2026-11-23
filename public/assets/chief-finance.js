@@ -241,7 +241,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         </select></label>
         ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
         ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
-        ${payout?'':`<div class="expense-calculation"><div class="expense-quantity"><label for="expense-quantity">Количество, шт.</label><div class="expense-stepper"><input id="expense-quantity" name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required><button type="button" class="btn outline" data-expense-increment aria-label="Увеличить количество на одну штуку">+</button></div></div>`}
+        ${payout?'':`<div class="expense-calculation"><div class="expense-quantity"><label for="expense-quantity">Количество, шт.</label><div class="expense-stepper"><button type="button" class="btn outline" data-expense-decrement aria-label="Уменьшить количество на одну штуку" ${Number(draft.quantity??1)>1?'':'disabled'}>−</button><input id="expense-quantity" name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required><button type="button" class="btn outline" data-expense-increment aria-label="Увеличить количество на одну штуку">+</button></div></div>`}
         <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
         ${payout?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
 
@@ -555,9 +555,10 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const control=event.target.closest?.('[data-chief-finance] button');
     dismissCalendarOutside(event.target);
     if(!isActive()||!control)return;
-    if(control.hasAttribute('data-expense-increment')&&!pending){
+    if(control.matches('[data-expense-increment],[data-expense-decrement]')&&!pending){
       const input=control.form.elements.quantity;
-      input.stepUp();
+      if(control.hasAttribute('data-expense-decrement'))input.stepDown();
+      else input.stepUp();
       input.dispatchEvent(new Event('input',{bubbles:true}));
       return;
     }
@@ -599,6 +600,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       if(field.name==='date'&&kind==='payout')field.form.elements.workDate.closest('[data-finance-date]').dataset.dateMax=field.value;
     }
     draft[field.name]=field.value;
+    if(field.name==='quantity')field.form.querySelector('[data-expense-decrement]').disabled=!(field.valueAsNumber>1);
     const total=field.form?.querySelector('[data-expense-total]');
     if(total)total.textContent=expenseTotalLabel(draft);
   }
