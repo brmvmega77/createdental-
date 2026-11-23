@@ -507,7 +507,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function filters(includeTechnician=true){
     return `<div class="tech-filters"><label>Месяц<select data-tech-month-select>${monthLabels.map((label,index)=>`<option value="${index}" ${state.month===index?'selected':''}>${monthName(index)} ${analyticsYear}</option>`).join('')}</select></label>${includeTechnician?`<label>Исполнитель<select data-tech-technician><option>Все техники</option>${team.map(employee=>`<option ${state.technician===employee.name?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`:''}<span class="tech-demo-note">По сохранённым заказам · выручка после статуса «Принято врачом»</span></div>`;
   }
-  function potentialRevenue(orders){
+  function potentialRevenue(orders,month=state.month){
     const groups=new Map();
     const excluded=new Set(['Черновик из Telegram','Отменён','Отменен','Удалён','Удален']);
     const accepted=new Set(['Принято доктором','Принято врачом','Принято']);
@@ -520,7 +520,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     for(const items of groups.values()){
       const root=items.find(order=>!order.parentOrderId)||items[0].clinicOrder;
       const date=new Date((root||items[0]).createdAt);
-      if(date.getFullYear()!==analyticsYear||date.getMonth()!==state.month)continue;
+      if(date.getFullYear()!==analyticsYear||date.getMonth()!==month)continue;
       const inactive=order=>order.isTelegramDraft||order.telegramDraft||excluded.has(order.stage)||excluded.has(order.status);
       const received=order=>order.doctorAcceptedAt||accepted.has(order.stage)||accepted.has(order.status);
       if(root&&(inactive(root)||received(root)))continue;
@@ -550,12 +550,17 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function chart(){
     const currentMonth=new Date().getMonth();
+    const metrics={revenue:'Выручка',orders:'Заказы',potential:'Потенциальная выручка'};
+    const orders=state.metric==='potential'?allOrders():[];
+    const records=state.metric==='potential'?[]:analyticsRecords().filter(row=>row.year===analyticsYear&&(state.technician==='Все техники'||row.technician===state.technician));
     const months=monthLabels.map((label,index)=>{
-      const rows=filteredRecords(index);
+      if(state.metric==='potential')return {label,index,value:potentialRevenue(orders,index)};
+      const rows=records.filter(row=>row.month===index);
       return {label,index,value:state.metric==='revenue'?rows.reduce((sum,row)=>sum+row.amount,0):rows.length};
     });
+    const controls=Object.entries(metrics).map(([key,label])=>`<button data-tech-metric="${key}" aria-pressed="${state.metric===key}" class="${state.metric===key?'active':''}">${label}</button>`).join('');
     const maximum=Math.max(1,...months.map(month=>month.value));
-    return `<section class="tech-panel tech-chart"><div class="tech-panel-heading"><div><h2>Динамика по месяцам</h2><p>${state.metric==='revenue'?'Выручка':'Количество заказов'} · ${analyticsYear} год</p></div><div class="tech-segment"><button data-tech-metric="revenue" class="${state.metric==='revenue'?'active':''}">Выручка</button><button data-tech-metric="orders" class="${state.metric==='orders'?'active':''}">Заказы</button></div></div><div class="tech-bars">${months.map(month=>`<button class="tech-bar ${state.month===month.index?'active':''} ${month.index===currentMonth?'current':''}" data-tech-month="${month.index}" title="${month.label}: ${state.metric==='revenue'?money(month.value):month.value+' заказов'}"><span class="tech-bar-track"><i style="height:${Math.max(8,Math.round(month.value/maximum*100))}%"></i></span><small>${month.label}</small></button>`).join('')}</div></section>`;
+    return `<section class="tech-panel tech-chart"><div class="tech-panel-heading"><div><h2>Динамика по месяцам</h2><p>${state.metric==='orders'?'Принято врачом':metrics[state.metric]} · ${analyticsYear} год</p></div><div class="tech-segment" role="group" aria-label="Показатель графика">${controls}</div></div><div class="tech-bars">${months.map(month=>`<button class="tech-bar ${state.month===month.index?'active':''} ${month.index===currentMonth?'current':''}" data-tech-month="${month.index}" title="${month.label}: ${state.metric==='orders'?month.value+' заказов':money(month.value)}"><span class="tech-bar-track"><i style="height:${Math.max(8,Math.round(month.value/maximum*100))}%"></i></span><small>${month.label}</small></button>`).join('')}</div></section>`;
   }
   function breakdown(type,limit=0){
     const rows=groupRows(filteredRecords(),type);

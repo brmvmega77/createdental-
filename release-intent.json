@@ -1,12 +1,11 @@
 {
-  "task": "Потенциальная выручка до приёмки первой карточкой за выбранный месяц",
-  "baseCommit": "bfa32ccf54553bbd367099fac926c98fb1c40909",
-  "baseRelease": "20261123T200922Z-bfa32ccf5455",
+  "task": "Потенциальная выручка в графике динамики по месяцам",
+  "baseCommit": "ab639030c6b07a9379dd47146275497bba011781",
+  "baseRelease": "20261123T201024Z-ab639030c6b0",
   "files": [
     "app.js",
     "index.html",
     "release-intent.json",
-    "styles.css",
     "technician.js"
   ],
   "removals": []
