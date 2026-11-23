@@ -181,3 +181,13 @@ html[data-theme="dark"] .portal-login .auth-recovery a {
   text-underline-offset:3px;
 }
 html[data-theme="dark"] .portal-login .auth-recovery a:hover {color:#fff}
+
+/* The composite search field owns its focus ring, including the search icon. */
+html[data-theme="dark"] .chief-leads .chief-lead-search:focus-within {
+  outline:2px solid var(--night-focus);
+  outline-offset:2px;
+}
+html[data-theme="dark"] .chief-leads .chief-lead-search input:focus-visible {
+  outline:none;
+  box-shadow:none;
+}

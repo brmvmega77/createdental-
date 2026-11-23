@@ -1,12 +1,16 @@
 {
-  "task": "Согласовать заголовок таблицы, поиск и фильтры со светлой темой; закрывать диалоги кликом по фону",
-  "baseCommit": "2e92243d4e830f460f1af0ad239aa6f35f628b70",
-  "baseRelease": "20261123T223327Z-2e92243d4e83",
+  "task": "Единая рамка фокуса поиска лидов в ночной теме",
+  "baseCommit": "0cd349875ca1879fc19f09089873d084e332229d",
+  "baseRelease": "20261123T223438Z-0cd349875ca1",
   "files": [
     "index.html",
+    "large-upload.html",
     "owner.html",
-    "public/assets/interface-controls.js",
-    "release-intent.json"
+    "public/assets/cabinet-night.css",
+    "public/assets/legal/consent-data.html",
+    "public/assets/legal/privacy.html",
+    "release-intent.json",
+    "support.html"
   ],
   "removals": []
 }
