@@ -17,7 +17,7 @@ html[data-theme="dark"] :is(.payroll-help,.expense-summary span,.payroll-bulk sm
 html[data-theme="dark"] :is(.payroll-bulk,.payroll-rate-row,.tech-team-snapshot>div,.chief-lead-history li,.expense-summary) {border-color:var(--night-line)}
 html[data-theme="dark"] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit]),select,textarea) {background-color:#1b1f23;color:var(--night-text);border-color:var(--night-line)}
 html[data-theme="dark"] :is(input,textarea)::placeholder {color:#9aa5ae}
-html[data-theme="dark"] :is(.btn.outline,.theme-toggle[data-theme-toggle],.chief-lead-filters,.chief-lead-tag,.tech-segment) {background-color:var(--night-raised);border-color:var(--night-line);color:var(--night-text)}
+html[data-theme="dark"] :is(.btn.outline,.theme-toggle[data-theme-toggle],.chief-lead-tag,.tech-segment) {background-color:var(--night-raised);border-color:var(--night-line);color:var(--night-text)}
 html[data-theme="dark"] .btn.primary {background-color:#c8ccce;border-color:#c8ccce;color:#202224}
 html[data-theme="dark"] :focus-visible {outline:2px solid var(--night-focus);outline-offset:3px}
 html[data-theme="dark"] ::selection {background:#445f71;color:white}
@@ -116,9 +116,20 @@ html[data-theme="dark"] body .topbar {
 html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-group-row {
   box-shadow:none;
 }
-html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead,
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead {
+  background:#26292c;
+}
 html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead tr,
 html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead th {
+  background:transparent;
+}
+html[data-theme="dark"] .chief-leads .chief-lead-search {
+  background:#1b1f23;
+}
+html[data-theme="dark"] .chief-leads .chief-lead-search input {
+  background:transparent;
+}
+html[data-theme="dark"] .chief-leads .chief-lead-filters {
   background:transparent;
 }
 

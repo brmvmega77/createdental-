@@ -15,6 +15,26 @@ export function installDownwardSelects(root){
   const doc=root.ownerDocument||root,win=doc.defaultView;
   if(!win||doc.documentElement.dataset.downwardSelects==='ready')return;
   doc.documentElement.dataset.downwardSelects='ready';
+  let backdropPress=null;
+  function isBackdrop(event,dialog){
+    if(event.target!==dialog||!dialog.matches(':modal'))return false;
+    const rect=dialog.getBoundingClientRect();
+    return event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom;
+  }
+  doc.addEventListener('pointerdown',event=>{
+    const dialog=event.target;
+    backdropPress=event.button===0&&dialog instanceof win.HTMLDialogElement&&isBackdrop(event,dialog)?dialog:null;
+  },true);
+  doc.addEventListener('pointercancel',()=>{backdropPress=null},true);
+  doc.addEventListener('click',event=>{
+    const dialog=backdropPress;
+    backdropPress=null;
+    if(!dialog||!isBackdrop(event,dialog))return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(dialog.dispatchEvent(new win.Event('cancel',{cancelable:true})))dialog.close();
+  },true);
+
   const registry=new Map();let active=null,sequence=0,queued=false,typeBuffer='',typeTimer;
   const viewport=()=>({width:win.visualViewport?.width||win.innerWidth,height:win.visualViewport?.height||win.innerHeight});
   const choices=select=>[...select.options].filter(option=>!option.hidden).map(option=>({option,index:option.index,disabled:option.disabled||option.parentElement?.disabled===true}));

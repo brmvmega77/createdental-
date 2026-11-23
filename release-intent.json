@@ -1,12 +1,13 @@
 {
-  "task": "Ночная тема документов и служебных страниц, контраст кнопок авторизации",
-  "baseCommit": "de8c562bfe3273bb0bf2d0c09fcbc1330c8a296c",
-  "baseRelease": "20261123T212401Z-de8c562bfe32",
+  "task": "Согласовать заголовок таблицы, поиск и фильтры со светлой темой; закрывать диалоги кликом по фону",
+  "baseCommit": "630b079c2aebe0814d9a0d8945670d1b8d6d70ab",
+  "baseRelease": "20261123T212458Z-630b079c2aeb",
   "files": [
     "index.html",
     "large-upload.html",
     "owner.html",
     "public/assets/cabinet-night.css",
+    "public/assets/interface-controls.js",
     "public/assets/legal/consent-data.html",
     "public/assets/legal/privacy.html",
     "release-intent.json",
