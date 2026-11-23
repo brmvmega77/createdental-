@@ -1,7 +1,7 @@
 {
   "task": "Убрать полосу шапки и светлые швы строк в ночной теме",
-  "baseCommit": "b8f82b92ddf54b62fcfdc0dc471853278de63dfc",
-  "baseRelease": "20261123T211317Z-b8f82b92ddf5",
+  "baseCommit": "a74b49fa7ca5cf2d29964e126106bd7992f7b55e",
+  "baseRelease": "20261123T211724Z-a74b49fa7ca5",
   "files": [
     "index.html",
     "owner.html",

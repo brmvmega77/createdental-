@@ -109,7 +109,7 @@ html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table :is(t
 }
 
 /* Keep the header on the cabinet canvas and avoid double-painted row edges. */
-html[data-theme="dark"] .topbar {
+html[data-theme="dark"] body .topbar {
   background:var(--night-bg);
   border-color:transparent;
 }
