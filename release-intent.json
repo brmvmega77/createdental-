@@ -1,31 +1,13 @@
 {
   "task": "Согласовать поверхности и контраст таблиц, форм и компонентов всех кабинетов в ночной теме",
-  "baseCommit": "dd5984b2206457a16664dc984e14763059ebe22b",
-  "baseRelease": "20261123T210646Z-dd5984b22064",
+  "baseCommit": "6d365008ab51191e9111949a74364969bafd6b3b",
+  "baseRelease": "20261123T211202Z-6d365008ab51",
   "files": [
     "app.js",
     "index.html",
-    "orders-overrides.css",
-    "owner.css",
     "owner.html",
-    "public/assets/cabinet-layout.css",
     "public/assets/cabinet-night.css",
-    "public/assets/chat-ui.css",
-    "public/assets/chief-leads.css",
-    "public/assets/chief-mobile.css",
-    "public/assets/chief-restore.css",
-    "public/assets/clinic-mobile-ui.css",
-    "public/assets/interface-controls.css",
-    "public/assets/mobile-cabinets.css",
-    "public/assets/neutral-palette.css",
-    "public/assets/order-prosthetic-addons.css",
-    "public/assets/production-settings.css",
-    "public/assets/staff-chat.css",
-    "public/assets/worker-mobile-ui.css",
-    "release-intent.json",
-    "styles.css",
-    "technician.js",
-    "worker.js"
+    "release-intent.json"
   ],
   "removals": []
 }

@@ -90,3 +90,20 @@ html[data-theme="dark"] {
   --cd-night-good: #a7d6b7;
   --cd-night-good-bg: #283a30;
 }
+
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table .tech-order-group-row .tech-order-group-summary {
+  background:var(--cd-night-soft)!important; color:var(--cd-night-ink)!important;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table .tech-order-group-row .tech-order-group-summary:hover {
+  background:var(--cd-night-hover)!important;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-order-view-toggle {
+  background:var(--cd-night-soft)!important;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-order-view-toggle button.active {
+  background:#45494c!important; color:var(--cd-night-ink)!important;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-order-view-toggle button,
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table :is(th,.order-sort,.tech-order-group-stat,.tech-order-group-primary small) {
+  color:var(--cd-night-secondary)!important;
+}
