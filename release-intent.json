@@ -1,11 +1,12 @@
 {
-  "task": "Потенциальная выручка в графике динамики по месяцам",
-  "baseCommit": "ab639030c6b07a9379dd47146275497bba011781",
-  "baseRelease": "20261123T201024Z-ab639030c6b0",
+  "task": "Показывать значения выбранного показателя под каждым месяцем графика",
+  "baseCommit": "83b5b08998ca50f92cbf9a2daf69c74d52f12581",
+  "baseRelease": "20261123T201648Z-83b5b08998ca",
   "files": [
     "app.js",
     "index.html",
     "release-intent.json",
+    "styles.css",
     "technician.js"
   ],
   "removals": []
