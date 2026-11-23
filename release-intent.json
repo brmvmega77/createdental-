@@ -1,18 +1,14 @@
 {
-  "task": "Применять графитовый фон при наведении только к основным заполненным кнопкам, сохраняя оформление навигации, диалогов и прочих элементов.",
-  "baseCommit": "e424a55e1495bb686605cc83a4984c8a78aa026d",
-  "baseRelease": "20261122T194922Z-e424a55e1495",
+  "task": "Вставка изображений из буфера в рабочих диалогах",
+  "baseCommit": "2cd0bdeaca897cf797e2d45ee5475a2218e6d61d",
+  "baseRelease": "20261122T215523Z-2cd0bdeaca89",
   "files": [
-    "cad-preview.html",
-    "flow-integrity.test.js",
+    "app.js",
     "index.html",
-    "landing.html",
-    "large-upload.html",
-    "owner.html",
-    "public/assets/button-hover.css",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "support.html",
-    "workflow-edgecases.test.js"
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }

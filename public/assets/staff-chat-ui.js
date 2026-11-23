@@ -121,13 +121,33 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  async function downloadFile(id,name){
   try{const response=await fetch('/api/staff-chat/files/'+encodeURIComponent(id),{headers:{'X-Portal-Token':portalToken()},cache:'no-store'});if(!response.ok)throw Error('Не удалось скачать файл. Попробуйте ещё раз.');const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name||'Файл';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(error){state.error=error.message;paint()}
  }
+ document.addEventListener('paste',event=>{
+  if(!isActive()||!isPage()||!event.target.matches('[data-staff-text]')||state.sending)return;
+  const data=event.clipboardData;
+  if(!data)return;
+  const images=Array.from(data.files).filter(file=>file.type.startsWith('image/'));
+  if(!images.length){
+   for(const item of data.items||[]){
+    if(item.kind==='file'&&item.type.startsWith('image/')){
+     const file=item.getAsFile();
+     if(file)images.push(file);
+    }
+   }
+  }
+  if(!images.length)return;
+  event.preventDefault();
+  addStaffFiles(images);
+ });
  document.addEventListener('change',event=>{
   if(!isActive()||!isPage()||!event.target.matches('[data-staff-files]'))return;state.choosingFiles=false;
   const files=[...event.target.files];event.target.value='';if(state.sending)return;
+  addStaffFiles(files);
+ });
+ function addStaffFiles(files){
   if(state.files.length+files.length>10){state.error='Можно прикрепить до 10 файлов';paint();return}
   for(const file of files){if(!file.size||file.size>200*1024*1024){state.error=!file.size?'Файл пустой':'Файл больше 200 МБ';paint();return}}
   for(const file of files)if(!state.files.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified))state.files.push({file});state.requestId='';state.error='';paint();
- });
+ }
  document.addEventListener('cancel',event=>{if(isActive()&&event.target.matches('[data-staff-files]')){state.choosingFiles=false;paint()}},true);
  document.addEventListener('click',event=>{
   const mount=root().querySelector('[data-staff-chat-mount]');if(!isActive()||!isPage()||!mount?.contains(event.target))return;
