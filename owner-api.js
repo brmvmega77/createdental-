@@ -104,7 +104,7 @@ export async function handleChiefFinance(req,res,user){
     const note=typeof body.note==='string'?body.note.trim():'';
     if((!note&&!modifies)||note.length>300)return send(res,400,{error:'Укажите назначение записи (до 300 символов)'});
     Object.assign(entry,{date:body.date,amount:body.amount,note});
-    if(body.type!=='payout')entry.category=body.category;
+    if(body.type!=='payout')Object.assign(entry,{category:body.category,quantity:body.quantity,unitPrice:body.unitPrice});
     else{
       const employee=typeof body.employeeId==='string'?portalEmployee(body.employeeId):null;
       if(!employee||employee.deleted)return send(res,400,{error:'Выберите сотрудника из списка'});

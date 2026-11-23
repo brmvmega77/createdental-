@@ -222,6 +222,10 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     return result;
   }
 
+  function expenseTotalLabel(draft){
+    const price=Number(String(draft.amount).replace(',','.')),quantity=Number(draft.quantity??1);
+    return price>0&&Number.isSafeInteger(quantity)&&quantity>0?money.format(Math.round(price*100)*quantity/100):'—';
+  }
   function editor(){
     const {draft}=tabs[kind];
     const payout=kind==='payout',disabled=pending?' disabled':'';
@@ -235,7 +239,9 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
         </select></label>
-        <label>Сумма, ₽<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
+        ${payout?'':`<label>Количество, шт.<input name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required></label>`}
+        <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
+        ${payout?'':`<span>Итого: <output data-expense-total>${expenseTotalLabel(draft)}</output></span>`}
         ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
         ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
         <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id?'':' required'}>${safe(draft.note)}</textarea></label>
@@ -264,6 +270,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
         <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
           ${payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
+          ${!payout&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
           ${payout?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
         ${payout?'':expenseActions(entry)}
@@ -423,6 +430,15 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       return;
     }
     const fields={...values,type:savedKind,amount,note:values.note.trim()};
+    if(savedKind==='expense'){
+      fields.quantity=Number(values.quantity);
+      fields.unitPrice=amount;
+      fields.amount=Math.round(amount*100)*fields.quantity/100;
+      if(!Number.isSafeInteger(fields.quantity)||fields.quantity<1||fields.amount>1e9){
+        tab.error='Укажите целое количество от 1. Итог не должен превышать 1 млрд ₽.';
+        render('[name="quantity"]');return;
+      }
+    }
     if(savedKind==='payout'&&fields.workDate>fields.date){
       tab.error='Дата работы должна быть не позднее даты выплаты.';
       render('[data-finance-date="workDate"] .date-picker-trigger');
@@ -500,7 +516,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const tab=tabs.expense;
     tab.draft={
       id:expense.id,expectedUpdatedAt:expenseStamp(expense),date:expense.date,
-      amount:String(expense.amount).replace('.',','),note:expense.note||'',category:expense.category
+      quantity:expense.quantity??1,amount:String(expense.unitPrice??expense.amount).replace('.',','),note:expense.note||'',category:expense.category
     };
     tab.submitted=tab.error=tab.notice=null;
     render('.finance-editor .down-select-trigger');
@@ -576,6 +592,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       if(field.name==='date'&&kind==='payout')field.form.elements.workDate.closest('[data-finance-date]').dataset.dateMax=field.value;
     }
     draft[field.name]=field.value;
+    const total=field.form?.querySelector('[data-expense-total]');
+    if(total)total.textContent=expenseTotalLabel(draft);
   }
   document.addEventListener('input',updateDraft);
   document.addEventListener('change',event=>{

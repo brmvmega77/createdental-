@@ -1,11 +1,13 @@
 {
-  "task": "Заполнение всех услуг и рангов выбранной специальности одной ставкой",
-  "baseCommit": "b0511cb547fd5ca40b0a8b863721939033404bad",
-  "baseRelease": "20261123T164946Z-b0511cb547fd",
+  "task": "Количество, цена за штуку и итог расхода",
+  "baseCommit": "97f5ae41694c6acae5e88060979b00407178a753",
+  "baseRelease": "20261123T165329Z-97f5ae41694c",
   "files": [
     "app.js",
     "index.html",
-    "payroll-ui.js",
+    "owner-api.js",
+    "owner-store.js",
+    "public/assets/chief-finance.js",
     "release-intent.json",
     "technician.js"
   ],

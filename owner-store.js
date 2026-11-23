@@ -26,7 +26,8 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     const existing=entries.find(entry=>entry.id===body.entryId);
     if(existing){
       const keys=body.type==='expense'?['date','amount','category','note']:['date','amount','workDate','note','employeeId'];
-      if(keys.every(key=>existing[key]===body[key]))return {next:state,unchanged:true};
+      const sameUnits=body.type!=='expense'||((existing.quantity??1)===(body.quantity??1)&&(existing.unitPrice??existing.amount)===(body.unitPrice??body.amount));
+      if(sameUnits&&keys.every(key=>existing[key]===body[key]))return {next:state,unchanged:true};
       throw fail('Эта запись уже сохранена с другими данными. Обновите журнал.',409);
     }
   }
@@ -45,7 +46,9 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     const amount=body.amount;
     if(!validAmount(amount))throw fail('Укажите сумму расхода от 0,01 до 1 млрд рублей');
     if(!expenseCategories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
-    const values={date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
+    const quantity=body.quantity??1,unitPrice=body.unitPrice??amount;
+    if(!Number.isSafeInteger(quantity)||quantity<1||!validAmount(unitPrice)||Math.round(unitPrice*100)*quantity!==Math.round(amount*100))throw fail('Проверьте количество, цену и итог расхода');
+    const values={quantity,unitPrice,date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
     if(body.type==='edit-expense'){
       const index=expenseIndex(next,body);
       if(Math.round(amount*100)<linkedCashAmount(state,'expense',body.id))throw fail('Расход меньше привязанной оплаты. Сначала отмените денежную операцию.',409);
