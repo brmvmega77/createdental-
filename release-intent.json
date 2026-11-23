@@ -1,7 +1,7 @@
 {
-  "task": "Главное меню Феликса: две строки по две кнопки",
-  "baseCommit": "e474e25184a6cec3d3146291aefc660a8c4076d0",
-  "baseRelease": "20261123T234718Z-e474e25184a6",
+  "task": "Персональное приветствие Феликса по имени сотрудника и времени суток",
+  "baseCommit": "5d0e977e85daa57f9db119ad3ff962b1a8753f3a",
+  "baseRelease": "20261123T235123Z-5d0e977e85da",
   "files": [
     "employee-telegram-bot.js",
     "release-intent.json"

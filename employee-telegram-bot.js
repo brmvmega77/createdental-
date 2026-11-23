@@ -187,7 +187,11 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
     ]};
   }
   function showMenu(chatId,messageId=null){
-    return editMessage(chatId,messageId,card('Феликс',muted('Create Dental'), 'Всё для рабочего дня — в одном месте.'),{reply_markup:menuMarkup()});
+    const employee=portalEmployee(bindingForChat(chatId));
+    const firstName=String(employee?.name||'').trim().split(/\s+/)[0].slice(0,100);
+    const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',hour:'numeric',hourCycle:'h23'}).format(new Date()));
+    const greeting=hour>=5&&hour<12?'Доброе утро':hour>=12&&hour<18?'Добрый день':hour>=18&&hour<23?'Добрый вечер':'Доброй ночи';
+    return editMessage(chatId,messageId,card(greeting+(firstName?', '+firstName:''),'Это Феликс. Посмотрим, что на сегодня?'),{reply_markup:menuMarkup()});
   }
   async function showOrders(chatId,employee,requestedPage=0,messageId=null,query=''){
     if(query)searches.set(String(chatId),query);
