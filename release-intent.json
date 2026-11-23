@@ -1,11 +1,13 @@
 {
-  "task": "Вставка изображений в сообщения кабинетов клиники и главного техника",
-  "baseCommit": "22ecd04329b19b26cf5d37397f7340b532647c6d",
-  "baseRelease": "20261123T162054Z-22ecd04329b1",
+  "task": "Заполнение всех услуг и рангов выбранной специальности одной ставкой",
+  "baseCommit": "b0511cb547fd5ca40b0a8b863721939033404bad",
+  "baseRelease": "20261123T164946Z-b0511cb547fd",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json"
+    "payroll-ui.js",
+    "release-intent.json",
+    "technician.js"
   ],
   "removals": []
 }
