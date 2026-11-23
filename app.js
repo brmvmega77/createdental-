@@ -2031,6 +2031,21 @@ document.addEventListener('click',event=>{
   }
   render();
 });
+document.addEventListener('paste',event=>{
+  const input=event.target;
+  if(!input.matches?.('#chat-form #chat-input, #chief-chat-form input[name="text"]')||input.disabled)return;
+  const picker=input.form?.querySelector('input[type="file"]');
+  const data=event.clipboardData;
+  if(!picker||picker.disabled||!data)return;
+  const image=Array.from(data.files).find(file=>file.type.startsWith('image/'))
+    ||Array.from(data.items||[]).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile();
+  if(!image)return;
+  const selection=new DataTransfer();
+  selection.items.add(image);
+  picker.files=selection.files;
+  event.preventDefault();
+  picker.dispatchEvent(new Event('change',{bubbles:true}));
+});
 document.addEventListener('input',event=>{if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;if(event.target.id==='order-search'){state.query=event.target.value;const table=$('.table-wrap');if(table)table.outerHTML=orderTable(filteredOrders(),{compact:state.page==='home'});}if(event.target.id==='chat-input')state.chatText=event.target.value;if(event.target.form?.id==='cad-return-form'&&event.target.name==='comment')state.cadReturnComment=event.target.value});
 document.addEventListener('change',async event=>{
   if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;

@@ -1,14 +1,11 @@
 {
-  "task": "Вставка изображений из буфера в рабочих диалогах",
-  "baseCommit": "2cd0bdeaca897cf797e2d45ee5475a2218e6d61d",
-  "baseRelease": "20261122T215523Z-2cd0bdeaca89",
+  "task": "Вставка изображений в сообщения кабинетов клиники и главного техника",
+  "baseCommit": "22ecd04329b19b26cf5d37397f7340b532647c6d",
+  "baseRelease": "20261123T162054Z-22ecd04329b1",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/staff-chat-ui.js",
-    "release-intent.json",
-    "technician.js",
-    "worker.js"
+    "release-intent.json"
   ],
   "removals": []
 }
