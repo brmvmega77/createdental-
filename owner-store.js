@@ -48,11 +48,13 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     if(!expenseCategories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
     const quantity=body.quantity??1,unitPrice=body.unitPrice??amount;
     if(!Number.isSafeInteger(quantity)||quantity<1||!validAmount(unitPrice)||Math.round(unitPrice*100)*quantity!==Math.round(amount*100))throw fail('Проверьте количество, цену и итог расхода');
-    const values={quantity,unitPrice,date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
+    const values={date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
+    if(quantity>1)Object.assign(values,{quantity,unitPrice});
     if(body.type==='edit-expense'){
       const index=expenseIndex(next,body);
       if(Math.round(amount*100)<linkedCashAmount(state,'expense',body.id))throw fail('Расход меньше привязанной оплаты. Сначала отмените денежную операцию.',409);
       record={...next.expenses[index],...values,updatedAt:at};
+      if(quantity===1){delete record.quantity;delete record.unitPrice;}
       next.expenses[index]=record;
     }else{
       record={id:body.entryId||randomUUID(),...values,createdAt:at};
