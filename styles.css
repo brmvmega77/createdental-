@@ -3536,3 +3536,5 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 .expense-stepper button:disabled {opacity:.45;cursor:default}
 
 .tech-mini-avatar[data-team-photo] img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+
+@media (min-width:1251px){.tech-revenue-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}

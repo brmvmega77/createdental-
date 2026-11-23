@@ -1,7 +1,7 @@
 {
-  "task": "Аватары профилей в блоке загрузки команды",
-  "baseCommit": "dc3e62aefab8f2faa3ae6d8a7bcee45a7a0cbaaa",
-  "baseRelease": "20261123T200629Z-dc3e62aefab8",
+  "task": "Потенциальная выручка до приёмки первой карточкой за выбранный месяц",
+  "baseCommit": "bfa32ccf54553bbd367099fac926c98fb1c40909",
+  "baseRelease": "20261123T200922Z-bfa32ccf5455",
   "files": [
     "app.js",
     "index.html",

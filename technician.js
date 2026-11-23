@@ -507,6 +507,31 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function filters(includeTechnician=true){
     return `<div class="tech-filters"><label>Месяц<select data-tech-month-select>${monthLabels.map((label,index)=>`<option value="${index}" ${state.month===index?'selected':''}>${monthName(index)} ${analyticsYear}</option>`).join('')}</select></label>${includeTechnician?`<label>Исполнитель<select data-tech-technician><option>Все техники</option>${team.map(employee=>`<option ${state.technician===employee.name?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`:''}<span class="tech-demo-note">По сохранённым заказам · выручка после статуса «Принято врачом»</span></div>`;
   }
+  function potentialRevenue(orders){
+    const groups=new Map();
+    const excluded=new Set(['Черновик из Telegram','Отменён','Отменен','Удалён','Удален']);
+    const accepted=new Set(['Принято доктором','Принято врачом','Принято']);
+    for(const order of orders){
+      const key=orderGroupKey(order);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(order);
+    }
+    let cents=0;
+    for(const items of groups.values()){
+      const root=items.find(order=>!order.parentOrderId)||items[0].clinicOrder;
+      const date=new Date((root||items[0]).createdAt);
+      if(date.getFullYear()!==analyticsYear||date.getMonth()!==state.month)continue;
+      const inactive=order=>order.isTelegramDraft||order.telegramDraft||excluded.has(order.stage)||excluded.has(order.status);
+      const received=order=>order.doctorAcceptedAt||accepted.has(order.stage)||accepted.has(order.status);
+      if(root&&(inactive(root)||received(root)))continue;
+      const active=items.filter(order=>!inactive(order));
+      if(!active.length||active.some(received))continue;
+      if(state.technician!=='Все техники'&&!active.some(order=>order.assignee===state.technician))continue;
+      const amount=orderAmountValue(root)??groupAmountValue({items:active});
+      if(amount!==null)cents+=Math.round(amount*100);
+    }
+    return cents/100;
+  }
   function kpis(){
     const current=filteredRecords();
     const previous=state.month>0?filteredRecords(state.month-1):[];
@@ -515,7 +540,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const change=previousRevenue?Math.round((revenue/previousRevenue-1)*100):null;
     const created=uniqueGroupOrders(allOrders().filter(order=>{const date=new Date(order.createdAt);return !Number.isNaN(date.getTime())&&date.getFullYear()===analyticsYear&&date.getMonth()===state.month&&(state.technician==='Все техники'||order.assignee===state.technician)})).length;
     const paid=uniqueGroupOrders(allOrders().filter(order=>order.paidAt&&(()=>{const date=new Date(order.paidAt);return !Number.isNaN(date.getTime())&&date.getFullYear()===analyticsYear&&date.getMonth()===state.month&&(state.technician==='Все техники'||order.assignee===state.technician)})())).reduce((sum,order)=>sum+Number(String(order.sum).replace(/[^0-9]/g,'')),0);
-    return `<div class="tech-kpis">
+    return `<div class="tech-kpis tech-revenue-kpis">
+      <article><span>Потенциальная выручка</span><strong>${money(potentialRevenue(allOrders()))}</strong><small>Заказы месяца до приёмки врачом</small></article>
       <article><span>Выручка после приёмки</span><strong>${money(revenue)}</strong><small class="${change!==null&&change>=0?'positive':'negative'}">${change===null?'Первый месяц':(change>=0?'+':'')+change+'% к прошлому месяцу'}</small></article>
       <article><span>Создано заказов</span><strong>${created}</strong><small>По дате создания</small></article>
       <article><span>Принято врачом</span><strong>${current.length}</strong><small>По дате приёмки</small></article>
