@@ -175,7 +175,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
             <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
             <button type="submit" class="btn primary">${icon('plus')} Записать коммуникацию</button>
           </form>
-          ${history.length?`<ol class="chief-lead-history">${history.map(entry=>`<li><div><strong>${channels[entry.channel]}</strong><time datetime="${entry.date}">${dateLabel(entry.date)}</time></div><p>${safe(entry.note)}</p><small>${safe(entry.author)}</small></li>`).join('')}</ol>`:'<p class="chief-lead-empty">Коммуникаций пока нет.</p>'}
+          ${history.length?`<ol class="chief-lead-history">${history.map(entry=>`<li><div><strong>${channels[entry.channel]}</strong><time datetime="${entry.date}">${dateLabel(entry.date)}</time></div><p>${safe(entry.note)}</p><small>${safe(entry.author)}</small><div class="tech-client-actions"><button type="button" data-communication-edit="${safe(entry.id)}">Изменить</button><button type="button" class="danger" data-communication-delete="${safe(entry.id)}">Удалить</button></div></li>`).join('')}</ol>`:'<p class="chief-lead-empty">Коммуникаций пока нет.</p>'}
         </section>
       </div>`;
   }
@@ -228,6 +228,30 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     dialog.addEventListener('close',()=>trigger.isConnected&&trigger.focus(),{once:true});
     dialog.showModal();
     form.elements.name.focus();
+  }
+  function openCommunication(entry,remove,trigger){
+    const dialog=root.querySelector('dialog'),leadId=requestedId;
+    dialog.innerHTML=`<form class="chief-lead-form">
+      <header><h2 id="chief-lead-dialog-title">${remove?'Удалить коммуникацию?':'Редактировать коммуникацию'}</h2></header>
+      ${remove?`<p><strong>${channels[entry.channel]} · ${dateLabel(entry.date)}</strong></p><p>${safe(entry.note)}</p>`:`
+        <div class="chief-lead-form-grid">${dateField('date','Дата',entry.date,{today:today(),max:'9999-12-31',idPrefix:'edit-communication'})}
+        <label>Вид связи<select name="channel">${Object.entries(channels).map(([key,label])=>`<option value="${key}" ${key===entry.channel?'selected':''}>${label}</option>`).join('')}</select></label></div>
+        <label>Что произошло<textarea name="note" required maxlength="2000" rows="3">${safe(entry.note)}</textarea></label>`}
+      <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
+      <footer><button type="button" class="btn outline" data-lead-cancel>Отмена</button><button type="submit" class="btn ${remove?'danger':'primary'}">${remove?'Удалить':'Сохранить'}</button></footer>
+    </form>`;
+    const form=dialog.querySelector('form');
+    form.onsubmit=event=>{
+      const payload={...Object.fromEntries(new FormData(form)),revision:entry.revision??1};
+      void saveForm(event,'/'+leadId+'/communications/'+entry.id,remove?'DELETE':'PATCH',payload,()=>{
+        dialog.close();
+        render({focus:remove?'[data-lead-communication] textarea':`[data-communication-edit="${entry.id}"]`});
+        announce(remove?'Коммуникация удалена':'Изменения сохранены');
+      });
+    };
+    dialog.addEventListener('close',()=>trigger.isConnected&&trigger.focus(),{once:true});
+    dialog.showModal();
+    (remove?form.querySelector('[data-lead-cancel]'):form.elements.note).focus();
   }
   function replaceLead(lead){
     const index=rows.findIndex(item=>item.id===lead.id);
@@ -310,6 +334,13 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       if(panelAction==='toggle')setTagPanel(!tagPanelOpen);
       if(panelAction==='close')setTagPanel(false,true);
       if(panelAction==='reset'){selectedTags.clear();updateTagResults();}
+      return;
+    }
+    const communication=event.target.closest('[data-communication-edit],[data-communication-delete]');
+    if(communication){
+      const id=communication.dataset.communicationEdit||communication.dataset.communicationDelete;
+      const entry=rows?.find(lead=>lead.id===requestedId)?.communications.find(item=>item.id===id);
+      if(entry)openCommunication(entry,communication.hasAttribute('data-communication-delete'),communication);
       return;
     }
     const calendarButton=event.target.closest('[data-finance-calendar]');

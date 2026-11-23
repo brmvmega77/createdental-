@@ -1,12 +1,14 @@
 {
-  "task": "Более выразительная волна столбцов при смене показателя графика",
-  "baseCommit": "981be948f65d577b2d157e3c14cfc629210ce306",
-  "baseRelease": "20261123T202138Z-981be948f65d",
+  "task": "Редактирование и удаление записей истории коммуникаций лида",
+  "baseCommit": "c81b0b785b5d62b7c63f55221f919bcd3671c4e4",
+  "baseRelease": "20261123T202331Z-c81b0b785b5d",
   "files": [
     "app.js",
+    "chief-leads.js",
+    "chief-leads.test.js",
     "index.html",
+    "public/assets/chief-leads.js",
     "release-intent.json",
-    "styles.css",
     "technician.js"
   ],
   "removals": []

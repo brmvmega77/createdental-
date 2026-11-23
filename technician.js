@@ -1,4 +1,4 @@
-const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=chief-leads-pagination-1');
+const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=staff-thumbnails-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');

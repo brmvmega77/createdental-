@@ -104,11 +104,11 @@ export async function initializeChiefLeads(){
 export async function handleChiefLeads(req,res,url,{user,json,readBody}){
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.role!=='technician')return json(res,403,{error:'Раздел доступен главному технику'});
-  const match=/^\/api\/chief\/leads(?:\/([0-9a-f-]{36})(?:\/(communications))?)?$/.exec(url.pathname);
+  const match=/^\/api\/chief\/leads(?:\/([0-9a-f-]{36})(?:\/(communications)(?:\/([0-9a-f-]{36}))?)?)?$/.exec(url.pathname);
   if(!match)return json(res,404,{error:'Страница не найдена'});
-  const [,id,communications]=match;
+  const [,id,communications,entryId]=match;
   const method=req.method;
-  if(!(method==='GET'&&!id||method==='POST'&&(!id||communications)||method==='PATCH'&&id&&!communications))return json(res,405,{error:'Метод не поддерживается'});
+  if(!(method==='GET'&&!id||method==='POST'&&!entryId&&(!id||communications)||method==='PATCH'&&id&&(!communications||entryId)||method==='DELETE'&&entryId))return json(res,405,{error:'Метод не поддерживается'});
   try{
     await initializeChiefLeads();
     if(method==='GET'){
@@ -127,10 +127,19 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
       const current=rows.find(item=>item.id===id);
       if(!current)throw missing();
       if(communications){
+        const index=entryId?current.communications.findIndex(entry=>entry.id===entryId):-1;
+        const entry=current.communications[index];
+        if(entryId&&!entry)throw Object.assign(new Error('Коммуникация уже удалена.'),{status:404});
+        if(entry&&body?.revision!==(entry.revision??1))throw conflict('Запись уже изменилась. Обновите страницу и откройте её заново.');
+        if(method==='DELETE'){
+          current.communications.splice(index,1);
+          return current;
+        }
         if(typeof body?.date!=='string'||!isValidIsoDate(body.date)||!channels.has(body.channel))throw invalid('Укажите дату и вид коммуникации.');
         const note=text(body.note,2000);
         if(!note)throw invalid('Напишите, что произошло.');
-        current.communications.push({id:randomUUID(),date:body.date,channel:body.channel,note,createdAt:new Date().toISOString(),author:user.displayName||'Главный техник'});
+        if(entry)Object.assign(entry,{date:body.date,channel:body.channel,note,revision:(entry.revision??1)+1});
+        else current.communications.push({id:randomUUID(),date:body.date,channel:body.channel,note,createdAt:new Date().toISOString(),author:user.displayName||'Главный техник'});
         return current;
       }
       if(body?.revision!==current.revision)throw conflict('Карточка уже изменилась. Откройте её заново и повторите действие.');

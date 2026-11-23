@@ -90,4 +90,16 @@ test('chief lead registry survives restart, deduplicates, and preserves concurre
   assert.equal(migrated.length,2);
   assert.ok(migrated.every(item=>JSON.stringify(item.tags)===JSON.stringify(['Армяне','Ортодонты','Москва'])));
   assert.equal(migrated.find(item=>item.id===lead.id).communications.length,2);
+  const entry=migrated.find(item=>item.id===lead.id).communications[0];
+  const pathToEntry=id+'/communications/'+entry.id;
+  const changes={date:'2026-11-24',channel:'email',note:'Уточнили дату',revision:1};
+  assert.equal((await request(pathToEntry,'PATCH',changes,'clinic')).status,403);
+  const updated=await request(pathToEntry,'PATCH',changes);
+  assert.equal(updated.status,200);
+  const saved=updated.data.lead.communications.find(item=>item.id===entry.id);
+  assert.equal(saved.note,changes.note);
+  assert.equal(saved.author,entry.author);
+  assert.equal((await request(pathToEntry,'DELETE',{revision:1})).status,409);
+  assert.equal((await request(pathToEntry,'DELETE',{revision:saved.revision})).data.lead.communications.length,1);
+  assert.equal((await request(pathToEntry,'PATCH',changes)).status,404);
 });
