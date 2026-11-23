@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <script>
+    try {
+      const mode=localStorage.getItem('create-dental-theme');
+      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    } catch {}
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Create Dental — поддержка</title>
@@ -15,8 +21,10 @@
 <link rel="stylesheet" href="/assets/text-scale.css?v=1">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
 <link rel="stylesheet" href="/assets/interface-controls.css?v=urgent-20261116-1"><script type="module" src="/assets/password-visibility.js?v=password-eye-20261116-1"></script>
+<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-auth-7">
+<script type="module" src="/theme.js?v=cabinet-night-1"></script>
 </head>
-<body>
+<body class="support-page">
   <header><strong class="support-brand"><img src="/assets/create-dental-logo-transparent.png" alt="Create Dental"><span>Поддержка</span></strong><a href="/">К порталу</a></header>
   <section class="login" id="login">
     <img class="login-logo" src="/assets/create-dental-logo-transparent.png" alt="Create Dental">

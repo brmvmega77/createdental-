@@ -1,12 +1,17 @@
 {
-  "task": "Убрать полосу шапки и светлые швы строк в ночной теме",
-  "baseCommit": "a74b49fa7ca5cf2d29964e126106bd7992f7b55e",
-  "baseRelease": "20261123T211724Z-a74b49fa7ca5",
+  "task": "Ночная тема документов и служебных страниц, контраст кнопок авторизации",
+  "baseCommit": "d10a98db65ea9757fedea0474dfcf2e7d68d15fa",
+  "baseRelease": "20261123T211814Z-d10a98db65ea",
   "files": [
     "index.html",
+    "large-upload.html",
     "owner.html",
     "public/assets/cabinet-night.css",
-    "release-intent.json"
+    "public/assets/legal/consent-data.html",
+    "public/assets/legal/legal.css",
+    "public/assets/legal/privacy.html",
+    "release-intent.json",
+    "support.html"
   ],
   "removals": []
 }

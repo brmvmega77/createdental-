@@ -121,3 +121,46 @@ html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead
 html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead th {
   background:transparent;
 }
+
+/* Filled actions must keep the same text colour in WebKit and other browsers. */
+html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-page .submit) {
+  background:#c8ccce;
+  border-color:#c8ccce;
+  color:#202224;
+  -webkit-text-fill-color:currentColor;
+  box-shadow:none;
+}
+html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-page .submit):is(:hover,:focus-visible):not(:disabled) {
+  background:#e0e3e5;
+  border-color:#e0e3e5;
+  color:#202224;
+  -webkit-text-fill-color:currentColor;
+}
+html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-page .submit):disabled {
+  background:#3c4145;
+  border-color:#3c4145;
+  color:#b9c1c6;
+  -webkit-text-fill-color:currentColor;
+  opacity:1;
+  cursor:default;
+}
+html[data-theme="dark"] .portal-login .auth-consent,
+html[data-theme="dark"] .portal-login .auth-consent a {color:var(--night-muted)}
+html[data-theme="dark"] :is(.support-page,.upload-page) :is(header,.login,.threads,.thread,.chat h2,.compose,.card) {
+  background:var(--night-card);color:var(--night-text);border-color:var(--night-line);box-shadow:none;
+}
+html[data-theme="dark"] :is(.support-page,.upload-page) :is(.support-brand img,.login-logo,.logo img) {
+  background:transparent;filter:brightness(0) invert(.92);
+}
+html[data-theme="dark"] .support-page :is(.thread:hover,.thread.active,.message),
+html[data-theme="dark"] .upload-page :is(.order,.file-icon,.track,.drop:hover,.drop.drag) {
+  background:var(--night-raised);color:var(--night-text);
+}
+html[data-theme="dark"] .support-page .message.support {background:#44494e}
+html[data-theme="dark"] :is(.support-page,.upload-page) :is(p,small,time,.eyebrow,.order span,.empty,header a) {color:var(--night-muted)}
+html[data-theme="dark"] .upload-page :is(.selected,.drop) {border-color:var(--night-line)}
+html[data-theme="dark"] .upload-page :is(.selected.ready,.selected.sent,.feedback.success,.success i) {background:#283a30;color:#a7d6b7;border-color:#496553}
+html[data-theme="dark"] .upload-page :is(.selected.ready,.selected.sent) .file-icon {background:#344d3f;color:#a7d6b7}
+html[data-theme="dark"] .upload-page :is(.selected.error,.feedback.error,.selected.error .file-icon) {background:#402c2e;color:#efaaaa;border-color:#765053}
+html[data-theme="dark"] .support-page .error {color:#efaaaa}
+html[data-theme="dark"] .upload-page .bar {background:#c8ccce}

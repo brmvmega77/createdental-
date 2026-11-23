@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <script>
+    try {
+      const mode=localStorage.getItem('create-dental-theme');
+      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    } catch {}
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
@@ -12,8 +18,10 @@
 
 <link rel="stylesheet" href="/assets/text-scale.css?v=1">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
+<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-auth-7">
+<script type="module" src="/theme.js?v=cabinet-night-1"></script>
 </head>
-<body>
+<body class="upload-page">
   <main class="card">
     <div class="logo"><img src="/assets/create-dental-logo-transparent.png" alt="Create Dental"></div>
     <section id="loader"><p class="lead">Проверяем безопасную ссылку…</p></section>

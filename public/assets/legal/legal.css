@@ -56,3 +56,18 @@ mark { color: var(--ink); background: #e7e7e7; padding: 2px 5px; font-weight: 65
  section { margin-top: 24pt; }
  a { text-decoration: none; }
 }
+
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme:dark;
+    --ink:#e6e9eb; --muted:#b9c1c6; --line:#393d40; --paper:#191b1d;
+  }
+  html[data-theme="dark"] .legal-header img {filter:brightness(0) invert(.92)}
+  html[data-theme="dark"] a:hover {color:#fff}
+  html[data-theme="dark"] a:focus-visible {outline-color:#a8c9dd}
+  html[data-theme="dark"] :is(.draft-note,.skip-link,mark) {background:#2a2d30}
+}
+@media print {
+  html[data-theme] {--ink:#333;--muted:#666;--line:#dedfe0;--paper:white;color-scheme:light}
+  html[data-theme] body {background:white;color:#333}
+}

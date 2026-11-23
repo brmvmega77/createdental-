@@ -1,16 +1,24 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <script>
+    try {
+      const mode=localStorage.getItem('create-dental-theme');
+      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    } catch {}
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, follow">
   <meta name="theme-color" content="#fbfbfb">
   <title>Политика конфиденциальности — Create Dental</title>
   <link rel="icon" href="/assets/favicon.ico?v=brand-1">
-  <link rel="stylesheet" href="/assets/legal/legal.css?v=4">
+  <link rel="stylesheet" href="/assets/legal/legal.css?v=night-auth-7">
 <link rel="stylesheet" href="/assets/text-scale.css?v=1">
+<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-auth-7">
+<script type="module" src="/theme.js?v=cabinet-night-1"></script>
 </head>
-<body>
+<body class="legal-page">
   <a class="skip-link" href="#document">К документу</a>
   <header class="legal-header">
     <a href="/" aria-label="Create Dental — главная"><img src="/assets/create-dental-logo-transparent.png" alt="Create Dental" width="185" height="74"></a>
