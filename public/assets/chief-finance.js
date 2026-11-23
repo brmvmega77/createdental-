@@ -266,7 +266,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       <label class="finance-period">Период<select data-finance-month>
         ${option('','За всё время',month)}${dateOptions.join('')}
       </select></label>
-    </div>${rows.length?`<ul class="finance-journal${payout?'':' finance-expenses'}" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
+    </div>${rows.length?`<ul class="finance-journal finance-expenses" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
       ${rows.map(entry=>`<li>
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
         <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
@@ -274,7 +274,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
           ${!payout&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
           ${payout?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
-        ${payout?'':expenseActions(entry)}
+        ${payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
       </li>`).join('')}
     </ul>`:`<p class="finance-empty">За выбранный период ${payout?'выплат':'расходов'} пока нет.</p>`}`;
   }
@@ -494,13 +494,13 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
           const fresh=await request(session);
           if(session!==portalToken())return;
           data=fresh;
-          const current=fields.id&&data.expenses.find(expense=>expense.id===fields.id);
-          if(fields.id&&!current)tab.error='Расход уже удалён. Журнал обновлён.';
+          const current=fields.id&&(savedKind==='payout'?data.payouts:data.expenses).find(expense=>expense.id===fields.id);
+          if(fields.id&&!current)tab.error=savedKind==='payout'?'Выплата уже удалена. Журнал обновлён.':'Расход уже удалён. Журнал обновлён.';
           else if(current&&expenseStamp(current)!==fields.expectedUpdatedAt){
             tab.error=fields.type==='edit-expense'
               ?'Расход уже изменился. Закройте форму и откройте запись заново.'
               :'Расход уже изменился. Проверьте актуальную запись и повторите удаление.';
-          }else if(failure.status===409){
+          }else if(failure.status===409&&fields.type!=='delete-payout'){
             tab.error='Журнал обновился. Проверьте данные и повторите действие.';
           }
         }catch{/* Keep the draft and the original error. */}
@@ -525,9 +525,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function confirmDelete(expense){
+    const deleteKind=kind,payout=kind==='payout';
+    const collection=payout?'payouts':'expenses';
     const dialog=root().querySelector('[data-finance-delete]');
-    dialog.innerHTML=`<h2 id="finance-delete-title">Удалить расход?</h2>
-      <p id="finance-delete-summary"><strong>${safe(expense.note||expense.category)}</strong><br>
+    dialog.innerHTML=`<h2 id="finance-delete-title">${payout?'Удалить выплату?':'Удалить расход?'}</h2>
+      <p id="finance-delete-summary"><strong>${safe(payout?expense.employeeName:expense.note||expense.category)}</strong><br>
       ${dateLabel(expense.date)} · ${money.format(expense.amount)}</p>
       <form method="dialog" class="finance-delete-actions">
         <button class="btn outline" value="cancel" autofocus>Отмена</button>
@@ -535,11 +537,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       </form>`;
     dialog.returnValue='';
     dialog.addEventListener('close',()=>{
-      if(dialog.returnValue!=='delete'||!isActive()||kind!=='expense'||pending)return;
-      void persist({type:'delete-expense',id:expense.id,expectedUpdatedAt:expenseStamp(expense)},{
-        success:'Расход удалён.',progress:'Удаляем расход…',
-        onSaved:()=>{data.expenses=data.expenses.filter(entry=>entry.id!==expense.id);},
-        savedFocus:'[data-finance-action="add"]',failedFocus:expenseButton('delete',expense.id)
+      if(dialog.returnValue!=='delete'||!isActive()||kind!==deleteKind||pending)return;
+      void persist({type:payout?'delete-payout':'delete-expense',id:expense.id,expectedUpdatedAt:expenseStamp(expense)},{
+        success:payout?'Выплата удалена.':'Расход удалён.',progress:payout?'Удаляем выплату…':'Удаляем расход…',
+        onSaved:()=>{data[collection]=data[collection].filter(entry=>entry.id!==expense.id);},
+        savedFocus:'[data-finance-action="add"]',failedFocus:payout?`[data-delete-payout="${CSS.escape(expense.id)}"]`:expenseButton('delete',expense.id)
       });
     },{once:true});
     dialog.showModal();
@@ -569,6 +571,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(control.dataset.financeAction==='reload'){void load(true);return;}
     if(pending)return;
     const tab=tabs[kind];
+    if(kind==='payout'&&control.dataset.deletePayout&&!tab.draft){
+      const entry=data.payouts.find(item=>item.id===control.dataset.deletePayout);
+      if(entry)confirmDelete(entry);
+      return;
+    }
     if(kind==='expense'&&control.dataset.expenseAction&&!tab.draft){
       const expense=data.expenses.find(entry=>entry.id===control.dataset.expenseId);
       if(!expense)return;

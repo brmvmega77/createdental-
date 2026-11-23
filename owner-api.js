@@ -87,9 +87,9 @@ export async function handleChiefFinance(req,res,user){
     }
     if(req.method!=='POST')return send(res,405,{error:'Метод не поддерживается'});
     const body=await bodyOf(req);
-    const modifies=['edit-expense','delete-expense'].includes(body?.type);
+    const modifies=['edit-expense','delete-expense','delete-payout'].includes(body?.type);
     const id=modifies?body.id:body?.entryId;
-    if(!['expense','payout','edit-expense','delete-expense'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
+    if(!['expense','payout','edit-expense','delete-expense','delete-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
       return send(res,400,{error:'Обновите страницу и повторите сохранение'});
     }
     const entry={type:body.type,version:body.version};
@@ -97,7 +97,7 @@ export async function handleChiefFinance(req,res,user){
       if(typeof body.expectedUpdatedAt!=='string'||body.expectedUpdatedAt.length>40)return send(res,400,{error:'Обновите журнал расходов'});
       Object.assign(entry,{id,expectedUpdatedAt:body.expectedUpdatedAt});
     }else entry.entryId=id;
-    if(body.type==='delete-expense'){
+    if(body.type==='delete-expense'||body.type==='delete-payout'){
       const version=await store.change(entry,user.subjectId,new Set());
       return send(res,200,{ok:true,version});
     }

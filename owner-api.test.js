@@ -138,6 +138,10 @@ test('chief finance records an expense and an actual payout once, with separate 
    const after=(await request(route,'chief-token')).data;
    assert.deepEqual(after.expenses,[]);
    assert.deepEqual(after.payouts,journal.payouts);
+   const deletePayout={type:'delete-payout',id:payout.entryId,version:after.version,expectedUpdatedAt:after.payouts[0].createdAt};
+   assert.equal((await request(route,'worker-token',deletePayout)).status,403);
+   assert.equal((await request(route,'chief-token',deletePayout)).status,200);
+   assert.deepEqual((await request(route,'chief-token')).data.payouts,[]);
    const report=(await request('/api/owner/report','owner-token')).data;
    assert.equal(report.summary.expenses,0);
    assert.equal(report.audit.find(event=>event.type==='delete-expense').previous.amount,2000);

@@ -1,13 +1,15 @@
 {
-  "task": "Уменьшение количества в расходах кнопкой минус",
-  "baseCommit": "ff99cc2ecaa3768636831ff92a74a640681eb319",
-  "baseRelease": "20261123T175349Z-ff99cc2ecaa3",
+  "task": "Удаление выбранной выплаты сотруднику из журнала с подтверждением",
+  "baseCommit": "7b29557fc5fec0bd6fd5c3cf42a636309ef2f3ec",
+  "baseRelease": "20261123T175522Z-7b29557fc5fe",
   "files": [
     "app.js",
     "index.html",
+    "owner-api.js",
+    "owner-api.test.js",
+    "owner-store.js",
     "public/assets/chief-finance.js",
     "release-intent.json",
-    "styles.css",
     "technician.js"
   ],
   "removals": []

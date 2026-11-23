@@ -74,13 +74,20 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
   }else if(body.type==='targets'){
     record={};for(const key of ['monthlyOrders','onTime','margin']){const v=body.values?.[key];if(v===null){record[key]=null;continue;}if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='monthlyOrders'?1e6:100)||(key==='monthlyOrders'&&!Number.isInteger(v)))throw fail('Проверьте значения целей');record[key]=v;}
     recordKey='targets';next.targets=record;
+  }else if(body.type==='delete-payout'){
+    const index=(next.payouts||[]).findIndex(entry=>entry.id===body.id);
+    if(index<0)throw fail('Выплата не найдена',404);
+    if(body.expectedUpdatedAt!==next.payouts[index].createdAt)throw fail('Обновите журнал выплат',409);
+    if(linkedCashAmount(state,'payout',body.id))throw fail('К выплате привязана денежная операция. Сначала отмените её.',409);
+    next.payouts.splice(index,1);
+    recordKey='payout:'+body.id;record=null;
   }else if(body.type==='delete-expense'){
     if(typeof body.id!=='string')throw fail('Расход не найден',404);
     if(linkedCashAmount(state,'expense',body.id))throw fail('К расходу привязана оплата. Сначала отмените денежную операцию.',409);
     next.expenses.splice(expenseIndex(next,body),1);recordKey='expense:'+body.id;record=null;
   }else throw fail('Неизвестная операция');
   next.version++;
-  const previous=accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
+  const previous=body.type==='delete-payout'?state.payouts.find(entry=>entry.id===body.id):accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
   const audit={at,actor:actor?.id??actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
   return {next,recordKey,record,audit};
 }
