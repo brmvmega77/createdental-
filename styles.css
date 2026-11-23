@@ -3513,3 +3513,16 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 .order-flow .draft-submit .hint{margin:0;color:#626262}
 .order-flow .draft-submit .hint:empty{display:none}
 .order-flow .draft-submit .btn:disabled{opacity:.55;cursor:default}
+
+.payroll-bulk {grid-template-columns:minmax(0,1fr) minmax(110px,160px) auto; padding:16px 0; margin-top:16px; border-block:1px solid #eee}
+.payroll-bulk strong,.payroll-bulk small {display:block}
+.payroll-bulk small {margin-top:4px;color:#666}
+.expense-calculation {grid-column:1/-1;display:grid;grid-template-columns:minmax(95px,1fr) minmax(120px,2fr) minmax(120px,1fr);align-items:end;gap:16px}
+.expense-summary {display:grid;gap:6px;text-align:right}
+.expense-summary span {font-size:12px;color:#666}
+.expense-summary output {font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+  .payroll-bulk {grid-template-columns:minmax(0,1fr)}
+  .expense-calculation {grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
+  .expense-summary {grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid #eee;padding-top:10px}
+}

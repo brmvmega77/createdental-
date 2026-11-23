@@ -1,14 +1,14 @@
 {
-  "task": "Количество, цена за штуку и итог расхода",
-  "baseCommit": "97f5ae41694c6acae5e88060979b00407178a753",
-  "baseRelease": "20261123T165329Z-97f5ae41694c",
+  "task": "Компоновка расчёта расхода и единой ставки по стандартам кабинета",
+  "baseCommit": "0df23a09609c42359668c10fee1157b018bc9238",
+  "baseRelease": "20261123T170717Z-0df23a09609c",
   "files": [
     "app.js",
     "index.html",
-    "owner-api.js",
-    "owner-store.js",
+    "payroll-ui.js",
     "public/assets/chief-finance.js",
     "release-intent.json",
+    "styles.css",
     "technician.js"
   ],
   "removals": []

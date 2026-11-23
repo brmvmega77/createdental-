@@ -33,8 +33,9 @@ export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
     }).join('')+'</div>').join('')||'<p class="tech-empty">Услуг по вашему запросу не найдено.</p>';
   }
   function ratesMarkup(){
-    const bulk='<form data-payroll-bulk-form class="payroll-ledger-tools"><label>Ставка для всех услуг и рангов, ₽ / ед.<input type="number" name="amount" inputmode="decimal" min="0" max="10000000" step="0.01" required></label><button class="btn outline" type="submit" '+(state.saving?'disabled':'')+'>Заполнить все позиции</button></form>';
-    return bulk+'<form data-payroll-rates-form><div class="payroll-rate-toolbar"><label>Специальность<select data-payroll-role>'+payrollRoles.map(role=>'<option value="'+role.key+'" '+(role.key===state.role?'selected':'')+'>'+role.label+'</option>').join('')+'</select></label><label>Поиск услуги<input type="search" data-payroll-search value="'+safe(state.search)+'" placeholder="Название услуги"></label><button class="btn primary" type="submit" '+(state.saving?'disabled':'')+'>'+(state.saving?'Сохранение…':'Сохранить ставки')+'</button></div><p class="payroll-help">Вознаграждение за одну единицу услуги. Пустое поле — действующая общая ставка '+money(roleInfo().fallback)+'. Укажите 0, если услуга не оплачивается этому специалисту.</p><div class="payroll-rate-head"><span>Услуга</span>'+[1,2,3,4,5].map(rank=>'<span>Ранг '+rank+'</span>').join('')+'</div><div data-payroll-rate-rows>'+rateRows()+'</div><p class="payroll-save-status" role="status">'+(state.dirty?'Есть несохранённые изменения.':'')+'</p>'+(state.dirty?'<button type="button" class="tech-link" data-payroll-discard>Отменить изменения и обновить</button>':'')+'</form>';
+    const bulk='<div class="payroll-bulk payroll-rate-toolbar"><div><strong>Единая ставка</strong><small>Все услуги и пять рангов · '+safe(roleInfo().label)+'</small></div><label>Сумма за единицу, ₽<input type="number" data-bulk-amount min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="0,00"></label><button type="button" class="btn outline" data-bulk-apply '+(state.saving?'disabled':'')+'>Заполнить все позиции</button></div>';
+
+    return '<form data-payroll-rates-form><div class="payroll-rate-toolbar"><label>Специальность<select data-payroll-role>'+payrollRoles.map(role=>'<option value="'+role.key+'" '+(role.key===state.role?'selected':'')+'>'+role.label+'</option>').join('')+'</select></label><label>Поиск услуги<input type="search" data-payroll-search value="'+safe(state.search)+'" placeholder="Название услуги"></label><button class="btn primary" type="submit" '+(state.saving?'disabled':'')+'>'+(state.saving?'Сохранение…':'Сохранить ставки')+'</button></div>'+bulk+'<p class="payroll-help">Вознаграждение за одну единицу услуги. Пустое поле — действующая общая ставка '+money(roleInfo().fallback)+'. Укажите 0, если услуга не оплачивается этому специалисту.</p><div class="payroll-rate-head"><span>Услуга</span>'+[1,2,3,4,5].map(rank=>'<span>Ранг '+rank+'</span>').join('')+'</div><div data-payroll-rate-rows>'+rateRows()+'</div><p class="payroll-save-status" role="status">'+(state.dirty?'Есть несохранённые изменения.':'')+'</p>'+(state.dirty?'<button type="button" class="tech-link" data-payroll-discard>Отменить изменения и обновить</button>':'')+'</form>';
   }
   function workerMarkup(){
     const employee=state.data.employee,role=payrollRoles.find(item=>item.key===employee.role);
@@ -73,15 +74,11 @@ export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
   });
   document.addEventListener('click',event=>{
     if(!isActive()||!event.target.closest('[data-payroll-surface]')||state.saving)return;
-    const tab=event.target.closest('[data-payroll-tab]');if(tab){state.tab=tab.dataset.payrollTab;paint()}
-    if(event.target.closest('[data-payroll-discard]')){state.dirty=false;state.notice='';void load(true)}
-    if(event.target.closest('[data-payroll-refresh]')){state.notice='';void load(true)}
-  });
-  document.addEventListener('submit',async event=>{
-    if(isActive()&&!worker&&surface()?.contains(event.target)&&event.target.matches('[data-payroll-bulk-form]')){
-      event.preventDefault();
-      if(state.saving||!event.target.reportValidity())return;
-      const amount=event.target.elements.amount.valueAsNumber;
+    if(!worker&&event.target.closest('[data-bulk-apply]')){
+      const input=surface().querySelector('[data-bulk-amount]');
+      if(!input.value){input.focus();return}
+      if(!input.reportValidity())return;
+      const amount=input.valueAsNumber;
       const rates=state.draft.rates[state.role]??={};
       for(const item of payrollCatalog(state.data.catalog))rates[item.key]=Array(5).fill(amount);
       state.dirty=true;
@@ -89,6 +86,11 @@ export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
       paint();
       return;
     }
+    const tab=event.target.closest('[data-payroll-tab]');if(tab){state.tab=tab.dataset.payrollTab;paint()}
+    if(event.target.closest('[data-payroll-discard]')){state.dirty=false;state.notice='';void load(true)}
+    if(event.target.closest('[data-payroll-refresh]')){state.notice='';void load(true)}
+  });
+  document.addEventListener('submit',async event=>{
     if(!isActive()||worker||!event.target.matches('[data-payroll-rates-form]'))return;
     event.preventDefault();if(state.saving)return;
     const form=event.target;if(!form.reportValidity())return;

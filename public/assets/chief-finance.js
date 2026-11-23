@@ -239,11 +239,12 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
         </select></label>
-        ${payout?'':`<label>Количество, шт.<input name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required></label>`}
-        <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
-        ${payout?'':`<span>Итого: <output data-expense-total>${expenseTotalLabel(draft)}</output></span>`}
         ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
         ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
+        ${payout?'':`<div class="expense-calculation"><label>Количество, шт.<input name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required></label>`}
+        <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
+        ${payout?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
+
         <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id?'':' required'}>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
           <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':draft.id?'Сохранить изменения':'Сохранить расход'}</button></div>
