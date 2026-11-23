@@ -546,9 +546,31 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(!overdue.length)return '';
     return `<section class="tech-panel tech-doctor-overdue"><div class="tech-panel-heading"><div><h2>Врачи не приняли работу за 2 дня</h2><p>Свяжитесь с клиникой и уточните приёмку заказа.</p></div><span class="tech-stage overdue">${overdue.length} ${overdue.length===1?'заказ':'заказа'}</span></div><div class="tech-doctor-overdue-list">${overdue.map(order=>{const info=doctorAcceptanceInfo(order);return `<button data-tech-order="${safe(order.id)}"><span class="tech-order-icon">${icon('orders',20)}</span><span><strong>${safe(order.clinic)}</strong><small>${safe(order.id)} · ${safe(orderWorkLabel(order))} · передано ${shortDate(info.deliveredAt)}</small></span><em>Просрочено ${info.daysLate} ${info.daysLate===1?'день':'дня'}</em></button>`}).join('')}</div></section>`;
   }
+  let teamPhotos;
+  async function showTeamPhotos(){
+    const session=portalToken();
+    if(!session)return;
+    if(teamPhotos?.session!==session||Date.now()-teamPhotos.at>30000){
+      const photos=fetch('/api/staff-chat/people',{headers:{'X-Portal-Token':session},cache:'no-store'})
+        .then(async response=>{
+          if(!response.ok)return new Map();
+          const {people}=await response.json();
+          return new Map(people.filter(person=>person.role==='worker'&&/^data:image\/(?:png|jpeg|webp);base64,/.test(person.avatar)).map(person=>[person.subjectId,person.avatar]));
+        }).catch(()=>new Map());
+      teamPhotos={session,at:Date.now(),photos};
+    }
+    const photos=await teamPhotos.photos;
+    if(session!==portalToken()||!isActive()||state.page!=='overview')return;
+    for(const slot of root().querySelectorAll('[data-team-photo]')){
+      const src=photos.get(slot.dataset.teamPhoto);
+      if(!src)continue;
+      const image=document.createElement('img');image.alt='';image.src=src;
+      slot.replaceChildren(image);
+    }
+  }
   function teamSnapshot(){
     const open=allOrders().filter(order=>!['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage));
-    return `<section class="tech-panel"><div class="tech-panel-heading"><div><h2>Загрузка команды</h2><p>Текущие работы</p></div><button class="tech-link" data-tech-page="team">Команда →</button></div><div class="tech-team-snapshot">${activeTeam().map(employee=>`<div><span class="tech-mini-avatar">${safe(employee.name.split(' ').map(part=>part[0]).join(''))}</span><span>${safe(employee.name)}</span><strong>${open.filter(order=>[order.assigneeKey,order.cadOperatorKey,order.frameTechnicianKey,order.painterKey].includes(employee.originalName)).length}</strong></div>`).join('')||'<p class="tech-empty">Активных техников пока нет</p>'}</div></section>`;
+    return `<section class="tech-panel"><div class="tech-panel-heading"><div><h2>Загрузка команды</h2><p>Текущие работы</p></div><button class="tech-link" data-tech-page="team">Команда →</button></div><div class="tech-team-snapshot">${activeTeam().map(employee=>`<div><span class="tech-mini-avatar" data-team-photo="${safe(employee.id)}">${safe(employee.name.split(' ').map(part=>part[0]).join(''))}</span><span>${safe(employee.name)}</span><strong>${open.filter(order=>[order.assigneeKey,order.cadOperatorKey,order.frameTechnicianKey,order.painterKey].includes(employee.originalName)).length}</strong></div>`).join('')||'<p class="tech-empty">Активных техников пока нет</p>'}</div></section>`;
   }
   function chiefOrderDate(order){const [day,month,year]=String(order.date||'').split('.').map(Number);return new Date(year,month-1,day)}
   function chiefDeadlineTone(stage){return ['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(stage)?'green':['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(stage)?'orange':'blue'}
@@ -1797,6 +1819,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const financePage=chiefFinancePages[state.page];
     const pageContent=financePage?finance.markup(financePage):(pages[state.page]||overview)();
     shell(pageContent+(['orders','detail'].includes(state.page)?orderEditModal():''));
+    if(state.page==='overview')void showTeamPhotos();
     const editDialog=root().querySelector('.tech-order-edit-modal');
     if(editDialog&&orderEditScroll!==undefined)editDialog.scrollTop=orderEditScroll;
     if(state.page==='leads')leadsUI.mount(root().querySelector('[data-chief-leads]'));

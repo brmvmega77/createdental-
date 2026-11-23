@@ -1,12 +1,13 @@
 {
-  "task": "Показывать аватары из профилей сотрудников в рабочих диалогах",
-  "baseCommit": "37fd9a930e48bc1844560b34c380375ae00b8dab",
-  "baseRelease": "20261123T193958Z-37fd9a930e48",
+  "task": "Аватары профилей в блоке загрузки команды",
+  "baseCommit": "dc3e62aefab8f2faa3ae6d8a7bcee45a7a0cbaaa",
+  "baseRelease": "20261123T200629Z-dc3e62aefab8",
   "files": [
+    "app.js",
+    "index.html",
     "release-intent.json",
-    "server.js",
-    "staff-chat-store.js",
-    "tools/staff-chat.test.mjs"
+    "styles.css",
+    "technician.js"
   ],
   "removals": []
 }
