@@ -1,11 +1,10 @@
 {
-  "task": "Компоновка расчёта расхода и единой ставки по стандартам кабинета",
-  "baseCommit": "0df23a09609c42359668c10fee1157b018bc9238",
-  "baseRelease": "20261123T170717Z-0df23a09609c",
+  "task": "Кнопка прибавления одной штуки в форме расхода",
+  "baseCommit": "c85fb9670045213b70d3ac322cc96ebe3ed5a8f3",
+  "baseRelease": "20261123T175208Z-c85fb9670045",
   "files": [
     "app.js",
     "index.html",
-    "payroll-ui.js",
     "public/assets/chief-finance.js",
     "release-intent.json",
     "styles.css",

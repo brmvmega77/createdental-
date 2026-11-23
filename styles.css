@@ -3526,3 +3526,9 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
   .expense-calculation {grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
   .expense-summary {grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid #eee;padding-top:10px}
 }
+
+.expense-quantity {display:grid;gap:6px;min-width:0}
+.expense-stepper {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;align-items:stretch}
+.finance-editor .expense-stepper input {appearance:textfield;min-width:0;width:100%;text-align:center;padding-inline:4px}
+.expense-stepper input::-webkit-inner-spin-button,.expense-stepper input::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
+.finance-editor .expense-stepper button {padding:0;min-height:44px;font-size:22px;line-height:1;font-weight:500;touch-action:manipulation}
