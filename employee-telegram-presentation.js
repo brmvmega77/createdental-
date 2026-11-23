@@ -1,0 +1,67 @@
+import {employeePayrollProfile} from './payroll-telegram.js';
+
+// Telegram offsets use UTF-16, just like JS string.length. User text is always
+// literal: no HTML/Markdown parsing, including names, comments and filenames.
+export function textParts(...parts){
+  const result={text:'',entities:[]};
+  for(const part of parts){
+    if(part===null||part===undefined)continue;
+    const value=typeof part==='object'?part:{text:String(part),entities:[]};
+    const offset=result.text.length;
+    result.text+=value.text;
+    for(const entity of value.entities||[])result.entities.push({...entity,offset:entity.offset+offset});
+  }
+  return result;
+}
+export function bold(text){const value=String(text);return {text:value,entities:value?[{type:'bold',offset:0,length:value.length}]:[]}}
+export function muted(text){const value=String(text);return {text:value,entities:value?[{type:'italic',offset:0,length:value.length}]:[]}}
+export function card(title,...sections){return textParts(bold(title),...sections.filter(section=>section!==''&&section!==null&&section!==undefined).flatMap(section=>['\n\n',section]))}
+export function messageContent(value){
+  if(value&&typeof value==='object')return value;
+  const text=String(value).replace(/^(?:📋|✅|📌|⏳|💰|👤)\s*/u,'');
+  const split=text.indexOf('\n');
+  return split<0?textParts(bold(text)):textParts(bold(text.slice(0,split)),text.slice(split));
+}
+export function monthLabel(value){
+  const label=new Date(value+'-15T12:00:00Z').toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'Europe/Moscow'}).replace(/\s*г\.$/,'');
+  return label.charAt(0).toLocaleUpperCase('ru-RU')+label.slice(1);
+}
+const money=value=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(value)+' ₽';
+const month=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date(value));
+const short=(value,max=150)=>Array.from(String(value||'').replace(/\s+/g,' ')).slice(0,max).join('');
+const total=items=>items.reduce((sum,item)=>sum+Math.round(Number(item.amount)*100),0)/100;
+export function payrollCard(employee,snapshot,{selectedMonth,details=false,page=0}={}){
+  const all=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  const items=all.filter(item=>month(item.at)===selectedMonth);
+  const [name,role,rank]=employeePayrollProfile(employee).split('\n');
+  if(!details)return textParts(bold('Зарплата'),'\n',monthLabel(selectedMonth),'\n\n',
+    bold(money(total(items))),'\nНачислено за месяц',
+    !items.length?'\nНачислений пока нет.':'',
+    '\n\n',name,'\n',muted(role+' · '+rank),
+    '\n\n',muted('За всё время · '+money(total(all))));
+  const entries=items.flatMap(item=>(item.lines?.length?item.lines:[null]).map(line=>({item,line})));
+  const sections=entries.slice(page*4,page*4+4).map(({item,line})=>{
+    const order=(snapshot.orders||[]).find(order=>order.id===item.orderId);
+    const who=short(order?.patient||'',90);
+    const when=new Date(item.at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});
+    const amount=line?line.amount:item.amount;
+    return textParts(bold(money(amount)),who?' · '+who:'','\n',short(line?.service||'Начисление',90),
+      line?'\n'+line.units+' ед. × '+money(line.rate):'',
+      '\n',muted(when+' · '+(item.legacy?'Прежняя ставка':'Ранг '+item.rank)),
+      '\n',muted('Заказ '+short(order?.parentOrderId||item.orderId,80)));
+  });
+  return card('Начисления',muted(monthLabel(selectedMonth)+' · '+money(total(items))),
+    ...sections,entries.length>4?muted('Страница '+(page+1)+' из '+Math.ceil(entries.length/4)):null,
+    !entries.length?'В этом месяце начислений пока нет.':null);
+}
+export function payrollHelp(employee){
+  return card('Как считается зарплата',
+    'Количество единиц × ставка услуги вашего ранга.',
+    'В начислении сохраняется ставка на момент приёмки работы.',
+    /CAD|моделировщик/i.test(employee.specialty||'')?'CAD начисляется после согласования врачом.':'Начисление появляется после приёмки главным техником.',
+    muted('Начислено — заработанная сумма. Это не отметка о выплате.'));
+}
+export function profileCard(employee){
+  const [name,role,rank]=employeePayrollProfile(employee).split('\n');
+  return card('Мой профиль',textParts(bold(name),'\n',role),rank,muted('Telegram подключён к кабинету Create Dental.'));
+}

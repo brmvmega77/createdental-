@@ -1,11 +1,10 @@
 {
-  "task": "Феликс: понятное меню, работы по заказам и срокам, подтверждение CAD, задачи с проверкой, зарплата по месяцам и уведомления",
-  "baseCommit": "5a05d6478ec1e91eea67a8b50fd8e7b1fccdec19",
-  "baseRelease": "20261123T224109Z-5a05d6478ec1",
+  "task": "Оформление Феликса: типографика карточек, компактная зарплата, отдельные правила расчёта и единая навигация",
+  "baseCommit": "27245aee3d272f333ed02a5a05e92fd22810730e",
+  "baseRelease": "20261123T233041Z-27245aee3d27",
   "files": [
     "employee-telegram-bot.js",
-    "employee-telegram-updates.js",
-    "payroll-telegram.js",
+    "employee-telegram-presentation.js",
     "payroll-telegram.test.js",
     "release-intent.json"
   ],

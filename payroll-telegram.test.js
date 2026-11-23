@@ -175,3 +175,23 @@ test('Selected payroll month pages every service without mixing another month or
   for(const text of pages){assert.ok(text.length<4096);assert.doesNotMatch(text,/OCT|PRIVATE/)}
   assert.match(pages[2],/Услуга 18/);
 });
+
+import {textParts,bold,muted,card,messageContent,payrollCard} from './employee-telegram-presentation.js';
+test('Telegram formatting uses literal user data and UTF-16 entity offsets, including emoji',()=>{
+  const value=card('Феликс',textParts('🦷 ',bold('<Иван & Анна>'),'\n',muted('Модель 📎.html')));
+  assert.equal(value.text,'Феликс\n\n🦷 <Иван & Анна>\nМодель 📎.html');
+  assert.deepEqual(value.entities.map(e=>value.text.slice(e.offset,e.offset+e.length)),['Феликс','<Иван & Анна>','Модель 📎.html']);
+  assert.equal(value.entities[1].offset,11);
+  assert.equal(messageContent(value),value);
+  assert.equal(messageContent('Файл\n<b>literal</b>').text,'Файл\n<b>literal</b>');
+});
+test('Styled payroll retains all earnings across pages and keeps user data literal',()=>{
+  const snapshot={salaryAccruals:[{...accrual('OWN','2026-11-01T10:00:00Z'),lines:Array.from({length:9},(_,i)=>({service:'<Услуга> '+i,units:2,rate:125.5,amount:251}))},{...accrual('OTHER','2026-11-01T10:00:00Z'),employeeId:'other'}]};
+  const cards=[0,1,2].map(page=>payrollCard(employee,snapshot,{selectedMonth:'2026-11',details:true,page}));
+  assert.match(cards[2].text,/<Услуга> 8/);
+  for(const value of cards){assert.doesNotMatch(value.text,/OTHER/);assert.ok(value.text.length<=4096);for(const entity of value.entities){assert.ok(entity.offset>=0&&entity.length>0&&entity.offset+entity.length<=value.text.length)}}
+  const result=runFelix({salaryAccruals:snapshot.salaryAccruals},[felixMessage('/salary'),felixCallback('emp:payrollhelp:2026-11'),felixCallback('emp:earnings:2026-11:2')]);
+  for(const message of result.messages){assert.ok(Array.isArray(message.entities));assert.equal(message.parse_mode,undefined)}
+  assert.match(result.messages[1].text,/Количество единиц × ставка/);
+  assert.match(result.messages[2].text,/<Услуга> 8/);
+});
