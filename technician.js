@@ -792,6 +792,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function editVariantFromCard(card){
     const {editBridgeStart,editLinkedQuantity,...variant}=state.editOrderVariants[Number(card.dataset.editVariant)];
+    if(variant.toothMode!=='Челюсть')variant.toothMode=variant.bridgeRanges.length?'Мост':'Одиночка';
     return variant;
   }
   function refreshEditPrices(form){
@@ -805,7 +806,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const selectedTeeth=(Array.isArray(rawTeeth)?rawTeeth:String(rawTeeth).split(/[,\s]+/)).map(Number).filter(tooth=>Object.values(jaws).some(arch=>arch.includes(tooth)));
     return {...structuredClone(variant),...(sourcePosition===undefined?{}:{sourcePosition}),selectedTeeth,
       toothMode:variantUsesJawSplit(variant)?'Челюсть':editToothModes.includes(variant.toothMode)?variant.toothMode:'Одиночка',
-      bridgeRanges:structuredClone(variant.bridgeRanges||[]),
+      bridgeRanges:structuredClone(variant.bridgeRanges?.length?variant.bridgeRanges:variant.toothMode==='Мост'&&selectedTeeth.length>1?[selectedTeeth]:[]),
       editLinkedQuantity:variantNeedsNoTeeth(variant)&&selectedTeeth.length>0,editBridgeStart:null};
   }
   function editToothPicker(variant){
@@ -815,12 +816,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const toothSelection=editBridgeStart?[...selectedTeeth,editBridgeStart]:selectedTeeth;
     const selectedJaws=Object.entries(jaws).filter(([,arch])=>arch.every(tooth=>selectedTeeth.includes(tooth))).map(([jaw])=>jaw);
     const summary=jawMode?selectedJaws.map(jaw=>jaw==='upper'?'Верхняя':'Нижняя'):
-      toothMode==='Мост'&&bridgeRanges.length?bridgeRanges.map(range=>range[0]+'–'+range.at(-1)):selectedTeeth;
+      bridgeRanges.length?[...bridgeRanges.map(range=>'Мост '+range[0]+'–'+range.at(-1)),...selectedTeeth.filter(tooth=>!bridgeRanges.some(range=>range.includes(tooth))).map(tooth=>'Одиночка '+tooth)]:selectedTeeth;
     const hint=jawMode?'Нажмите на любой зуб нужной челюсти':toothMode==='Мост'?
       editBridgeStart?`Начало моста — ${editBridgeStart}. Выберите последний зуб на этой челюсти.`:
         'Укажите первый и последний зуб моста. Чтобы снять мост, нажмите на один из его зубов.':
       'Нажмите на зуб, чтобы выбрать или снять его.';
-    const ranges=toothMode==='Мост'&&!bridgeRanges.length&&selectedTeeth.length>1?[selectedTeeth]:bridgeRanges;
+    const ranges=bridgeRanges;
     const orderedRanges=ranges.flatMap(range=>Object.values(jaws).map(arch=>arch.filter(number=>range.includes(number))).filter(arch=>arch.length>1));
     const chart=toothChart(true,toothSelection,orderedRanges).replace('role="img"','role="group"').replaceAll('data-tooth=','data-edit-tooth=');
     return `<fieldset class="tech-edit-teeth-field">
@@ -831,7 +832,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
             ${toothSelection.length?'<button type="button" class="tech-edit-jaw-clear" data-edit-clear-teeth>Очистить</button>':''}</div>
           <p class="tech-edit-jaw-hint" role="status">${hint}</p>
           ${jawMode?`<div class="jaw-choice">${Object.keys(jaws).map(jaw=>`<button type="button" class="${selectedJaws.includes(jaw)?'selected':''}" data-edit-jaw-toggle="${jaw}" aria-pressed="${selectedJaws.includes(jaw)}">${jaw==='upper'?'Верхняя':'Нижняя'}</button>`).join('')}</div>`:''}
-          <div class="tech-edit-jaw-selection"><span>${toothMode==='Мост'?'Мосты':'Выбрано'}</span>
+          <div class="tech-edit-jaw-selection"><span>Выбрано</span>
             ${summary.length?`<ul>${summary.map(item=>`<li>${safe(item)}</li>`).join('')}</ul>`:'<p>Пока ничего не выбрано</p>'}
           </div>
         </div>
@@ -863,7 +864,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       variant.selectedTeeth=arch.every(tooth=>current.includes(tooth))?current.filter(tooth=>!arch.includes(tooth)):sortedEditTeeth([...current,...arch]);
     }else if(variant.toothMode==='Мост'){
       const number=Number(control.dataset.editTooth),start=variant.editBridgeStart;
-      if(!variant.bridgeRanges.length&&variant.selectedTeeth.length>1)variant.bridgeRanges=[[...variant.selectedTeeth]];
+      const singles=variant.selectedTeeth.filter(tooth=>!variant.bridgeRanges.some(range=>range.includes(tooth)));
       const range=start&&bridgeRange(start,number);
       if(start===number)variant.editBridgeStart=null;
       else if(range){
@@ -872,9 +873,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       }else if(start)variant.editBridgeStart=number;
       else if(variant.bridgeRanges.some(range=>range.includes(number)))variant.bridgeRanges=variant.bridgeRanges.filter(range=>!range.includes(number));
       else variant.editBridgeStart=number;
-      variant.selectedTeeth=sortedEditTeeth(variant.bridgeRanges.flat());
+      variant.selectedTeeth=sortedEditTeeth([...singles,...variant.bridgeRanges.flat()]);
     }else{
       const number=Number(control.dataset.editTooth);
+      if(variant.bridgeRanges.some(range=>range.includes(number))){
+        variant.bridgeRanges=variant.bridgeRanges.filter(range=>!range.includes(number));
+      }
       variant.selectedTeeth=variant.selectedTeeth.includes(number)?variant.selectedTeeth.filter(tooth=>tooth!==number):sortedEditTeeth([...variant.selectedTeeth,number]);
     }
     if(variant.editLinkedQuantity&&Object.hasOwn(variant,'units'))variant.units=Math.max(1,variant.selectedTeeth.length);
@@ -2581,8 +2585,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const index=Number(card.dataset.editVariant),variant=state.editOrderVariants[index];
       if(field.matches('[data-edit-units]')){variant.units=field.valueAsNumber;refreshEditPrices(field.form);return;}
       if(field.matches('[data-edit-mode]')){
+        if(field.value==='Челюсть'||variant.toothMode==='Челюсть'){
+          variant.selectedTeeth=[];variant.bridgeRanges=[];
+        }
         variant.toothMode=field.value;
-        variant.selectedTeeth=[];variant.bridgeRanges=[];variant.editBridgeStart=null;
+        variant.editBridgeStart=null;
         refreshEditPicker(card,field);return;
       }
       if(field.matches('[data-edit-service]')){

@@ -1,14 +1,10 @@
 {
-  "task": "Редактирование выплат сотрудникам с проверкой версии и учётом привязанных оплат",
-  "baseCommit": "488ed48014143e12a1d3fefb6d1ca32e08d65e2f",
-  "baseRelease": "20261123T180328Z-488ed4801414",
+  "task": "Сохранять одиночные зубы и мосты при смене режима в редакторе заказа",
+  "baseCommit": "8eb5e0e4459b7c7a38dd71add9b743d703cf0996",
+  "baseRelease": "20261123T180556Z-8eb5e0e4459b",
   "files": [
     "app.js",
     "index.html",
-    "owner-api.js",
-    "owner-api.test.js",
-    "owner-store.js",
-    "public/assets/chief-finance.js",
     "release-intent.json",
     "technician.js"
   ],
