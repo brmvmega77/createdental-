@@ -12,7 +12,7 @@ import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOr
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection} from './work-catalog.js';
-import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
+import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=history-filter-20261113-1';
 import {taskStatuses,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
 

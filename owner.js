@@ -1,4 +1,4 @@
-import './theme.js?v=light-only-2';
+import {themeToggleMarkup} from './theme.js?v=cabinet-night-1';
 import {displayOrderId} from './order-list-utils.js?v=order-fields-4';
 const root=document.querySelector('#owner-app');
 const titles={overview:'Обзор бизнеса',finance:'Финансы',economics:'Юнит-экономика',production:'Производство',team:'Команда и нагрузка',clients:'Клиенты',settings:'Цели и данные'};
@@ -26,7 +26,7 @@ async function api(path,options={}){
 }
 function loginView(message=''){
  closeMenu({restoreFocus:false});document.querySelector('#owner-period-dialog')?.close();document.querySelector('#owner-dialog')?.close();
- root.innerHTML=`<main class="portal-login owner-login"><section><img class="portal-logo" src="/assets/create-dental-logo-transparent.png" alt="Create Dental"><h1>Кабинет владельца</h1><p>Управление финансами, производством и развитием лаборатории.</p><form id="owner-login"><label class="field">Email<input type="email" name="email" autocomplete="username" required></label><label class="field">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="200" required></label><button class="btn primary" type="submit">Войти</button><div class="form-error" role="alert">${esc(message)}</div></form><div class="auth-links"><a href="/login">Вход для клиник и сотрудников</a></div></section>${footer()}</main>`;
+ root.innerHTML=`<main class="portal-login owner-login"><div class="portal-login-tools">${themeToggleMarkup()}</div><section><img class="portal-logo" src="/assets/create-dental-logo-transparent.png" alt="Create Dental"><h1>Кабинет владельца</h1><p>Управление финансами, производством и развитием лаборатории.</p><form id="owner-login"><label class="field">Email<input type="email" name="email" autocomplete="username" required></label><label class="field">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="200" required></label><button class="btn primary" type="submit">Войти</button><div class="form-error" role="alert">${esc(message)}</div></form><div class="auth-links"><a href="/login">Вход для клиник и сотрудников</a></div></section>${footer()}</main>`;
 }
 const nav=(key,label)=>`<a class="nav-link ${section===key?'active':''}" href="${key==='overview'?'/owner':`/owner/${key}`}" data-section="${key}" data-sidebar-label="${label||titles[key]}" title="${label||titles[key]}" ${section===key?'aria-current="page"':''}>${icon(key)}<span>${label||titles[key]}</span></a>`;
 function footer(){return `<footer class="portal-footer"><span class="portal-footer-copy">© 2019–2026 Create Dental</span><span class="portal-footer-tagline">Для клиник, которым важен результат</span><a class="portal-footer-email" href="mailto:orders@createdental.io">orders@createdental.io</a><nav class="portal-footer-legal" aria-label="Правовые документы"><a href="/assets/legal/privacy.html">Политика конфиденциальности</a><a href="/assets/legal/consent-data.html">Согласие на обработку персональных данных</a></nav></footer>`;}
@@ -47,7 +47,7 @@ function shell(content){
  <button type="button" class="mobile-sidebar-logout" data-action="logout"><span>Выйти из кабинета</span></button></aside>
  <button type="button" class="mobile-drawer-backdrop" data-action="menu-close" aria-label="Закрыть меню"></button>
  <div class="shell tech-shell owner-shell ${collapsed?'sidebar-shell-collapsed':''}"><header class="topbar">
- <span class="topbar-label">Кабинет владельца</span><div class="topbar-spacer"></div><small class="owner-updated">${now?'Обновлено '+now+' МСК':''}</small>
+ <span class="topbar-label">Кабинет владельца</span><div class="topbar-spacer"></div>${themeToggleMarkup()}<small class="owner-updated">${now?'Обновлено '+now+' МСК':''}</small>
  <button class="tech-icon-btn owner-header-action" data-action="refresh" aria-label="Обновить данные" title="Обновить данные" ${state.loading?'disabled':''}>${icon('refresh')}</button>
  <button class="tech-icon-btn owner-header-action" data-action="export" aria-label="Выгрузить CSV" title="Выгрузить CSV" ${!state.report||state.loading?'disabled':''}>${icon('download')}</button>
  <button class="role-toggle" data-action="logout">Выйти</button>

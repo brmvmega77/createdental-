@@ -17,7 +17,7 @@ import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOr
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,isHighVolumeLithiumRestoration,promoPricingEnabled} from './work-catalog.js';
-import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
+import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {openPricePrint} from './price-print.js?v=price-sheet-20261120-1';
 import {openOrderPrint} from './order-print.js?v=jaw-services-20261115-1';
 const surgicalTemplateUtilities = await import(import.meta.url.startsWith('file:')

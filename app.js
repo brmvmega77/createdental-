@@ -8,7 +8,7 @@ import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-leads-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
-import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=light-only-1';
+import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=mobile-order-links-20261115-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=order-intake-20261117-1';
 import {routeForOrder} from './production-routes.js?v=cad-after-preprod-20261118-1';
@@ -1521,11 +1521,11 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=communication-actions-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=cabinet-night-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=staff-thumbnails-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=cabinet-night-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);
