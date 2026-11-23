@@ -164,3 +164,9 @@ html[data-theme="dark"] .upload-page :is(.selected.ready,.selected.sent) .file-i
 html[data-theme="dark"] .upload-page :is(.selected.error,.feedback.error,.selected.error .file-icon) {background:#402c2e;color:#efaaaa;border-color:#765053}
 html[data-theme="dark"] .support-page .error {color:#efaaaa}
 html[data-theme="dark"] .upload-page .bar {background:#c8ccce}
+html[data-theme="dark"] .portal-login .auth-recovery a {
+  color:var(--night-text);
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+html[data-theme="dark"] .portal-login .auth-recovery a:hover {color:#fff}

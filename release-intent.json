@@ -1,14 +1,13 @@
 {
   "task": "Ночная тема документов и служебных страниц, контраст кнопок авторизации",
-  "baseCommit": "d10a98db65ea9757fedea0474dfcf2e7d68d15fa",
-  "baseRelease": "20261123T211814Z-d10a98db65ea",
+  "baseCommit": "de8c562bfe3273bb0bf2d0c09fcbc1330c8a296c",
+  "baseRelease": "20261123T212401Z-de8c562bfe32",
   "files": [
     "index.html",
     "large-upload.html",
     "owner.html",
     "public/assets/cabinet-night.css",
     "public/assets/legal/consent-data.html",
-    "public/assets/legal/legal.css",
     "public/assets/legal/privacy.html",
     "release-intent.json",
     "support.html"
