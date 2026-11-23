@@ -11,14 +11,34 @@ export function employeePayrollProfile(employee){
   return [short(employee.name,150),role.label,`Ранг: ${employeeRank(employee)} из 5`].join('\n');
 }
 
-export function employeePayrollText(employee,snapshot,{now=new Date()}={}){
+export function employeePayrollEntries(employee,snapshot,selectedMonth){
+  return (snapshot.salaryAccruals||[])
+    .filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))&&month(item.at)===selectedMonth)
+    .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
+    .flatMap(item=>{
+      const order=(snapshot.orders||[]).find(order=>order.id===item.orderId);
+      const header=`${date(item.at)} · ${short(order?.parentOrderId||item.orderId,80)} · ${money(item.amount)}`;
+      return (item.lines?.length?item.lines:[null]).map(line=>[header,
+        item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,
+        line?`${short(line.service,90)} · ${line.units} ед. × ${money(line.rate)} = ${money(line.amount)}`:''].filter(Boolean).join('\n'));
+    });
+}
+
+export function employeePayrollText(employee,snapshot,{now=new Date(),selectedMonth='',details=true,page=0}={}){
   const items=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
-  const current=items.filter(item=>month(item.at)===month(now));
-  const lines=['💰 Зарплата',employeePayrollProfile(employee),'',`Начислено за текущий месяц: ${money(total(current))}`,`Всего начислено: ${money(total(items))}`,'Ставки зависят от услуги и ранга на момент приёмки.'];
-  if(!items.length)lines.push('','Начислений пока нет.');
-  else{
-    lines.push('','Последние начисления:');
-    for(const item of items.slice(0,10)){
+  const selected=/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)?selectedMonth:'';
+  const current=items.filter(item=>month(item.at)===(selected||month(now)));
+  const history=selected?current:items;
+  const period=selected?new Date(selected+'-15T12:00:00Z').toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'Europe/Moscow'}):'текущий месяц';
+  const lines=['💰 Зарплата',employeePayrollProfile(employee),'',`Начислено за ${period}: ${money(total(current))}`,`Всего начислено: ${money(total(items))}`,'Ставки зависят от услуги и ранга на момент приёмки.'];
+  if(!history.length)lines.push('','Начислений пока нет.');
+  else if(details&&selected){
+    const entries=employeePayrollEntries(employee,snapshot,selected);
+    lines.push('','Начисления за месяц:',...entries.slice(Math.max(0,page)*8,Math.max(0,page)*8+8).map(entry=>'\n'+entry));
+    if(entries.length>8)lines.push('',`Страница ${page+1} из ${Math.ceil(entries.length/8)}`);
+  }else if(details){
+    lines.push('',selected?'Начисления за месяц:':'Последние начисления:');
+    for(const item of history.slice(Math.max(0,page)*10,Math.max(0,page)*10+10)){
       const block=[`${date(item.at)} · ${short(item.orderId,80)} · ${money(item.amount)}`,item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,...(item.lines||[]).slice(0,3).map(line=>`${short(line.service,90)} · ${line.units} ед. × ${money(line.rate)} = ${money(line.amount)}`)];
       if((item.lines||[]).length>3)block.push('Остальные услуги — в кабинете на сайте.');
       if(lines.join('\n').length+block.join('\n').length>3400)break;

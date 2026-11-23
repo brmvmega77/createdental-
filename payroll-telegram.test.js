@@ -38,14 +38,14 @@ test('Real employee bot routes salary commands and profile buttons to the shared
     fs.writeFileSync(path.join(dir,'bindings.json'),JSON.stringify({bindings:{[employee.id]:{chatId:101},other:{chatId:202}}}));
     const script=`
       const messages=[];
-      let updates=[{update_id:1,message:{chat:{id:101,type:'private'},text:'/salary'}},{update_id:2,callback_query:{id:'p',data:'emp:profile',message:{chat:{id:101},message_id:1}}},{update_id:3,callback_query:{id:'s',data:'emp:salary',message:{chat:{id:202},message_id:2}}}];
+      let updates=[{update_id:1,message:{chat:{id:101,type:'private'},text:'/salary'}},{update_id:2,callback_query:{id:'p',data:'emp:profile',message:{chat:{id:101},message_id:1}}},{update_id:3,callback_query:{id:'s',data:'emp:earnings:'+new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}).slice(0,7),message:{chat:{id:202},message_id:2}}}];
       globalThis.fetch=async(url,options)=>{
         if(!String(url).startsWith('https://api.telegram.org/'))throw Error('Unexpected network request');
         const method=String(url).split('/').pop(),body=JSON.parse(options.body);let result=true;
         if(method==='getMe')result={id:1,username:'test'};
         if(method==='getUpdates'){result=updates;updates=[]}
-        if(method==='sendMessage'){messages.push(body);result={message_id:messages.length}}
-        return new Response(JSON.stringify({ok:true,result}));
+        if(method==='sendMessage'||method==='editMessageText'){messages.push(body);result={message_id:messages.length}}
+        return {ok:true,json:async()=>({ok:true,result})};
       };
       const {createEmployeeTelegramBridge}=await import(${JSON.stringify(pathToFileURL(path.resolve('employee-telegram-bot.js')).href)});
       const bridge=createEmployeeTelegramBridge({stateFile:'bindings.json'});await bridge.start();
@@ -59,8 +59,119 @@ test('Real employee bot routes salary commands and profile buttons to the shared
       assert.match(message.text,/Ранг: 4 из 5/);
       assert.doesNotMatch(message.text,/PRIVATE-OTHER|99\s*999/);
     }
-    assert.match(messages[0].text,/MY-ORDER/);
+    assert.match(messages[0].text,/Начислено за/);
+    assert.ok(messages[0].reply_markup.inline_keyboard.flat().some(button=>button.callback_data.startsWith('emp:earnings:')));
     assert.match(messages[2].text,/PRIVATE-OTHER/);
     assert.doesNotMatch(messages[2].text,/MY-ORDER/);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+import {employeeTelegramChanges} from './employee-telegram-updates.js';
+import {employeePayrollEntries} from './payroll-telegram.js';
+
+const felixEmployee={...employee,originalName:'Иван',status:'active'};
+const felixOrder=(id,extra={})=>({id,clinicId:'clinic',clinic:'Клиника',patient:'Иванов',work:'Реставрации',material:'PMMA коронка CAD/CAM',productionType:'digital',date:'01.12.2026',status:'Новый',teeth:[11],variants:[{work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[11],toothMode:'Одиночка',unitPrice:4000}],...extra});
+const felixMessage=text=>({message:{chat:{id:101,type:'private'},text}});
+const felixCallback=data=>({callback_query:{id:data,data,message:{chat:{id:101,type:'private'},message_id:1}}});
+function runFelix(fixture,steps,{upload=false,afterUpload=''}={}){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'felix-workflow-'));
+  try{
+    fs.mkdirSync(path.join(dir,'.data'));
+    fs.writeFileSync(path.join(dir,'.data/portal.json'),JSON.stringify({employees:[felixEmployee],orders:[],orderOverrides:{},tasks:[],salaryAccruals:[],payrollVersion:1,...fixture}));
+    fs.writeFileSync(path.join(dir,'bindings.json'),JSON.stringify({bindings:{[employee.id]:{chatId:101}}}));
+    const script=`
+      import fs from 'node:fs';
+      const {portalSnapshot,replacePortalCollection}=await import(${JSON.stringify(pathToFileURL(path.resolve('portal-data.js')).href)});
+      const messages=[],files=[];let updates=${JSON.stringify(steps.map((item,index)=>({...item,update_id:index+1})))};
+      globalThis.fetch=async(url,options={})=>{
+        if(!String(url).startsWith('https://api.telegram.org/'))throw Error('Unexpected network request');
+        if(String(url).includes('/file/bot'))return new Response('<html>CAD</html>');
+        const method=String(url).split('/').pop(),body=JSON.parse(options.body);let result=true;
+        if(method==='getMe')result={id:1,username:'test'};
+        if(method==='getFile')result={file_path:'test.html'};
+        if(method==='getUpdates'){result=updates;updates=[]}
+        if(method==='sendMessage'||method==='editMessageText'){messages.push({...body,orders:portalSnapshot().orderOverrides,tasks:portalSnapshot().tasks});result={message_id:messages.length}}
+        return {ok:true,json:async()=>({ok:true,result})};
+      };
+      const uploadCadFile=async ({order,name})=>{const file={id:'file-'+(files.length+1),name,orderId:order.id};files.push(file);${afterUpload};return {file}};
+      uploadCadFile.findFile=async(orderId,fileId)=>files.find(file=>file.id===fileId&&file.orderId===orderId)||null;
+      const {createEmployeeTelegramBridge}=await import(${JSON.stringify(pathToFileURL(path.resolve('employee-telegram-bot.js')).href)});
+      for(const update of updates){const q=update.callback_query;if(q?.data.endsWith(':CURRENT')){const value=q.data;Object.defineProperty(q,'data',{get:()=>value.replace(':CURRENT',':'+(JSON.parse(fs.readFileSync('bindings.json','utf8')).pendingCad?.['101']?.nonce||'expired'))})}}
+      const bridge=createEmployeeTelegramBridge({stateFile:'bindings.json',uploadCadFile:${upload?'uploadCadFile':'null'}});await bridge.start();
+      for(let i=0;i<300;i++){let state;try{state=JSON.parse(fs.readFileSync('bindings.json','utf8'))}catch{}if(state?.offset===${steps.length})break;await new Promise(resolve=>setTimeout(resolve,10));}
+      await bridge.stop();console.log('RESULT:'+JSON.stringify({messages,files,snapshot:portalSnapshot(),state:JSON.parse(fs.readFileSync('bindings.json','utf8'))}));
+    `;
+    const output=execFileSync(process.execPath,['--input-type=module','-e',script],{cwd:dir,encoding:'utf8',timeout:7000,env:{...process.env,EMPLOYEE_TELEGRAM_BOT_TOKEN:'test-only',TELEGRAM_HTTP_PROXY_URL:'',PORTAL_DATABASE_URL:'',DATABASE_URL:'',PORTAL_DATA_FILE:path.join(dir,'.data/portal.json')}});
+    return JSON.parse(output.split('RESULT:')[1].trim());
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+}
+
+test('Felix groups subworks, searches only assigned patients, pages results and opens /orders directly',()=>{
+  const orders=[felixOrder('GROUP',{patient:'Петров',date:'30.11.2026',variants:[...felixOrder('G').variants,{work:'Планирование и диагностика',workOption:'Wax up цифровой',selectedTeeth:[12],toothMode:'Одиночка',unitPrice:2000}]}),felixOrder('PRIVATE',{patient:'Секретный'})];
+  for(let i=0;i<12;i++)orders.push(felixOrder('ORDER-'+i,{patient:'Иванов '+i,date:'02.12.2026'}));
+  const orderOverrides=Object.fromEntries(orders.map(order=>[order.id,{stage:'Подготовка',cadOperator:order.id==='PRIVATE'?'Другой':'Иван',cadOperatorStatus:'Ожидает принятия'}]));
+  const result=runFelix({orders,orderOverrides},[felixMessage('/orders'),felixCallback('emp:group:GROUP_W1'),felixMessage('Иванов'),felixCallback('emp:search:1'),felixMessage('Секретный'),felixMessage('/menu')]);
+  assert.equal(result.state.offset,6);
+  const [list,group,search,page,empty,menu]=result.messages;
+  assert.match(list.text,/Моя работа · 13 заказов/);
+  assert.equal(list.reply_markup.inline_keyboard[0][0].callback_data,'emp:group:GROUP_W1');
+  assert.doesNotMatch(group.text,/_W[12]/);
+  assert.deepEqual(group.reply_markup.inline_keyboard.slice(0,2).map(row=>row[0].callback_data),['emp:detail:GROUP_W1','emp:detail:GROUP_W2']);
+  assert.ok(search.reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:search:1'));
+  assert.equal(page.reply_markup.inline_keyboard.filter(row=>row[0].callback_data.startsWith('emp:group:')).length,2);
+  assert.match(empty.text,/нет/);
+  assert.doesNotMatch(JSON.stringify(result.messages),/Секретный|emp:detail:PRIVATE/);
+  assert.deepEqual(menu.reply_markup.inline_keyboard.flat().map(b=>b.callback_data),['emp:orders','emp:tasks','emp:salary','emp:settings']);
+});
+
+test('Felix task actions cannot skip review, self-approve, alter another assignee or use disabled account',()=>{
+  const tasks=[{id:'task-1',title:'Проверить',assigneeId:employee.id,status:'backlog',priority:'normal'},{id:'other-task',title:'Чужая',assigneeId:'other',status:'backlog',priority:'normal'}].map(task=>({...task,assigneeName:'Иван',createdAt:'2026-11-01T12:00:00Z',updatedAt:'2026-11-01T12:00:00Z'}));
+  const result=runFelix({tasks},[felixCallback('emp:taskstatus:task-1:done'),felixCallback('emp:taskstatus:other-task:in_progress'),felixCallback('emp:taskstatus:task-1:in_progress'),felixCallback('emp:taskstatus:task-1:review'),felixCallback('emp:taskstatus:task-1:done')]);
+  assert.equal(result.snapshot.tasks.find(t=>t.id==='task-1').status,'review');
+  assert.equal(result.snapshot.tasks.find(t=>t.id==='other-task').status,'backlog');
+  assert.equal(result.messages[0].tasks.find(t=>t.id==='task-1').status,'backlog');
+  const disabled=runFelix({tasks,employees:[{...felixEmployee,status:'disabled'}]},[felixCallback('emp:taskstatus:task-1:in_progress')]);
+  assert.equal(disabled.snapshot.tasks.find(t=>t.id==='task-1').status,'backlog');
+});
+
+test('Felix keeps CAD upload in modelling, confirms the replacement file and makes stale confirmation harmless',()=>{
+  const document=name=>({message:{chat:{id:101,type:'private'},document:{file_name:name,file_id:'telegram-file',mime_type:'text/html',file_size:100}}});
+  const fixture={orders:[felixOrder('CAD')],orderOverrides:{CAD:{stage:'Моделирование',cadOperator:'Иван',cadOperatorStatus:'В работе'}}};
+  const result=runFelix(fixture,[felixCallback('emp:upload:CAD'),document('first.html'),felixCallback('emp:upload:CAD'),document('second.html'),felixCallback('emp:confirm:CAD:stale'),felixCallback('emp:confirm:CAD:CURRENT'),felixCallback('emp:confirm:CAD:CURRENT')],{upload:true});
+  const previews=result.messages.filter(m=>m.text.startsWith('Результат загружен'));
+  assert.equal(previews.length,2);
+  for(const preview of previews)assert.equal(preview.orders.CAD.stage,'Моделирование');
+  assert.equal(result.snapshot.orderOverrides.CAD.stage,'Контроль качества');
+  assert.equal(result.snapshot.orderOverrides.CAD.cadReview.fileId,'file-2');
+  assert.equal(result.snapshot.orderOverrides.CAD.cadReview.revision,1);
+  assert.deepEqual(result.state.pendingCad,{});
+  assert.equal(result.files.length,2);
+  const changed=runFelix(fixture,[document('first.html')],{upload:true,afterUpload:"const current=portalSnapshot();await replacePortalCollection('orderOverrides',{...current.orderOverrides,CAD:{...current.orderOverrides.CAD,cadOperator:'Другой'}},{role:'technician',name:'Главный'})"});
+  assert.equal(changed.snapshot.orderOverrides.CAD.cadOperator,'Другой');
+  assert.notEqual(changed.snapshot.orderOverrides.CAD.stage,'Контроль качества');
+  assert.deepEqual(changed.state.pendingCad,{});
+});
+
+test('Felix batches service updates per parent, suppresses startup history and uses recorded earnings',()=>{
+  const base={orders:{W1:{id:'W1',parentId:'P',patient:'Пациент',work:'Коронка',ready:true,date:'01.12.2026'},W2:{id:'W2',parentId:'P',patient:'Пациент',work:'Вкладка',ready:false,date:'01.12.2026'}},accruals:{}};
+  assert.deepEqual(employeeTelegramChanges(null,base),[]);
+  const next=structuredClone(base);
+  Object.assign(next.orders.W1,{qualityAt:'now',qualityResult:'approved',date:'02.12.2026'});
+  Object.assign(next.orders.W2,{ready:true,qualityAt:'now',qualityResult:'rejected',reason:'Поправить контакт'});
+  next.accruals.A={orderId:'W1',amount:450,month:'2026-11'};
+  const changes=employeeTelegramChanges(base,next);
+  assert.equal(changes.length,1);
+  assert.deepEqual(changes[0].salaryMonths,['2026-11']);
+  assert.match(changes[0].changes.join('\n'),/Начислено: 450 ₽/);
+  assert.match(changes[0].changes.join('\n'),/Причина: Поправить контакт/);
+  assert.match(changes[0].changes.join('\n'),/Новый срок: 02.12.2026/);
+  assert.deepEqual(employeeTelegramChanges(next,next),[]);
+});
+
+test('Selected payroll month pages every service without mixing another month or employee',()=>{
+  const snapshot={salaryAccruals:[{...accrual('NOV','2026-11-01T10:00:00Z'),lines:Array.from({length:19},(_,i)=>({service:'Услуга '+i,units:2,rate:125.5,amount:251}))},accrual('OCT','2026-10-01T10:00:00Z'),{...accrual('PRIVATE','2026-11-01T10:00:00Z'),employeeId:'other'}]};
+  assert.equal(employeePayrollEntries(employee,snapshot,'2026-11').length,19);
+  const pages=[0,1,2].map(page=>employeePayrollText(employee,snapshot,{selectedMonth:'2026-11',page}));
+  for(const text of pages){assert.ok(text.length<4096);assert.doesNotMatch(text,/OCT|PRIVATE/)}
+  assert.match(pages[2],/Услуга 18/);
 });

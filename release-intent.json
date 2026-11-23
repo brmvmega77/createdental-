@@ -1,16 +1,13 @@
 {
-  "task": "Единая рамка фокуса поиска лидов в ночной теме",
-  "baseCommit": "0cd349875ca1879fc19f09089873d084e332229d",
-  "baseRelease": "20261123T223438Z-0cd349875ca1",
+  "task": "Феликс: понятное меню, работы по заказам и срокам, подтверждение CAD, задачи с проверкой, зарплата по месяцам и уведомления",
+  "baseCommit": "5a05d6478ec1e91eea67a8b50fd8e7b1fccdec19",
+  "baseRelease": "20261123T224109Z-5a05d6478ec1",
   "files": [
-    "index.html",
-    "large-upload.html",
-    "owner.html",
-    "public/assets/cabinet-night.css",
-    "public/assets/legal/consent-data.html",
-    "public/assets/legal/privacy.html",
-    "release-intent.json",
-    "support.html"
+    "employee-telegram-bot.js",
+    "employee-telegram-updates.js",
+    "payroll-telegram.js",
+    "payroll-telegram.test.js",
+    "release-intent.json"
   ],
   "removals": []
 }
