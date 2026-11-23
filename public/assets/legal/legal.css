@@ -69,5 +69,5 @@ mark { color: var(--ink); background: #e7e7e7; padding: 2px 5px; font-weight: 65
 }
 @media print {
   html[data-theme] {--ink:#333;--muted:#666;--line:#dedfe0;--paper:white;color-scheme:light}
-  html[data-theme] body {background:white;color:#333}
+  html[data-theme] body.legal-page {background:white;color:#333}
 }

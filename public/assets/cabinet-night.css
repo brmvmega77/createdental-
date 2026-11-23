@@ -130,7 +130,7 @@ html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-pag
   -webkit-text-fill-color:currentColor;
   box-shadow:none;
 }
-html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-page .submit):is(:hover,:focus-visible):not(:disabled) {
+html[data-theme="dark"] body :is(.btn.primary,.support-page .primary,.upload-page .submit):is(:hover,:focus-visible,:active):not(:disabled) {
   background:#e0e3e5;
   border-color:#e0e3e5;
   color:#202224;
