@@ -1,9 +1,8 @@
 {
-  "task": "Согласовать поверхности и контраст таблиц, форм и компонентов всех кабинетов в ночной теме",
-  "baseCommit": "6d365008ab51191e9111949a74364969bafd6b3b",
-  "baseRelease": "20261123T211202Z-6d365008ab51",
+  "task": "Убрать полосу шапки и светлые швы строк в ночной теме",
+  "baseCommit": "b8f82b92ddf54b62fcfdc0dc471853278de63dfc",
+  "baseRelease": "20261123T211317Z-b8f82b92ddf5",
   "files": [
-    "app.js",
     "index.html",
     "owner.html",
     "public/assets/cabinet-night.css",

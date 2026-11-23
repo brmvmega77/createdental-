@@ -107,3 +107,17 @@ html[data-theme="dark"] #app[data-tech-orders-restored] .tech-order-view-toggle 
 html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table :is(th,.order-sort,.tech-order-group-stat,.tech-order-group-primary small) {
   color:var(--cd-night-secondary)!important;
 }
+
+/* Keep the header on the cabinet canvas and avoid double-painted row edges. */
+html[data-theme="dark"] .topbar {
+  background:var(--night-bg);
+  border-color:transparent;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-group-row {
+  box-shadow:none;
+}
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead,
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead tr,
+html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table thead th {
+  background:transparent;
+}
