@@ -1,21 +1,21 @@
 .work-option-list>.prosthetic-addons{grid-column:1/-1}
-.prosthetic-addons{display:grid;gap:13px;margin-top:5px;padding:18px;border:1px dashed #bdbdbd;border-radius:12px;background:#f5f5f5}
+.prosthetic-addons{display:grid;gap:13px;margin-top:5px;padding:18px;border:1px dashed var(--cd-night-edge,#bdbdbd);border-radius:12px;background:var(--cd-night-soft,#f5f5f5)}
 .prosthetic-addons-heading{display:grid;gap:5px}
-.prosthetic-addons h3{margin:0;color:#333;font-size:15px;line-height:1.35}
-.prosthetic-addons p{margin:0;color:#666;font-size:11px;line-height:1.45}
+.prosthetic-addons h3{margin:0;color:var(--cd-night-ink,#333);font-size:15px;line-height:1.35}
+.prosthetic-addons p{margin:0;color:var(--cd-night-secondary,#666);font-size:11px;line-height:1.45}
 .prosthetic-addon-list{display:grid;gap:7px}
-.prosthetic-addon-list button{min-width:0;min-height:49px;padding:9px 12px;border:1px solid #e5e5e5;border-radius:9px;background:#fff;color:#333;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font:inherit;font-size:11px;line-height:1.35;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,transform .16s ease}
-.prosthetic-addon-list button:hover:not(:disabled){background:#fff;border-color:#808080;transform:translateY(-1px)}
+.prosthetic-addon-list button{min-width:0;min-height:49px;padding:9px 12px;border:1px solid var(--cd-night-edge,#e5e5e5);border-radius:9px;background:var(--cd-night-paper,#fff);color:var(--cd-night-ink,#333);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font:inherit;font-size:11px;line-height:1.35;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,transform .16s ease}
+.prosthetic-addon-list button:hover:not(:disabled){background:var(--cd-night-hover,#fff);border-color:#808080;transform:translateY(-1px)}
 .prosthetic-addon-list button:focus-visible{outline:2px solid #808080;outline-offset:2px}
 .prosthetic-addon-list button:disabled{cursor:not-allowed;opacity:.58}
 .prosthetic-addon-name{display:flex;align-items:center;gap:9px;min-width:0}
 .prosthetic-addon-name>span{min-width:0}
-.prosthetic-addon-name svg{width:20px;height:20px;flex:0 0 auto;padding:4px;border:1px solid #c8c8c8;border-radius:50%;stroke:#666;stroke-width:1.8;stroke-linecap:round}
+.prosthetic-addon-name svg{width:20px;height:20px;flex:0 0 auto;padding:4px;border:1px solid var(--cd-night-edge,#c8c8c8);border-radius:50%;stroke:#666;stroke-width:1.8;stroke-linecap:round}
 .prosthetic-addon-cta{display:grid;justify-items:end;gap:2px;flex:0 0 auto}
-.prosthetic-addon-cta b{color:#555;font-size:11px;white-space:nowrap}
-.prosthetic-addon-cta small{color:#666;font-size:9px;font-weight:700}
+.prosthetic-addon-cta b{color:var(--cd-night-secondary,#555);font-size:11px;white-space:nowrap}
+.prosthetic-addon-cta small{color:var(--cd-night-secondary,#666);font-size:9px;font-weight:700}
 .prosthetic-addon-list button:hover:not(:disabled) .prosthetic-addon-name svg{background:#808080;border-color:#808080;stroke:#fff}
-.prosthetic-addons-note{color:#555;font-size:10px;line-height:1.4}
+.prosthetic-addons-note{color:var(--cd-night-secondary,#555);font-size:10px;line-height:1.4}
 .prosthetic-tooth-editor{display:grid;gap:12px;padding:6px 12px 14px}
 .prosthetic-tooth-editor>p{font-weight:600;color:#333}
 .prosthetic-tooth-options{display:flex;flex-wrap:wrap;gap:8px}
@@ -49,14 +49,14 @@ html[data-theme="dark"] .prosthetic-addon-cta b,html[data-theme="dark"] .prosthe
 html[data-theme="dark"] .prosthetic-addon-list button:hover:not(:disabled) .prosthetic-addon-name svg{background:#808080;border-color:#808080;stroke:#fff}
 @media ((max-width: 600px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 600px))){.prosthetic-addons{padding:14px}.prosthetic-addon-list button{align-items:flex-start}.prosthetic-addon-cta{padding-top:2px}}
 .surgical-socket-quantity{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.surgical-socket-quantity button{width:28px;height:28px;min-height:28px;padding:0!important;justify-content:center!important;border:1px solid #c8c8c8!important;border-radius:50%!important;background:#fff!important;color:#555!important;font-size:17px!important;line-height:1!important}
+.surgical-socket-quantity button{width:28px;height:28px;min-height:28px;padding:0!important;justify-content:center!important;border:1px solid var(--cd-night-edge,#c8c8c8)!important;border-radius:50%!important;background:var(--cd-night-paper,#fff)!important;color:var(--cd-night-secondary,#555)!important;font-size:17px!important;line-height:1!important}
 .surgical-socket-quantity button:disabled{opacity:.4;cursor:not-allowed}
-.surgical-socket-quantity strong{min-width:42px;text-align:center;color:#555;font-size:12px}
-.surgical-socket-order-addon{display:grid;gap:8px;padding:10px 11px;border:1px solid #dfe8ef;border-radius:9px;background:#f7fbfe}
+.surgical-socket-quantity strong{min-width:42px;text-align:center;color:var(--cd-night-secondary,#555);font-size:12px}
+.surgical-socket-order-addon{display:grid;gap:8px;padding:10px 11px;border:1px solid var(--cd-night-edge,#dfe8ef);border-radius:9px;background:var(--cd-night-paper,#f7fbfe)}
 .surgical-socket-order-heading,.surgical-socket-order-price{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .surgical-socket-order-heading>span{font-size:11px;font-weight:650;color:#536b80}
-.surgical-socket-order-price{font-size:11px;color:#808080}
-.surgical-socket-order-price strong{color:#333}
+.surgical-socket-order-price{font-size:11px;color:var(--cd-night-secondary,#808080)}
+.surgical-socket-order-price strong{color:var(--cd-night-ink,#333)}
 html[data-theme="dark"] .surgical-socket-quantity button{background:#1b1b1b!important;border-color:#555!important;color:#eee!important}
 html[data-theme="dark"] .surgical-socket-quantity strong{color:#eee}
 html[data-theme="dark"] .surgical-socket-order-addon{background:#1d2831;border-color:#344656}

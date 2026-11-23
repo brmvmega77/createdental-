@@ -76,3 +76,17 @@ html[data-theme="dark"] .staff-message-file {background:var(--night-raised);bord
 html[data-theme="dark"] .staff-message-file svg {background:#404449;color:var(--night-text)}
 html[data-theme="dark"] .messages-layout .conversation .chat-bubbles .bubble .chat-attachment strong {color:var(--night-text)}
 html[data-theme="dark"] :is(.down-select-trigger,.tech-nav-group>summary,.tech-segment button):focus-visible {outline:2px solid var(--night-focus);outline-offset:2px}
+
+/* Shared surfaces for legacy cabinet components. */
+html[data-theme="dark"] {
+  --cd-night-paper: #242729;
+  --cd-night-soft: #2a2d30;
+  --cd-night-hover: #34383b;
+  --cd-night-edge: #454a4e;
+  --cd-night-ink: #e6e9eb;
+  --cd-night-secondary: #b9c1c6;
+  --cd-night-alert: #efaaaa;
+  --cd-night-alert-bg: #402c2e;
+  --cd-night-good: #a7d6b7;
+  --cd-night-good-bg: #283a30;
+}

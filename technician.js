@@ -128,11 +128,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=night-parity-1';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=night-surfaces-3';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
-    link.href='/assets/chief-mobile.css?v=20261120-2';
+    link.href='/assets/chief-mobile.css?v=night-surfaces-3';
     link.dataset.chiefMobile='1';
     document.head.append(link);
   }
@@ -146,7 +146,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const state={page:initialRoute.role==='technician'?initialRoute.page:'overview',filter:'Все',search:'',orderDueFilter:'',orderId:initialRoute.orderId||'',month:new Date().getMonth(),technician:'Все техники',metric:'revenue',sort:'revenue',orderSortKey:'createdAt',orderSortDirection:'desc',orderFilterOpen:false,orderClinicFilter:'',orderMonthFilter:'',orderDoctorFilter:'',orderEmployeeFilter:'',orderWorkFilter:'',taskSearch:'',taskFilterOpen:false,taskEmployeeFilter:'',taskStatusFilter:'',taskPriorityFilter:'',taskCreateOpen:false,taskEditId:null,clientSearch:'',requestFilter:'all',requestSearch:'',requestSearchFilters:{orderFilterOpen:false,orderClinicFilter:'',orderMonthFilter:'',orderDoctorFilter:'',orderEmployeeFilter:'',orderWorkFilter:''},qualityFilter:'all',qualitySearch:'',qualitySearchFilters:{orderFilterOpen:false,orderClinicFilter:'',orderMonthFilter:'',orderDoctorFilter:'',orderEmployeeFilter:'',orderWorkFilter:''},editClientId:null,confirmDeleteId:null,employeeSearch:'',employeeFilter:'all',editEmployeeId:null,confirmFireId:null,confirmEmployeeDeleteId:null,qualityReworkOrderId:null,conversations:[],activeConversation:null,conversationMessages:[],messageAttachment:null,messageOrderId:'',messagesError:'',deadlineMonth:new Date(new Date().getFullYear(),new Date().getMonth(),1),deadlineDay:new Date().getDate(),profile:null,integration:null,integrationLoading:false,editOrderId:null,editOrderVariants:null,confirmOrderDeleteId:null,orderUpload:null,cadPreview:null,millingSendingOrderId:'',pricingDraft:null,pricingSaving:false,deliverySettingsDraft:null,deliverySettingsSaving:false,promoCodesDraft:null,promoCodesSaving:false,pricingAddingCategory:null,toast:''};
   const staffChat=createStaffChat({root,specialtyLabel:person=>person.role==='worker'&&person.specialty?employeeSpecialtyDisplayLabel(person.specialty):person.specialty,role:'technician',isActive,isPage:()=>state.page==='staff-messages',onNavigate:()=>setPage('staff-messages'),onOpenOrder:id=>{state.orderId=id;setPage('detail')}});
   Object.assign(state,{promoOpenIndex:-1,camMethodDraft:null,camMethodSaving:false,productionRouteDraft:null,productionRouteContext:'digital',productionRouteSelectedKey:'',productionRouteSearch:'',productionRouteCategory:'all',productionRouteSaving:false});
-  if(!document.querySelector('link[data-production-settings]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/production-settings.css?v=restore-settings-20261114-1';link.dataset.productionSettings='1';document.head.append(link)}
+  if(!document.querySelector('link[data-production-settings]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/production-settings.css?v=night-surfaces-3';link.dataset.productionSettings='1';document.head.append(link)}
   state.orderDisplayMode='grouped';
   try { if(localStorage.getItem('create-dental-order-display-mode')==='list')state.orderDisplayMode='list'; } catch {}
   state.expandedOrderGroups={};

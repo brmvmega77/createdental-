@@ -14,46 +14,46 @@
 .surgical-socket-order-price strong,
 .task-order-ref,
 .production-card-id {
-  color: #707070 !important;
+  color: var(--cd-night-secondary,#707070) !important;
 }
 
 .order-variant-add,
 .order-cart-add,
 .upload-dialog-picker,
 .surgical-socket-quantity button {
-  border-color: #c8c8c8 !important;
-  background: #f7f7f7 !important;
-  color: #555 !important;
+  border-color: var(--cd-night-edge,#c8c8c8) !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
+  color: var(--cd-night-secondary,#555) !important;
 }
 .order-variant-add:hover,
 .order-cart-add:hover,
 .upload-dialog-picker:hover,
 .surgical-socket-quantity button:hover:not(:disabled) {
   border-color: #808080 !important;
-  background: #eeeeee !important;
-  color: #333 !important;
+  background: var(--cd-night-hover,#eeeeee) !important;
+  color: var(--cd-night-ink,#333) !important;
 }
 
 .cad-worker-panel,
 .cad-review-card {
-  border-color: #e2e2e2 !important;
-  background: #f7f7f7 !important;
+  border-color: var(--cd-night-edge,#e2e2e2) !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
 }
 .cad-worker-panel.returned,
 .cad-review-card.returned {
-  border-color: #f0d5b5 !important;
-  background: #fff8ee !important;
+  border-color: var(--cd-night-edge,#f0d5b5) !important;
+  background: var(--cd-night-soft,#fff8ee) !important;
 }
 .cad-review-card.approved {
-  border-color: #cce9d9 !important;
-  background: #f4fcf7 !important;
+  border-color: var(--cd-night-edge,#cce9d9) !important;
+  background: var(--cd-night-soft,#f4fcf7) !important;
 }
 .cad-upload-status:not(.error):not(.success) {
-  background: #f5f5f5 !important;
-  color: #555 !important;
+  background: var(--cd-night-soft,#f5f5f5) !important;
+  color: var(--cd-night-secondary,#555) !important;
 }
 .cad-upload-spinner {
-  border-color: #c8c8c8 !important;
+  border-color: var(--cd-night-edge,#c8c8c8) !important;
   border-top-color: #555 !important;
 }
 
@@ -64,14 +64,14 @@
 .tech-orders-table td .tech-stage.review,
 .tech-orders-table td:nth-child(8) .tech-stage.work,
 .tech-orders-table td:nth-child(8) .tech-stage.review {
-  border-color: #e5e5e5 !important;
-  background: #f1f1f1 !important;
-  color: #555 !important;
+  border-color: var(--cd-night-edge,#e5e5e5) !important;
+  background: var(--cd-night-soft,#f1f1f1) !important;
+  color: var(--cd-night-secondary,#555) !important;
 }
 .tech-event-alert.orders,
 .tech-event-alert.clients {
-  border-color: #e5e5e5 !important;
-  background: #f7f7f7 !important;
+  border-color: var(--cd-night-edge,#e5e5e5) !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
 }
 .tech-event-alert.orders strong,
 .tech-event-alert.clients strong {
@@ -80,41 +80,41 @@
 }
 .tech-event-alert.orders b,
 .tech-event-alert.clients b {
-  color: #555 !important;
+  color: var(--cd-night-secondary,#555) !important;
 }
 
 .tech-pricing-service-name,
 .tech-pricing-category-name,
 .tech-pricing-count {
-  border-color: #c8c8c8 !important;
+  border-color: var(--cd-night-edge,#c8c8c8) !important;
 }
 .tech-pricing-kicker,
 .tech-pricing-count,
 .tech-pricing-add,
-.production-card-id { color: #707070 !important; }
+.production-card-id { color: var(--cd-night-secondary,#707070) !important; }
 .tech-pricing-row.is-new {
-  background: #f7f7f7 !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
 }
 .tech-pricing-category.is-new {
-  border-color: #c8c8c8 !important;
+  border-color: var(--cd-night-edge,#c8c8c8) !important;
 }
 .tech-cad-model,
 .order-upload-card {
-  border-color: #c8c8c8 !important;
-  background: #f7f7f7 !important;
-  color: #555 !important;
+  border-color: var(--cd-night-edge,#c8c8c8) !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
+  color: var(--cd-night-secondary,#555) !important;
 }
 .tech-edit-teeth span:hover {
   border-color: #808080 !important;
   background: #f5f5f5 !important;
 }
-.task-priority.normal { color: #707070 !important; }
+.task-priority.normal { color: var(--cd-night-secondary,#707070) !important; }
 
 .surgical-socket-order-addon {
-  border-color: #e2e2e2 !important;
-  background: #f7f7f7 !important;
+  border-color: var(--cd-night-edge,#e2e2e2) !important;
+  background: var(--cd-night-soft,#f7f7f7) !important;
 }
-.surgical-socket-order-heading > span { color: #707070 !important; }
+.surgical-socket-order-heading > span { color: var(--cd-night-secondary,#707070) !important; }
 .order-print-line-field,
 .order-print-formula,
 .order-print-formula > div,

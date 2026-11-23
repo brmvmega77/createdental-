@@ -122,7 +122,7 @@
     font-size:11px; font-weight:650; line-height:1.35; text-align:center; overflow-wrap:anywhere;
   }
   .chief-order-card-child .chief-order-card-stage { background:var(--chief-paper); }
-  .chief-order-card-stage.overdue { background:#faeeee; color:#983838; }
+  .chief-order-card-stage.overdue { background:var(--cd-night-soft,#faeeee); color:var(--cd-night-alert,#983838); }
   html[data-theme="dark"] .chief-order-card-stage.overdue { background:#412e32; color:#f0b7bb; }
   .chief-order-card .chief-order-card-link h2 {
     margin:8px 0 3px; color:var(--chief-ink); font-size:17px; font-weight:680;
@@ -163,7 +163,7 @@
     font-size:14px; text-align:left;
   }
   .chief-order-actions-sheet .chief-order-actions-list svg { flex:none; }
-  .chief-order-actions-sheet .chief-order-actions-list .danger { color:#a53a3a; }
+  .chief-order-actions-sheet .chief-order-actions-list .danger { color:var(--cd-night-alert,#a53a3a); }
   html[data-theme="dark"] .chief-order-actions-sheet {
     --sheet-ink:var(--chief-ink); --sheet-muted:var(--chief-muted);
     --sheet-paper:var(--chief-paper); --sheet-line:var(--chief-line);
