@@ -1,5 +1,5 @@
 import {productionAssignmentAllowed} from './production-routes.js?v=cad-after-preprod-20261118-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=staff-paste-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=staff-thumbnails-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
 import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
@@ -69,7 +69,7 @@ const technicianStages=[
 export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isActive,currentUser,orderHistory=()=>[],tasks=()=>[],onUserUpdate=()=>{}}){
   const initialRoute=routeFromPath(location.pathname);
   const state={page:initialRoute.role==='worker'?initialRoute.page:'overview',employeeId:'',orderId:initialRoute.orderId||'',sortKey:'createdAt',sortDirection:'desc',orderStatusFilter:'Все',orderClinicFilter:'',orderMonthFilter:'',orderFilterOpen:false,orderSearch:'',profile:null,toast:'',telegramPairing:null,filesFor:'',orderFiles:[],orderFolderUrl:'',orderUpload:{orderId:'',status:'',message:''},cadUpload:{orderId:'',status:'',message:''},cadPreview:null,millingMail:null};
-  const staffChat=createStaffChat({root,role:'worker',isActive,isPage:()=>state.page==='staff-messages',onNavigate:()=>setPage('staff-messages'),onOpenOrder:id=>{state.orderId=id;setPage('detail')}});
+  const staffChat=createStaffChat({root,specialtyLabel:person=>person.role==='worker'&&person.specialty?workerSpecialtyDisplayLabel(person):person.specialty,role:'worker',isActive,isPage:()=>state.page==='staff-messages',onNavigate:()=>setPage('staff-messages'),onOpenOrder:id=>{state.orderId=id;setPage('detail')}});
   const sidebarCollapsed=()=>{try{return localStorage.getItem('create-dental-sidebar-collapsed')==='1'}catch{return false}};
   const sidebarCollapseMarkup=()=>`<button type="button" class="sidebar-collapse-toggle" data-worker-action="sidebar-toggle" aria-label="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню" aria-expanded="${sidebarCollapsed()?'false':'true'}" title="${sidebarCollapsed()?'Развернуть':'Свернуть'} боковое меню">${icon('chevron',16)}</button>`;
   state.orderWorkFilter='';

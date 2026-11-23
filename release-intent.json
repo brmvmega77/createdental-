@@ -1,12 +1,15 @@
 {
-  "task": "Сохранять одиночные зубы и мосты при смене режима в редакторе заказа",
-  "baseCommit": "8eb5e0e4459b7c7a38dd71add9b743d703cf0996",
-  "baseRelease": "20261123T180556Z-8eb5e0e4459b",
+  "task": "Миниатюры изображений и актуальные специальности в рабочих диалогах",
+  "baseCommit": "39a6e9c6a375a2173865eba83e8b9c31b7c6f427",
+  "baseRelease": "20261123T193405Z-39a6e9c6a375",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/staff-chat-ui.js",
+    "public/assets/staff-chat.css",
     "release-intent.json",
-    "technician.js"
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }

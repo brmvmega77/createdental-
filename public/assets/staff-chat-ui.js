@@ -10,29 +10,62 @@ export function staffMessageDate(value,now=new Date()){
  const key=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
  return key(date)===key(now)?'Сегодня':key(date)===key(yesterday)?'Вчера':date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 }
+const isPreviewImage=file=>/^image\/(?:png|jpeg|webp|gif|avif)$/i.test(file.type||'')||/\.(?:png|jpe?g|webp|gif|avif)$/i.test(file.name||'');
 export function staffMessagesMarkup(messages,role){
  let previous='';
  return messages.map(message=>{
   const own=message.isOwn??(message.fromRole===role);
   const date=new Date(message.time),valid=!Number.isNaN(date.getTime()),day=valid?`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`:'unknown',divider=day!==previous?`<div class="chat-date-divider"><span>${escape(staffMessageDate(message.time))}</span></div>`:'';previous=day;
   const order=message.orderId?`<div class="staff-message-order">${message.orderAvailable?`<a href="${escape(pathFor(role,'detail',message.openOrderId||message.orderId))}" data-staff-order="${escape(message.openOrderId||message.orderId)}">Заказ ${escape(message.orderLabel)}</a>`:`<span>Заказ ${escape(message.orderLabel)} · недоступен</span>`}<button type="button" data-staff-reply-order="${escape(message.orderId)}" data-order-label="${escape(message.orderLabel)}" aria-label="Ответить по этому заказу" ${message.orderAvailable?'':'disabled'}>${svg('m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7')}</button></div>`:'';
-  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" aria-label="Скачать ${escape(file.name)}">${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
+  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" ${isPreviewImage(file)?'data-staff-image':''} aria-label="Скачать ${escape(file.name)}">${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
  }).join('');
 }
-export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder}){
+export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
  let state,token='',loading=false,refreshAgain=false,opening=0,readMessage='',disposed=false;
- const reset=()=>{state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false,preview:false};readMessage='';opening++};reset();
+ let previews=new Map();
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(!entry.isIntersecting)continue;
+   observer.unobserve(entry.target);
+   void showPreview(entry.target);
+  }
+ });
+ async function loadPreview(id,session){
+  const response=await fetch('/api/staff-chat/files/'+encodeURIComponent(id),{headers:{'X-Portal-Token':session},cache:'no-store'});
+  if(!response.ok)throw Error('Файл недоступен');
+  const bitmap=await createImageBitmap(await response.blob(),{resizeWidth:96,resizeQuality:'high'});
+  try{
+   const canvas=document.createElement('canvas');
+   canvas.width=72;canvas.height=80;
+   const scale=Math.max(72/bitmap.width,80/bitmap.height);
+   const w=bitmap.width*scale,h=bitmap.height*scale;
+   canvas.getContext('2d').drawImage(bitmap,(72-w)/2,(80-h)/2,w,h);
+   return canvas.toDataURL('image/png');
+  }finally{bitmap.close()}
+ }
+ async function showPreview(button){
+  const id=button.dataset.staffFile,session=portalToken(),cache=previews;
+  if(!session||session!==token)return;
+  if(!cache.has(id))cache.set(id,loadPreview(id,session));
+  try{
+   const src=await cache.get(id);
+   if(!button.isConnected||session!==portalToken())return;
+   const image=document.createElement('img');image.alt='';image.src=src;
+   button.querySelector('svg')?.replaceWith(image);
+  }catch{cache.delete(id)}
+ }
+ const reset=()=>{previews=new Map();observer.disconnect();state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false,preview:false};readMessage='';opening++};reset();
  function ensureSession(){const current=portalToken();if(current!==token){token=current;reset()}}
  async function api(path,body){const expected=portalToken(),response=await fetch('/api/staff-chat/'+path,{method:body?'POST':'GET',headers:{'X-Portal-Token':expected,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(expected!==portalToken())throw Error('Сеанс изменился');if(!response.ok)throw Error(data.error||'Не удалось загрузить переписку');return data}
  const unread=()=>state.conversations.reduce((sum,item)=>sum+item.unreadCount,0);
  function syncBadges(){if(!isActive())return;for(const badge of root().querySelectorAll('[data-staff-chat-badge]')){badge.textContent=unread()>99?'99+':String(unread());badge.hidden=!unread()}}
- function peers(){const map=new Map(state.people.map(person=>[person.id,person]));if(!state.order)for(const item of state.conversations)if(!map.has(item.peer.id))map.set(item.peer.id,item.peer);return [...map.values()].filter(person=>!state.query||`${person.name} ${person.specialty||''}`.toLocaleLowerCase('ru').includes(state.query.toLocaleLowerCase('ru'))).sort((a,b)=>{const ca=state.conversations.find(c=>c.peer.id===a.id),cb=state.conversations.find(c=>c.peer.id===b.id);return (cb?.updatedAt||'').localeCompare(ca?.updatedAt||'')||a.name.localeCompare(b.name,'ru')})}
+ function peers(){const map=new Map(state.people.map(person=>[person.id,person]));if(!state.order)for(const item of state.conversations)if(!map.has(item.peer.id))map.set(item.peer.id,item.peer);return [...map.values()].filter(person=>!state.query||`${person.name} ${specialtyLabel(person)||''}`.toLocaleLowerCase('ru').includes(state.query.toLocaleLowerCase('ru'))).sort((a,b)=>{const ca=state.conversations.find(c=>c.peer.id===a.id),cb=state.conversations.find(c=>c.peer.id===b.id);return (cb?.updatedAt||'').localeCompare(ca?.updatedAt||'')||a.name.localeCompare(b.name,'ru')})}
  const avatar=person=>{
   const image=/^data:image\/(?:png|jpeg|webp);base64,/.test(person?.avatar||'')?person.avatar:'';
   const initials=person?.name?.trim().split(/\s+/).map(part=>part[0]).join('').slice(0,2)||'Т';
   return `<span class="contact-avatar staff-chat-avatar${image?' has-image':''}">${image?`<img src="${escape(image)}" alt="">`:escape(initials)}</span>`;
  };
- function peopleMarkup(){return peers().map(person=>{const conversation=state.conversations.find(item=>item.peer.id===person.id);return `<button type="button" class="contact staff-chat-person ${state.peer?.id===person.id?'active':''}" data-staff-peer="${escape(person.id)}" ${state.peer?.id===person.id?'aria-current="true"':''} ${state.sending?'disabled':''}>${avatar(person)}<span><strong>${escape(person.name)}</strong><small>${escape(conversation?.lastMessage||person.specialty||'Сотрудник')}</small></span>${conversation?.unreadCount?`<b class="staff-unread">${conversation.unreadCount>99?'99+':conversation.unreadCount}</b>`:''}</button>`}).join('')||`<p class="staff-chat-empty">${state.ready?(state.query?'Никого не найдено':'Сотрудники пока не добавлены.'):'Загрузка…'}</p>`}
+ function peopleMarkup(){return peers().map(person=>{const conversation=state.conversations.find(item=>item.peer.id===person.id);return `<button type="button" class="contact staff-chat-person ${state.peer?.id===person.id?'active':''}" data-staff-peer="${escape(person.id)}" ${state.peer?.id===person.id?'aria-current="true"':''} ${state.sending?'disabled':''}>${avatar(person)}<span><strong>${escape(person.name)}</strong><small>${escape(conversation?.lastMessage||specialtyLabel(person)||'Сотрудник')}</small></span>${conversation?.unreadCount?`<b class="staff-unread">${conversation.unreadCount>99?'99+':conversation.unreadCount}</b>`:''}</button>`}).join('')||`<p class="staff-chat-empty">${state.ready?(state.query?'Никого не найдено':'Сотрудники пока не добавлены.'):'Загрузка…'}</p>`}
  function markup(){
   const peer=state.peer,context=state.order?`<div class="staff-compose-order"><span><small>Сообщение по заказу</small><strong>${escape(state.order.label)}</strong></span><button type="button" data-staff-clear-order aria-label="Убрать привязку к заказу" ${state.sending?'disabled':''}>${close}</button></div>`:'';
   const disabled=state.sending||state.threadLoading||peer?.inactive;
@@ -40,7 +73,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   const files=state.files.length?`<div class="staff-pending-files">${state.files.map((item,index)=>`<div><span><strong>${escape(item.file.name)}</strong><small>${fileSize(item.file.size)}</small></span><button type="button" data-staff-remove-file="${index}" aria-label="Убрать файл ${escape(item.file.name)}" ${state.sending?'disabled':''}>${close}</button></div>`).join('')}</div>`:'';
   const thread=peer?`<header class="conversation-head staff-chat-head">
     <button type="button" class="staff-chat-back" data-staff-back aria-label="Все собеседники">${back}</button>
-    ${avatar(peer)}<span><strong>${escape(peer.name)}</strong><small>${escape(peer.specialty||'Сотрудник')}</small></span>
+    ${avatar(peer)}<span><strong>${escape(peer.name)}</strong><small>${escape(specialtyLabel(peer)||'Сотрудник')}</small></span>
    </header>
    <div class="chat-bubbles staff-chat-log" role="log" aria-live="polite" aria-label="Сообщения" tabindex="0">
     ${earlier}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}
@@ -72,7 +105,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  function paint({bottom=false,prepend=false}={}){
   if(!isActive()||!isPage()||state.choosingFiles)return;const mount=root().querySelector('[data-staff-chat-mount]');if(!mount)return;
   const log=mount.querySelector('.staff-chat-log'),oldTop=log?.scrollTop||0,oldHeight=log?.scrollHeight||0,nearBottom=!log||log.scrollHeight-log.scrollTop-log.clientHeight<80,focused=document.activeElement,textarea=focused?.matches('[data-staff-text]'),search=focused?.matches('[data-staff-search]'),selection=focused?.selectionStart;
-  mount.innerHTML=markup();const next=mount.querySelector('.staff-chat-log');if(next)next.scrollTop=prepend?next.scrollHeight-oldHeight+oldTop:bottom||nearBottom?next.scrollHeight:oldTop;
+  observer.disconnect();mount.innerHTML=markup();mount.querySelectorAll('[data-staff-image]').forEach(button=>observer.observe(button));const next=mount.querySelector('.staff-chat-log');if(next)next.scrollTop=prepend?next.scrollHeight-oldHeight+oldTop:bottom||nearBottom?next.scrollHeight:oldTop;
   const focus=textarea?mount.querySelector('[data-staff-text]'):search?mount.querySelector('[data-staff-search]'):null;if(focus){focus.focus({preventScroll:true});if(typeof selection==='number')focus.setSelectionRange(selection,selection)}syncBadges();
  }
  async function markRead(){
@@ -172,6 +205,6 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
   openInbox(){ensureSession();state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
   async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;opening++;onNavigate();await refresh()},
-  destroy(){disposed=true;clearInterval(timer)}
+  destroy(){observer.disconnect();previews.clear();disposed=true;clearInterval(timer)}
  };
 }

@@ -63,3 +63,5 @@ html[data-theme="dark"] .staff-chat-search{background:#202428;color:#eef0f2;bord
  .staff-message-order a{min-height:36px;display:flex;align-items:center}
  .staff-message-order button{width:36px;height:36px}
 }
+
+.staff-message-file>img{width:36px;height:40px;border-radius:6px;object-fit:cover}
