@@ -65,3 +65,9 @@ export function profileCard(employee){
   const [name,role,rank]=employeePayrollProfile(employee).split('\n');
   return card('Мой профиль',textParts(bold(name),'\n',role),rank,muted('Telegram подключён к кабинету Create Dental.'));
 }
+
+export function acceptanceTestCard(accepted=false){
+  return card(accepted?'Тестовая работа принята':'Тестовая работа',
+    accepted?'Принятие работает. Спасибо!':'Анар, проверьте принятие новой работы в Феликсе.\nНажмите кнопку ниже.',
+    muted('Это проверка бота. Реальный заказ и начисление не создаются.'));
+}

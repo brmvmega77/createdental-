@@ -1,9 +1,11 @@
 {
-  "task": "Персональное приветствие Феликса по имени сотрудника и времени суток",
-  "baseCommit": "5d0e977e85daa57f9db119ad3ff962b1a8753f3a",
-  "baseRelease": "20261123T235123Z-5d0e977e85da",
+  "task": "Тестовая карточка принятия работы для Анара без изменения заказов и зарплаты",
+  "baseCommit": "15d247b852cb4ad72017492a8cc0ee3d0c6aa96e",
+  "baseRelease": "20261123T235437Z-15d247b852cb",
   "files": [
     "employee-telegram-bot.js",
+    "employee-telegram-presentation.js",
+    "payroll-telegram.test.js",
     "release-intent.json"
   ],
   "removals": []

@@ -195,3 +195,13 @@ test('Styled payroll retains all earnings across pages and keeps user data liter
   assert.match(result.messages[1].text,/Количество единиц × ставка/);
   assert.match(result.messages[2].text,/<Услуга> 8/);
 });
+
+test('Test acceptance acknowledges the button without creating or changing production data',()=>{
+  const fixture={orders:[felixOrder('REAL')],orderOverrides:{REAL:{stage:'Подготовка',cadOperator:'Иван'}},salaryAccruals:[accrual('EARNING','2026-11-01T10:00:00Z')]};
+  const result=runFelix(fixture,[felixCallback('emp:testaccept'),felixCallback('emp:testaccept')]);
+  assert.equal(result.snapshot.orders.length,1);
+  assert.equal(result.snapshot.orderOverrides.REAL.stage,'Подготовка');
+  assert.equal(result.snapshot.salaryAccruals.length,1);
+  assert.equal(result.snapshot.tasks.length,0);
+  for(const message of result.messages){assert.match(message.text,/Тестовая работа принята/);assert.match(message.text,/не создаются/);assert.deepEqual(message.reply_markup.inline_keyboard.flat().map(b=>b.callback_data),['emp:menu'])}
+});
