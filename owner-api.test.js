@@ -138,7 +138,14 @@ test('chief finance records an expense and an actual payout once, with separate 
    const after=(await request(route,'chief-token')).data;
    assert.deepEqual(after.expenses,[]);
    assert.deepEqual(after.payouts,journal.payouts);
-   const deletePayout={type:'delete-payout',id:payout.entryId,version:after.version,expectedUpdatedAt:after.payouts[0].createdAt};
+   const adjustment={...payout,type:'edit-payout',id:payout.entryId,version:after.version,expectedUpdatedAt:after.payouts[0].createdAt,amount:1000,note:'Исправленная выплата'};
+   assert.equal((await request(route,'worker-token',adjustment)).status,403);
+   assert.equal((await request(route,'chief-token',adjustment)).status,200);
+   const adjusted=(await request(route,'chief-token')).data;
+   assert.equal(adjusted.payouts.length,1);
+   assert.equal(adjusted.payouts[0].amount,1000);
+   assert.equal((await request(route,'chief-token',{...adjustment,version:adjusted.version})).status,409);
+   const deletePayout={type:'delete-payout',id:payout.entryId,version:adjusted.version,expectedUpdatedAt:adjusted.payouts[0].updatedAt};
    assert.equal((await request(route,'worker-token',deletePayout)).status,403);
    assert.equal((await request(route,'chief-token',deletePayout)).status,200);
    assert.deepEqual((await request(route,'chief-token')).data.payouts,[]);

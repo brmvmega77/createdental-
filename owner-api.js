@@ -87,9 +87,9 @@ export async function handleChiefFinance(req,res,user){
     }
     if(req.method!=='POST')return send(res,405,{error:'Метод не поддерживается'});
     const body=await bodyOf(req);
-    const modifies=['edit-expense','delete-expense','delete-payout'].includes(body?.type);
+    const modifies=['edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type);
     const id=modifies?body.id:body?.entryId;
-    if(!['expense','payout','edit-expense','delete-expense','delete-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
+    if(!['expense','payout','edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
       return send(res,400,{error:'Обновите страницу и повторите сохранение'});
     }
     const entry={type:body.type,version:body.version};
@@ -104,7 +104,7 @@ export async function handleChiefFinance(req,res,user){
     const note=typeof body.note==='string'?body.note.trim():'';
     if((!note&&!modifies)||note.length>300)return send(res,400,{error:'Укажите назначение записи (до 300 символов)'});
     Object.assign(entry,{date:body.date,amount:body.amount,note});
-    if(body.type!=='payout')Object.assign(entry,{category:body.category,quantity:body.quantity,unitPrice:body.unitPrice});
+    if(body.type!=='payout'&&body.type!=='edit-payout')Object.assign(entry,{category:body.category,quantity:body.quantity,unitPrice:body.unitPrice});
     else{
       const employee=typeof body.employeeId==='string'?portalEmployee(body.employeeId):null;
       if(!employee||employee.deleted)return send(res,400,{error:'Выберите сотрудника из списка'});

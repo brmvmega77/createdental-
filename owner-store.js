@@ -62,22 +62,34 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
       next.expenses.push(record);
     }
     recordKey='expense:'+record.id;
-  }else if(body.type==='payout'){
+  }else if(body.type==='payout'||body.type==='edit-payout'){
     const today=dateKey(at);
     if(!validDate(body.date,today))throw fail('Укажите дату выплаты не позднее сегодняшней');
     if(!validDate(body.workDate,body.date))throw fail('Дата работы должна быть не позднее даты выплаты');
     if(!validAmount(body.amount))throw fail('Укажите сумму выплаты от 0,01 до 1 млрд рублей');
     if(!body.employeeId||!body.employeeName||typeof body.note!=='string'||!body.note.trim()||body.note.length>300)throw fail('Выберите сотрудника и укажите основание выплаты');
-    record={id:body.entryId,date:body.date,workDate:body.workDate,amount:moneyValue(body.amount),employeeId:body.employeeId,employeeName:body.employeeName,note:body.note.trim(),createdAt:at};
+    const values={date:body.date,workDate:body.workDate,amount:moneyValue(body.amount),employeeId:body.employeeId,employeeName:body.employeeName,note:body.note.trim()};
+    if(body.type==='edit-payout'){
+      const index=(next.payouts||[]).findIndex(entry=>entry.id===body.id);
+      if(index<0)throw fail('Выплата не найдена',404);
+      const old=next.payouts[index];
+      if(body.expectedUpdatedAt!==(old.updatedAt||old.createdAt))throw fail('Выплата уже изменилась. Откройте запись заново.',409);
+      const paid=linkedCashAmount(state,'payout',body.id);
+      if(paid&&(Math.round(body.amount*100)<paid||body.employeeId!==old.employeeId))throw fail('Проверьте привязанную оплату: сотрудник должен совпадать, а сумма выплаты должна покрывать оплату.',409);
+      record={...old,...values,updatedAt:at};
+      next.payouts[index]=record;
+    }else{
+      record={id:body.entryId,...values,createdAt:at};
+      (next.payouts??=[]).push(record);
+    }
     recordKey='payout:'+record.id;
-    (next.payouts??=[]).push(record);
   }else if(body.type==='targets'){
     record={};for(const key of ['monthlyOrders','onTime','margin']){const v=body.values?.[key];if(v===null){record[key]=null;continue;}if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='monthlyOrders'?1e6:100)||(key==='monthlyOrders'&&!Number.isInteger(v)))throw fail('Проверьте значения целей');record[key]=v;}
     recordKey='targets';next.targets=record;
   }else if(body.type==='delete-payout'){
     const index=(next.payouts||[]).findIndex(entry=>entry.id===body.id);
     if(index<0)throw fail('Выплата не найдена',404);
-    if(body.expectedUpdatedAt!==next.payouts[index].createdAt)throw fail('Обновите журнал выплат',409);
+    if(body.expectedUpdatedAt!==(next.payouts[index].updatedAt||next.payouts[index].createdAt))throw fail('Обновите журнал выплат',409);
     if(linkedCashAmount(state,'payout',body.id))throw fail('К выплате привязана денежная операция. Сначала отмените её.',409);
     next.payouts.splice(index,1);
     recordKey='payout:'+body.id;record=null;
@@ -87,7 +99,7 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     next.expenses.splice(expenseIndex(next,body),1);recordKey='expense:'+body.id;record=null;
   }else throw fail('Неизвестная операция');
   next.version++;
-  const previous=body.type==='delete-payout'?state.payouts.find(entry=>entry.id===body.id):accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
+  const previous=['delete-payout','edit-payout'].includes(body.type)?state.payouts.find(entry=>entry.id===body.id):accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
   const audit={at,actor:actor?.id??actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
   return {next,recordKey,record,audit};
 }

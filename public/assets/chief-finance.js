@@ -234,7 +234,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       employee.status==='active'?employee.name:`${employee.name} (неактивен)`,draft.employeeId)):
       data.categories.map(category=>option(category,category,draft.category));
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
-      <h3>${payout?'Новая выплата':draft.id?'Редактировать расход':'Новый расход'}</h3>
+      <h3>${payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
       <fieldset${disabled}>
         <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
@@ -245,9 +245,9 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
         ${payout?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
 
-        <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id?'':' required'}>${safe(draft.note)}</textarea></label>
+        <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id&&!payout?'':' required'}>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
-          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':payout?'Записать выплату':draft.id?'Сохранить изменения':'Сохранить расход'}</button></div>
+          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':draft.id?'Сохранить изменения':payout?'Записать выплату':'Сохранить расход'}</button></div>
       </fieldset>
     </form>`;
   }
@@ -274,7 +274,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
           ${!payout&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
           ${payout?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
-        ${payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
+        ${payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" data-edit-payout="${safe(entry.id)}" aria-label="Изменить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Изменить</button><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
       </li>`).join('')}
     </ul>`:`<p class="finance-empty">За выбранный период ${payout?'выплат':'расходов'} пока нет.</p>`}`;
   }
@@ -448,21 +448,21 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const signature=JSON.stringify(fields);
     const editedId=tab.draft.id;
     if(editedId){
-      fields.type='edit-expense';
+      fields.type='edit-'+savedKind;
       fields.id=editedId;
       fields.expectedUpdatedAt=tab.draft.expectedUpdatedAt;
     }else{
       if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
       fields.entryId=tab.submitted.id;
     }
-    const success=savedKind==='payout'?'Выплата записана.':editedId?'Изменения сохранены.':'Расход сохранён.';
+    const success=editedId?'Изменения сохранены.':savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
     await persist(fields,{
       success,
       onSaved:()=>{
         if(tab.month!=='')tab.month=fields.date.slice(0,7);
         tab.draft=tab.submitted=null;
       },
-      savedFocus:editedId?expenseButton('edit',editedId):'[data-finance-action="add"]',
+      savedFocus:editedId?(savedKind==='payout'?`[data-edit-payout="${CSS.escape(editedId)}"]`:expenseButton('edit',editedId)):'[data-finance-action="add"]',
       failedFocus:'[data-finance-form] button[type="submit"]'
     });
   }
@@ -497,10 +497,10 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
           const current=fields.id&&(savedKind==='payout'?data.payouts:data.expenses).find(expense=>expense.id===fields.id);
           if(fields.id&&!current)tab.error=savedKind==='payout'?'Выплата уже удалена. Журнал обновлён.':'Расход уже удалён. Журнал обновлён.';
           else if(current&&expenseStamp(current)!==fields.expectedUpdatedAt){
-            tab.error=fields.type==='edit-expense'
+            tab.error=savedKind==='payout'?'Выплата уже изменилась. Откройте запись заново.':fields.type==='edit-expense'
               ?'Расход уже изменился. Закройте форму и откройте запись заново.'
               :'Расход уже изменился. Проверьте актуальную запись и повторите удаление.';
-          }else if(failure.status===409&&fields.type!=='delete-payout'){
+          }else if(failure.status===409&&!['delete-payout','edit-payout'].includes(fields.type)){
             tab.error='Журнал обновился. Проверьте данные и повторите действие.';
           }
         }catch{/* Keep the draft and the original error. */}
@@ -514,9 +514,9 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function editExpense(expense){
-    const tab=tabs.expense;
+    const tab=tabs[kind];
     tab.draft={
-      id:expense.id,expectedUpdatedAt:expenseStamp(expense),date:expense.date,
+      id:expense.id,expectedUpdatedAt:expenseStamp(expense),date:expense.date,employeeId:expense.employeeId,workDate:expense.workDate,
       quantity:expense.quantity??1,amount:String(expense.unitPrice??expense.amount).replace('.',','),note:expense.note||'',category:expense.category
     };
     tab.submitted=tab.error=tab.notice=null;
@@ -571,6 +571,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(control.dataset.financeAction==='reload'){void load(true);return;}
     if(pending)return;
     const tab=tabs[kind];
+    if(kind==='payout'&&control.dataset.editPayout&&!tab.draft){
+      const entry=data.payouts.find(item=>item.id===control.dataset.editPayout);
+      if(entry)editExpense(entry);
+      return;
+    }
     if(kind==='payout'&&control.dataset.deletePayout&&!tab.draft){
       const entry=data.payouts.find(item=>item.id===control.dataset.deletePayout);
       if(entry)confirmDelete(entry);
@@ -591,7 +596,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(control.dataset.financeAction==='cancel'){
       const id=tab.draft?.id;
       tab.draft=tab.submitted=tab.error=null;
-      render(id?expenseButton('edit',id):'[data-finance-action="add"]');
+      render(id?(kind==='payout'?`[data-edit-payout="${CSS.escape(id)}"]`:expenseButton('edit',id)):'[data-finance-action="add"]');
     }
   });
 
