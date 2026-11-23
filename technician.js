@@ -560,7 +560,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     });
     const controls=Object.entries(metrics).map(([key,label])=>`<button data-tech-metric="${key}" aria-pressed="${state.metric===key}" class="${state.metric===key?'active':''}">${label}</button>`).join('');
     const maximum=Math.max(1,...months.map(month=>month.value));
-    return `<section class="tech-panel tech-chart"><div class="tech-panel-heading"><div><h2>Динамика по месяцам</h2><p>${state.metric==='orders'?'Принято врачом':metrics[state.metric]} · ${analyticsYear} год</p></div><div class="tech-segment" role="group" aria-label="Показатель графика">${controls}</div></div><div class="tech-bars">${months.map(month=>`<button class="tech-bar ${state.month===month.index?'active':''} ${month.index===currentMonth?'current':''}" data-tech-month="${month.index}" title="${month.label}: ${state.metric==='orders'?month.value+' заказов':money(month.value)}"><span class="tech-bar-track"><i style="height:${Math.max(8,Math.round(month.value/maximum*100))}%"></i></span><small>${month.label}</small><small class="tech-month-value">${state.metric==='orders'?month.value:money(month.value)}</small></button>`).join('')}</div></section>`;
+    return `<section class="tech-panel tech-chart"><div class="tech-panel-heading"><div><h2>Динамика по месяцам</h2><p>${state.metric==='orders'?'Принято врачом':metrics[state.metric]} · ${analyticsYear} год</p></div><div class="tech-segment" role="group" aria-label="Показатель графика">${controls}</div></div><div class="tech-bars">${months.map(month=>`<button class="tech-bar ${state.month===month.index?'active':''} ${month.index===currentMonth?'current':''}" data-tech-month="${month.index}" title="${month.label}: ${state.metric==='orders'?month.value+' заказов':money(month.value)}"><span class="tech-bar-track"><i style="transform:translateY(${100-100*month.value/maximum}%)"></i></span><small>${month.label}</small><small class="tech-month-value">${state.metric==='orders'?month.value:money(month.value)}</small></button>`).join('')}</div></section>`;
   }
   function breakdown(type,limit=0){
     const rows=groupRows(filteredRecords(),type);
@@ -2412,7 +2412,26 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const month=event.target.closest('[data-tech-month]');
     if(month){state.month=Number(month.dataset.techMonth);render();return}
     const metric=event.target.closest('[data-tech-metric]');
-    if(metric){state.metric=metric.dataset.techMetric;render();return}
+    if(metric){
+      if(state.metric===metric.dataset.techMetric)return;
+      state.metric=metric.dataset.techMetric;
+      const panel=metric.closest('.tech-chart');
+      const template=document.createElement('template');
+      template.innerHTML=chart();
+      const next=template.content;
+      panel.querySelector('.tech-panel-heading p').textContent=next.querySelector('.tech-panel-heading p').textContent;
+      for(const button of panel.querySelectorAll('[data-tech-metric]')){
+        button.classList.toggle('active',button===metric);
+        button.setAttribute('aria-pressed',String(button===metric));
+      }
+      const bars=next.querySelectorAll('.tech-bar');
+      panel.querySelectorAll('.tech-bar').forEach((bar,index)=>{
+        bar.title=bars[index].title;
+        bar.querySelector('.tech-month-value').textContent=bars[index].querySelector('.tech-month-value').textContent;
+        bar.querySelector('i').style.transform=bars[index].querySelector('i').style.transform;
+      });
+      return;
+    }
     const sort=event.target.closest('[data-tech-sort]');
     if(sort){state.sort=sort.dataset.techSort;render();return}
     const filter=event.target.closest('[data-tech-filter]');
