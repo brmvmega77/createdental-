@@ -189,9 +189,9 @@ export function createCabinetDatePicker({root,getToday=()=>''}){
 
 export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
-  let tabs={expense:newTab(),payout:newTab()};
+  let tabs={expense:newTab(),payout:newTab(),settings:newTab()};
   let kind='expense';
-  let categoryEditor={open:false,name:'',deleting:''};
+  let categoryEditor={name:'',deleting:''};
   let reportView=null;
   let refreshAccounting=false;
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root,getToday:()=>data?.today});
@@ -204,8 +204,8 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     token=current;
     data=pending=loadError=null;
     closeCalendar();
-    tabs={expense:newTab(),payout:newTab()};
-    categoryEditor={open:false,name:'',deleting:''};
+    tabs={expense:newTab(),payout:newTab(),settings:newTab()};
+    categoryEditor={name:'',deleting:''};
     telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
     reportView=null;
@@ -229,28 +229,27 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     return price>0&&Number.isSafeInteger(quantity)&&quantity>0?money.format(Math.round(price*100)*quantity/100):'—';
   }
   function categoryManager(){
-    if(!categoryEditor.open)return '';
-    return `<section class="finance-categories" id="finance-categories" aria-label="Категории расходов">
+    return `<fieldset class="finance-categories finance-settings-categories" id="finance-categories" aria-label="Категории расходов"${pending?' disabled':''}>
+      <h2>Категории расходов</h2>
       <p>Категории общие для сайта и Артура. При удалении прежние расходы сохранят своё название.</p>
       <div class="finance-category-create"><label for="finance-category-name">Новая категория<input id="finance-category-name" data-category-name maxlength="60" value="${safe(categoryEditor.name)}" placeholder="Например, доставка" autocomplete="off"></label><button type="button" class="btn primary" data-category-action="add">Добавить</button></div>
       <ul class="finance-category-list">${data.categories.map(name=>`<li><span>${safe(name)}</span><div>${categoryEditor.deleting===name?
         `<span class="finance-category-confirm">Убрать из списка?</span><button type="button" class="tech-link" data-category-action="cancel-delete">Отмена</button><button type="button" class="tech-link danger" data-category-action="delete" data-category="${safe(name)}">Удалить</button>`:
         `<button type="button" class="tech-link" data-category-action="ask-delete" data-category="${safe(name)}" aria-label="Удалить категорию ${safe(name)}">Удалить</button>`}</div></li>`).join('')}</ul>
       ${data.categories.length?'':'<p>Категорий пока нет. Добавьте первую.</p>'}
-    </section>`;
+    </fieldset>`;
   }
 
   async function changeCategory(action,name){
     if(pending||!data)return;
     const normalized=name.normalize('NFC').trim().replace(/\s+/g,' ');
-    if(!normalized){tabs.expense.error='Введите название категории.';render('[data-category-name]');return;}
+    if(!normalized){tabs.settings.error='Введите название категории.';render('[data-category-name]');return;}
     await persist({type:action==='add'?'add-expense-category':'delete-expense-category',name:normalized},{
       success:action==='add'?'Категория добавлена.':'Категория удалена из списка. Прежние расходы сохранены.',
       onSaved:()=>{
         categoryEditor.name='';categoryEditor.deleting='';
         if(action==='add'){
           data.categories.push(normalized);
-          if(tabs.expense.draft)tabs.expense.draft.category=normalized;
         }else{
           data.categories=data.categories.filter(item=>item!==normalized);
           const draft=tabs.expense.draft;
@@ -273,11 +272,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
       <h3>${payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
       <fieldset${disabled}>
-        <div class="finance-category-field"><div class="finance-field-heading"><label for="finance-record-category">${payout?'Сотрудник':'Категория'}</label>${payout?'':`<button type="button" class="tech-link" data-category-action="toggle" aria-expanded="${categoryEditor.open}" aria-controls="finance-categories">${categoryEditor.open?'Закрыть':'Настроить'}</button>`}</div><select id="finance-record-category" name="${payout?'employeeId':'category'}" required>
+        <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
-        </select></div>
+        </select></label>
         ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
-        ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):categoryManager()}
+        ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
         ${payout?'':`<div class="expense-calculation"><div class="expense-quantity"><label for="expense-quantity">Количество, шт.</label><div class="expense-stepper"><button type="button" class="btn outline" data-expense-decrement aria-label="Уменьшить количество на одну штуку" ${Number(draft.quantity??1)>1?'':'disabled'}>−</button><input id="expense-quantity" name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required><button type="button" class="btn outline" data-expense-increment aria-label="Увеличить количество на одну штуку">+</button></div></div>`}
         <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
         ${payout?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
@@ -332,7 +331,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
     </div>
-    <section class="tech-panel payroll-panel finance-panel" aria-label="Финансовые записи">
+    <section class="tech-panel payroll-panel finance-panel" aria-label="${kind==='settings'?'Настройки финансов':'Финансовые записи'}">
       <div data-finance-body>${body()}</div>
     </section><dialog class="tech-dialog finance-delete-dialog" data-finance-delete aria-labelledby="finance-delete-title" aria-describedby="finance-delete-summary"></dialog>`;
   }
@@ -404,15 +403,15 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   function body(){
     if(reportView)return `<div data-chief-accounting>${accounting.markup()}</div>`;
     const {draft,error,notice}=tabs[kind];
-    return `<p class="finance-feedback" role="status">${safe(notice||(!data&&!loadError?'Загружаем журнал…':''))}</p>
+    return `<p class="finance-feedback" role="status">${safe(notice||(!data&&!loadError?(kind==='settings'?'Загружаем категории…':'Загружаем журнал…'):''))}</p>
       <p class="finance-feedback finance-error" role="alert">${safe(error||loadError||'')}</p>
-      ${data?`${draft?editor():''}${journal()}`:''}`;
+      ${data?(kind==='settings'?categoryManager():`${draft?editor():''}${journal()}`):''}`;
   }
 
   function updateControls(surface){
     surface.querySelector('[data-finance-action="reload"]').disabled=Boolean(pending)&&!reportView;
     const add=surface.querySelector('[data-finance-action="add"]');
-    add.hidden=Boolean(reportView)||!data||Boolean(tabs[kind].draft);
+    add.hidden=Boolean(reportView)||kind==='settings'||!data||Boolean(tabs[kind].draft);
     add.disabled=Boolean(pending);
     add.textContent=kind==='payout'?'Добавить выплату':'Добавить расход';
   }
@@ -608,10 +607,9 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(control.dataset.financeAction==='reload'){void load(true);return;}
     if(pending)return;
     const tab=tabs[kind];
-    if(kind==='expense'&&control.dataset.categoryAction){
+    if(kind==='settings'&&control.dataset.categoryAction){
       const action=control.dataset.categoryAction;
-      if(action==='toggle'){categoryEditor.open=!categoryEditor.open;render(categoryEditor.open?'[data-category-name]':'[data-category-action="toggle"]');}
-      else if(action==='ask-delete'){categoryEditor.deleting=control.dataset.category;render('[data-category-action="cancel-delete"]');}
+      if(action==='ask-delete'){categoryEditor.deleting=control.dataset.category;render('[data-category-action="cancel-delete"]');}
       else if(action==='cancel-delete'){categoryEditor.deleting='';render('[data-category-name]');}
       else if(action==='add')void changeCategory('add',categoryEditor.name);
       else if(action==='delete')void changeCategory('delete',control.dataset.category);

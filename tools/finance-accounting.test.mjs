@@ -12,7 +12,8 @@ test('finance sidebar sections have distinct routes and the old link opens expen
     'finance-payouts':'payouts',
     'finance-pnl':'pnl',
     'finance-cash-flow':'cash-flow',
-    'finance-journal':'journal'
+    'finance-journal':'journal',
+    'finance-settings':'settings'
   };
   for(const [page,slug] of Object.entries(pages)){
     const path='/technician/finance/'+slug;

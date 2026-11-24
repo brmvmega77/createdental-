@@ -1,20 +1,18 @@
 {
-  "task": "Добавить управление категориями расходов на сайте и общий справочник для Артура",
-  "baseCommit": "3ce3379e452c82f338a1bac17ba59e512561d0c2",
-  "baseRelease": "20261124T013329Z-3ce3379e452c",
+  "task": "Перенести управление категориями расходов в подменю Финансы → Настройки",
+  "baseCommit": "eb5b252db7c6e5e933d642ede2bd2846595be29f",
+  "baseRelease": "20261124T014520Z-eb5b252db7c6",
   "files": [
     "app.js",
-    "finance-assistant.js",
-    "finance-telegram.js",
     "index.html",
-    "owner-api.js",
-    "owner-api.test.js",
-    "owner-store.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
+    "routes.js",
     "technician.js",
-    "tools/finance-telegram.test.mjs"
+    "tools/finance-accounting.test.mjs",
+    "worker.js"
   ],
   "removals": []
 }

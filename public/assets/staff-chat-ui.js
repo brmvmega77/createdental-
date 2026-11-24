@@ -1,5 +1,5 @@
 import {portalToken} from '../../portal-client.js?v=load-timeout-20261115-1';
-import {pathFor} from '../../routes.js?v=chief-leads-1';
+import {pathFor} from '../../routes.js?v=finance-settings-1';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=path=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const paperclip=svg('m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9');

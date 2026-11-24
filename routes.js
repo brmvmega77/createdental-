@@ -3,7 +3,8 @@ export const chiefFinancePages={
   'finance-payouts':{slug:'payouts',view:'payout',title:'Выплаты сотрудникам',icon:'users'},
   'finance-pnl':{slug:'pnl',view:'pnl',title:'P&L',icon:'pulse'},
   'finance-cash-flow':{slug:'cash-flow',view:'cash',title:'ДДС',icon:'wallet'},
-  'finance-journal':{slug:'journal',view:'journal',title:'Денежный журнал',icon:'orders'}
+  'finance-journal':{slug:'journal',view:'journal',title:'Денежный журнал',icon:'orders'},
+  'finance-settings':{slug:'settings',view:'settings',title:'Настройки',icon:'sliders'}
 };
 const pages={
   clinic:new Set(['home','new','orders','messages','clinic']),
