@@ -218,7 +218,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const chatId=message.chat.id;
     if(['/start','/expenses','/menu','/cancel','/help'].includes(command)){
       delete stateFor().drafts[subject];await save();
-      await notify(chatId,'Расходы Create Dental\n\nНапишите или отправьте голосом, на что потратили деньги и сколько. Например: «Три упаковки гипса по 1200 рублей».');
+      await notify(chatId,'Привет, я Артур.\n\nЧто сегодня записываем в расходы? Напиши или расскажи голосом — подготовлю всё для проверки.');
       return true;
     }
     const draft=currentDraft(subject);
@@ -265,7 +265,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     if(action==='menu'||action==='list'||action==='open'||action==='add'){
       if(draft&&!(action==='add'&&draft.quick)){await stage(subject,chatId,draft);return true;}
       if(action==='add'&&draft?.quick){delete stateFor().drafts[subject];await save();}
-      if(action==='menu')await notify(chatId,'Расходы Create Dental');
+      if(action==='menu')await notify(chatId,'Привет, я Артур.\n\nЧто сегодня записываем в расходы? Напиши или расскажи голосом — подготовлю всё для проверки.');
       if(action==='list')await journal(chatId,id,page);
       if(action==='add')await begin(subject,chatId,'expense');
       if(action==='open'){

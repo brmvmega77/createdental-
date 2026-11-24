@@ -1,10 +1,9 @@
 {
-  "task": "Убрать кнопку «Финансы на сайте» из меню Артура по просьбе пользователя",
-  "baseCommit": "6a65dce5ec050f396f26485c8c9a501084a1d360",
-  "baseRelease": "20261124T010026Z-6a65dce5ec05",
+  "task": "Установить выбранный пользователем первый вариант приветствия Артура",
+  "baseCommit": "94e4c0beffeb6a2872b35ea3d8de90278db2c8eb",
+  "baseRelease": "20261124T011006Z-94e4c0beffeb",
   "files": [
     "finance-telegram.js",
-    "tools/finance-telegram.test.mjs",
     "release-intent.json"
   ],
   "removals": []
