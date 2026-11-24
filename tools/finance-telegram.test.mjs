@@ -134,3 +134,71 @@ test('the separate token is verified, stored privately and survives restart',asy
   assert.equal((await fs.stat(file)).mode&0o777,0o600);
   assert.equal((await restored.manage(chief,null)).connected,true);
 });
+
+import {expenseDraftFromAnalysis,createExpenseInterpreter,transcribeExpenseAudio} from '../finance-assistant.js';
+const today='2026-11-24';
+const parsed=fields=>expenseDraftFromAnalysis({fields,categoryCertain:true},today);
+test('expense extraction validates quantities and kopecks without inventing missing numbers or categories',()=>{
+  assert.deepEqual(parsed({note:'Гипс',category:'Материалы',quantity:3,unitPrice:1200}),{fields:{note:'Гипс',date:today,category:'Материалы',quantity:3,unitPrice:1200,amount:3600},question:''});
+  const total=parsed({note:'Гипс 5 кг',amount:3600,category:'Материалы'});
+  assert.equal(total.fields.quantity,undefined);assert.equal(total.fields.unitPrice,undefined);assert.equal(total.question,'');
+  assert.match(parsed({note:'Гипс',quantity:3}).question,/общую сумму/);
+  assert.match(parsed({note:'Гипс',quantity:3,unitPrice:1200,amount:1200}).question,/не совпадает/);
+  assert.match(parsed({note:'Гипс',quantity:3,amount:100}).question,/не делится/);
+  assert.match(parsed({note:'Гипс',unitPrice:1200}).question,/Сколько/);
+  assert.equal(parsed({note:'Гипс',quantity:3,unitPrice:0.1}).fields.amount,0.3);
+  assert.equal(parsed({note:'Гипс',quantity:3,amount:3600}).fields.unitPrice,1200);
+  assert.equal(expenseDraftFromAnalysis({fields:{note:'Покупка',amount:800,category:'Прочее'},categoryCertain:false},today).fields.category,undefined);
+  assert.equal(parsed({note:'Гипс',amount:800,date:'2026-11-25'}).fields.date,undefined);
+  assert.match(expenseDraftFromAnalysis({fields:{note:'Расход',amount:20},foreignCurrency:true},today).question,/рублях/);
+  assert.match(expenseDraftFromAnalysis({fields:{note:'Расход',amount:200},multiple:true},today).question,/каждый отдельно/);
+});
+
+test('voice drafts require confirmation, allow correction and retain quantity in the shared ledger',async t=>{
+  const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'arthur-voice-test-'));t.after(()=>fs.rm(temporary,{recursive:true,force:true}));
+  const ledger=createOwnerStore({file:path.join(temporary,'ledger.json')});
+  const state={bindings:{chief:{bot:'ArthurTestBot',chatId:'12'}},pairings:{},drafts:{}},sent=[];
+  let transcriptions=0,analyses=0,allowed=true;
+  const bot=createFinanceTelegram({state:()=>state,save:async()=>{},username:()=>'ArthurTestBot',ledger,accountExists:id=>id===chief&&allowed,clock:()=>Date.parse(today+'T12:00:00Z'),send:async(id,text,extra)=>sent.push({text,rows:extra.reply_markup.inline_keyboard}),answer:async()=>{},
+    transcribe:async()=>{transcriptions++;return 'Три упаковки гипса по 1200 рублей';},
+    interpret:async(text,context)=>{analyses++;if(text==='сбой')throw new Error('private provider error');if(text==='непонятный расход')return expenseDraftFromAnalysis({fields:{note:'Расход',amount:800},categoryCertain:false},today);if(text==='три упаковки 1200')return {...parsed({note:'Гипс',quantity:3}),question:'1200 — за штуку или за всё?'};if(text==='по 1200'){assert.equal(context.previous.fields.quantity,3);return parsed({...context.previous.fields,unitPrice:1200,category:'Материалы'});}return parsed({note:'Гипс',category:'Материалы',quantity:text==='четыре упаковки'?4:3,unitPrice:1200});}
+  });
+  const message=text=>bot.message({chat,from,text});
+  const action=data=>bot.callback({id:'q',message:{chat},from,data});
+  const button=label=>{const value=sent.at(-1).rows.flat().find(b=>b.text===label)?.callback_data;assert.ok(value,label);return value;};
+  await bot.message({chat:{id:99,type:'private'},from:{id:99},voice:{file_id:'secret'}});
+  await bot.message({chat:{id:-1,type:'group'},from,voice:{file_id:'secret'}});
+  assert.equal(transcriptions,0);assert.equal(analyses,0);
+  await bot.message({chat,from,voice:{file_id:'voice'}});
+  assert.equal(transcriptions,1);assert.match(sent.at(-1).text,/Распознал/);assert.match(sent.at(-1).text,/3 шт\. ×/);
+  assert.equal((await ledger.read()).expenses.length,0);
+  const stale=button('Сохранить');await action(button('Изменить'));await message('четыре упаковки');
+  const confirm=button('Сохранить');await action(stale);assert.equal((await ledger.read()).expenses.length,0);
+  await action(confirm);await action(confirm);
+  let [expense]=(await ledger.read()).expenses;assert.equal(expense.quantity,4);assert.equal(expense.unitPrice,1200);assert.equal(expense.amount,4800);
+  // Editing an existing website expense must preserve quantity and unit price.
+  await action('fx:edit:'+expense.id);
+  for(let i=0;i<4;i++)await action(sent.at(-1).rows.flat().find(b=>b.text.startsWith('Оставить')).callback_data);
+  await action(button('Сохранить'));[expense]=(await ledger.read()).expenses;assert.equal(expense.quantity,4);assert.equal(expense.unitPrice,1200);
+  await message('непонятный расход');assert.equal(state.drafts.chief.step,'category');assert.ok(!sent.at(-1).rows.flat().some(b=>b.text==='Сохранить'));
+  await action(button('Связь и сервисы'));assert.equal(state.drafts.chief.step,'review');await action(button('Категория'));await action(button('Прочее'));await action(button('Сохранить'));
+  assert.equal((await ledger.read()).expenses.at(-1).category,'Прочее');
+  await message('три упаковки 1200');assert.match(sent.at(-1).text,/за штуку/);assert.equal(state.drafts.chief.step,'clarify');
+  await message('по 1200');assert.equal(state.drafts.chief.fields.amount,3600);
+  await message('сбой');assert.doesNotMatch(sent.at(-1).text,/private provider/);assert.equal(state.drafts.chief.fields.amount,3600);
+  await action(button('Добавить расход'));assert.equal(state.drafts.chief.quick,undefined);assert.equal(state.drafts.chief.step,'date');
+  await message('/cancel');assert.equal(state.drafts.chief,undefined);
+  allowed=false;await bot.message({chat,from,voice:{file_id:'voice'}});assert.equal(transcriptions,1);
+});
+
+test('speech and interpretation adapters limit input and send only draft text to providers',async()=>{
+  let calls=0;
+  const secret=async name=>name==='YANDEX_FOLDER_ID'?'folder':'test-key';
+  const text=await transcribeExpenseAudio(Buffer.from('fixture'),{secret,split:async()=>[Buffer.from('one'),Buffer.from('two')],transport:async(url,options)=>{assert.match(url,/stt:recognize/);assert.equal(options.headers['Content-Type'],'application/ogg');calls++;return new Response(JSON.stringify({result:calls===1?'Три упаковки гипса':'по 1200 рублей'}));}});
+  assert.equal(text,'Три упаковки гипса по 1200 рублей');assert.equal(calls,2);
+  await assert.rejects(transcribeExpenseAudio(Buffer.alloc(10*1024*1024+1),{secret}),/10 МБ/);
+  await assert.rejects(transcribeExpenseAudio(Buffer.from('x'),{secret,split:async()=>[Buffer.from('x')],transport:async()=>new Response('{}',{status:500})}),/Не удалось распознать/);
+  const interpret=createExpenseInterpreter({secret,transport:async(url,options)=>{const body=JSON.parse(options.body);assert.match(body.messages[0].text,/Не относить неизвестное/);assert.equal(JSON.parse(body.messages[1].text).text,text);return new Response(JSON.stringify({result:{alternatives:[{message:{text:JSON.stringify({fields:{note:'Гипс',quantity:3,unitPrice:1200,category:'Материалы'},categoryCertain:true})}}]}}));}});
+  assert.equal((await interpret(text,{today})).fields.amount,3600);
+  await assert.rejects(createExpenseInterpreter({secret:async()=>''})(text,{today}),/недоступен/);
+});

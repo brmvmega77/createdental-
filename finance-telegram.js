@@ -1,3 +1,4 @@
+import {createExpenseInterpreter,transcribeExpenseAudio} from './finance-assistant.js';
 import {createHash,randomBytes,randomInt,randomUUID,timingSafeEqual} from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const stamp=expense=>expense.updatedAt||expense.createdAt;
 const rubles=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2});
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
 const displayDate=value=>value.split('-').reverse().join('.');
-const format=expense=>`${displayDate(expense.date)} · ${rubles.format(expense.amount)}\n${expense.category}${expense.note?'\n'+expense.note:''}`;
+const format=expense=>`${displayDate(expense.date)} · ${rubles.format(expense.amount)}\n${expense.category}${expense.note?'\n'+expense.note:''}${expense.quantity>1?'\n'+expense.quantity+' шт. × '+rubles.format(expense.unitPrice):''}`;
 function telegramCreator(from){
   const name=[from.first_name,from.last_name].filter(Boolean).join(' ').trim().slice(0,150);
   const username=/^[a-zA-Z0-9_]{1,32}$/.test(from.username??'')?from.username:'';
@@ -41,7 +42,7 @@ function parseDate(text,today){
   return /^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(value)===value&&value<=today?value:null;
 }
 
-export function createFinanceTelegram({state,save,send,answer,username,ledger,accountExists,clock=()=>Date.now()}){
+export function createFinanceTelegram({state,save,send,answer,username,ledger,accountExists,clock=()=>Date.now(),interpret=null,transcribe=null}){
   const now=()=>new Date(clock());
   const today=()=>dateKey(now().toISOString());
   const notify=(chatId,text,rows=menu)=>send(chatId,text,{reply_markup:{inline_keyboard:rows}},false);
@@ -119,6 +120,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const button=(text,action)=>key(text,`${action}:${draft.nonce}`);
     const footer=[[button('Отмена','cancel')]];
     const keep=draft.type==='edit-expense'&&draft.step!=='review'?[[button('Оставить «'+String(draft.fields[draft.step]).slice(0,35)+'»','keep')]]:[];
+    if(draft.step==='clarify')return notify(chatId,[draft.transcript?'Распознал: «'+draft.transcript.slice(0,1000)+'»':'',draft.question||'Напишите, что изменить в расходе.'].filter(Boolean).join('\n\n'),footer);
     if(draft.step==='date')return notify(chatId,'Введите дату расхода в формате ДД.ММ.ГГГГ.',[[button('Сегодня','today'),button('Вчера','yesterday')],...keep,...footer]);
     if(draft.step==='category')return notify(chatId,'Выберите категорию расхода.',[
       ...expenseCategories.map((category,index)=>[button(category,'cat'+index)]),...keep,...footer
@@ -126,12 +128,13 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     if(draft.step==='amount')return notify(chatId,'Введите сумму в рублях, например 1750,50.',[...keep,...footer]);
     if(draft.step==='note')return notify(chatId,'Напишите назначение расхода, например «Покупка красок».',[...keep,...footer]);
     const deleting=draft.type==='delete-expense';
-    return notify(chatId,`${deleting?'Удалить расход?':'Проверьте расход перед сохранением.'}\n\n${format(draft.fields)}`,[
-      [button(deleting?'Да, удалить':'Сохранить','commit')],...footer
+    return notify(chatId,`${draft.transcript?'Распознал: «'+draft.transcript.slice(0,1000)+'»\n\n':''}${deleting?'Удалить расход?':'Проверьте расход перед сохранением.'}\n\n${format(draft.fields)}`,[
+      [button(deleting?'Да, удалить':'Сохранить','commit'),...(!deleting&&draft.quick?[button('Изменить','correct')]:[])],
+      ...(!deleting&&draft.quick?[[button('Категория','choosecategory')]]:[]),...footer
     ]);
   }
   async function begin(subject,chatId,type,expense){
-    const fields=expense?{date:expense.date,amount:expense.amount,note:expense.note,category:expense.category}:{};
+    const fields=expense?{date:expense.date,amount:expense.amount,note:expense.note,category:expense.category,...(expense.quantity>1?{quantity:expense.quantity,unitPrice:expense.unitPrice}:{})}:{};
     return stage(subject,chatId,{
       type,fields,step:type==='delete-expense'?'review':'date',
       id:expense?.id||randomUUID(),expectedUpdatedAt:expense?stamp(expense):null,nonce:randomBytes(6).toString('hex')
@@ -187,8 +190,21 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     await save();
     return notify(chatId,type==='delete-expense'?'Расход удалён из журнала.':`Расход сохранён в «Финансах».\n\n${format(draft.fields)}`);
   }
+  async function quickExpense(subject,chatId,text,transcript=''){
+    const previous=currentDraft(subject);
+    try{
+      const result=await interpret(text,{today:today(),previous:previous?.quick?{fields:previous.fields,question:previous.question||''}:null});
+      // Access can be revoked while the external recognizer is running.
+      if(!accountExists(subject)||stateFor().bindings[subject]?.chatId!==String(chatId))return;
+      return stage(subject,chatId,{type:'expense',id:previous?.quick?previous.id:randomUUID(),quick:true,
+        fields:result.fields,question:result.question,transcript,
+        step:result.question?'clarify':!result.fields.category?'category':'review',nonce:randomBytes(6).toString('hex')});
+    }catch{
+      return notify(chatId,'Не удалось разобрать расход. Попробуйте ещё раз или нажмите «Добавить расход» для пошагового ввода.');
+    }
+  }
   async function message(message){
-    const text=String(message.text||'').trim();
+    let text=String(message.text||'').trim();
     const command=text.split(/\s+/,1)[0].toLowerCase().split('@')[0];
     const secret=/^\/start(?:@\w+)?\s+finance_([A-Za-z0-9_-]{32})$/.exec(text);
     if(secret){await claim(message,secret[1]);return true;}
@@ -203,11 +219,21 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const chatId=message.chat.id;
     if(['/start','/expenses','/menu','/cancel','/help'].includes(command)){
       delete stateFor().drafts[subject];await save();
-      await notify(chatId,'Расходы Create Dental');
+      await notify(chatId,'Расходы Create Dental\n\nНапишите или отправьте голосом, на что потратили деньги и сколько. Например: «Три упаковки гипса по 1200 рублей».');
       return true;
     }
     const draft=currentDraft(subject);
-    if(!draft){await notify(chatId,'Выберите действие в разделе «Расходы».');return true;}
+    let transcript='';
+    if(message.voice||message.audio){
+      if(!transcribe){await notify(chatId,'Голос пока недоступен. Напишите расход текстом.');return true;}
+      try{
+        await notify(chatId,'Распознаю голосовое сообщение…',[]);
+        transcript=await transcribe(message);text=transcript;
+      }catch(error){await notify(chatId,error.message||'Не удалось распознать речь. Напишите расход текстом.');return true;}
+    }
+    if((!draft||draft.quick)&&interpret&&text){await quickExpense(subject,chatId,text,transcript);return true;}
+    if(!draft){await notify(chatId,'Напишите расход текстом или отправьте голосовое сообщение. Можно также нажать «Добавить расход».');return true;}
+
     const cancel=[[key('Отмена',`cancel:${draft.nonce}`)]];
     if(draft.step==='date'){
       const value=parseDate(text,today());
@@ -216,7 +242,13 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     }else if(draft.step==='amount'){
       const value=text.replace(/\s/g,'').replace(',','.');
       const amount=Number(value);
-      if(/^\d+(?:\.\d{1,2})?$/.test(value)&&amount>0&&amount<=1e9)await next(subject,chatId,draft,amount);
+      if(/^\d+(?:\.\d{1,2})?$/.test(value)&&amount>0&&amount<=1e9){
+        if(draft.fields.quantity>1){
+          if(Math.round(amount*100)%draft.fields.quantity!==0){await notify(chatId,'Сумма должна соответствовать количеству '+draft.fields.quantity+' шт. Уточните общую сумму с точностью до копейки.',cancel);return true;}
+          draft.fields.unitPrice=Math.round(amount*100)/draft.fields.quantity/100;
+        }
+        await next(subject,chatId,draft,amount);
+      }
       else await notify(chatId,'Укажите сумму от 0,01 до 1 млрд ₽ с точностью до копеек.',cancel);
     }else if(draft.step==='note'){
       if(text&&text.length<=300)await next(subject,chatId,draft,text);
@@ -232,7 +264,8 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const chatId=chat.id,[,action,id,page]=query.data.split(':');
     const draft=currentDraft(subject);
     if(action==='menu'||action==='list'||action==='open'||action==='add'){
-      if(draft){await stage(subject,chatId,draft);return true;}
+      if(draft&&!(action==='add'&&draft.quick)){await stage(subject,chatId,draft);return true;}
+      if(action==='add'&&draft?.quick){delete stateFor().drafts[subject];await save();}
       if(action==='menu')await notify(chatId,'Расходы Create Dental');
       if(action==='list')await journal(chatId,id,page);
       if(action==='add')await begin(subject,chatId,'expense');
@@ -252,11 +285,17 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
       return true;
     }
     if(!draft||id!==draft.nonce){await notify(chatId,'Эта кнопка устарела. Используйте /expenses.');return true;}
-    if(action==='cancel'){delete stateFor().drafts[subject];await save();await notify(chatId,'Действие отменено.');}
+    if(action==='correct'&&draft.quick){await stage(subject,chatId,{...draft,step:'clarify',question:'Напишите или скажите, что изменить. Например: «Не три, а четыре упаковки» или «Общая сумма 2400 рублей».',transcript:'',nonce:randomBytes(6).toString('hex')});}
+    else if(action==='choosecategory'&&draft.quick){await stage(subject,chatId,{...draft,step:'category',nonce:randomBytes(6).toString('hex')});}
+    else if(action==='cancel'){delete stateFor().drafts[subject];await save();await notify(chatId,'Действие отменено.');}
     else if(action==='commit'&&draft.step==='review')await commit(subject,chatId,draft,query.from);
     else if(action==='keep'&&draft.type==='edit-expense'&&draft.step!=='review')await next(subject,chatId,draft,draft.fields[draft.step]);
     else if(draft.step==='date'&&['today','yesterday'].includes(action))await next(subject,chatId,draft,shiftDay(today(),action==='today'?0:-1));
-    else if(draft.step==='category'&&/^cat[0-9]$/.test(action)&&expenseCategories[Number(action.slice(3))])await next(subject,chatId,draft,expenseCategories[Number(action.slice(3))]);
+    else if(draft.step==='category'&&/^cat[0-9]$/.test(action)&&expenseCategories[Number(action.slice(3))]){
+      const category=expenseCategories[Number(action.slice(3))];
+      if(draft.quick)await stage(subject,chatId,{...draft,fields:{...draft.fields,category},step:'review',nonce:randomBytes(6).toString('hex')});
+      else await next(subject,chatId,draft,category);
+    }
     return true;
   }
   return {manage,message,callback};
@@ -302,8 +341,22 @@ export function createFinanceTelegramBridge({file,ledger,accountExists,otherBotI
       throw fail('Не удалось связаться с Telegram. Повторите попытку.',502);
     }
   }
+  async function transcribe(message){
+    const voice=message.voice||message.audio;
+    if(Number(voice?.duration)>300||Number(voice?.file_size)>10*1024*1024)throw new Error('Отправьте аудио до 5 минут и до 10 МБ.');
+    try{
+      const file=await api(data.token,'getFile',{file_id:voice.file_id});
+      if(Number(file.file_size)>10*1024*1024||!file.file_path)throw new Error('size');
+      const response=await transport(`https://api.telegram.org/file/bot${data.token}/${file.file_path}`,{signal:AbortSignal.timeout(20000),...(proxy?{dispatcher:proxy}:{})});
+      if(!response.ok)throw new Error('download');
+      const chunks=[];let bytes=0;
+      for await(const chunk of response.body){bytes+=chunk.length;if(bytes>10*1024*1024)throw new Error('size');chunks.push(chunk);}
+      return await transcribeExpenseAudio(Buffer.concat(chunks),{transport});
+    }catch{throw new Error('Не удалось распознать аудио. Отправьте голосовое сообщение до 5 минут и до 10 МБ или напишите расход текстом.');}
+  }
   const finance=createFinanceTelegram({
     state:()=>data,save,username:()=>data.identity?.username||'',ledger,accountExists,
+    interpret:createExpenseInterpreter({transport}),transcribe,
     send:(chatId,text,extra)=>api(data.token,'sendMessage',{chat_id:chatId,text,...extra}),
     answer:(id,text)=>api(data.token,'answerCallbackQuery',{callback_query_id:id,text})
   });

@@ -1,12 +1,11 @@
 {
-  "task": "Сгруппировать зарплату Феликса по видам услуг: количество и сумма за месяц вместо отдельных работ",
-  "baseCommit": "dad666d67ffa0621e12a7e31c411c0c581747c4e",
-  "baseRelease": "20261124T002910Z-dad666d67ffa",
+  "task": "Добавить Артуру голосовые и текстовые черновики расходов с уточнением количества, выбором категории и подтверждением сохранения",
+  "baseCommit": "2f04a018d77668a38f7cfebbbd16c880901a6e05",
+  "baseRelease": "20261124T003423Z-2f04a018d776",
   "files": [
-    "employee-telegram-bot.js",
-    "employee-telegram-presentation.js",
-    "payroll-telegram.js",
-    "payroll-telegram.test.js",
+    "finance-assistant.js",
+    "finance-telegram.js",
+    "tools/finance-telegram.test.mjs",
     "release-intent.json"
   ],
   "removals": []
