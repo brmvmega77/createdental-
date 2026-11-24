@@ -88,8 +88,6 @@ export function acceptanceSampleCard(accepted=false){
 export function acceptanceSampleMarkup(accepted=false){
   return {inline_keyboard:[
     ...(!accepted?[[{text:'Принять в работу',callback_data:'emp:sample:accept'}]]:[]),
-    [{text:'Этапы работы',callback_data:'emp:sample:stages'}],
-    [{text:'‹ Заказ',callback_data:'emp:sample:view'}],
-    [{text:'‹ Заказы',callback_data:'emp:orders'}]
+    [{text:'‹ К списку работ',callback_data:'emp:orders'}]
   ]};
 }

@@ -1,11 +1,10 @@
 {
-  "task": "Отправить Анару учебную карточку с точным оформлением реальной работы",
-  "baseCommit": "f16fddfd073c4dc7ffa56693924ff90ce42a4999",
-  "baseRelease": "20261124T000000Z-f16fddfd073c",
+  "task": "Упростить карточку работы Феликса: основное действие и возврат к списку, убрать лишние кнопки этапов и заказа",
+  "baseCommit": "48a58d10d6e6e82f5a94fd0b847dcb76df08c37a",
+  "baseRelease": "20261124T000638Z-48a58d10d6e6",
   "files": [
     "employee-telegram-bot.js",
     "employee-telegram-presentation.js",
-    "payroll-telegram.test.js",
     "release-intent.json"
   ],
   "removals": []
