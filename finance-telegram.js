@@ -7,7 +7,6 @@ import {dateKey,shiftDay} from './owner-metrics.js';
 import {expenseCategories} from './owner-store.js';
 
 const minute=60000;
-const website='https://createdental.io/technician/finance';
 const profileLink={text:'Профиль на сайте',url:'https://createdental.io/technician/profile'};
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const stamp=expense=>expense.updatedAt||expense.createdAt;
@@ -33,7 +32,7 @@ function expenseDetail(expense){
 const key=(text,action)=>({text,callback_data:'fx:'+action});
 const menu=[[
   key('Добавить расход','add'),key('Журнал расходов','list')
-],[{text:'Финансы на сайте',url:website}]];
+]];
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 
 function parseDate(text,today){

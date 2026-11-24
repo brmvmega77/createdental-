@@ -1,9 +1,10 @@
 {
-  "task": "Разместить четыре кнопки подтверждения расхода Артура в две строки",
-  "baseCommit": "d269c06910b34e5ca72a94d2dd38fc8c2781dd58",
-  "baseRelease": "20261124T005419Z-d269c06910b3",
+  "task": "Убрать кнопку «Финансы на сайте» из меню Артура по просьбе пользователя",
+  "baseCommit": "6a65dce5ec050f396f26485c8c9a501084a1d360",
+  "baseRelease": "20261124T010026Z-6a65dce5ec05",
   "files": [
     "finance-telegram.js",
+    "tools/finance-telegram.test.mjs",
     "release-intent.json"
   ],
   "removals": []

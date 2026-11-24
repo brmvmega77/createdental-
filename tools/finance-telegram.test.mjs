@@ -41,7 +41,7 @@ test('private verified Telegram can create, list, edit and delete the same websi
   await assert.rejects(bot.manage(chief,{action:'confirm',code}),status(400));
 
   await push('/expenses');
-  assert.equal(sent.at(-1).rows.at(-1)[0].url,'https://createdental.io/technician/finance');
+  assert.deepEqual(sent.at(-1).rows.map(row=>row.map(button=>button.text)),[['Добавить расход','Журнал расходов']]);
   await press('Добавить расход');
   await push('30.02.2026');
   assert.match(sent.at(-1).text,/Укажите дату/);
