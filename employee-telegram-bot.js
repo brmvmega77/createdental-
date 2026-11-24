@@ -1,4 +1,4 @@
-import {card,bold,muted,textParts,messageContent,monthLabel,payrollCard,payrollHelp,profileCard,acceptanceTestCard} from './employee-telegram-presentation.js';
+import {card,bold,muted,textParts,messageContent,monthLabel,payrollCard,payrollHelp,profileCard,acceptanceTestCard,workCard,acceptanceSample,acceptanceSampleCard,acceptanceSampleMarkup} from './employee-telegram-presentation.js';
 import {employeeTelegramChanges} from './employee-telegram-updates.js';
 import {requiresDoctorCadApproval,productionAssignmentAllowed} from './production-routes.js';
 import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camWorkflowStagesForOrder} from './cam-workflow.js';
@@ -73,13 +73,9 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
     const details=detailsFor(order),stage=details.stage||order.status||'—',status=displayEmployeeStatus(roleStatus(order,employee));
     const note=details.reworkReason||details.cadReview?.comment||'';
     const waiting=status.startsWith('Ожидает завершения');
-    return card(clean(order.patient)||'Заказ '+publicId(order),
-      muted('Заказ '+publicId(order)+' · '+clean(order.clinic)),
-      textParts(bold(clean(serviceLabel(order))),'\n'+(order.productionType==='analog'?'Аналоговый':'Цифровой')+' · Срок '+(details.date||order.date||'не задан')),
-      textParts('Этап · ',bold(stageLabels[stage]||stage),'\n'+status),
-      note?textParts(bold('Комментарий'),'\n',clean(note)):null,
-      waiting?muted('Феликс сообщит, когда можно будет начать.'):null);
+    return workCard({patient:clean(order.patient),id:publicId(order),clinic:clean(order.clinic),service:clean(serviceLabel(order)),productionType:order.productionType,date:details.date||order.date,stage:stageLabels[stage]||stage,status,note:clean(note),waiting});
   }
+
   function orderMarkup(order,employee){
     const details=detailsFor(order),stage=details.stage||order.status||'',status=roleStatus(order,employee),preprodWork=isPreprod(employee)&&stage==='Препрод',category1Work=isCategory1(employee)&&stage==='Техник первой категории',canProduction=stage==='Изготовление'&&((isFrame(employee)&&camCanSubmitQuality({...order,...details}))||(isPainter(employee)&&details.manufacturingStatus==='В работе у Красильщика'));
     const canAccept=status==='Ожидает принятия'&&(isCad(employee)?stage==='Подготовка'&&productionAssignmentAllowed({...order,...details},'cad'):isPreprod(employee)?stage==='Подготовка'||stage==='На доработке'&&details.reworkKind==='preprod':isCategory1(employee)?category1Work||stage==='На доработке'&&details.reworkKind==='category1':isFrame(employee)?camCanAccept({...order,...details}):canProduction||stage==='На доработке');
@@ -305,6 +301,17 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
 
   async function submitCad(chatId,employee,order,fileId,messageId=null){return withOrderLock(order.id,async()=>{const snapshot=portalSnapshot(),details=snapshot.orderOverrides[order.id]||{};if(portalEmployee(employee.id)?.status!=='active'||!isCad(employee)||(details.cadOperator||details.assignee)!==employee.originalName||details.stage!=='Моделирование')return send(chatId,'CAD можно отправить на ОТК только назначенному оператору на этапе моделирования.');const file=typeof uploadCadFile?.findFile==='function'?await uploadCadFile.findFile(order.id,fileId):null;if(!file)return send(chatId,'HTML-файл не найден. Загрузите его заново.');if(portalEmployee(employee.id)?.status!=='active'||bindingForChat(chatId)!==employee.id)return send(chatId,'Доступ сотрудника изменился.');const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now(),sentBy:employee.name,employeeId:employee.id,revision:Math.max(Number(details.cadReview?.revision)||0,Number(details.cadRevision)||0)+1,comment:''};const qualityRequest={kind:'cad',employeeId:employee.id,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now(),next:'CAD на согласование у врача'};await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[order.id]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest,cadReview:review}},{role:'worker',name:employee.name},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});delete state.pendingCad[String(chatId)];await save();await recordPortalEvent(order.id,{role:'worker',name:employee.name},'quality_check_requested',{clinicId:order.clinicId,summary:'CAD передан главному технику на ОТК',fileId:file.id,fileName:file.name}).catch(()=>{});const text=`✅ HTML-файл по заказу ${publicId(order)} загружен и отправлен главному технику на ОТК.\n\n${requiresDoctorCadApproval(order)?'После проверки работа будет отправлена врачу.':'После проверки работа перейдёт на следующий этап производства.'}`;const markup={reply_markup:{inline_keyboard:[[{text:'‹ Меню',callback_data:'emp:menu'}]]}};return messageId?editMessage(chatId,messageId,text,markup):send(chatId,text,markup)})}
   async function callback(query){const chatId=query.message?.chat?.id,employeeId=bindingForChat(chatId),employee=employeeId?portalEmployee(employeeId):null;await api('answerCallbackQuery',{callback_query_id:query.id}).catch(()=>{});if(!employee||employee.status!=='active')return send(chatId,'Сначала подключите Telegram через свой кабинет на сайте.');const parts=String(query.data||'').split(':'),prefix=parts.shift(),action=parts.shift();if(prefix!=='emp')return;if(action==='menu')return showMenu(chatId,query.message?.message_id);
+    if(action==='sample'){
+      const key=employee.id+':'+query.message?.message_id;
+      const accepted=Boolean(state.acceptanceSamples?.[key]);
+      if(parts[0]==='accept'){
+        state.acceptanceSamples={...state.acceptanceSamples,[key]:true};await save();
+        return editMessage(chatId,query.message?.message_id,'Заказ '+acceptanceSample.id+' принят и взят в работу.',{reply_markup:{inline_keyboard:[[{text:'‹ Заказ',callback_data:'emp:sample:view'}],[{text:'‹ Меню',callback_data:'emp:menu'}]]}});
+      }
+      if(parts[0]==='stages')return editMessage(chatId,query.message?.message_id,card('Этапы работы',muted('Заказ '+acceptanceSample.id),accepted?'✓ Ожидает принятия\n→ В работе\n· ОТК\n· Согласование с врачом\n· Передал дальше':'→ Ожидает принятия\n· В работе\n· ОТК\n· Согласование с врачом\n· Передал дальше'),{reply_markup:{inline_keyboard:[[{text:'‹ Работа',callback_data:'emp:sample:view'}]]}});
+      if(parts[0]==='view')return editMessage(chatId,query.message?.message_id,acceptanceSampleCard(accepted),{reply_markup:acceptanceSampleMarkup(accepted)});
+      return;
+    }
     if(action==='testaccept')return editMessage(chatId,query.message?.message_id,acceptanceTestCard(true),{reply_markup:{inline_keyboard:[[{text:'‹ Меню',callback_data:'emp:menu'}]]}});
     if(action==='orders'||action==='search')return showOrders(chatId,employee,Number(parts[0]||0),query.message?.message_id,action==='search'?(searches.get(String(chatId))||''):'');
     if(action==='group')return showGroup(chatId,employee,parts[0],query.message?.message_id,Number(parts[1]||0));

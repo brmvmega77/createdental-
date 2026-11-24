@@ -205,3 +205,16 @@ test('Test acceptance acknowledges the button without creating or changing produ
   assert.equal(result.snapshot.tasks.length,0);
   for(const message of result.messages){assert.match(message.text,/Тестовая работа принята/);assert.match(message.text,/не создаются/);assert.deepEqual(message.reply_markup.inline_keyboard.flat().map(b=>b.callback_data),['emp:menu'])}
 });
+
+import {acceptanceSample,acceptanceSampleCard,workCard} from './employee-telegram-presentation.js';
+test('Realistic acceptance sample uses the production renderer and only changes isolated state',()=>{
+  assert.deepEqual(acceptanceSampleCard(),workCard(acceptanceSample));
+  const result=runFelix({orders:[felixOrder('REAL')],orderOverrides:{REAL:{stage:'Подготовка',cadOperator:'Иван'}}},[felixCallback('emp:sample:view'),felixCallback('emp:sample:accept'),felixCallback('emp:sample:view'),felixCallback('emp:sample:stages')]);
+  assert.equal(result.snapshot.orders.length,1);
+  assert.equal(result.snapshot.orderOverrides.REAL.stage,'Подготовка');
+  assert.equal(result.snapshot.salaryAccruals.length,0);
+  assert.match(result.messages[1].text,/принят и взят в работу/);
+  assert.match(result.messages[2].text,/Моделирование\nВ работе/);
+  assert.ok(!result.messages[2].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:sample:accept'));
+  for(const message of result.messages)assert.doesNotMatch(message.text,/тест|проверка бота|учебн/i);
+});

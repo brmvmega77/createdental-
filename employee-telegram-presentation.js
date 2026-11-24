@@ -71,3 +71,25 @@ export function acceptanceTestCard(accepted=false){
     accepted?'Принятие работает. Спасибо!':'Анар, проверьте принятие новой работы в Феликсе.\nНажмите кнопку ниже.',
     muted('Это проверка бота. Реальный заказ и начисление не создаются.'));
 }
+
+export function workCard({patient,id,clinic,service,productionType,date,stage,status,note='',waiting=false}){
+  return card(patient||'Заказ '+id,
+    muted('Заказ '+id+' · '+clinic),
+    textParts(bold(service),'\n'+(productionType==='analog'?'Аналоговый':'Цифровой')+' · Срок '+(date||'не задан')),
+    textParts('Этап · ',bold(stage),'\n'+status),
+    note?textParts(bold('Комментарий'),'\n',note):null,
+    waiting?muted('Феликс сообщит, когда можно будет начать.'):null);
+}
+// Isolated acceptance sample; it is never inserted into portal orders or payroll.
+export const acceptanceSample={id:'MWU2K9F1-8D6A',patient:'Иванов Иван',clinic:'Стоматология',service:'Временная реставрация PMMA',productionType:'digital',date:'08.12.2026',stage:'Приём / Доставка',status:'Ожидает принятия'};
+export function acceptanceSampleCard(accepted=false){
+  return workCard({...acceptanceSample,...(accepted?{stage:'Моделирование',status:'В работе'}:{})});
+}
+export function acceptanceSampleMarkup(accepted=false){
+  return {inline_keyboard:[
+    ...(!accepted?[[{text:'Принять в работу',callback_data:'emp:sample:accept'}]]:[]),
+    [{text:'Этапы работы',callback_data:'emp:sample:stages'}],
+    [{text:'‹ Заказ',callback_data:'emp:sample:view'}],
+    [{text:'‹ Заказы',callback_data:'emp:orders'}]
+  ]};
+}
