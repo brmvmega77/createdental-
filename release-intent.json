@@ -1,9 +1,10 @@
 {
-  "task": "Установить выбранный пользователем первый вариант приветствия Артура",
-  "baseCommit": "94e4c0beffeb6a2872b35ea3d8de90278db2c8eb",
-  "baseRelease": "20261124T011006Z-94e4c0beffeb",
+  "task": "Убрать журнал расходов из меню Артура и обновить описание команды Telegram",
+  "baseCommit": "cf127e0bc8c69f2a25e732f30472cc678263e69f",
+  "baseRelease": "20261124T012317Z-cf127e0bc8c6",
   "files": [
     "finance-telegram.js",
+    "tools/finance-telegram.test.mjs",
     "release-intent.json"
   ],
   "removals": []

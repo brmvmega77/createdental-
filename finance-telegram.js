@@ -31,7 +31,7 @@ function expenseDetail(expense){
 }
 const key=(text,action)=>({text,callback_data:'fx:'+action});
 const menu=[[
-  key('Добавить расход','add'),key('Журнал расходов','list')
+  key('Добавить расход','add')
 ]];
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 
@@ -413,13 +413,17 @@ export function createFinanceTelegramBridge({file,ledger,accountExists,otherBotI
     await save();
     health='';
     startPolling();
-    void api(token,'setMyCommands',{commands:[
-      {command:'expenses',description:'Журнал и добавление расходов'},
+    void syncCommands();
+  }
+  async function syncCommands(){
+    if(!data.token)return;
+    await api(data.token,'setMyCommands',{commands:[
+      {command:'expenses',description:'Добавление расходов'},
       {command:'cancel',description:'Отменить текущее действие'}
     ]}).catch(()=>{});
   }
   return {
-    async start(){await load();if(data.token&&!polling)startPolling();},
+    async start(){await load();if(data.token&&!polling)startPolling();await syncCommands();},
     stop(){stopped=true;polling?.abort();},
     isConfiguredBotToken:token=>Boolean(data.token)&&token.split(':')[0]===data.token.split(':')[0],
     async manage(subject,body){
