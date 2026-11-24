@@ -1,10 +1,12 @@
 {
-  "task": "Оставить в карточке новой работы Феликса только принятие; убрать возврат к списку",
-  "baseCommit": "6065181374feaa5a9f197a10ea7b9b124cdee023",
-  "baseRelease": "20261124T001022Z-6065181374fe",
+  "task": "Показать количество выполненных услуг и начисления за месяц в Феликсе, добавить выбор любого месяца и года",
+  "baseCommit": "cc13b63a87953336373e8eaed9f739f4a0eb2797",
+  "baseRelease": "20261124T001826Z-cc13b63a8795",
   "files": [
     "employee-telegram-bot.js",
     "employee-telegram-presentation.js",
+    "payroll-telegram.js",
+    "payroll-telegram.test.js",
     "release-intent.json"
   ],
   "removals": []

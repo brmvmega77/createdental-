@@ -1,4 +1,4 @@
-import {employeePayrollProfile} from './payroll-telegram.js';
+import {employeePayrollProfile,employeePayrollSummary} from './payroll-telegram.js';
 
 // Telegram offsets use UTF-16, just like JS string.length. User text is always
 // literal: no HTML/Markdown parsing, including names, comments and filenames.
@@ -34,11 +34,14 @@ export function payrollCard(employee,snapshot,{selectedMonth,details=false,page=
   const all=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const items=all.filter(item=>month(item.at)===selectedMonth);
   const [name,role,rank]=employeePayrollProfile(employee).split('\n');
+  const summary=employeePayrollSummary(employee,snapshot,selectedMonth);
+  const n=summary.services;
+  const serviceCount=summary.incomplete?'Услуги: нет данных':n+' '+(n%100>=11&&n%100<=14?'услуг':n%10===1?'услуга':n%10>=2&&n%10<=4?'услуги':'услуг');
   if(!details)return textParts(bold('Зарплата'),'\n',monthLabel(selectedMonth),'\n\n',
-    bold(money(total(items))),'\nНачислено за месяц',
+    bold(serviceCount+' · '+money(summary.amount)),'\nВыполнено · Начислено за месяц',
     !items.length?'\nНачислений пока нет.':'',
     '\n\n',name,'\n',muted(role+' · '+rank),
-    '\n\n',muted('За всё время · '+money(total(all))));
+    '\n\n',muted(summary.incomplete?'В старых начислениях не хватает сведений об услугах.':'По услугам с начислением за этот месяц.'));
   const entries=items.flatMap(item=>(item.lines?.length?item.lines:[null]).map(line=>({item,line})));
   const sections=entries.slice(page*4,page*4+4).map(({item,line})=>{
     const order=(snapshot.orders||[]).find(order=>order.id===item.orderId);
@@ -50,7 +53,7 @@ export function payrollCard(employee,snapshot,{selectedMonth,details=false,page=
       '\n',muted(when+' · '+(item.legacy?'Прежняя ставка':'Ранг '+item.rank)),
       '\n',muted('Заказ '+short(order?.parentOrderId||item.orderId,80)));
   });
-  return card('Начисления',muted(monthLabel(selectedMonth)+' · '+money(total(items))),
+  return card('За какие работы',muted(monthLabel(selectedMonth)),bold(serviceCount+' · '+money(summary.amount)),
     ...sections,entries.length>4?muted('Страница '+(page+1)+' из '+Math.ceil(entries.length/4)):null,
     !entries.length?'В этом месяце начислений пока нет.':null);
 }

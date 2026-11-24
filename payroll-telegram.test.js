@@ -218,3 +218,29 @@ test('Realistic acceptance sample uses the production renderer and only changes 
   assert.ok(!result.messages[2].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:sample:accept'));
   for(const message of result.messages)assert.doesNotMatch(message.text,/тест|проверка бота|учебн/i);
 });
+
+import {employeePayrollSummary} from './payroll-telegram.js';
+test('Monthly service count counts distinct services per order, not teeth, roles or parent orders',()=>{
+  const snapshot={salaryAccruals:[
+    {...accrual('A','2026-10-31T21:30:00Z',900),orderId:'ORDER',lines:[{key:'service:crown',service:'Коронка',units:8},{key:'service:crown',service:'Коронка',units:2},{key:'service:wax',service:'Wax up',units:16}]},
+    {...accrual('B','2026-11-05T10:00:00Z',300),orderId:'ORDER',role:'cam',lines:[{key:'service:crown',service:'Коронка',units:8}]},
+    {...accrual('C','2026-11-05T10:00:00Z',450),orderId:'ORDER2',lines:[{key:'service:crown',service:'Коронка',units:1}]},
+    accrual('OCT','2026-10-31T20:59:59Z',200),
+    {...accrual('OTHER','2026-11-05T10:00:00Z',99999),employeeId:'other'}
+  ]};
+  assert.deepEqual(employeePayrollSummary(employee,snapshot,'2026-11'),{services:3,amount:1650,incomplete:false});
+  assert.deepEqual(employeePayrollSummary(employee,snapshot,'2026-09'),{services:0,amount:0,incomplete:false});
+  assert.deepEqual(employeePayrollSummary(employee,{salaryAccruals:[{...accrual('OLD','2026-11-05T10:00:00Z',450),lines:[]}]},'2026-11'),{services:0,amount:450,incomplete:true});
+});
+test('Salary month selector includes empty months and previous years with correct monthly totals',()=>{
+  const snapshot={salaryAccruals:[accrual('NOV','2026-11-01T10:00:00Z',900),accrual('OCT','2026-10-01T10:00:00Z',450)]};
+  const result=runFelix(snapshot,[felixCallback('emp:salary:2026-11'),felixCallback('emp:months:2026:2026-11'),felixCallback('emp:salary:2026-10'),felixCallback('emp:salary:2026-09'),felixCallback('emp:months:2025:2026-09')]);
+  assert.match(result.messages[0].text,/1 услуга · 900 ₽/);
+  assert.match(result.messages[0].text,/Ноябрь 2026/);
+  assert.equal(result.messages[1].reply_markup.inline_keyboard.flat().filter(b=>/^emp:salary:2026-\d{2}$/.test(b.callback_data)&&b.text!=='‹ Зарплата').length,12);
+  assert.match(result.messages[2].text,/1 услуга · 450 ₽/);
+  assert.match(result.messages[3].text,/0 услуг · 0 ₽/);
+  assert.ok(result.messages[4].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:salary:2025-01'));
+  assert.ok(result.messages[4].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:salary:2026-09'&&b.text==='‹ Зарплата'));
+  assert.ok(result.messages[0].reply_markup.inline_keyboard.flat().some(b=>b.text==='Другой месяц'));
+});

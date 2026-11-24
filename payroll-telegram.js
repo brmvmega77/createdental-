@@ -24,6 +24,22 @@ export function employeePayrollEntries(employee,snapshot,selectedMonth){
     });
 }
 
+// A service in an order counts once, regardless of teeth, bridge variants,
+// or multiple payroll roles. Historical ledger lines are the source of truth.
+export function employeePayrollSummary(employee,snapshot,selectedMonth){
+  const items=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))&&month(item.at)===selectedMonth);
+  const services=new Set();let incomplete=false;
+  for(const item of items){
+    if(!Array.isArray(item.lines)||!item.lines.length){incomplete=true;continue;}
+    for(const line of item.lines){
+      if(!line||(!line.key&&!line.service)){incomplete=true;continue;}
+      const service=line.key||[String(line.work||'').trim(),String(line.service||'').trim()];
+      services.add(JSON.stringify([item.orderId||item.id,service]));
+    }
+  }
+  return {services:services.size,amount:total(items),incomplete};
+}
+
 export function employeePayrollText(employee,snapshot,{now=new Date(),selectedMonth='',details=true,page=0}={}){
   const items=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const selected=/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)?selectedMonth:'';

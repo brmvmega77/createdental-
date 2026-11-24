@@ -236,19 +236,28 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
     const page=Math.max(0,Math.min(Math.max(0,Math.ceil(entryCount/4)-1),Math.floor(Number(requestedPage)||0)));
     const rows=[];
     if(details){const nav=[];if(page>0)nav.push({text:'Назад',callback_data:'emp:earnings:'+selected+':'+(page-1)});if((page+1)*4<entryCount)nav.push({text:'Далее',callback_data:'emp:earnings:'+selected+':'+(page+1)});if(nav.length)rows.push(nav);}
-    rows.push([{text:details?'‹ Итог за месяц':'Начисления',callback_data:(details?'emp:salary:':'emp:earnings:')+selected}],
-      [{text:monthLabel(selected)+' ▾',callback_data:'emp:months'},{text:'Как считается',callback_data:'emp:payrollhelp:'+selected}],
-      [{text:'‹ Меню',callback_data:'emp:menu'}]);
+    rows.push([{text:details?'‹ Итог за месяц':'За какие работы',callback_data:(details?'emp:salary:':'emp:earnings:')+selected},
+      {text:'Другой месяц',callback_data:'emp:months:'+selected.slice(0,4)+':'+selected}],
+      [{text:'Как считается',callback_data:'emp:payrollhelp:'+selected},{text:'‹ Меню',callback_data:'emp:menu'}]);
     return editMessage(chatId,messageId,payrollCard(employee,snapshot,{selectedMonth:selected,details,page}),{reply_markup:{inline_keyboard:rows}});
   }
 
-  function showMonths(chatId,employee,messageId,requestedPage=0){
-    const months=[...new Set([moscowMonth(now()),...(portalSnapshot().salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).map(item=>moscowMonth(item.at))])].sort().reverse();
-    const page=boundedPage(requestedPage,months.length);
-    const rows=months.slice(page*10,page*10+10).map(value=>[{text:monthLabel(value),callback_data:'emp:salary:'+value}]);
-    addPages(rows,page,months.length,'emp:months:');
-    rows.push([{text:'‹ Меню',callback_data:'emp:menu'}]);
-    return editMessage(chatId,messageId,card('Период начислений','Выберите месяц.'),{reply_markup:{inline_keyboard:rows}});
+  function showMonths(chatId,employee,messageId,requestedYear='',returnMonth=''){
+    const current=moscowMonth(now()),currentYear=Number(current.slice(0,4));
+    const year=/^\d{4}$/.test(String(requestedYear))&&Number(requestedYear)>=2000&&Number(requestedYear)<=currentYear?Number(requestedYear):currentYear;
+    const selected=/^\d{4}-(0[1-9]|1[0-2])$/.test(returnMonth)?returnMonth:current;
+    const labels=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    const rows=[];
+    for(let start=0;start<12;start+=3)rows.push(labels.slice(start,start+3).map((label,index)=>{
+      const value=year+'-'+String(start+index+1).padStart(2,'0');
+      return {text:(value===selected?'✓ ':'')+label,callback_data:'emp:salary:'+value};
+    }));
+    const years=[];
+    if(year>2000)years.push({text:'‹ '+(year-1),callback_data:'emp:months:'+(year-1)+':'+selected});
+    if(year<currentYear)years.push({text:(year+1)+' ›',callback_data:'emp:months:'+(year+1)+':'+selected});
+    if(years.length)rows.push(years);
+    rows.push([{text:'‹ Зарплата',callback_data:'emp:salary:'+selected}]);
+    return editMessage(chatId,messageId,card('Выберите месяц',bold(String(year)),'Выполненные услуги и начисления за выбранный период.'),{reply_markup:{inline_keyboard:rows}});
   }
   function taskMarkup(task){
     const actions=[];
@@ -314,7 +323,7 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
     if(action==='group')return showGroup(chatId,employee,parts[0],query.message?.message_id,Number(parts[1]||0));
     if(action==='salary'||action==='earnings')return showSalary(chatId,employee,parts[0],query.message?.message_id,action==='earnings',Number(parts[1]||0));
     if(action==='payrollhelp')return editMessage(chatId,query.message?.message_id,payrollHelp(employee),{reply_markup:{inline_keyboard:[[{text:'‹ Зарплата',callback_data:'emp:salary:'+(parts[0]||moscowMonth(now()))}],[{text:'‹ Меню',callback_data:'emp:menu'}]]}});
-    if(action==='months')return showMonths(chatId,employee,query.message?.message_id,Number(parts[0]||0));
+    if(action==='months')return showMonths(chatId,employee,query.message?.message_id,parts[0],parts[1]);
     if(action==='settings')return editMessage(chatId,query.message?.message_id,'Настройки',{reply_markup:{inline_keyboard:[[{text:'Мой профиль',callback_data:'emp:profile'}],[{text:'Отключить Telegram',callback_data:'emp:disconnect'}],[{text:'‹ Меню',callback_data:'emp:menu'}]]}});
     if(action==='disconnect')return editMessage(chatId,query.message?.message_id,'Отключить Феликса от вашего кабинета? Уведомления перестанут приходить.',{reply_markup:{inline_keyboard:[[{text:'Отключить',callback_data:'emp:unbind'},{text:'Отмена',callback_data:'emp:settings'}]]}});
     if(action==='profile')return editMessage(chatId,query.message?.message_id,profileCard(employee),{reply_markup:{inline_keyboard:[[{text:'‹ Настройки',callback_data:'emp:settings'}]]}});if(action==='unbind'){delete state.bindings[employee.id];if(state.observations)delete state.observations[employee.id];delete state.uploadTargets[String(chatId)];delete state.pendingCad[String(chatId)];searches.delete(String(chatId));await save();return send(chatId,'Telegram отключён. Подключить снова можно через кабинет на сайте.')}const orderId=parts.shift();if(!orderId)return;const order=portalSnapshot().orders.find(item=>item.id===orderId);if(!order||!assignedToEmployee(order,employee))return send(chatId,'Заказ больше не назначен вам или уже завершён.');const details=detailsFor(order),stage=details.stage||order.status||'';if(action==='confirm'||action==='preview'){
