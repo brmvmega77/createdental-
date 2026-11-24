@@ -1,11 +1,9 @@
 {
-  "task": "Добавить Артуру голосовые и текстовые черновики расходов с уточнением количества, выбором категории и подтверждением сохранения",
-  "baseCommit": "2f04a018d77668a38f7cfebbbd16c880901a6e05",
-  "baseRelease": "20261124T003423Z-2f04a018d776",
+  "task": "Разместить четыре кнопки подтверждения расхода Артура в две строки",
+  "baseCommit": "d269c06910b34e5ca72a94d2dd38fc8c2781dd58",
+  "baseRelease": "20261124T005419Z-d269c06910b3",
   "files": [
-    "finance-assistant.js",
     "finance-telegram.js",
-    "tools/finance-telegram.test.mjs",
     "release-intent.json"
   ],
   "removals": []

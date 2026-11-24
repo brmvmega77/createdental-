@@ -130,7 +130,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const deleting=draft.type==='delete-expense';
     return notify(chatId,`${draft.transcript?'Распознал: «'+draft.transcript.slice(0,1000)+'»\n\n':''}${deleting?'Удалить расход?':'Проверьте расход перед сохранением.'}\n\n${format(draft.fields)}`,[
       [button(deleting?'Да, удалить':'Сохранить','commit'),...(!deleting&&draft.quick?[button('Изменить','correct')]:[])],
-      ...(!deleting&&draft.quick?[[button('Категория','choosecategory')]]:[]),...footer
+      ...(!deleting&&draft.quick?[[button('Категория','choosecategory'),button('Отмена','cancel')]]:footer)
     ]);
   }
   async function begin(subject,chatId,type,expense){
