@@ -11,7 +11,8 @@ import {workCatalog} from './work-catalog.js';
 import {qualityApprovalChange} from './technician.js';
 import {collectPayrollAccruals} from './payroll.js';
 const variant=(work,workOption,selectedTeeth=[11],unitPrice=1000)=>({work,workOption,selectedTeeth,unitPrice,toothMode:'Одиночка'});
-const baseOrder={id:'GROUP',_revision:9,work:'Несколько услуг',material:'PMMA; Ti; Wax up',clinicId:'clinic-a',clinic:'Clinic A',patient:'Пациент Тестовый',doctor:'Doctor',productionType:'digital',status:'Новый',date:'30.11.2026',createdAt:'2026-10-26T10:00:00Z',teeth:[11],sum:'3 500 ₽',servicesTotal:3000,deliveryFee:500,variants:[variant('Реставрации','PMMA коронка CAD/CAM'),variant('Протетика','Титановое основание Аналог'),variant('Планирование и диагностика','Wax up цифровой')]};
+const doctorComment='Пожелание врача: сохранить форму.\nКомментарий по исходному заказу.';
+const baseOrder={id:'GROUP',_revision:9,work:'Несколько услуг',material:'PMMA; Ti; Wax up',clinicId:'clinic-a',clinic:'Clinic A',patient:'Пациент Тестовый',doctor:'Doctor',comment:doctorComment,productionType:'digital',status:'Новый',date:'30.11.2026',createdAt:'2026-10-26T10:00:00Z',teeth:[11],sum:'3 500 ₽',servicesTotal:3000,deliveryFee:500,variants:[variant('Реставрации','PMMA коронка CAD/CAM'),variant('Протетика','Титановое основание Аналог'),variant('Планирование и диагностика','Wax up цифровой')]};
 const stateFor=()=>({orders:[structuredClone(baseOrder)],orderOverrides:{GROUP:{stage:'Ожидает распределения'}},orderHistory:[],clients:[],employees:[],salaryAccruals:[],payrollVersion:1,payrollSettings:{revision:0,rates:{}},workCatalog:structuredClone(workCatalog),collectionVersions:{}});
 
 test('distinct services become stable independent works while clinic keeps one order and agreed totals',()=>{
@@ -118,7 +119,16 @@ test('HTTP grouping protects scopes, shared CAD waiting and decision, independen
  for(const work of chief.orders){assert.equal(chief.orderOverrides[work.id].cadOperatorStatus,'Передал дальше');assert.equal(chief.orderOverrides[work.id].cadReview.status,'approved');if(work.id!==restoration.id)assert.equal(chief.orderOverrides[work.id].cadReview.sharedFrom,restoration.id);}
  let pay=ok(await api('/api/payroll')).accruals;assert.equal(pay.filter(a=>[restoration.id,prosthetic.id].includes(a.orderId)&&a.role==='cad').length,2);
  // Change only one work in a projected list; hidden parent survives, and stale saves conflict.
- const stale=structuredClone(chief),target=chief.orders.find(o=>o.id===prosthetic.id);target.comment='One service metadata';ok(await api('/api/portal/orders','chief',chief.orders));assert.equal((await get('clinic-a')).orders.length,1);assert.equal((await api('/api/portal/orders','chief',stale.orders,'PUT',stale.collectionVersions.orders)).status,409);
+ const stale=structuredClone(chief),target=chief.orders.find(o=>o.id===prosthetic.id);target.comment='One service metadata';ok(await api('/api/portal/orders','chief',chief.orders));
+ const clinicAfterWorkEdit=(await get('clinic-a')).orders;
+ assert.equal(clinicAfterWorkEdit.length,1);
+ assert.equal(clinicAfterWorkEdit[0].comment,doctorComment);
+ const workerWork=(await get('cad-a')).orders.find(work=>work.id===prosthetic.id);
+ assert.equal(workerWork.comment,'One service metadata');
+ assert.equal(workerWork.doctorOrderComment,doctorComment);
+ assert.equal((await get('chief')).orders.find(work=>work.id===prosthetic.id).clinicOrder.comment,doctorComment);
+ assert.deepEqual((await get('cad-b')).orders,[]);
+assert.equal((await api('/api/portal/orders','chief',stale.orders,'PUT',stale.collectionVersions.orders)).status,409);
  assert.equal((await api(`/api/order-files/${inputId}`,'cad-a')).status,200);assert.equal((await api(`/api/order-files/${inputId}`,'cad-b')).status,404);
  // Finish each final QC independently; a ready work does not prematurely send the common order.
  chief=await get('chief');for(const work of chief.orders)chief.orderOverrides[work.id]={...chief.orderOverrides[work.id],stage:'Контроль качества',qualityRequest:{kind:'final',requestedAt:new Date().toISOString()}};ok(await api('/api/portal/orderOverrides','chief',chief.orderOverrides));

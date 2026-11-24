@@ -225,7 +225,7 @@ export function relatedFileOrderIds(order,orders,{all=false}={}){
  if(isLabGroup(order)&&all)return [order.id,...order.labWorkIds];
  return order.parentOrderId?[order.parentOrderId,order.id]:[order.id];
 }
-export function stripLabProjection(order){const {clinicOrder,groupSummary,...rest}=order;return rest;}
+export function stripLabProjection(order){const {clinicOrder,groupSummary,doctorOrderComment,...rest}=order;return rest;}
 
 // Financial views count the clinic order once, including its single delivery charge.
 export function commercialOrdersForLab(orders=[]){

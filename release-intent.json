@@ -1,14 +1,18 @@
 {
-  "task": "Обозначить пройденные, текущие и предстоящие этапы производства в карточке заказа",
-  "baseCommit": "278897bec01b19fd8171cd9354d8fc7e523c196b",
-  "baseRelease": "20261124T015400Z-278897bec01b",
+  "task": "Показать комментарий врача в заказах клиники, техника и главного техника",
+  "baseCommit": "67e4d206da2543b6b371b0f3bb2743eff1bbea5f",
+  "baseRelease": "20261124T151546Z-67e4d206da25",
   "files": [
     "app.js",
     "index.html",
+    "lab-orders.js",
+    "lab-orders.test.js",
+    "order-list-utils.js",
+    "portal-data.js",
     "public/assets/chief-restore.css",
     "release-intent.json",
+    "styles.css",
     "technician.js",
-    "tools/cad-preprod-sequence.test.mjs",
     "worker.js"
   ],
   "removals": []

@@ -373,7 +373,11 @@ export async function portalSnapshotForDatabase(role,subjectId,view=''){
     const overrideRows=await databasePool.query(`SELECT order_id,data FROM portal_order_overrides WHERE data->>'assignee'=$1 OR data->>'cadOperator'=$1 OR data->>'preprodTechnician'=$1 OR data->>'technician'=$1 OR data->>'frameTechnician'=$1 OR data->>'category1Technician'=$1 OR data->>'painter'=$1 OR data->>'ceramicist'=$1`,[name]);
     const ids=overrideRows.rows.map(row=>row.order_id);
     const [orders,orderHistory,tasks,workCatalog]=await Promise.all([
-      ids.length?normalizedRows('SELECT data FROM portal_orders WHERE order_id=ANY($1::text[]) ORDER BY created_at DESC NULLS LAST',[ids]):Promise.resolve([]),
+      ids.length?normalizedRows(`SELECT work.data || CASE WHEN parent.order_id IS NULL THEN '{}'::jsonb
+        ELSE jsonb_build_object('doctorOrderComment',COALESCE(parent.data->>'comment','')) END AS data
+        FROM portal_orders work
+        LEFT JOIN portal_orders parent ON parent.order_id=work.data->>'parentOrderId' AND parent.clinic_id=work.clinic_id
+        WHERE work.order_id=ANY($1::text[]) ORDER BY work.created_at DESC NULLS LAST`,[ids]):Promise.resolve([]),
       ids.length?normalizedRows('SELECT data FROM portal_order_history WHERE order_id=ANY($1::text[]) ORDER BY happened_at ASC',[ids]):Promise.resolve([]),
       normalizedRows('SELECT data FROM portal_tasks WHERE assignee_id=$1 ORDER BY updated_at DESC NULLS LAST',[subjectId]),
       normalizedCatalog()
@@ -426,9 +430,13 @@ export function portalSnapshotFor(role,subjectId,view=''){
   if(role==='worker'){
     const employee=state.employees.find(item=>item.id===subjectId),name=employee?.originalName;
     const assignedRoles=new Set(['assignee','cadOperator','preprodTechnician','technician','frameTechnician','category1Technician','painter','ceramicist']);
+    const parentsById=new Map(state.orders.filter(order=>!isLabWork(order)).map(order=>[order.id,order]));
     const orders=state.orders.filter(order=>{
       const details=state.orderOverrides[order.id]||{};
       return name&&[...assignedRoles].some(field=>details[field]===name);
+    }).map(order=>{
+      const parent=parentsById.get(order.parentOrderId);
+      return parent&&parent.clinicId===order.clinicId?{...order,doctorOrderComment:parent.comment??''}:order;
     });
     const orderIds=new Set(orders.map(order=>order.id));
     return structuredClone({

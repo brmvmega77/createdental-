@@ -1,6 +1,13 @@
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const isSurgicalSocketOption = value => /дополнительное\s+гн[её]здо\s+под\s+имплантант(?:\s+в\s+хирургическом\s+шаблоне)?/i.test(clean(value).replace(/\s+/g, ' '));
 
+export function orderDoctorCommentMarkup(comment) {
+  const text = clean(comment);
+  if (!text) return '';
+  const escaped = text.replace(/[&<>]/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[character]));
+  return `<section class="order-doctor-comment"><h3>Комментарий врача</h3><p data-user-content dir="auto">${escaped}</p></section>`;
+}
+
 // Internal IDs keep their original form for links, storage and API calls.
 // This is the compact human-facing form used in cabinets and printouts.
 export function displayOrderId(value) {
