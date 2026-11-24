@@ -1,17 +1,14 @@
 {
-  "task": "Перенести управление категориями расходов в подменю Финансы → Настройки",
-  "baseCommit": "eb5b252db7c6e5e933d642ede2bd2846595be29f",
-  "baseRelease": "20261124T014520Z-eb5b252db7c6",
+  "task": "Обозначить пройденные, текущие и предстоящие этапы производства в карточке заказа",
+  "baseCommit": "278897bec01b19fd8171cd9354d8fc7e523c196b",
+  "baseRelease": "20261124T015400Z-278897bec01b",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chief-finance.js",
     "public/assets/chief-restore.css",
-    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "routes.js",
     "technician.js",
-    "tools/finance-accounting.test.mjs",
+    "tools/cad-preprod-sequence.test.mjs",
     "worker.js"
   ],
   "removals": []

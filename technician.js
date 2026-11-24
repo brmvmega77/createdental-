@@ -11,7 +11,7 @@ import {createPayrollUI} from './payroll-ui.js?v=expense-stepper-2';
 const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=finance-settings-1');
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
-import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
+import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
 import {orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=history-filter-20261113-1';
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-chat-recovery-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=finance-settings-1';
@@ -128,7 +128,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=finance-settings-1';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=production-timeline-1';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -1705,7 +1705,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const order=orderById(state.orderId);
     const timeline=root().querySelector('.tech-detail-side .tech-timeline');
     if(!order||!timeline)return;
-    const current=productionStageIndex(order.stage);
+    timeline.classList.add('chief-production-timeline');
+    timeline.setAttribute('aria-label','Этапы производства');
     const labels=['Ожидает принятия','В работе','ОТК','Передал дальше'];
     const displayStatus=status=>status==='Принял работу'?'В работе':status==='Работа сдана'?'Передал дальше':status;
     const qualityKind=order.qualityRequest?.kind;
@@ -1739,32 +1740,91 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     };
     const progressPercent=status=>({'Принял работу':50,'Заказ принят':50,'Принял в работу':50,'В работе':50,'ОТК':75,'Согласование с врачом':90,'Работа сдана':100,'Передал дальше':100}[status]||0);
     const manufacturingProgress=()=>camWorkflowProgress(order);
-    const stageProgress=(progress)=>`<div class="tech-stage-progress" style="width:220px;max-width:220px;flex:0 0 220px;margin:0;box-sizing:border-box" aria-label="Прогресс этапа ${progress}%"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div>`;
-    const nestedRole=(title,role)=>{const future=!roleStatus[role],roleLabels=role==='cad'?[...labels.slice(0,3),'Согласование с врачом',labels[3]]:role==='frame'?camWorkflowStages:labels,rank=roleLabels.indexOf(roleStatus[role]),completed=roleStatus[role]==='Передал дальше';return `<li class="tech-timeline-role${future?' future':''}"><strong>${title}</strong>${roleState(role)?`<small>${roleState(role)}</small>`:''}</li>${roleLabels.map((label,index)=>`<li class="tech-timeline-specialist ${index===roleLabels.length-1?'role-handoff':''} ${completed||index<rank?'done':index===rank?'current':''}"><i></i><span>${label}</span></li>`).join('')}`};
-    const routeRoles=new Set(routeForOrder(order).roles);
-    const stageAllowed=item=>{
-      if(order.parentOrderId&&['Доставка в клинику','Принято врачом'].includes(item.label))return false;
-      if(item.label==='Моделирование')return true;
-      if(item.label==='CAD на согласовании у врача')return routeRoles.has('cad');
-      if(item.label==='Аналоговая подготовка')return routeRoles.has('preprod');
-      if(item.label==='Техник первой категории')return routeRoles.has('category1');
-      if(item.label==='Доработка и эстетика')return routeRoles.has('esthetic')||order.reworkKind==='esthetic';
-      return true;
+    const stageProgress=progress=>`<div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div>`;
+    const marker='<i class="tech-timeline-marker" aria-hidden="true"></i>';
+    const stateLabels={done:'Завершён',current:'Текущий',upcoming:'Предстоит'};
+    const route=routeForOrder(order);
+    const nestedRole=(title,role,parentState,awaitsOwnQuality)=>{
+      const roleLabels=[...(role==='frame'?camWorkflowStagesForOrder(order):labels)];
+      if(role==='cad'&&(route.flow.includes('doctor')||order.stage==='Согласование CAD')){
+        roleLabels.splice(roleLabels.length-1,0,'Согласование с врачом');
+      }
+      const rank=roleLabels.indexOf(awaitsOwnQuality?'ОТК':roleStatus[role]);
+      const completed=!awaitsOwnQuality&&(roleStatus[role]==='Передал дальше'||parentState==='done');
+      const note=completed?'':roleState(role);
+      const steps=roleLabels.map((label,index)=>{
+        const stepState=completed||index<rank?'done':index===rank?'current':'upcoming';
+        return `<li class="tech-timeline-specialist ${stepState}"${stepState==='current'?' aria-current="step"':''}>${marker}<span>${label}</span><span class="tech-timeline-step-state">${stateLabels[stepState]}</span></li>`;
+      }).join('');
+      return `<ol class="tech-timeline-steps" aria-label="${title}"><li class="tech-timeline-role${parentState==='upcoming'?' future':''}"><strong>${title}</strong>${note?`<small>${note}</small>`:''}</li>${steps}</ol>`;
     };
-    const visibleStages=order.productionType==='analog'?['Ожидает подтверждения','Приём / Доставка','Аналоговая подготовка','Моделирование','Изготовление','Техник первой категории','Контроль качества','Доставка в клинику','Принято врачом'].map(label=>productionStages.find(item=>item.label===label)).filter(Boolean).filter(stageAllowed):productionStages.filter(item=>!['Аналоговая подготовка','CAD на согласовании у врача'].includes(item.label)).filter(stageAllowed);
-    const visibleCurrentStage=order.stage==='Согласование CAD'?'Моделирование':order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[1]&&visibleStages.some(item=>item.matches.includes('На доработке'))?'На доработке':order.stage;
-    const visibleCurrent=Math.max(0,visibleStages.findIndex(item=>item.matches.includes(visibleCurrentStage)));
-    const qualityCompleted=qualityKind==='cad'?['Ожидает подтверждения','Приём / Доставка','Моделирование']:qualityKind==='preprod'?['Ожидает подтверждения','Приём / Доставка','Аналоговая подготовка']:qualityKind==='cam'?['Ожидает подтверждения','Приём / Доставка','Моделирование','CAD на согласовании у врача','Изготовление']:qualityKind==='category1'?['Ожидает подтверждения','Приём / Доставка','Моделирование','Изготовление','Техник первой категории']:qualityKind==='esthetic'?['Ожидает подтверждения','Приём / Доставка','Моделирование','CAD на согласовании у врача','Изготовление','Доработка и эстетика']:qualityKind==='final'?['Ожидает подтверждения','Приём / Доставка','Моделирование','CAD на согласовании у врача','Изготовление']:[];
-    const qualityTimeline=order.stage==='Контроль качества'&&qualityKind&&qualityKind!=='final';
-    const suborderComplete=Boolean(order.parentOrderId&&order.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(order.stage));
-    const finalQualityActive=order.stage==='Работа принята'&&!suborderComplete||order.stage==='Контроль качества'&&qualityKind==='final';
-    const qualityAfter={cad:'Моделирование',preprod:'Аналоговая подготовка',cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика',final:'Контроль качества'}[qualityKind];
-    const timelineStages=qualityTimeline?visibleStages.flatMap(item=>item.label===qualityAfter?qualityKind==='esthetic'?[{...item,qualityMarker:true}]:[item,{label:qualityStageTitle(qualityKind),matches:[],qualityMarker:true}]:[item]):visibleStages;
+    const labelsByRole={
+      intake:'Приём / Доставка',preprod:'Аналоговая подготовка',cad:'Моделирование',
+      cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика',
+      quality:'Контроль качества',delivery:'Доставка в клинику',done:'Принято врачом'
+    };
+    const stageByLabel=new Map(productionStages.map(stage=>[stage.label,stage]));
+    const visibleStages=[
+      productionStages[0],
+      ...route.flow.filter(role=>role!=='doctor'&&(!order.parentOrderId||!['delivery','done'].includes(role)))
+        .map(role=>stageByLabel.get(labelsByRole[role])).filter(Boolean)
+    ];
+    const reworkRole=order.stage==='На доработке'?(order.reworkKind||'esthetic'):null;
+    const estheticActive=order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[1];
+    const activeLabel=reworkRole?labelsByRole[reworkRole]:estheticActive?labelsByRole.esthetic:null;
+    const activeStage=order.stage==='Согласование CAD'?'Моделирование':order.stage;
+    const matchesActive=item=>activeLabel?item.label===activeLabel:item.matches.includes(activeStage);
+    let visibleCurrent=visibleStages.findIndex(matchesActive);
+    if(visibleCurrent<0){
+      const legacyStage=productionStages.find(matchesActive);
+      if(legacyStage&&legacyStage.label!=='Принято врачом'&&legacyStage.label!=='Доставка в клинику'){
+        visibleCurrent=visibleStages.findIndex(item=>item.label==='Контроль качества');
+        visibleStages.splice(visibleCurrent,0,legacyStage);
+      }
+    }
+    const qualityAfter={cad:'Моделирование',preprod:'Аналоговая подготовка',cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика'}[qualityKind];
+    const qualityTimeline=order.stage==='Контроль качества'&&Boolean(qualityAfter);
+    const suborderComplete=Boolean(order.parentOrderId&&order.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage));
+    const qualityPassed=['Работа принята','Готово к выдаче'].includes(order.stage);
+    const finalQualityActive=order.stage==='Контроль качества'&&!qualityTimeline;
+    const reviewedStage=visibleStages.findIndex(item=>item.label===qualityAfter);
     const finalQualityIndex=visibleStages.findIndex(item=>item.label==='Контроль качества');
-    const overall=timelineStages.map((item,index)=>{const done=suborderComplete?true:qualityTimeline?(item.qualityMarker?false:qualityCompleted.includes(item.label)):finalQualityActive?(index<finalQualityIndex):index<visibleCurrent;const active=suborderComplete?false:qualityTimeline?(item.qualityMarker===true):finalQualityActive?(item.label==='Контроль качества'):index===visibleCurrent;const stateClass=`tech-timeline-stage ${done?'done':''} ${active?'current':''} ${!item.qualityMarker&&index===timelineStages.length-1&&index===current?'final':''}`;const progress=item.label==='Моделирование'?progressPercent(roleStatus.cad):item.label==='Аналоговая подготовка'?progressPercent(roleStatus.preprod):item.label==='Изготовление'?manufacturingProgress():item.label==='Доработка и эстетика'?progressPercent(roleStatus.painter):null;const label=order.parentOrderId&&item.label==='Контроль качества'?'Финальная ОТК':compactStageLabel(item.label);const base=`<li class="${stateClass}"><i></i><span>${safe(label)}</span>${item.label==='CAD на согласовании у врача'&&order.stage==='Согласование CAD'?'<small class="tech-timeline-hint">Ожидается решение врача</small>':''}${progress!==null?stageProgress(progress):''}</li>`;if(item.label==='Моделирование')return `${base}${nestedRole('CAD оператор','cad')}`;if(item.label==='Аналоговая подготовка')return `${base}${nestedRole('Препрод техник','preprod')}`;if(item.label==='Изготовление')return `${base}${nestedRole('CAM оператор','frame')}`;if(item.label==='Техник первой категории')return `${base}${nestedRole('Техник I категории','category1')}`;if(item.label==='Доработка и эстетика')return `${base}${nestedRole('Эстетист','painter')}`;return base}).join('');
+    const qualityIndex=qualityTimeline&&reviewedStage>=0?reviewedStage:finalQualityIndex;
+    const finalDeliveryAccepted=order.stage==='Принято доктором';
+    const specialists={
+      'Моделирование':['CAD оператор','cad',()=>progressPercent(roleStatus.cad)],
+      'Аналоговая подготовка':['Препрод техник','preprod',()=>progressPercent(roleStatus.preprod)],
+      'Изготовление':['CAM оператор','frame',manufacturingProgress],
+      'Техник первой категории':['Техник I категории','category1',null],
+      'Доработка и эстетика':['Эстетист','painter',()=>progressPercent(roleStatus.painter)]
+    };
+    const overall=visibleStages.map((item,index)=>{
+      let stageState='upcoming';
+      if(suborderComplete||finalDeliveryAccepted)stageState='done';
+      else if(qualityTimeline||finalQualityActive){
+        if(index<qualityIndex)stageState='done';
+        if(index===qualityIndex)stageState='current';
+      }else if(qualityPassed){
+        if(index<=qualityIndex)stageState='done';
+      }else if(index<visibleCurrent)stageState='done';
+      else if(index===visibleCurrent)stageState='current';
+
+      const specialist=specialists[item.label];
+      const inspecting=qualityTimeline&&index===qualityIndex;
+      const progress=stageState==='current'&&!inspecting?specialist?.[2]?.():null;
+      const label=inspecting&&!specialist?qualityStageTitle(qualityKind)
+        :item.label==='Контроль качества'?'Финальная ОТК'
+        :compactStageLabel(item.label);
+      const steps=specialist?nestedRole(specialist[0],specialist[1],stageState,inspecting):'';
+      const status=inspecting?'На ОТК':stateLabels[stageState];
+      return `<li class="tech-timeline-stage ${stageState}"${stageState==='current'?' aria-current="step"':''}>
+        ${marker}<div class="tech-timeline-stage-heading"><span>${safe(label)}</span><span class="tech-timeline-stage-state">${status}</span></div>
+        ${progress!=null&&progress>0?stageProgress(progress):''}${steps}
+      </li>`;
+    }).join('');
     timeline.innerHTML=overall;
     const badge=root().querySelector('.tech-heading .tech-stage');
-    if(badge)badge.textContent=qualityTimeline?qualityStageTitle(qualityKind):finalQualityActive?'Финальная ОТК':productionStageLabel(order.stage);
+    if(badge)badge.textContent=qualityTimeline?qualityStageTitle(qualityKind):(finalQualityActive||qualityPassed)?'Финальная ОТК':productionStageLabel(order.stage);
     let note=root().querySelector('.tech-detail-actions p');
     if(suborderComplete&&!note){note=document.createElement('p');note.className='tech-status-note';root().querySelector('.tech-detail-actions')?.append(note)}
     if(note&&suborderComplete)note.textContent='Финальная ОТК пройдена. Подзаказ готов.';

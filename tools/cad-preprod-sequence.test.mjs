@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
-import {cadIntakeReady,productionAssignmentAllowed} from '../production-routes.js';
+import {cadIntakeReady,productionAssignmentAllowed,routeForOrder} from '../production-routes.js';
 import {workerTransitionAllowed} from '../flow-rules.js';
-import {qualityApprovalChange} from '../technician.js';
-import {camWorkflowStatus} from '../cam-workflow.js';
+import {qualityApprovalChange,productionStages,compactStageLabel,productionStageLabel,manufacturingStatuses} from '../technician.js';
+import {camWorkflowStatus,camWorkflowStagesForOrder,camWorkflowProgress} from '../cam-workflow.js';
 import {workCatalog} from '../work-catalog.js';
 const order={id:'PRECAD',productionType:'analog',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name};
 const cad={id:'cad',name:'CAD',originalName:'CAD',specialty:'CAD/CAM оператор',status:'active'};
@@ -27,6 +27,37 @@ test('CAD gating follows the configured order of preprod, including an omitted o
   for(const flow of [['intake','cad','doctor','cam','esthetic','quality','delivery','done'],['intake','cad','doctor','preprod','cam','esthetic','quality','delivery','done']]){service.productionFlows={...service.productionFlows,restorationAnalog:flow};assert.equal(cadIntakeReady(order),true);assert.equal(productionAssignmentAllowed({...order,stage:'Подготовка'},'cad'),true)}
   service.productionFlows.restorationAnalog=['intake','preprod','cad','doctor','cam','esthetic','quality','delivery','done'];assert.equal(cadIntakeReady(order),false);
  }finally{for(const key of Object.keys(service))delete service[key];Object.assign(service,before)}
+});
+test('chief timeline distinguishes passed stages, a pending review and future stages',()=>{
+ const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8');
+ const start=source.indexOf('  function arrangeProductionTimeline(){'),end=source.indexOf('  function arrangeAssignmentFilters(){',start);
+ const render=Function('order','dependencies',`
+   const {productionStages,productionAssignmentAllowed,manufacturingStatuses,camWorkflowStatus,camWorkflowProgress,
+     camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel}=dependencies;
+   const state={page:'detail'},orderById=()=>order,safe=String,qualityStageTitle=kind=>'ОТК '+kind;
+   const timeline={classList:{add(){}},setAttribute(){}};
+   const root=()=>({querySelector:selector=>selector.endsWith('.tech-timeline')?timeline:null});
+   ${source.slice(start,end)}
+   arrangeProductionTimeline();
+   return timeline.innerHTML;`);
+ const dependencies={productionStages,productionAssignmentAllowed,manufacturingStatuses,camWorkflowStatus,
+   camWorkflowProgress,camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel};
+ const states=detail=>Object.fromEntries([...render({...order,...detail},dependencies)
+   .matchAll(/class="tech-timeline-stage (\w+)"[^>]*>\s*<i[^>]*><\/i><div[^>]*><span>([^<]+)<\/span>/g)]
+   .map(([,state,label])=>[label,state]));
+ const pending=states({stage:'Контроль качества',qualityRequest:{kind:'cam'}});
+ assert.equal(pending.Препрод,'done');
+ assert.equal(pending.CAD,'done');
+ assert.equal(pending.CAM,'current');
+ assert.equal(pending['Финальная ОТК'],'upcoming');
+ assert.equal(pending.Доставка,'upcoming');
+ const returned=states({stage:'На доработке',reworkKind:'cam'});
+ assert.equal(returned.CAM,'current');
+ assert.equal(returned.Доставка,'upcoming');
+ const ready=states({stage:'Работа принята'});
+ assert.equal(ready['Финальная ОТК'],'done');
+ assert.equal(ready.Доставка,'upcoming');
+ assert.ok(Object.values(states({stage:'Принято доктором'})).every(value=>value==='done'));
 });
 test('HTTP: a preassigned CAD operator cannot bypass preprod or its chief QC; acceptance works after approval',async t=>{
  const root=fileURLToPath(new URL('../',import.meta.url)),dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-preprod-cad-')),data=path.join(dir,'.data');fs.mkdirSync(data);
