@@ -1,7 +1,7 @@
 {
-  "task": "Упростить карточку работы Феликса: основное действие и возврат к списку, убрать лишние кнопки этапов и заказа",
-  "baseCommit": "48a58d10d6e6e82f5a94fd0b847dcb76df08c37a",
-  "baseRelease": "20261124T000638Z-48a58d10d6e6",
+  "task": "Оставить в карточке новой работы Феликса только принятие; убрать возврат к списку",
+  "baseCommit": "6065181374feaa5a9f197a10ea7b9b124cdee023",
+  "baseRelease": "20261124T001022Z-6065181374fe",
   "files": [
     "employee-telegram-bot.js",
     "employee-telegram-presentation.js",
