@@ -2,7 +2,7 @@ import path from 'node:path';
 import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword,chiefMessageRecipients} from './auth-data.js';
 import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee,portalSalaryAccruals} from './portal-data.js';
 import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
-import {createOwnerStore,expenseCategories} from './owner-store.js';
+import {createOwnerStore,activeExpenseCategories} from './owner-store.js';
 import {accountingOrders,accountingTypes,buildAccountingReport} from './finance-accounting.js';
 const store=createOwnerStore({pool:portalDatabasePool(),file:process.env.OWNER_FINANCE_FILE||path.join(process.env.DATA_DIR||path.join(process.cwd(),'.data'),'owner-finance.json')});
 export const financeLedger=store;
@@ -82,11 +82,15 @@ export async function handleChiefFinance(req,res,user){
         .map(({id,name,status})=>({id,name,status}));
       return send(res,200,{
         version:ledger.version,today:dateKey(new Date().toISOString()),
-        expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:expenseCategories
+        expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:activeExpenseCategories(ledger)
       });
     }
     if(req.method!=='POST')return send(res,405,{error:'Метод не поддерживается'});
     const body=await bodyOf(req);
+    if(['add-expense-category','delete-expense-category'].includes(body?.type)){
+      const version=await store.change({type:body.type,name:body.name,version:body.version},user.subjectId,new Set());
+      return send(res,200,{ok:true,version});
+    }
     const modifies=['edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type);
     const id=modifies?body.id:body?.entryId;
     if(!['expense','payout','edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){

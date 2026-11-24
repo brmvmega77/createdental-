@@ -6,6 +6,7 @@ import {accountingTypes,applyAccountingChange,linkedCashAmount} from './finance-
 const initial=()=>({version:0,costs:{},expenses:[],payouts:[],targets:{},audit:[]});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 export const expenseCategories=['Материалы','Аренда','Административная зарплата','Связь и сервисы','Маркетинг','Обслуживание оборудования','Прочее'];
+export const activeExpenseCategories=state=>Array.isArray(state?.expenseCategorySettings?.items)?[...state.expenseCategorySettings.items]:[...expenseCategories];
 const validDate=(value,today)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(value)===value&&value<=today;
 const validAmount=amount=>typeof amount==='number'&&amount>0&&amount<=1e9&&Math.abs(amount*100-Math.round(amount*100))<1e-5;
 function expenseIndex(state,{id,expectedUpdatedAt}){
@@ -36,6 +37,20 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
   if(accounting){
     ({recordKey,record}=accounting);
     accounting.apply(next);
+  }else if(body.type==='add-expense-category'||body.type==='delete-expense-category'){
+    const name=typeof body.name==='string'?body.name.normalize('NFC').trim().replace(/\s+/g,' '):'';
+    if(!name||name.length>60||/[\u0000-\u001f\u007f]/.test(name))throw fail('Укажите название категории от 1 до 60 символов');
+    const categories=activeExpenseCategories(state);
+    const existing=categories.find(item=>item.toLocaleLowerCase('ru-RU')===name.toLocaleLowerCase('ru-RU'));
+    if(body.type==='add-expense-category'){
+      if(existing)throw fail('Такая категория уже есть');
+      if(categories.length>=50)throw fail('Можно добавить до 50 категорий');
+      categories.push(name);
+    }else{
+      if(!existing)throw fail('Категория уже удалена. Обновите список.',409);
+      categories.splice(categories.indexOf(existing),1);
+    }
+    recordKey='expense-categories';record={items:categories};next.expenseCategorySettings=record;
   }else if(body.type==='cost'){
     if(typeof body.orderId!=='string'||!orderIds.has(body.orderId))throw fail('Заказ не найден',404);
     const values={};
@@ -45,7 +60,8 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     if(!validDate(body.date,dateKey(at)))throw fail('Укажите дату расхода не позднее сегодняшней');
     const amount=body.amount;
     if(!validAmount(amount))throw fail('Укажите сумму расхода от 0,01 до 1 млрд рублей');
-    if(!expenseCategories.includes(body.category)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
+    const keepsHistoricalCategory=body.type==='edit-expense'&&state.expenses[expenseIndex(state,body)].category===body.category;
+    if((!activeExpenseCategories(state).includes(body.category)&&!keepsHistoricalCategory)||typeof body.note!=='string'||body.note.length>300)throw fail('Проверьте категорию и комментарий');
     const quantity=body.quantity??1,unitPrice=body.unitPrice??amount;
     if(!Number.isSafeInteger(quantity)||quantity<1||!validAmount(unitPrice)||Math.round(unitPrice*100)*quantity!==Math.round(amount*100))throw fail('Проверьте количество, цену и итог расхода');
     const values={date:body.date,amount:moneyValue(amount),category:body.category,note:body.note.trim()};
@@ -99,7 +115,7 @@ export function applyOwnerChange(state,body,actor,orderIds,now=new Date()){
     next.expenses.splice(expenseIndex(next,body),1);recordKey='expense:'+body.id;record=null;
   }else throw fail('Неизвестная операция');
   next.version++;
-  const previous=['delete-payout','edit-payout'].includes(body.type)?state.payouts.find(entry=>entry.id===body.id):accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='targets'?state.targets:null;
+  const previous=['delete-payout','edit-payout'].includes(body.type)?state.payouts.find(entry=>entry.id===body.id):accounting?accounting.previous:recordKey.startsWith('cost:')?state.costs[body.orderId]||null:recordKey.startsWith('expense:')?state.expenses.find(e=>'expense:'+e.id===recordKey)||null:recordKey==='expense-categories'?{items:activeExpenseCategories(state)}:recordKey==='targets'?state.targets:null;
   const audit={at,actor:actor?.id??actor,type:body.type,recordKey,previous,value:record};next.audit=[...state.audit,audit].slice(-500);
   return {next,recordKey,record,audit};
 }
@@ -112,7 +128,7 @@ export function createOwnerStore({pool=null,file}){
   async function dbRead(client){
     const result=initial(),meta=await client.query('SELECT revision FROM owner_finance_meta WHERE id=1');result.version=meta.rows[0].revision;
     const rows=await client.query('SELECT record_key,data FROM owner_finance_records');
-    for(const {record_key:k,data} of rows.rows){if(k.startsWith('cost:'))result.costs[k.slice(5)]=data;else if(k.startsWith('expense:'))result.expenses.push(data);else if(k.startsWith('payout:'))result.payouts.push(data);else if(k==='targets')result.targets=data;}
+    for(const {record_key:k,data} of rows.rows){if(k.startsWith('cost:'))result.costs[k.slice(5)]=data;else if(k.startsWith('expense:'))result.expenses.push(data);else if(k.startsWith('payout:'))result.payouts.push(data);else if(k==='targets')result.targets=data;else if(k==='expense-categories')result.expenseCategorySettings=data;}
     const collections={'cash-account':'accounts','cash-movement':'movements','order-accounting':'orderAccounting','expense-accounting':'expenseAccounting'};
     for(const {record_key:key,data} of rows.rows){
       if(key==='accounting-model'){result.accountingModel=data;continue;}

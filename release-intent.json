@@ -1,11 +1,20 @@
 {
-  "task": "Убрать журнал расходов из меню Артура и обновить описание команды Telegram",
-  "baseCommit": "cf127e0bc8c69f2a25e732f30472cc678263e69f",
-  "baseRelease": "20261124T012317Z-cf127e0bc8c6",
+  "task": "Добавить управление категориями расходов на сайте и общий справочник для Артура",
+  "baseCommit": "3ce3379e452c82f338a1bac17ba59e512561d0c2",
+  "baseRelease": "20261124T013329Z-3ce3379e452c",
   "files": [
+    "app.js",
+    "finance-assistant.js",
     "finance-telegram.js",
-    "tools/finance-telegram.test.mjs",
-    "release-intent.json"
+    "index.html",
+    "owner-api.js",
+    "owner-api.test.js",
+    "owner-store.js",
+    "public/assets/chief-finance.js",
+    "public/assets/chief-restore.css",
+    "release-intent.json",
+    "technician.js",
+    "tools/finance-telegram.test.mjs"
   ],
   "removals": []
 }

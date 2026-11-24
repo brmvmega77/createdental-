@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {dateKey,shiftDay} from './owner-metrics.js';
-import {expenseCategories} from './owner-store.js';
+import {activeExpenseCategories} from './owner-store.js';
 
 const minute=60000;
 const profileLink={text:'Профиль на сайте',url:'https://createdental.io/technician/profile'};
@@ -114,6 +114,7 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
   }
   async function stage(subject,chatId,draft){
     draft.expires=clock()+60*minute;
+    if(draft.step==='category')draft.categoryChoices=activeExpenseCategories(await ledger.read());
     stateFor().drafts[subject]=draft;
     await save();
     const button=(text,action)=>key(text,`${action}:${draft.nonce}`);
@@ -121,8 +122,8 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     const keep=draft.type==='edit-expense'&&draft.step!=='review'?[[button('Оставить «'+String(draft.fields[draft.step]).slice(0,35)+'»','keep')]]:[];
     if(draft.step==='clarify')return notify(chatId,[draft.transcript?'Распознал: «'+draft.transcript.slice(0,1000)+'»':'',draft.question||'Напишите, что изменить в расходе.'].filter(Boolean).join('\n\n'),footer);
     if(draft.step==='date')return notify(chatId,'Введите дату расхода в формате ДД.ММ.ГГГГ.',[[button('Сегодня','today'),button('Вчера','yesterday')],...keep,...footer]);
-    if(draft.step==='category')return notify(chatId,'Выберите категорию расхода.',[
-      ...expenseCategories.map((category,index)=>[button(category,'cat'+index)]),...keep,...footer
+    if(draft.step==='category')return notify(chatId,draft.categoryChoices.length?'Выберите категорию расхода.':'Категорий пока нет. Добавьте категорию в форме расхода на сайте.',[
+      ...draft.categoryChoices.map((category,index)=>[button(category,'cat'+index)]),...keep,...footer
     ]);
     if(draft.step==='amount')return notify(chatId,'Введите сумму в рублях, например 1750,50.',[...keep,...footer]);
     if(draft.step==='note')return notify(chatId,'Напишите назначение расхода, например «Покупка красок».',[...keep,...footer]);
@@ -177,6 +178,9 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
         catch(error){if(error.status!==409||attempt===2)throw error;}
       }
     }catch(error){
+      if(error.status===400&&type!=='delete-expense'&&!activeExpenseCategories(await ledger.read()).includes(draft.fields.category)){
+        return stage(subject,chatId,{...draft,step:'category',nonce:randomBytes(6).toString('hex')});
+      }
       if(error.status===404||error.status===409){
         delete stateFor().drafts[subject];
         await save();
@@ -192,7 +196,8 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
   async function quickExpense(subject,chatId,text,transcript=''){
     const previous=currentDraft(subject);
     try{
-      const result=await interpret(text,{today:today(),previous:previous?.quick?{fields:previous.fields,question:previous.question||''}:null});
+      const categories=activeExpenseCategories(await ledger.read());
+      const result=await interpret(text,{today:today(),categories,previous:previous?.quick?{fields:previous.fields,question:previous.question||''}:null});
       // Access can be revoked while the external recognizer is running.
       if(!accountExists(subject)||stateFor().bindings[subject]?.chatId!==String(chatId))return;
       return stage(subject,chatId,{type:'expense',id:previous?.quick?previous.id:randomUUID(),quick:true,
@@ -290,8 +295,9 @@ export function createFinanceTelegram({state,save,send,answer,username,ledger,ac
     else if(action==='commit'&&draft.step==='review')await commit(subject,chatId,draft,query.from);
     else if(action==='keep'&&draft.type==='edit-expense'&&draft.step!=='review')await next(subject,chatId,draft,draft.fields[draft.step]);
     else if(draft.step==='date'&&['today','yesterday'].includes(action))await next(subject,chatId,draft,shiftDay(today(),action==='today'?0:-1));
-    else if(draft.step==='category'&&/^cat[0-9]$/.test(action)&&expenseCategories[Number(action.slice(3))]){
-      const category=expenseCategories[Number(action.slice(3))];
+    else if(draft.step==='category'&&/^cat[0-9]+$/.test(action)&&draft.categoryChoices?.[Number(action.slice(3))]){
+      const category=draft.categoryChoices[Number(action.slice(3))];
+      if(!activeExpenseCategories(await ledger.read()).includes(category))return stage(subject,chatId,{...draft,step:'category',nonce:randomBytes(6).toString('hex')});
       if(draft.quick)await stage(subject,chatId,{...draft,fields:{...draft.fields,category},step:'review',nonce:randomBytes(6).toString('hex')});
       else await next(subject,chatId,draft,category);
     }

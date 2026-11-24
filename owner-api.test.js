@@ -154,3 +154,40 @@ test('chief finance records an expense and an actual payout once, with separate 
    assert.equal(report.audit.find(event=>event.type==='delete-expense').previous.amount,2000);
  }finally{await fixture.close();}
 });
+
+test('expense categories are shared, persistent and removable without changing historical expenses',async()=>{
+ const fixture=await ownerFixture();
+ try{
+  const request=async(body,token='chief-token')=>{const response=await fetch(fixture.base+'/api/chief-finance',{method:body?'POST':'GET',headers:{'X-Portal-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:response.status,data:await response.json()};};
+  let current=(await request()).data;
+  const add={type:'add-expense-category',name:'  Доставка   курьером  ',version:current.version};
+  for(const token of ['worker-token','clinic-token','owner-token'])assert.equal((await request(add,token)).status,403);
+  assert.equal((await request(add)).status,200);
+  assert.equal((await request({...add,name:'Другое'})).status,409);
+  current=(await request()).data;
+  assert.ok(current.categories.includes('Доставка курьером'));
+  assert.equal((await request({...add,name:'доставка КУРЬЕРОМ',version:current.version})).status,400);
+  for(const name of ['', ' '.repeat(3),'X'.repeat(61)])assert.equal((await request({...add,name,version:current.version})).status,400);
+  const expense={type:'expense',entryId:randomUUID(),version:current.version,date:fixture.today,category:'Доставка курьером',amount:500,note:'Курьер'};
+  assert.equal((await request(expense)).status,200);
+  current=(await request()).data;
+  const original=current.expenses[0];
+  assert.equal((await request({type:'delete-expense-category',name:expense.category,version:current.version})).status,200);
+  current=(await request()).data;
+  assert.deepEqual(current.expenses,[original]);
+  assert.ok(!current.categories.includes(expense.category));
+  assert.equal((await request({...expense,entryId:randomUUID(),version:current.version})).status,400);
+  assert.equal((await request({...expense,type:'edit-expense',id:original.id,entryId:undefined,expectedUpdatedAt:original.createdAt,note:'Уточнение',version:current.version})).status,200);
+  current=(await request()).data;
+  for(const name of [...current.categories]){
+   assert.equal((await request({type:'delete-expense-category',name,version:current.version})).status,200);
+   current=(await request()).data;
+  }
+  assert.deepEqual(current.categories,[]);
+  assert.equal(current.expenses[0].amount,500);
+  const persisted=JSON.parse(await fs.readFile(path.join(fixture.temporary,'.data','owner-finance.json'),'utf8'));
+  assert.deepEqual(persisted.expenseCategorySettings.items,[]);
+  assert.equal((await request({type:'add-expense-category',name:'Новая',version:current.version})).status,200);
+  assert.deepEqual((await request()).data.categories,['Новая']);
+ }finally{await fixture.close();}
+});

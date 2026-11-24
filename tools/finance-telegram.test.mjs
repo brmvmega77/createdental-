@@ -202,3 +202,36 @@ test('speech and interpretation adapters limit input and send only draft text to
   assert.equal((await interpret(text,{today})).fields.amount,3600);
   await assert.rejects(createExpenseInterpreter({secret:async()=>''})(text,{today}),/недоступен/);
 });
+
+test('Arthur uses current custom categories and never remaps stale category buttons',async t=>{
+ const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'finance-categories-'));
+ t.after(()=>fs.rm(temporary,{recursive:true,force:true}));
+ const ledger=createOwnerStore({file:path.join(temporary,'ledger.json')});
+ const change=async(type,name)=>ledger.change({type,name,version:(await ledger.read()).version},chief,new Set());
+ for(let n=0;n<5;n++)await change('add-expense-category','Категория '+n);
+ const state={bindings:{chief:{bot:'ArthurTestBot',chatId:'12'}},pairings:{},drafts:{}},sent=[];
+ const bot=createFinanceTelegram({state:()=>state,save:async()=>{},username:()=>'ArthurTestBot',ledger,accountExists:id=>id===chief,clock:()=>Date.parse('2026-11-20T10:00:00Z'),send:async(_id,text,extra)=>sent.push({text,rows:extra.reply_markup.inline_keyboard}),answer:async()=>{},interpret:async(text,context)=>{
+  assert.ok(context.categories.includes('Категория 4'));
+  return expenseDraftFromAnalysis({fields:{note:'Покупка',amount:100,category:'Категория 4'},categoryCertain:true},today,context.categories);
+ }});
+ const push=text=>bot.message({chat,from,text});
+ const action=data=>bot.callback({id:'callback',message:{chat},from,data});
+ const button=label=>{const found=sent.at(-1).rows.flat().find(item=>item.text===label);assert.ok(found,label);return found.callback_data;};
+ await push('/menu');await action(button('Добавить расход'));await action(button('Сегодня'));
+ const old=button('Категория 4');assert.match(old,/cat11:/);
+ await change('delete-expense-category','Материалы');
+ await action(old);assert.equal(state.drafts.chief.fields.category,'Категория 4');
+ await push('100');await push('Курьер');
+ await change('delete-expense-category','Категория 4');
+ await action(button('Сохранить'));
+ assert.equal((await ledger.read()).expenses.length,0);
+ assert.equal(state.drafts.chief.step,'category');
+ const deleted=button('Категория 3');
+ await change('delete-expense-category','Категория 3');
+ await action(deleted);
+ assert.equal(state.drafts.chief.step,'category');
+ assert.ok(!sent.at(-1).rows.flat().some(item=>item.text==='Категория 3'));
+ await change('add-expense-category','Категория 4');
+ await push('Запиши покупку');assert.equal(state.drafts.chief.fields.category,'Категория 4');
+ assert.equal(expenseDraftFromAnalysis({fields:{note:'Покупка',amount:100,category:'Материалы'},categoryCertain:true},today,['Категория 4']).fields.category,undefined);
+});

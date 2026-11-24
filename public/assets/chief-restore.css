@@ -2202,3 +2202,28 @@ html[data-theme="dark"] .finance-panel .finance-error {color:#f2a7a7}
   .finance-entry-actions {grid-column:1/-1;margin-top:5px}
   .finance-entry-actions button {min-height:44px}
 }
+
+/* Expense categories share the finance palette in light and dark themes. */
+.finance-category-field {min-width:0;display:grid;gap:6px;align-content:start}
+.finance-field-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:20px}
+.finance-field-heading .tech-link {font-size:12px;padding:0;color:var(--finance-ink);text-decoration:underline;text-underline-offset:3px}
+.finance-categories {grid-column:1/-1;padding:16px 0;border-block:1px solid var(--finance-line);min-width:0}
+.finance-categories p {margin:0 0 16px;color:var(--finance-muted);font-size:13px;line-height:1.5}
+.finance-category-create {display:flex;align-items:flex-end;gap:12px}
+.finance-category-create label {display:grid;gap:6px;flex:1;min-width:0}
+.finance-category-create .btn {flex:none}
+.finance-category-list {max-height:300px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0;margin:12px 0 0;list-style:none}
+.finance-category-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--finance-line);font-size:13px;color:var(--finance-ink)}
+.finance-category-list li:last-child {border-bottom:0}
+.finance-category-list li>span {min-width:0;overflow-wrap:anywhere}
+.finance-category-list li>div {display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.finance-category-list .tech-link {min-height:36px;color:var(--finance-muted);padding:4px 0;white-space:nowrap}
+.finance-category-list .danger {color:#a32929}
+html[data-theme="dark"] .finance-category-list .danger {color:#f2a8a8}
+.finance-category-confirm {color:var(--finance-muted);font-size:12px}
+@media(max-width:600px){.finance-category-list li {align-items:flex-start;flex-wrap:wrap}.finance-category-list li>div {margin-left:auto}.finance-category-create {gap:8px}.finance-category-create .btn {padding-inline:12px}}
+@media(max-width:600px){
+  .finance-category-create {flex-direction:column;align-items:stretch}
+  .finance-category-create>label {width:100%;flex:auto}
+  .finance-category-create>.btn {width:100%;flex:none}
+}
