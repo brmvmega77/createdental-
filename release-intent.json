@@ -1,7 +1,7 @@
 {
-  "task": "Показать количество выполненных услуг и начисления за месяц в Феликсе, добавить выбор любого месяца и года",
-  "baseCommit": "cc13b63a87953336373e8eaed9f739f4a0eb2797",
-  "baseRelease": "20261124T001826Z-cc13b63a8795",
+  "task": "Сгруппировать зарплату Феликса по видам услуг: количество и сумма за месяц вместо отдельных работ",
+  "baseCommit": "dad666d67ffa0621e12a7e31c411c0c581747c4e",
+  "baseRelease": "20261124T002910Z-dad666d67ffa",
   "files": [
     "employee-telegram-bot.js",
     "employee-telegram-presentation.js",

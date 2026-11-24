@@ -40,6 +40,30 @@ export function employeePayrollSummary(employee,snapshot,selectedMonth){
   return {services:services.size,amount:total(items),incomplete};
 }
 
+// Group the monthly ledger by service type, never by patient or order card.
+export function employeePayrollGroups(employee,snapshot,selectedMonth){
+  const groups=new Map();
+  const add=(label,identity,cents)=>{
+    if(!groups.has(label))groups.set(label,{label,services:new Set(),cents:0,incomplete:false});
+    const group=groups.get(label);group.cents+=cents;
+    if(identity)group.services.add(identity);else group.incomplete=true;
+  };
+  for(const item of snapshot.salaryAccruals||[]){
+    if(item.employeeId!==employee.id||!Number.isFinite(Date.parse(item.at))||month(item.at)!==selectedMonth)continue;
+    let accounted=0;
+    for(const line of item.lines||[]){
+      if(!line)continue;
+      const label=/^wax\s*up\b/i.test(String(line.service||''))?'Wax Up':String(line.work||line.service||'Без указанной услуги').trim();
+      const identity=line.key||line.service?JSON.stringify([item.orderId||item.id,line.key||[String(line.work||'').trim(),String(line.service||'').trim()]]):null;
+      const cents=Number.isFinite(Number(line.amount))?Math.round(Number(line.amount)*100):0;
+      add(label,identity,cents);accounted+=cents;
+    }
+    const remainder=Math.round(Number(item.amount)*100)-accounted;
+    if(remainder||!item.lines?.length)add('Без указанной услуги',null,remainder);
+  }
+  return [...groups.values()].map(group=>({label:group.label,count:group.incomplete?null:group.services.size,amount:group.cents/100})).sort((a,b)=>a.label.localeCompare(b.label,'ru'));
+}
+
 export function employeePayrollText(employee,snapshot,{now=new Date(),selectedMonth='',details=true,page=0}={}){
   const items=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const selected=/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)?selectedMonth:'';

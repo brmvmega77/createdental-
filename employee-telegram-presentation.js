@@ -1,4 +1,4 @@
-import {employeePayrollProfile,employeePayrollSummary} from './payroll-telegram.js';
+import {employeePayrollProfile,employeePayrollSummary,employeePayrollGroups} from './payroll-telegram.js';
 
 // Telegram offsets use UTF-16, just like JS string.length. User text is always
 // literal: no HTML/Markdown parsing, including names, comments and filenames.
@@ -42,20 +42,13 @@ export function payrollCard(employee,snapshot,{selectedMonth,details=false,page=
     !items.length?'\nНачислений пока нет.':'',
     '\n\n',name,'\n',muted(role+' · '+rank),
     '\n\n',muted(summary.incomplete?'В старых начислениях не хватает сведений об услугах.':'По услугам с начислением за этот месяц.'));
-  const entries=items.flatMap(item=>(item.lines?.length?item.lines:[null]).map(line=>({item,line})));
-  const sections=entries.slice(page*4,page*4+4).map(({item,line})=>{
-    const order=(snapshot.orders||[]).find(order=>order.id===item.orderId);
-    const who=short(order?.patient||'',90);
-    const when=new Date(item.at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});
-    const amount=line?line.amount:item.amount;
-    return textParts(bold(money(amount)),who?' · '+who:'','\n',short(line?.service||'Начисление',90),
-      line?'\n'+line.units+' ед. × '+money(line.rate):'',
-      '\n',muted(when+' · '+(item.legacy?'Прежняя ставка':'Ранг '+item.rank)),
-      '\n',muted('Заказ '+short(order?.parentOrderId||item.orderId,80)));
-  });
-  return card('За какие работы',muted(monthLabel(selectedMonth)),bold(serviceCount+' · '+money(summary.amount)),
-    ...sections,entries.length>4?muted('Страница '+(page+1)+' из '+Math.ceil(entries.length/4)):null,
-    !entries.length?'В этом месяце начислений пока нет.':null);
+  const groups=employeePayrollGroups(employee,snapshot,selectedMonth);
+  const sections=groups.slice(page*4,page*4+4).map(group=>textParts(
+    short(group.label,150)+(group.count===null?'':` (${group.count})`)+' — ',bold(money(group.amount))));
+  return card('По видам услуг',muted(monthLabel(selectedMonth)),
+    ...sections,groups.length>4?muted('Страница '+(page+1)+' из '+Math.ceil(groups.length/4)):null,
+    !groups.length?'В этом месяце начислений пока нет.':bold('Итого — '+money(summary.amount)));
+
 }
 export function payrollHelp(employee){
   return card('Как считается зарплата',

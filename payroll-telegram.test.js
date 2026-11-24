@@ -61,7 +61,8 @@ test('Real employee bot routes salary commands and profile buttons to the shared
     }
     assert.match(messages[0].text,/Начислено за/);
     assert.ok(messages[0].reply_markup.inline_keyboard.flat().some(button=>button.callback_data.startsWith('emp:earnings:')));
-    assert.match(messages[2].text,/PRIVATE-OTHER/);
+    assert.match(messages[2].text,/Коронка \(1\) — 99\s*999 ₽/);
+    assert.doesNotMatch(messages[2].text,/PRIVATE-OTHER|251 ₽/);
     assert.doesNotMatch(messages[2].text,/MY-ORDER/);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
@@ -186,7 +187,7 @@ test('Telegram formatting uses literal user data and UTF-16 entity offsets, incl
   assert.equal(messageContent('Файл\n<b>literal</b>').text,'Файл\n<b>literal</b>');
 });
 test('Styled payroll retains all earnings across pages and keeps user data literal',()=>{
-  const snapshot={salaryAccruals:[{...accrual('OWN','2026-11-01T10:00:00Z'),lines:Array.from({length:9},(_,i)=>({service:'<Услуга> '+i,units:2,rate:125.5,amount:251}))},{...accrual('OTHER','2026-11-01T10:00:00Z'),employeeId:'other'}]};
+  const snapshot={salaryAccruals:[{...accrual('OWN','2026-11-01T10:00:00Z',2259),lines:Array.from({length:9},(_,i)=>({service:'<Услуга> '+i,units:2,rate:125.5,amount:251}))},{...accrual('OTHER','2026-11-01T10:00:00Z'),employeeId:'other'}]};
   const cards=[0,1,2].map(page=>payrollCard(employee,snapshot,{selectedMonth:'2026-11',details:true,page}));
   assert.match(cards[2].text,/<Услуга> 8/);
   for(const value of cards){assert.doesNotMatch(value.text,/OTHER/);assert.ok(value.text.length<=4096);for(const entity of value.entities){assert.ok(entity.offset>=0&&entity.length>0&&entity.offset+entity.length<=value.text.length)}}
@@ -243,4 +244,24 @@ test('Salary month selector includes empty months and previous years with correc
   assert.ok(result.messages[4].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:salary:2025-01'));
   assert.ok(result.messages[4].reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='emp:salary:2026-09'&&b.text==='‹ Зарплата'));
   assert.ok(result.messages[0].reply_markup.inline_keyboard.flat().some(b=>b.text==='Другой месяц'));
+});
+
+import {employeePayrollGroups} from './payroll-telegram.js';
+test('Monthly payroll groups services with counts and money, without patients or individual orders',()=>{
+  const at='2026-11-10T12:00:00Z';
+  const restoration={...accrual('REST',at,900),lines:[{key:'r',work:'Реставрации',service:'Коронка',units:4,amount:600},{key:'r',work:'Реставрации',service:'Коронка',units:2,amount:300}]};
+  const wax=Array.from({length:7},(_,i)=>({...accrual('WAX-'+i,at,i===0?600:700),lines:[{key:'wax',work:'Планирование и диагностика',service:i%2?'Wax up цифровой':'Wax up по Славичеку',units:10,amount:i===0?600:700}]}));
+  const snapshot={orders:[{id:'REST',patient:'Скрытый пациент'}],salaryAccruals:[restoration,...wax,accrual('OCT','2026-10-10T12:00:00Z',999),{...restoration,employeeId:'other'}]};
+  const groups=employeePayrollGroups(employee,snapshot,'2026-11');
+  assert.deepEqual(groups.find(g=>g.label==='Реставрации'),{label:'Реставрации',count:1,amount:900});
+  assert.deepEqual(groups.find(g=>g.label==='Wax Up'),{label:'Wax Up',count:7,amount:4800});
+  assert.equal(groups.reduce((sum,g)=>sum+g.amount,0),5700);
+  const text=payrollCard(employee,snapshot,{selectedMonth:'2026-11',details:true}).text;
+  assert.match(text,/Реставрации \(1\) — 900 ₽/);
+  assert.match(text,/Wax Up \(7\) — 4.?800 ₽/);
+  assert.doesNotMatch(text,/Скрытый|REST|WAX-|Коронка|Славичеку|Ранг|ед\. ×/);
+  const result=runFelix(snapshot,[felixCallback('emp:earnings:2026-11:9')]);
+  assert.match(result.messages[0].text,/Реставрации \(1\) — 900 ₽/);
+  assert.ok(!result.messages[0].reply_markup.inline_keyboard.flat().some(b=>b.text==='Далее'));
+  assert.deepEqual(employeePayrollGroups(employee,{salaryAccruals:[{...accrual('OLD',at,100),lines:[]}]},'2026-11'),[{label:'Без указанной услуги',count:null,amount:100}]);
 });

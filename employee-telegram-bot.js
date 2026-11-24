@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 import {portalSnapshot,portalEmployee,replacePortalCollection,recordPortalEvent} from './portal-data.js';
 import {orderWorkLabel,orderConstructionLabel} from './order-list-utils.js';
 import {camMethodForOrder} from './work-catalog.js';
-import {employeePayrollProfile,employeePayrollText,employeePayrollEntries} from './payroll-telegram.js';
+import {employeePayrollProfile,employeePayrollText,employeePayrollEntries,employeePayrollGroups} from './payroll-telegram.js';
 
 const clean=value=>String(value??'').replace(/[<>]/g,'').trim().slice(0,500);
 const isCad=employee=>/cad\s*\/?\s*cam|cadcam|cad\s*оператор|моделировщик/i.test(String(employee?.specialty||''));
@@ -232,11 +232,11 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
   function showSalary(chatId,employee,selectedMonth='',messageId=null,details=false,requestedPage=0){
     const snapshot=portalSnapshot();
     const selected=/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)?selectedMonth:moscowMonth(now());
-    const entryCount=employeePayrollEntries(employee,snapshot,selected).length;
+    const entryCount=employeePayrollGroups(employee,snapshot,selected).length;
     const page=Math.max(0,Math.min(Math.max(0,Math.ceil(entryCount/4)-1),Math.floor(Number(requestedPage)||0)));
     const rows=[];
     if(details){const nav=[];if(page>0)nav.push({text:'Назад',callback_data:'emp:earnings:'+selected+':'+(page-1)});if((page+1)*4<entryCount)nav.push({text:'Далее',callback_data:'emp:earnings:'+selected+':'+(page+1)});if(nav.length)rows.push(nav);}
-    rows.push([{text:details?'‹ Итог за месяц':'За какие работы',callback_data:(details?'emp:salary:':'emp:earnings:')+selected},
+    rows.push([{text:details?'‹ Итог за месяц':'По видам услуг',callback_data:(details?'emp:salary:':'emp:earnings:')+selected},
       {text:'Другой месяц',callback_data:'emp:months:'+selected.slice(0,4)+':'+selected}],
       [{text:'Как считается',callback_data:'emp:payrollhelp:'+selected},{text:'‹ Меню',callback_data:'emp:menu'}]);
     return editMessage(chatId,messageId,payrollCard(employee,snapshot,{selectedMonth:selected,details,page}),{reply_markup:{inline_keyboard:rows}});
