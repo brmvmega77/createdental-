@@ -32,7 +32,7 @@ import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
-import {workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
+import {restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
@@ -566,6 +566,10 @@ async function handlePortal(req,res,url){
         if(!additions.length||additions.length>20||value.length!==snapshot.orders.filter(item=>item.clinicId===user.subjectId&&!isLabWork(item)).length+additions.length||additions.some(item=>item.clinicId!==user.subjectId||snapshot.orders.some(existingOrder=>existingOrder.id===item.id)))return json(res,403,{error:'Можно добавить до 20 своих заказов за один раз'});
         if(additions.some(order=>!orderCatalogIsValid(order)))return json(res,400,{error:'Выберите услугу из актуального прайса'});
         if(additions.some(order=>typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
+        for(const order of additions){
+          const issue=restorationMaterialError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material}]);
+          if(issue)return json(res,400,{error:issue});
+        }
         const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}],{requireTeeth:true})).find(Boolean);
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);

@@ -23,7 +23,7 @@ export function millingMailPreview(snapshot,id,usesMilling=()=>true){
   const selectedVariants=detail.variants??work.variants;
   const variants=selectedVariants?.length?selectedVariants:[{workOption:order.material,selectedTeeth:order.teeth}];
   for(const variant of variants){
-   const material=materialLabel(variant.workOption||variant.material||order.material),shade=material==='Воск'?'':shadeLabel(variant.shade||order.shade);
+   const material=variant.restorationMaterial==='Дисиликат лития'?'ДИСИЛИКАТ ЛИТИЯ':materialLabel(variant.restorationMaterial||variant.workOption||variant.material||order.material),shade=material==='Воск'?'':shadeLabel(variant.shade||order.shade);
    const teeth=teethOf(variant.selectedTeeth||variant.teeth||order.teeth),key=JSON.stringify([material,shade]);
    inputs.push({id:work.id,material,shade,teeth});
    if(!groups.has(key))groups.set(key,{material,shade,teeth:new Set()});

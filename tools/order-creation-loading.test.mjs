@@ -2,18 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const action=source.slice(source.indexOf('function requireOrderShade(){'),source.indexOf('function repeatOrder('));
+const action=source.slice(source.indexOf('function requireRestorationMaterials(){'),source.indexOf('function repeatOrder('));
 const draftUploads=source.slice(source.indexOf('function draftFileStatus('),source.indexOf('function extraStep('));
 const loading=source.slice(source.indexOf('function showOrderCreationLoading(){'),source.indexOf('function requireOrderShade(){'));
 function harness(options={}){
  const events=[],orders=[],files=options.files||[],context={
+  allVariants:()=>options.variants||[],variantIsComplete:()=>true,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
   orderCreationInFlight:false,state:{form:{doctorId:'doctor',shade:options.shade??'A2'},cart:[],page:'new',uploaded:files},orders,
   activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},
   currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',draftUploadIds:files.map(file=>file.uploadId)})),
   savePortal:options.savePortal||(async()=>{}),loadPortalSection:options.loadPortalSection||(async()=>({orders:[]})),
   resetOrderDraft:()=>events.push('reset'),navigate:path=>events.push('navigate:'+path),pathFor:()=>'/clinic/orders/TEST',
-  notify:text=>events.push(text),render:()=>events.push('render'),document:{querySelector:()=>null}
+  notify:text=>events.push(text),render:()=>events.push('render'),document:{querySelector:()=>null,querySelectorAll:()=>[]}
  };
  vm.createContext(context);vm.runInContext(draftUploads+action,context);return {context,events,orders};
 }
@@ -53,7 +55,7 @@ test('each selected file starts uploading before order creation and reports its 
  const done=new Map(),progress=new Map();
  const context={
   state:{uploaded:input.map((file,id)=>({id,file,status:'waiting',progress:0}))},AbortController,
-  document:{querySelector:()=>null},
+  document:{querySelector:()=>null,querySelectorAll:()=>[]},
   uploadClinicDraftFile:(file,options)=>new Promise(resolve=>{done.set(file.name,resolve);progress.set(file.name,options.onProgress)})
  };
  vm.createContext(context);vm.runInContext(draftUploads,context);
@@ -89,4 +91,22 @@ test('loading overlay locks the page, announces its status and restores focus an
   assert.equal(appended,overlay);assert.match(overlay.innerHTML,/role="status"/);assert.match(overlay.innerHTML,/Создаём заказ/);assert.equal(app.inert,true);assert.equal(attrs.get('aria-busy'),'true');assert.equal(style.overflow,'hidden');
   dismiss();assert(removed);assert.equal(app.inert,wasInert);assert.equal(attrs.get('aria-busy'),wasInert?'false':undefined);assert.equal(style.overflow,'auto');assert.equal(focused,1);
  }
+});
+
+test('combined restorations require a separate explicit material for each position',async()=>{
+ const names=['Реставрация из дисиликата лития / ZrO2 (стандарт)','Реставрация из дисиликата лития / ZrO2  (мастер)','Реставрация из дисиликат лития / ZrO2 по Славичеку'];
+ const variants=names.map((workOption,i)=>({work:'Реставрации',workOption,selectedTeeth:[11+i],toothMode:'Одиночка',bridgeRanges:[]}));
+ const {context,orders}=harness({variants});
+ await context.createOrder();
+ assert.equal(orders.length,0);
+ const choices=context.state.form.restorationMaterials={};
+ variants.forEach((v,i)=>{choices[context.materialKey(v)]=restorationMaterials[i%2]});
+ choices[context.materialKey(variants[1])]='PMMA';
+ await context.createOrder();
+ assert.equal(orders.length,0);
+ choices[context.materialKey(variants[1])]=restorationMaterials[1];
+ await context.createOrder();
+ assert.equal(orders.length,1);
+ assert.equal(requiresRestorationMaterial({work:'Реставрации',workOption:'Реставрация из ZrO2 (мастер)'}),false);
+ assert.equal(requiresRestorationMaterial({work:'Вкладки',workOption:'Вкладка культевая ZrO2/Дисиликат лития'}),false);
 });

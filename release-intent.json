@@ -1,18 +1,19 @@
 {
-  "task": "Показать комментарий врача в заказах клиники, техника и главного техника",
-  "baseCommit": "67e4d206da2543b6b371b0f3bb2743eff1bbea5f",
-  "baseRelease": "20261124T151546Z-67e4d206da25",
+  "task": "Обязательный выбор материала комбинированных реставраций и график в справочнике клиник",
+  "baseCommit": "aa6a26dde8b72aed672b3a5a99f4945a114f1e55",
+  "baseRelease": "20261124T164102Z-aa6a26dde8b7",
   "files": [
     "app.js",
     "index.html",
-    "lab-orders.js",
-    "lab-orders.test.js",
-    "order-list-utils.js",
-    "portal-data.js",
-    "public/assets/chief-restore.css",
+    "milling-mail.js",
+    "order-print.js",
     "release-intent.json",
+    "server.js",
     "styles.css",
     "technician.js",
+    "tools/milling-mail.test.mjs",
+    "tools/order-creation-loading.test.mjs",
+    "work-catalog.js",
     "worker.js"
   ],
   "removals": []

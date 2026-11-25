@@ -227,6 +227,21 @@ export function catalogForPrompt(){
 
 const catalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/gi,' ').trim();
 
+export const restorationMaterials=Object.freeze(['Дисиликат лития','Диоксид циркония (ZrO2)']);
+export function requiresRestorationMaterial(variant){
+  const work=variant.workId||variant.work, option=variant.serviceId||variant.workOption||variant.material;
+  const selection=resolveWorkSelection(work,option);
+  const name=catalogText(selection.option?.name||option);
+  return catalogText(selection.category?.name||work).includes('реставрац')&&name.includes('дисиликат')&&name.includes('zro2');
+}
+export function restorationMaterialError(variants){
+  for(const variant of variants){
+    if(requiresRestorationMaterial(variant)&&!restorationMaterials.includes(variant.restorationMaterial))return 'Выберите материал для каждой реставрации.';
+    if(variant.restorationMaterial!=null&&(!requiresRestorationMaterial(variant)||!restorationMaterials.includes(variant.restorationMaterial)))return 'Проверьте материал выбранной услуги.';
+  }
+  return '';
+}
+
 // Lithium-disilicate restorations have a batch rule: once the order contains
 // more than ten units of either of these services, the production term is 14
 // working days regardless of the regular per-service term.

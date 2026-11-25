@@ -39,3 +39,13 @@ test('missing tooth selections and invalid or unconfirmed mail subjects never pa
  for(const subject of ['', '  ', 'x'.repeat(501), 'Тема\r\nBcc: other@example.invalid', 'Тема\0'])assert.throws(()=>confirmedMillingMail(state,'ORDER',{...preview,subject}),e=>e.status===400);
  assert.throws(()=>confirmedMillingMail(state,'ORDER',{subject:'Тема'}),e=>e.status===400);
 });
+
+test('selected restoration materials stay distinct in the milling subject',()=>{
+ const workOption='Реставрация из дисиликата лития / ZrO2 (стандарт)';
+ const state=snapshot(workOption,[11,12]);
+ state.orders[0].variants=[
+  {workOption,restorationMaterial:'Дисиликат лития',selectedTeeth:[11]},
+  {workOption,restorationMaterial:'Диоксид циркония (ZrO2)',selectedTeeth:[12]}
+ ];
+ assert.equal(millingMailPreview(state,'ORDER').subject,'1 ед. ДИСИЛИКАТ ЛИТИЯ A2; 1 ед. ЦИРКОН A2');
+});

@@ -3575,3 +3575,5 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.order-shade-material{display:grid;align-content:start;gap:16px;min-width:0}

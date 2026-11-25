@@ -7,7 +7,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=clinic-draft-upload-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=finance-settings-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {restorationMaterials,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=doctor-comment-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=order-intake-20261117-1';
@@ -1088,7 +1088,21 @@ function releaseClinicDraftFile(item,{attached=false}={}){
   if(item.uploadId&&!attached)void discardClinicDraftFile(item.uploadId).catch(()=>{});
   releaseUploadPreview(item.file);
 }
-function extraStep(){return `<h2>Дополнительная информация</h2><div class="form-grid">${field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}<button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button></div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`)}${field('Цвет / оттенок · обязательно',shadeSelectInput())}</div><div class="form-grid extra-fields"><div class="field"><span>Файлы заказа — сканы, КТ и фото</span><label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span><input type="file" id="upload-input" accept="*/*" multiple hidden></label><small class="hint">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}</div>${field('Комментарий к заказу',`<textarea rows="5" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`)}</div>${urgentWorkDialog()}`}
+function materialKey(variant){
+  return JSON.stringify([variant.work,variant.workOption,variant.toothMode,[...variant.selectedTeeth].sort((a,b)=>a-b),variant.bridgeRanges]);
+}
+function withRestorationMaterial(variant){
+  return requiresRestorationMaterial(variant)?{...variant,restorationMaterial:state.form.restorationMaterials?.[materialKey(variant)]||''}:variant;
+}
+function restorationFields(){
+  const rows=allVariants().filter(variantIsComplete).filter(requiresRestorationMaterial);
+  return rows.map(variant=>{
+    const key=materialKey(variant),value=state.form.restorationMaterials?.[key];
+    const label=rows.length===1?'Материал · обязательно':`Материал · ${escapeHtml(variant.workOption)} · зубы ${escapeHtml(variant.selectedTeeth.join(', '))} · обязательно`;
+    return field(label,`<select required data-restoration-key="${escapeHtml(key)}"><option value="">Выберите материал</option>${restorationMaterials.map(name=>`<option value="${escapeHtml(name)}"${name===value?' selected':''}>${escapeHtml(name)}</option>`).join('')}</select>`);
+  }).join('');
+}
+function extraStep(){return `<h2>Дополнительная информация</h2><div class="form-grid">${field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}<button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button></div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`)}<div class="order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}${restorationFields()}</div></div><div class="form-grid extra-fields"><div class="field"><span>Файлы заказа — сканы, КТ и фото</span><label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span><input type="file" id="upload-input" accept="*/*" multiple hidden></label><small class="hint">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}</div>${field('Комментарий к заказу',`<textarea rows="5" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`)}</div>${urgentWorkDialog()}`}
 function urgentWorkDialog(){
   if(!state.urgentDialog)return '';
   return `<div class="urgent-work-backdrop"><section class="urgent-work-dialog" role="dialog" aria-modal="true" aria-labelledby="urgent-work-title"><header><h2 id="urgent-work-title">Срочная работа</h2><button type="button" class="urgent-work-close" data-action="urgent-cancel" aria-label="Закрыть">${icon('x',20)}</button></header><p>Выберите желаемый срок. Главный техник подтвердит его или предложит другую дату.</p><div class="urgent-work-price"><span>Наценка за срочность</span><strong>+${currentUrgencyPercent()}%</strong></div>${datePickerControl('urgentDue')}<div class="urgent-work-actions">${state.form.urgent?'<button type="button" class="btn outline" data-action="urgent-remove">Обычный срок</button>':'<button type="button" class="btn outline" data-action="urgent-cancel">Отмена</button>'}<button type="button" class="btn primary" data-action="urgent-apply" ${dateValueParts(state.form.urgentDue)&&state.form.urgentDue>=isoDateLocal(new Date())?'':'disabled'}>Применить</button></div></section></div>`;
@@ -1111,7 +1125,7 @@ function confirmStep(){
   const serviceRows=groups.map(({variant,sockets},index)=>{
     const serviceTeeth=variant.selectedTeeth||[],socketDetails=sockets.map(({variant:socket})=>`${variantUnits(socket)} доп. гнёзд · ${hasSurgicalJaw(socket,'upper')?'верхняя':'нижняя'} челюсть · ${rubles(variantEstimate(socket))}`).join('; ');
     const serviceItems=[variant,...sockets.map(item=>item.variant)],serviceTotal=serviceItems.reduce((sum,item)=>sum+(variantEstimate(item)||0),0),serviceStandardTotal=serviceItems.reduce((sum,item)=>sum+(standardVariantEstimate(item)||0),0),serviceLabel=`${variant.work}${variant.workOption?` · ${variant.workOption}`:''} · ${variantNeedsNoTeeth(variant)?'без выбора зубов':variantUsesJawSplit(variant)?(variantJawCount(variant)>1?'верхняя и нижняя челюсти':serviceTeeth.some(tooth=>tooth<30)?'верхняя челюсть':'нижняя челюсть'):`зубы ${serviceTeeth.join(', ')}`}${socketDetails?` · ${socketDetails}`:''}`,serviceTeethLabel=variantNeedsNoTeeth(variant)?'Зубы не выбираются':serviceTeeth.length?`Зубы по услуге: ${serviceTeeth.join(', ')}`:'Зубы по услуге: не выбраны';
-    return `<div class="confirmation-service-row"><span>Услуга ${index+1}</span><strong>${escapeHtml(serviceLabel)} · сумма ${promoPriceMarkup(serviceStandardTotal,serviceTotal)}</strong><small>${escapeHtml(serviceTeethLabel)}</small></div>`;
+    return `<div class="confirmation-service-row"><span>Услуга ${index+1}</span><strong>${escapeHtml(serviceLabel)} · сумма ${promoPriceMarkup(serviceStandardTotal,serviceTotal)}</strong><small>${escapeHtml(serviceTeethLabel)}</small>${requiresRestorationMaterial(variant)?`<small>Материал: ${escapeHtml(withRestorationMaterial(variant).restorationMaterial)}</small>`:''}</div>`;
   }).join('');
   const allTeeth=[...new Set(variants.flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b);
   return `<h2>Проверьте данные заказа</h2><div class="confirmation"><div>${allTeeth.length?toothChart(false,allTeeth,[]):`<div class="no-teeth-confirmation">Номера зубов не требуются</div>`}</div><div class="summary-list"><div><span>Пациент</span><strong>${escapeHtml(`${state.form.surname} ${state.form.initials}`)}</strong></div><div><span>Врач</span><strong>${escapeHtml(activeClinicDoctors().find(item=>item.id===state.form.doctorId)?.name||'Не указан')}</strong></div>${state.form.birth?`<div><span>Дата рождения</span><strong>${escapeHtml(state.form.birth.split('-').reverse().join('.'))}</strong></div>`:''}<div><span>Тип работы</span><strong>${state.form.orderType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Заказы</span><strong>${orderCount}</strong></div><div><span>Услуги</span><strong>${groups.length}</strong></div><div><span>Зубы</span><strong>${escapeHtml(allTeeth.join(', ')||'Не выбираются')}</strong></div>${serviceRows}${activePromoCode?`<div><span>Промокод</span><strong>${escapeHtml(activePromoCode)}</strong></div>`:''}<div><span>Желаемый срок</span><strong>${escapeHtml(state.form.due?state.form.due.split('-').reverse().join('.'):orderDateLabel(''))}</strong></div>${promoSummaryMarkup()}<div><span>Услуги без доставки</span><strong>${escapeHtml(serviceSubtotalText())}</strong></div><div><span>Доставка</span><strong>${escapeHtml(deliveryFeeText())}</strong></div>${urgencySummaryMarkup()}<div><span>Итого с доставкой</span><strong>${escapeHtml(totalOrderEstimateText())}</strong></div><div><span>Цвет</span><strong>${escapeHtml(state.form.shade)}</strong></div><div><span>Комментарий</span><strong>${escapeHtml(state.form.comment||'—')}</strong></div><div><span>Файлы</span><strong>${state.uploaded.length}</strong></div>${attachmentTiles()}</div></div>`;
@@ -1211,7 +1225,7 @@ function detail(){
   const variants=rawVariants.map(variant=>({...variant,selectedTeeth:Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:Array.isArray(variant.teeth)?variant.teeth:[],bridgeRanges:Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:Array.isArray(variant.bridgeRangesTooth)?variant.bridgeRangesTooth:[]}));
   const facts=[['Тип работы',o.productionType==='analog'?'Аналоговый':'Цифровой'],['Пациент',o.patient],['Врач',o.doctor||o.dentist||'Не указан'],...(o.birth?[['Дата рождения',String(o.birth).split('-').reverse().join('.')]]:[]),['Желаемый срок',orderDateLabel(o.date)],...(o.urgent?[['Срочная работа',details.urgencyDecision?.status==='approved'?'Срок подтверждён: '+o.date:'Ожидает подтверждения срока'],['Наценка за срочность','+'+(o.urgency?.percent??30)+'%']]:[]),['Сумма заказа',o.sum],['Цвет',o.shade||'—']];
   const serviceGroups=groupSurgicalSockets(variants);
-  const serviceMarkup=`<section class="order-services"><h3>Услуги заказа</h3><div class="order-service-list">${serviceGroups.map(({variant,sockets},index)=>{const serviceTeeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],serviceRanges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],serviceAmount=[variant,...sockets.map(item=>item.variant)].reduce((sum,item)=>sum+(variantEstimate(item)||0),0),socketRows=sockets.map(({variant:socket})=>`<div><dt>Дополнительные гнёзда</dt><dd>${variantUnits(socket)} · ${hasSurgicalJaw(socket,'upper')?'верхняя':'нижняя'} челюсть · ${rubles(variantEstimate(socket))}</dd></div>`).join('');return `<article class="order-service-card"><header><span>Услуга ${index+1}</span><strong>${escapeHtml(variant.work||'Работа')}</strong></header><div class="order-service-body"><div class="order-service-chart">${toothChart(false,serviceTeeth,serviceRanges)}</div><dl><div><dt>Зубы</dt><dd>${escapeHtml(serviceTeeth.join(', ')||'—')}</dd></div><div><dt>Режим</dt><dd>${escapeHtml(variantQuantityOnly(variant)?'Количество':variant.toothMode||'Одиночка')}</dd></div>${serviceRanges.length?`<div><dt>Мосты</dt><dd>${escapeHtml(serviceRanges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${escapeHtml(variant.workOption)}</dd></div>`:''}${socketRows}<div><dt>${isSurgicalTemplate(variant)?'Количество шаблонов':'Количество'}</dt><dd>${variantUnits(variant)}</dd></div><div><dt>Сумма</dt><dd>${escapeHtml(rubles(serviceAmount))}</dd></div></dl></div></article>`}).join('')}</div></section>`;
+  const serviceMarkup=`<section class="order-services"><h3>Услуги заказа</h3><div class="order-service-list">${serviceGroups.map(({variant,sockets},index)=>{const serviceTeeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],serviceRanges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],serviceAmount=[variant,...sockets.map(item=>item.variant)].reduce((sum,item)=>sum+(variantEstimate(item)||0),0),socketRows=sockets.map(({variant:socket})=>`<div><dt>Дополнительные гнёзда</dt><dd>${variantUnits(socket)} · ${hasSurgicalJaw(socket,'upper')?'верхняя':'нижняя'} челюсть · ${rubles(variantEstimate(socket))}</dd></div>`).join('');return `<article class="order-service-card"><header><span>Услуга ${index+1}</span><strong>${escapeHtml(variant.work||'Работа')}</strong></header><div class="order-service-body"><div class="order-service-chart">${toothChart(false,serviceTeeth,serviceRanges)}</div><dl><div><dt>Зубы</dt><dd>${escapeHtml(serviceTeeth.join(', ')||'—')}</dd></div><div><dt>Режим</dt><dd>${escapeHtml(variantQuantityOnly(variant)?'Количество':variant.toothMode||'Одиночка')}</dd></div>${serviceRanges.length?`<div><dt>Мосты</dt><dd>${escapeHtml(serviceRanges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${escapeHtml(variant.workOption)}</dd></div>`:''}${variant.restorationMaterial?`<div><dt>Материал</dt><dd>${escapeHtml(variant.restorationMaterial)}</dd></div>`:''}${socketRows}<div><dt>${isSurgicalTemplate(variant)?'Количество шаблонов':'Количество'}</dt><dd>${variantUnits(variant)}</dd></div><div><dt>Сумма</dt><dd>${escapeHtml(rubles(serviceAmount))}</dd></div></dl></div></article>`}).join('')}</div></section>`;
   const created=o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—';
   const history=portalHistory.filter(isVisibleOrderHistoryEvent).filter(event=>event.orderId===o.id).slice().reverse();
   const folderCard=`<div class="order-folder-link"><div><strong>Папка заказа на Яндекс Диске</strong><small>Все файлы хранятся только на Яндекс Диске</small></div><div class="order-folder-actions">${state.orderFolderUrl?`<a class="btn outline" href="${escapeHtml(state.orderFolderUrl)}" target="_blank" rel="noopener noreferrer">Открыть папку</a>`:'<span class="muted">Папка создаётся…</span>'}</div></div>`;
@@ -1522,11 +1536,11 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=doctor-comment-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=restoration-material-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=doctor-comment-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=restoration-material-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);
@@ -1545,7 +1559,7 @@ async function hydratePortal(){
     }).catch(()=>{});
   }
 }
-function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
+function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(withRestorationMaterial).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
 function resetCurrentVariant(keepWork=false){const work=keepWork?state.work:'';state.currentVariantBase=null;state.prostheticAddonDraft=null;state.toothMode='Одиночка';state.bridgeRanges=[];state.bridgeStart=null;state.selectedTeeth=[];state.work=work;state.workOption='';state.form.construction=work;state.form.material='';state.form.quantity='1'}
 function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>releaseClinicDraftFile(item,{attached}));clinicOrderIdentity=null;const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
 function persistCurrentVariant(){
@@ -1732,6 +1746,14 @@ function showOrderCreationLoading(){
     target?.focus({preventScroll:true});
   };
 }
+function requireRestorationMaterials(){
+  const issue=restorationMaterialError(allVariants().filter(variantIsComplete).map(withRestorationMaterial));
+  if(!issue)return true;
+  state.step=2;notify(issue);
+  const missing=[...document.querySelectorAll('select[data-restoration-key]')].find(select=>!select.value);
+  (missing?.closest('.down-select')?.querySelector('button')||missing)?.focus();
+  return false;
+}
 function requireOrderShade(){
   if(state.form.shade.trim())return true;
   state.step=2;
@@ -1740,7 +1762,7 @@ function requireOrderShade(){
   return false;
 }
 async function createOrder(){
-  if(orderCreationInFlight||!requireOrderShade())return;
+  if(orderCreationInFlight||!requireOrderShade()||!requireRestorationMaterials())return;
   for(const item of state.uploaded)if(item.status==='success'&&item.expiresAt<=Date.now()){
     item.status='error';item.error='Срок хранения файла истёк';syncClinicDraftFile(item);
   }
@@ -1782,7 +1804,7 @@ function repeatOrder(orderId){
   const order=currentOrders().find(item=>item.id===orderId);
   if(!order)return;
   const due=new Date();due.setDate(due.getDate()+14);
-  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:'',comment:order.comment||''};
+  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,restorationMaterials:{},surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:'',comment:order.comment||''};
   state.work=order.work||'';state.workOption=order.material||'';state.toothMode=order.toothMode||'Одиночка';
   state.bridgeRanges=state.toothMode==='Мост'?(Array.isArray(order.bridgeRanges)&&order.bridgeRanges.length?order.bridgeRanges.map(range=>[...range]):Array.isArray(order.teeth)&&order.teeth.length?[[...order.teeth]]:[]):[];
   state.bridgeStart=null;
@@ -1870,7 +1892,7 @@ function advanceOrderStep(){
     if(!state.form.urgent&&!isWorkingDay(due)){notify('Срок сдачи должен приходиться на рабочий день');return false}
     if(!state.form.urgent&&minimumDue&&dueIso<minimumDue){notify(`Для выбранных услуг минимальный срок — ${displayIsoDate(minimumDue)}`);return false}
   }
-  if(state.step===2&&!requireOrderShade())return false;
+  if(state.step===2&&(!requireOrderShade()||!requireRestorationMaterials()))return false;
   if(state.step<steps.length-1){state.step++;return true}
   createOrder();return false;
 }
@@ -2050,6 +2072,11 @@ document.addEventListener('paste',event=>{
 document.addEventListener('input',event=>{if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;if(event.target.id==='order-search'){state.query=event.target.value;const table=$('.table-wrap');if(table)table.outerHTML=orderTable(filteredOrders(),{compact:state.page==='home'});}if(event.target.id==='chat-input')state.chatText=event.target.value;if(event.target.form?.id==='cad-return-form'&&event.target.name==='comment')state.cadReturnComment=event.target.value});
 document.addEventListener('change',async event=>{
   if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;
+  if(event.target.hasAttribute('data-restoration-key')){
+    state.form.restorationMaterials??={};
+    state.form.restorationMaterials[event.target.dataset.restorationKey]=event.target.value;
+    return;
+  }
   if(event.target.id==='client-request-field'){
     state.clientRequest={...state.clientRequest,field:event.target.value};
     render();
