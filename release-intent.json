@@ -1,12 +1,11 @@
 {
-  "task": "Компоновка шага дополнительных параметров заказа в кабинете клиники",
-  "baseCommit": "81e7a195b42a3d88324fc0b9383cc04f1309b6ae",
-  "baseRelease": "20261125T114233Z-81e7a195b42a",
+  "task": "Файлы и комментарий слева, оттенок и материал справа",
+  "baseCommit": "5af8a226354ad22e842aeb03cbd70b8f3c3b9ffe",
+  "baseRelease": "20261125T115452Z-5af8a226354a",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json",
-    "styles.css"
+    "release-intent.json"
   ],
   "removals": []
 }

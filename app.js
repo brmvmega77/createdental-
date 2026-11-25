@@ -1111,9 +1111,6 @@ function extraStep(){
     <div class="extra-fields order-extra-layout">
       <div class="order-extra-column">
         ${deadline}
-        <div class="order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}${restorationFields()}</div>
-      </div>
-      <div class="order-extra-column">
         <div class="field"><span>Файлы заказа — сканы, КТ и фото</span>
           <label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span>
             <input type="file" id="upload-input" aria-label="Выбрать файлы заказа" aria-describedby="order-file-limit" accept="*/*" multiple>
@@ -1122,6 +1119,7 @@ function extraStep(){
         </div>
         ${comment}
       </div>
+      <div class="order-extra-column order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}${restorationFields()}</div>
     </div>${urgentWorkDialog()}`;
 }
 function urgentWorkDialog(){
