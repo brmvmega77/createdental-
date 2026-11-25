@@ -1102,7 +1102,28 @@ function restorationFields(){
     return field(label,`<select required data-restoration-key="${escapeHtml(key)}"><option value="">Выберите материал</option>${restorationMaterials.map(name=>`<option value="${escapeHtml(name)}"${name===value?' selected':''}>${escapeHtml(name)}</option>`).join('')}</select>`);
   }).join('');
 }
-function extraStep(){return `<h2>Дополнительная информация</h2><div class="form-grid">${field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}<button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button></div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`)}<div class="order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}${restorationFields()}</div></div><div class="form-grid extra-fields"><div class="field"><span>Файлы заказа — сканы, КТ и фото</span><label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span><input type="file" id="upload-input" accept="*/*" multiple hidden></label><small class="hint">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}</div>${field('Комментарий к заказу',`<textarea rows="5" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`)}</div>${urgentWorkDialog()}`}
+function extraStep(){
+  const deadline=field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}
+    <button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button>
+    </div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`);
+  const comment=field('Комментарий к заказу',`<textarea rows="4" data-field="comment" placeholder="Напишите пожелания, особенности, дополнительные инструкции...">${escapeHtml(state.form.comment)}</textarea>`);
+  return `<h2>Дополнительная информация</h2>
+    <div class="extra-fields order-extra-layout">
+      <div class="order-extra-column">
+        ${deadline}
+        <div class="order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}${restorationFields()}</div>
+      </div>
+      <div class="order-extra-column">
+        <div class="field"><span>Файлы заказа — сканы, КТ и фото</span>
+          <label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span>
+            <input type="file" id="upload-input" aria-label="Выбрать файлы заказа" aria-describedby="order-file-limit" accept="*/*" multiple>
+          </label>
+          <small class="hint" id="order-file-limit">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}
+        </div>
+        ${comment}
+      </div>
+    </div>${urgentWorkDialog()}`;
+}
 function urgentWorkDialog(){
   if(!state.urgentDialog)return '';
   return `<div class="urgent-work-backdrop"><section class="urgent-work-dialog" role="dialog" aria-modal="true" aria-labelledby="urgent-work-title"><header><h2 id="urgent-work-title">Срочная работа</h2><button type="button" class="urgent-work-close" data-action="urgent-cancel" aria-label="Закрыть">${icon('x',20)}</button></header><p>Выберите желаемый срок. Главный техник подтвердит его или предложит другую дату.</p><div class="urgent-work-price"><span>Наценка за срочность</span><strong>+${currentUrgencyPercent()}%</strong></div>${datePickerControl('urgentDue')}<div class="urgent-work-actions">${state.form.urgent?'<button type="button" class="btn outline" data-action="urgent-remove">Обычный срок</button>':'<button type="button" class="btn outline" data-action="urgent-cancel">Отмена</button>'}<button type="button" class="btn primary" data-action="urgent-apply" ${dateValueParts(state.form.urgentDue)&&state.form.urgentDue>=isoDateLocal(new Date())?'':'disabled'}>Применить</button></div></section></div>`;

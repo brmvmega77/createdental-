@@ -1,11 +1,12 @@
 {
-  "task": "Изменить подсказку выбора комплектующих для коронки",
-  "baseCommit": "d782dfdae41fc003024ea49a601a6b0cc0cfa03c",
-  "baseRelease": "20261125T112116Z-d782dfdae41f",
+  "task": "Компоновка шага дополнительных параметров заказа в кабинете клиники",
+  "baseCommit": "81e7a195b42a3d88324fc0b9383cc04f1309b6ae",
+  "baseRelease": "20261125T114233Z-81e7a195b42a",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json"
+    "release-intent.json",
+    "styles.css"
   ],
   "removals": []
 }
