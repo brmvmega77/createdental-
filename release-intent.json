@@ -1,20 +1,11 @@
 {
-  "task": "Обязательный выбор материала комбинированных реставраций и график в справочнике клиник",
-  "baseCommit": "aa6a26dde8b72aed672b3a5a99f4945a114f1e55",
-  "baseRelease": "20261124T164102Z-aa6a26dde8b7",
+  "task": "Изменить подсказку выбора комплектующих для коронки",
+  "baseCommit": "d782dfdae41fc003024ea49a601a6b0cc0cfa03c",
+  "baseRelease": "20261125T112116Z-d782dfdae41f",
   "files": [
     "app.js",
     "index.html",
-    "milling-mail.js",
-    "order-print.js",
-    "release-intent.json",
-    "server.js",
-    "styles.css",
-    "technician.js",
-    "tools/milling-mail.test.mjs",
-    "tools/order-creation-loading.test.mjs",
-    "work-catalog.js",
-    "worker.js"
+    "release-intent.json"
   ],
   "removals": []
 }
