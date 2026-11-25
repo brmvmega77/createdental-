@@ -2838,6 +2838,9 @@ html[data-theme="dark"] .tech-delivery-settings{background:#202428;border-color:
 .payroll-accrual-line{display:grid;grid-template-columns:minmax(0,1fr) auto 100px;gap:14px;padding:8px 0;font-size:12px;line-height:1.5}
 .payroll-accrual-line>span:first-child{overflow-wrap:anywhere}
 .payroll-accrual-line>span:nth-child(2){color:var(--cd-night-secondary,#666)}
+.payroll-suborders{margin-top:12px;font-size:12px;line-height:1.5;color:var(--cd-night-secondary,#666)}
+.payroll-suborders ul{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.payroll-suborders li{display:flex;flex-wrap:wrap;gap:0 10px;overflow-wrap:anywhere}
 .payroll-accrual-line>strong{text-align:right;font-variant-numeric:tabular-nums}
 .payroll-worker-rank{display:flex;justify-content:space-between;gap:16px;font-size:14px}
 .payroll-own-rates{margin-top:24px;padding-top:20px;border-top:1px solid var(--cd-night-edge,#e7e7e7)}

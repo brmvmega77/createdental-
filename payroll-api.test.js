@@ -41,3 +41,12 @@ test('payroll API isolates staff, validates ranks, locks rates, and keeps accrue
   assert.equal((await fetch('http://127.0.0.1:'+port+'/payroll-api.js')).status,404);
  }finally{await stop();await fs.rm(directory,{recursive:true,force:true})}
 });
+
+test('payroll view lists all sibling cards in order, independently of payable lines',async()=>{
+ const {payrollView}=await import('./payroll-api.js');
+ const row={orderId:'ORDER_W2',payrollOrderId:'ORDER',billingUnit:'order',role:'gypsum',amount:450,lines:[{units:1,rate:450,amount:450}]};
+ const single={orderId:'SINGLE',role:'gypsum',amount:450};
+ const orders=[{id:'ORDER',labWorkIds:['ORDER_W1','ORDER_W2']},{id:'ORDER_W2',parentOrderId:'ORDER',material:'Wax up'},{id:'ORDER_W1',parentOrderId:'ORDER',material:'Реставрация'},{id:'SINGLE'}];
+ const {accruals}=payrollView({role:'technician'},{orders,salaryAccruals:[row,single]});
+ assert.deepEqual(accruals,[{...row,suborders:[{id:'ORDER_W1',service:'Реставрация'},{id:'ORDER_W2',service:'Wax up'}]},single]);
+});

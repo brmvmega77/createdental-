@@ -4,9 +4,22 @@ import {payrollRoles,payrollRole,employeeRank,payrollCatalog,payrollRate,validPa
 // This surface never returns another employee's compensation to a worker.
 export function payrollView(user,snapshot){
   const employee=portalEmployee(user.subjectId);
-  if(user.role==='technician')return {settings:snapshot.payrollSettings||{revision:0,rates:{}},accruals:snapshot.salaryAccruals||[],employees:(snapshot.employees||[]).map(({id,name,specialty,rank,status})=>({id,name,specialty,rank:employeeRank({rank}),status})),catalog:snapshot.workCatalog||[],roles:payrollRoles};
+  const orders=new Map((snapshot.orders||[]).map(order=>[order.id,order]));
+  const accruals=(snapshot.salaryAccruals||[])
+    .filter(item=>user.role==='technician'||item.employeeId===employee.id)
+    .map(item=>{
+      const order=orders.get(item.orderId);
+      const parent=orders.get(item.payrollOrderId||order?.parentOrderId||item.orderId);
+      if(!parent?.labWorkIds?.length)return item;
+      const suborders=parent.labWorkIds.map(id=>{
+        const child=orders.get(id);
+        return {id,service:child?.material||child?.work||''};
+      });
+      return {...item,suborders};
+    });
+  if(user.role==='technician')return {settings:snapshot.payrollSettings||{revision:0,rates:{}},accruals,employees:(snapshot.employees||[]).map(({id,name,specialty,rank,status})=>({id,name,specialty,rank:employeeRank({rank}),status})),catalog:snapshot.workCatalog||[],roles:payrollRoles};
   const role=payrollRole(employee),rank=employeeRank(employee);
-  return {employee:{id:employee.id,name:employee.name,rank,role},accruals:(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id),rates:payrollCatalog(snapshot.workCatalog).map(item=>({...item,rate:payrollRate(snapshot.payrollSettings,role,rank,item.key)}))};
+  return {employee:{id:employee.id,name:employee.name,rank,role},accruals,rates:payrollCatalog(snapshot.workCatalog).map(item=>({...item,rate:payrollRate(snapshot.payrollSettings,role,rank,item.key)}))};
 }
 export async function handlePayroll(req,res,url,{user,json,readBody}){
   if(!user)return json(res,401,{error:'Войдите в кабинет'});

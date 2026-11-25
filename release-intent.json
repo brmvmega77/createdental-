@@ -1,17 +1,15 @@
 {
-  "task": "Начисление препрода один раз за заказ по наибольшей ставке с пересчётом журнала",
-  "baseCommit": "72c42b6b8dcf2a74695f378e97c6aa1be9416e5e",
-  "baseRelease": "20261125T120206Z-72c42b6b8dcf",
+  "task": "Список подзаказов в карточке начисления",
+  "baseCommit": "4d888defdea1f3c49842fbf0dd11dbdc29d713f7",
+  "baseRelease": "20261125T141514Z-4d888defdea1",
   "files": [
     "app.js",
-    "employee-telegram-presentation.js",
     "index.html",
-    "payroll-telegram.js",
+    "payroll-api.js",
+    "payroll-api.test.js",
     "payroll-ui.js",
-    "payroll.js",
-    "payroll.test.js",
-    "portal-data.js",
     "release-intent.json",
+    "styles.css",
     "technician.js",
     "worker.js"
   ],
