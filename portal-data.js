@@ -69,7 +69,7 @@ try {
     if(stored.flowIntegrityVersion===1)state.flowIntegrityVersion=1;
     if(stored.payrollSettings)state.payrollSettings=stored.payrollSettings;
     if(Array.isArray(stored.salaryAccruals))state.salaryAccruals=stored.salaryAccruals;
-    if(stored.payrollVersion===1)state.payrollVersion=1;
+    if([1,2].includes(stored.payrollVersion))state.payrollVersion=stored.payrollVersion;
     if(stored.labOrdersVersion===1)state.labOrdersVersion=1;
     if(stored.orderOverrides&&typeof stored.orderOverrides==='object'&&!Array.isArray(stored.orderOverrides))state.orderOverrides=stored.orderOverrides;
     if(Array.isArray(stored.orderHistory))state.orderHistory=stored.orderHistory;

@@ -63,3 +63,35 @@ test('approved submitted work still accrues to its performer after staff is disa
  const previousOverrides={'CD-PAY':{stage:'Контроль качества',qualityRequest:{kind:'cam',employeeId:employee.id},frameTechnicianStatus:''}};
  const rows=collectPayrollAccruals(s,{previousOverrides,now:at});assert.equal(rows.length,1);assert.equal(rows[0].employeeId,employee.id);assert.equal(rows[0].amount,651);
 });
+
+test('preproduction earns one order rate even for twenty teeth and multiple production cards',()=>{
+ const s=state(),parent=s.orders[0];
+ parent.labWorkIds=['W1','W2'];
+ parent.variants[0].selectedTeeth=Array.from({length:20},(_,i)=>i+11);
+ const detail={preprodTechnician:employee.id,preprodTechnicianStatus:'Работа сдана',qualityApprovedAt:at};
+ s.orders.push(...parent.labWorkIds.map(id=>({...parent,id,parentOrderId:parent.id,labWorkIds:[]})));
+ const other=payrollServiceKey('Реставрации','Винир');
+ parent.variants.push({work:'Реставрации',workOption:'Винир',selectedTeeth:[18]});
+ s.payrollSettings.rates.gypsum={[key]:[100,200,325.5,400,500],[other]:[110,220,500,550,600]};
+ s.orderOverrides={W2:detail};
+ const [row]=collectPayrollAccruals(s,{now:at});
+ assert.equal(row.amount,500);
+ assert.equal(row.lines[0].key,other);
+ assert.equal(row.payrollOrderId,parent.id);
+ assert.equal(row.billingUnit,'order');
+ assert.deepEqual(row.lines.map(line=>line.units),[1]);
+ s.salaryAccruals=[row];
+ s.orderOverrides.W1=detail;
+ assert.deepEqual(collectPayrollAccruals(s,{now:at}),[]);
+});
+
+test('old preproduction totals are recalculated once using the highest recorded rate',()=>{
+ const other={role:'cad',amount:1800};
+ const old={id:'row1',orderId:'CD-PAY',role:'gypsum',rank:1,at,amount:9150,lines:[{units:20,rate:450,amount:9000},{units:1,rate:150,amount:150}]};
+ const s={...state(),salaryAccruals:[other,old],payrollVersion:1};
+ const migrated=initializePayrollState(s);
+ assert.equal(migrated.salaryAccruals[0],other);
+ const row=migrated.salaryAccruals[1];
+ assert.deepEqual(row,{...old,payrollOrderId:'CD-PAY',billingUnit:'order',lines:[{units:1,rate:450,amount:450}],amount:450});
+ assert.equal(initializePayrollState(migrated),migrated);
+});

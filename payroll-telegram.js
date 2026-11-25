@@ -20,7 +20,7 @@ export function employeePayrollEntries(employee,snapshot,selectedMonth){
       const header=`${date(item.at)} · ${short(order?.parentOrderId||item.orderId,80)} · ${money(item.amount)}`;
       return (item.lines?.length?item.lines:[null]).map(line=>[header,
         item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,
-        line?`${short(line.service,90)} · ${line.units} ед. × ${money(line.rate)} = ${money(line.amount)}`:''].filter(Boolean).join('\n'));
+        line?`${short(line.service,90)} · ${item.billingUnit==='order'?'1 заказ':line.units+' ед.'} × ${money(line.rate)} = ${money(line.amount)}`:''].filter(Boolean).join('\n'));
     });
 }
 
@@ -79,7 +79,7 @@ export function employeePayrollText(employee,snapshot,{now=new Date(),selectedMo
   }else if(details){
     lines.push('',selected?'Начисления за месяц:':'Последние начисления:');
     for(const item of history.slice(Math.max(0,page)*10,Math.max(0,page)*10+10)){
-      const block=[`${date(item.at)} · ${short(item.orderId,80)} · ${money(item.amount)}`,item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,...(item.lines||[]).slice(0,3).map(line=>`${short(line.service,90)} · ${line.units} ед. × ${money(line.rate)} = ${money(line.amount)}`)];
+      const block=[`${date(item.at)} · ${short(item.orderId,80)} · ${money(item.amount)}`,item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,...(item.lines||[]).slice(0,3).map(line=>`${short(line.service,90)} · ${item.billingUnit==='order'?'1 заказ':line.units+' ед.'} × ${money(line.rate)} = ${money(line.amount)}`)];
       if((item.lines||[]).length>3)block.push('Остальные услуги — в кабинете на сайте.');
       if(lines.join('\n').length+block.join('\n').length>3400)break;
       lines.push('',...block);

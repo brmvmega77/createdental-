@@ -1,3 +1,4 @@
+import {payrollRole} from './payroll.js';
 import {employeePayrollProfile,employeePayrollSummary,employeePayrollGroups} from './payroll-telegram.js';
 
 // Telegram offsets use UTF-16, just like JS string.length. User text is always
@@ -52,7 +53,7 @@ export function payrollCard(employee,snapshot,{selectedMonth,details=false,page=
 }
 export function payrollHelp(employee){
   return card('Как считается зарплата',
-    'Количество единиц × ставка услуги вашего ранга.',
+    payrollRole(employee)==='gypsum'?'За заказ начисляется наибольшая ставка среди его услуг для вашего ранга.':'Количество единиц × ставка услуги вашего ранга.',
     'В начислении сохраняется ставка на момент приёмки работы.',
     /CAD|моделировщик/i.test(employee.specialty||'')?'CAD начисляется после согласования врачом.':'Начисление появляется после приёмки главным техником.',
     muted('Начислено — заработанная сумма. Это не отметка о выплате.'));

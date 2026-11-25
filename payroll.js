@@ -33,15 +33,25 @@ function completion(detail,role,doctorRequired=false){
   if(status!=='Работа сдана')return '';
   return (role==='esthetic'?detail.estheticQualityApprovedAt:'')||detail.qualityApprovedAt||detail.completedAt||detail.reworkAt||'';
 }
+function highestOrderRate(lines){
+  const highest=lines.reduce((best,line)=>line.rate>best.rate?line:best);
+  return {...highest,units:1,amount:highest.rate};
+}
 export function collectPayrollAccruals(state,{previousOverrides={},legacy=false,actorRole='technician',now=new Date().toISOString()}={}){
-  const existing=new Set((state.salaryAccruals||[]).map(item=>item.orderId+'|'+item.role));
+  const ordersById=new Map((state.orders||[]).map(order=>[order.id,order]));
+  const existing=new Set((state.salaryAccruals||[]).map(item=>{
+    const id=item.role==='gypsum'?(item.payrollOrderId||ordersById.get(item.orderId)?.parentOrderId||item.orderId):item.orderId;
+    return id+'|'+item.role;
+  }));
   const result=[];
   for(const order of state.orders||[]){
     if(order.labWorkIds?.length)continue;
     const detail=state.orderOverrides?.[order.id]||{};
     const doctorRequired=requiresDoctorCadApproval({...order,...detail});
     for(const role of payrollRoles){
-      const id=order.id+'|'+role.key;
+      const perOrder=role.key==='gypsum';
+      const payrollOrderId=perOrder?(order.parentOrderId||order.id):order.id;
+      const id=payrollOrderId+'|'+role.key;
       if(existing.has(id)||detail.inheritedPayrollRoles?.includes(role.key))continue;
       if(!legacy&&(role.key==='cad'?(doctorRequired?actorRole!=='clinic':actorRole!=='technician'):actorRole!=='technician'))continue;
       const at=completion(detail,role.key,doctorRequired);
@@ -56,24 +66,43 @@ export function collectPayrollAccruals(state,{previousOverrides={},legacy=false,
       const rank=legacy?null:employeeRank(employee);
       let lines;
       if(legacy){
-        const units=Math.max(1,Number(order.quantity)||(Array.isArray(order.teeth)?order.teeth.length:1));
+        const units=perOrder?1:Math.max(1,Number(order.quantity)||(Array.isArray(order.teeth)?order.teeth.length:1));
         lines=[{work:order.work||'',service:order.material||order.work||'Работа',units,rate:role.fallback,amount:roundMoney(role.fallback*units),legacy:true}];
       }else{
-        const variants=Array.isArray(order.variants)&&order.variants.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[],units:order.quantity}];
+        const source=perOrder?(ordersById.get(payrollOrderId)||order):order;
+        const variants=source.variants?.length?source.variants:[{work:source.work,workOption:source.material,selectedTeeth:source.teeth||[],units:source.quantity}];
         lines=variants.map(variant=>{
-          const work=String(variant.work||order.work||''),service=String(variant.workOption||variant.material||work),key=variant.serviceId?'service:'+variant.serviceId:payrollServiceKey(work,service),units=priceUnitsForSelection(variant.workId||work,variant.selectedTeeth||variant.teeth||[],variant.units,variant.pricingUnit,variant.serviceId||service),rate=payrollRate(state.payrollSettings,role.key,rank,key);
+          const work=String(variant.work||source.work||''),service=String(variant.workOption||variant.material||work),key=variant.serviceId?'service:'+variant.serviceId:payrollServiceKey(work,service),units=perOrder?1:priceUnitsForSelection(variant.workId||work,variant.selectedTeeth||variant.teeth||[],variant.units,variant.pricingUnit,variant.serviceId||service),rate=payrollRate(state.payrollSettings,role.key,rank,key);
           return {key,work,service,units,rate,amount:roundMoney(rate*units)};
         });
       }
-      result.push({id:'salary-'+order.id+'-'+role.key,orderId:order.id,employeeId:employee.id,employeeName:employee.name,role:role.key,rank,at:legacy?([at,order.createdAt,now].find(value=>value&&Number.isFinite(Date.parse(value)))||now):now,clinic:order.clinic||'',lines,amount:roundMoney(lines.reduce((sum,item)=>sum+item.amount,0)),legacy,settingsRevision:state.payrollSettings?.revision||0});
+      if(perOrder)lines=[highestOrderRate(lines)];
+      result.push({id:'salary-'+order.id+'-'+role.key,orderId:order.id,...(perOrder?{payrollOrderId,billingUnit:'order'}:{}),employeeId:employee.id,employeeName:employee.name,role:role.key,rank,at:legacy?([at,order.createdAt,now].find(value=>value&&Number.isFinite(Date.parse(value)))||now):now,clinic:order.clinic||'',lines,amount:roundMoney(lines.reduce((sum,item)=>sum+item.amount,0)),legacy,settingsRevision:state.payrollSettings?.revision||0});
       existing.add(id);
     }
   }
   return result;
 }
 export function initializePayrollState(state){
-  if(state.payrollVersion===1)return state;
-  const next={...state,payrollSettings:state.payrollSettings||{revision:0,rates:{}},salaryAccruals:state.salaryAccruals||[],payrollVersion:1};
-  next.salaryAccruals=[...next.salaryAccruals,...collectPayrollAccruals(next,{legacy:true})];
+  if(state.payrollVersion===2)return state;
+  const next={...state,payrollSettings:state.payrollSettings||{revision:0,rates:{}},salaryAccruals:state.salaryAccruals||[],payrollVersion:2};
+  if(state.payrollVersion!==1)next.salaryAccruals=[...next.salaryAccruals,...collectPayrollAccruals(next,{legacy:true})];
+
+  const ordersById=new Map((state.orders||[]).map(order=>[order.id,order]));
+  const perOrder=new Map();
+  next.salaryAccruals=next.salaryAccruals.flatMap(item=>{
+    if(item.role!=='gypsum'||!item.lines?.length)return [item];
+    const id=item.payrollOrderId||ordersById.get(item.orderId)?.parentOrderId||item.orderId;
+    const line=highestOrderRate(item.lines);
+    const existing=perOrder.get(id);
+    if(existing){
+      existing.lines=[highestOrderRate([existing.lines[0],line])];
+      existing.amount=existing.lines[0].amount;
+      return [];
+    }
+    const row={...item,payrollOrderId:id,billingUnit:'order',lines:[line],amount:line.amount};
+    perOrder.set(id,row);
+    return [row];
+  });
   return next;
 }

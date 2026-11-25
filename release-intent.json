@@ -1,11 +1,19 @@
 {
-  "task": "Файлы и комментарий слева, оттенок и материал справа",
-  "baseCommit": "5af8a226354ad22e842aeb03cbd70b8f3c3b9ffe",
-  "baseRelease": "20261125T115452Z-5af8a226354a",
+  "task": "Начисление препрода один раз за заказ по наибольшей ставке с пересчётом журнала",
+  "baseCommit": "72c42b6b8dcf2a74695f378e97c6aa1be9416e5e",
+  "baseRelease": "20261125T120206Z-72c42b6b8dcf",
   "files": [
     "app.js",
+    "employee-telegram-presentation.js",
     "index.html",
-    "release-intent.json"
+    "payroll-telegram.js",
+    "payroll-ui.js",
+    "payroll.js",
+    "payroll.test.js",
+    "portal-data.js",
+    "release-intent.json",
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }
