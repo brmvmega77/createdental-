@@ -1,19 +1,11 @@
 {
-  "task": "Единый нейтральный цвет этапов в списке заказов главного техника",
-  "baseCommit": "8343b897c60e7ed4938b2a10145c482f88d2bd61",
-  "baseRelease": "20261126T191310Z-8343b897c60e",
+  "task": "Подсветить карточки заказов по сроку сдачи",
+  "baseCommit": "048ff0a4fb1c55ada98729290dd38ce9eed04f9f",
+  "baseRelease": "20261126T191701Z-048ff0a4fb1c",
   "files": [
-    "app.js",
     "index.html",
     "orders-overrides.css",
-    "release-intent.json",
-    "technician.js"
+    "release-intent.json"
   ],
-  "removals": [
-    {
-      "file": "technician.js",
-      "symbol": "orderListStageTone",
-      "reason": "По просьбе пользователя убрать цветовое кодирование этапов в списке заказов."
-    }
-  ]
+  "removals": []
 }

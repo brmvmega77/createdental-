@@ -734,3 +734,53 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   padding: 0;
   background: transparent;
 }
+
+/* Each order surface follows its own displayed deadline, including suborders. */
+[data-chief-order-results] {
+  --due-surface-later: #edf6ef;
+  --due-surface-soon: #fff4d7;
+  --due-surface-tomorrow: #fcebea;
+  --due-surface-today: #303438;
+  --due-hover-ink: #24292c;
+}
+[data-theme="dark"] [data-chief-order-results] {
+  --due-surface-later: #25382e;
+  --due-surface-soon: #3c3525;
+  --due-surface-tomorrow: #402d30;
+  --due-surface-today: #17191c;
+  --due-hover-ink: #fff;
+}
+:is(tr, .chief-order-card):has(.chief-due-date.due-later) { --due-surface: var(--due-surface-later); }
+:is(tr, .chief-order-card):has(.chief-due-date.due-soon) { --due-surface: var(--due-surface-soon); }
+:is(tr, .chief-order-card):has(.chief-due-date.due-tomorrow) { --due-surface: var(--due-surface-tomorrow); }
+:is(tr, .chief-order-card):has(.chief-due-date.due-today) {
+  --due-surface: var(--due-surface-today);
+  --due-hover-ink: #fff;
+  --chief-ink: #f5f6f7;
+  --chief-muted: #d3d8da;
+  --chief-line: #5b6166;
+  --chief-soft: #44494d;
+  --chief-paper: #303438;
+}
+@media (hover: hover) {
+  [data-chief-order-results] :is(tr, .chief-order-card):hover {
+    --due-active-surface: color-mix(in srgb, var(--due-surface), var(--due-hover-ink) 5%);
+  }
+}
+/* Existing cabinet themes paint the summary and each table cell separately. */
+@layer chief-deadline-surfaces {
+  [data-chief-order-results] tr:has(.chief-due-date[class*=" due-"]) > td,
+  [data-chief-order-results] .tech-order-group-summary:has(.chief-due-date[class*=" due-"]),
+  [data-chief-order-results] .chief-order-card:has(.chief-due-date[class*=" due-"]) {
+    background-color: var(--due-active-surface, var(--due-surface)) !important;
+  }
+  [data-chief-order-results] tr:has(.due-today) :is(td, .tech-order-group-primary, .tech-order-group-stat, strong, small, .tech-order-type-label, .tech-stage, .tech-order-participants, .tech-order-participants li),
+  [data-chief-order-results] .chief-order-card:has(.due-today) .chief-order-card-stage {
+    color: #eef0f2 !important;
+  }
+  html:not([data-theme="dark"]) [data-chief-order-results] .due-today {
+    background: #f3f4f4;
+    border-radius: 4px;
+    padding: 1px 3px;
+  }
+}
