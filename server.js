@@ -833,6 +833,7 @@ async function handlePortal(req,res,url){
       return json(res,200,{ok:true,saved,...(key==='promoCodes'?{clients:(await portalViewForUser(user)).clients}:{}),...(['employees','orders','workCatalog'].includes(key)?{orderOverrides:(await portalViewForUser(user)).orderOverrides}:{}),collectionVersions:portalSnapshot().collectionVersions})
     }
     catch(error){
+      if(error.status===400)return json(res,400,{error:error.message});
       if(error.message==='collection_conflict')return json(res,409,{error:'Данные уже изменились в другой вкладке или у другого сотрудника. Обновите страницу и повторите изменение.'});
       if(error.message==='promo_clients_conflict')return json(res,409,{error:'Список клиник изменился. Обновите страницу перед сохранением промокодов.'});
       if(error.message==='invalid_promo_clinics')return json(res,400,{error:'Выберите существующие клиники из списка'});

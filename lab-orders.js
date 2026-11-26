@@ -1,9 +1,9 @@
 import {withUrgencyPrice} from './urgent-work.js';
-import {reconcilePayment} from './order-revision.js';
+import {OrderRevisionError,reconcilePayment} from './order-revision.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {groupSurgicalSockets} from './public/assets/surgical-template-utils.js';
 import {productionFlowForOrder,requiresDoctorCadApproval,productionFlowLabel} from './production-routes.js';
-import {resolveWorkSelection,priceUnitsForSelection,rubles} from './work-catalog.js';
+import {restorationMaterialError,resolveWorkSelection,priceUnitsForSelection,rubles} from './work-catalog.js';
 
 const clone=value=>structuredClone(value);
 const equal=samePortalValue;
@@ -110,6 +110,10 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    // A chief edits a production work; copy only its service lines back to the commercial order.
    const changed=oldParent.labWorkIds.filter(id=>incomingById.has(id)&&!equal(incomingById.get(id)?.variants,oldById.get(id)?.variants));
    if(changed.length){parent.variants=variantsOf(parent).filter(v=>!changed.includes(v.labWorkId));for(const id of changed)parent.variants.push(...clone(incomingById.get(id).variants).map(v=>({...v,labWorkId:id})));}
+  }
+  if(changedKey==='orders'&&(!oldParent||!equal(variantsOf(parent),variantsOf(oldParent)))){
+   const issue=restorationMaterialError(variantsOf(parent),{allowMissing:true});
+   if(issue)throw new OrderRevisionError(issue);
   }
   if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field]));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
   if(changedKey==='orders'&&state.orders.some(work=>{

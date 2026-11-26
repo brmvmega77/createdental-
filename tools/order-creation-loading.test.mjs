@@ -93,18 +93,27 @@ test('loading overlay locks the page, announces its status and restores focus an
  }
 });
 
-test('combined restorations require a separate explicit material for each position',async()=>{
+test('combined restorations share one explicit material across all positions',async()=>{
  const names=['Реставрация из дисиликата лития / ZrO2 (стандарт)','Реставрация из дисиликата лития / ZrO2  (мастер)','Реставрация из дисиликат лития / ZrO2 по Славичеку'];
  const variants=names.map((workOption,i)=>({work:'Реставрации',workOption,selectedTeeth:[11+i],toothMode:'Одиночка',bridgeRanges:[]}));
  const {context,orders}=harness({variants});
  await context.createOrder();
  assert.equal(orders.length,0);
- const choices=context.state.form.restorationMaterials={};
- variants.forEach((v,i)=>{choices[context.materialKey(v)]=restorationMaterials[i%2]});
- choices[context.materialKey(variants[1])]='PMMA';
+ context.field=(label,content)=>content;
+ context.escapeHtml=String;
+ assert.equal((context.restorationFields().match(/<select /g)||[]).length,1);
+ context.state.form.restorationMaterial='PMMA';
  await context.createOrder();
  assert.equal(orders.length,0);
- choices[context.materialKey(variants[1])]=restorationMaterials[1];
+ for(const material of restorationMaterials){
+  context.state.form.restorationMaterial=material;
+  assert.ok(variants.every(v=>context.withRestorationMaterial(v).restorationMaterial===material));
+ }
+ const mixed=variants.map((v,i)=>({...v,restorationMaterial:restorationMaterials[i%2]}));
+ assert.match(restorationMaterialError(mixed),/из одного материала/);
+ const fixed=material=>({work:'Реставрации',workOption:`Реставрация из ${material} (стандарт)`});
+ assert.match(restorationMaterialError([fixed('ZrO2'),fixed('дисиликата лития')]),/из одного материала/);
+ assert.equal(restorationMaterialError([mixed[1],fixed('ZrO2'),{work:'Протетика',workOption:'Абатмент'}]),'');
  await context.createOrder();
  assert.equal(orders.length,1);
  assert.equal(requiresRestorationMaterial({work:'Реставрации',workOption:'Реставрация из ZrO2 (мастер)'}),false);

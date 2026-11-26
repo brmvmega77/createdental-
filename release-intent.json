@@ -1,17 +1,22 @@
 {
-  "task": "Сроки реставраций стандарт и мастер по количеству единиц",
-  "baseCommit": "15889569b4fd6a54c48a178390b359ba26189a2e",
-  "baseRelease": "20261125T142416Z-15889569b4fd",
+  "task": "Один материал для всех реставраций заказа",
+  "baseCommit": "efee67f5891bb909e8aae6d9432455a36ca7095a",
+  "baseRelease": "20261126T010750Z-efee67f5891b",
   "files": [
     "app.js",
     "catalog-order.test.js",
     "index.html",
-    "price-print.js",
+    "lab-orders.js",
     "release-intent.json",
-    "technician.js",
-    "tools/interface-controls.test.mjs",
-    "work-catalog.js",
-    "worker.js"
+    "server.js",
+    "tools/order-creation-loading.test.mjs",
+    "work-catalog.js"
   ],
-  "removals": []
+  "removals": [
+    {
+      "file": "app.js",
+      "symbol": "materialKey",
+      "reason": "Выбор материала по зубам заменён единым выбором для всего заказа по требованию клиники."
+    }
+  ]
 }

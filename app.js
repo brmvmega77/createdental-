@@ -1088,19 +1088,13 @@ function releaseClinicDraftFile(item,{attached=false}={}){
   if(item.uploadId&&!attached)void discardClinicDraftFile(item.uploadId).catch(()=>{});
   releaseUploadPreview(item.file);
 }
-function materialKey(variant){
-  return JSON.stringify([variant.work,variant.workOption,variant.toothMode,[...variant.selectedTeeth].sort((a,b)=>a-b),variant.bridgeRanges]);
-}
 function withRestorationMaterial(variant){
-  return requiresRestorationMaterial(variant)?{...variant,restorationMaterial:state.form.restorationMaterials?.[materialKey(variant)]||''}:variant;
+  return requiresRestorationMaterial(variant)?{...variant,restorationMaterial:state.form.restorationMaterial||''}:variant;
 }
 function restorationFields(){
-  const rows=allVariants().filter(variantIsComplete).filter(requiresRestorationMaterial);
-  return rows.map(variant=>{
-    const key=materialKey(variant),value=state.form.restorationMaterials?.[key];
-    const label=rows.length===1?'Материал · обязательно':`Материал · ${escapeHtml(variant.workOption)} · зубы ${escapeHtml(variant.selectedTeeth.join(', '))} · обязательно`;
-    return field(label,`<select required data-restoration-key="${escapeHtml(key)}"><option value="">Выберите материал</option>${restorationMaterials.map(name=>`<option value="${escapeHtml(name)}"${name===value?' selected':''}>${escapeHtml(name)}</option>`).join('')}</select>`);
-  }).join('');
+  if(!allVariants().filter(variantIsComplete).some(requiresRestorationMaterial))return '';
+  const options=restorationMaterials.map(name=>`<option value="${escapeHtml(name)}"${name===state.form.restorationMaterial?' selected':''}>${escapeHtml(name)}</option>`).join('');
+  return field('Материал для всех реставраций · обязательно',`<select required data-field="restorationMaterial"><option value="">Выберите материал</option>${options}</select>`);
 }
 function extraStep(){
   const deadline=field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}
@@ -1769,7 +1763,7 @@ function requireRestorationMaterials(){
   const issue=restorationMaterialError(allVariants().filter(variantIsComplete).map(withRestorationMaterial));
   if(!issue)return true;
   state.step=2;notify(issue);
-  const missing=[...document.querySelectorAll('select[data-restoration-key]')].find(select=>!select.value);
+  const missing=document.querySelector('select[data-field="restorationMaterial"]');
   (missing?.closest('.down-select')?.querySelector('button')||missing)?.focus();
   return false;
 }
@@ -1823,7 +1817,7 @@ function repeatOrder(orderId){
   const order=currentOrders().find(item=>item.id===orderId);
   if(!order)return;
   const due=new Date();due.setDate(due.getDate()+14);
-  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,restorationMaterials:{},surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:'',comment:order.comment||''};
+  state.orderVariants=[];state.currentVariantBase=null;state.form={...state.form,restorationMaterial:'',surname:'',initials:'',birth:'',orderType:order.productionType==='analog'?'analog':'digital',construction:order.work||'',material:order.material||'',quantity:String(order.quantity||Math.max(1,order.teeth?.length||1)),due:due.toISOString().slice(0,10),shade:'',comment:order.comment||''};
   state.work=order.work||'';state.workOption=order.material||'';state.toothMode=order.toothMode||'Одиночка';
   state.bridgeRanges=state.toothMode==='Мост'?(Array.isArray(order.bridgeRanges)&&order.bridgeRanges.length?order.bridgeRanges.map(range=>[...range]):Array.isArray(order.teeth)&&order.teeth.length?[[...order.teeth]]:[]):[];
   state.bridgeStart=null;
@@ -2091,11 +2085,6 @@ document.addEventListener('paste',event=>{
 document.addEventListener('input',event=>{if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;if(event.target.id==='order-search'){state.query=event.target.value;const table=$('.table-wrap');if(table)table.outerHTML=orderTable(filteredOrders(),{compact:state.page==='home'});}if(event.target.id==='chat-input')state.chatText=event.target.value;if(event.target.form?.id==='cad-return-form'&&event.target.name==='comment')state.cadReturnComment=event.target.value});
 document.addEventListener('change',async event=>{
   if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;
-  if(event.target.hasAttribute('data-restoration-key')){
-    state.form.restorationMaterials??={};
-    state.form.restorationMaterials[event.target.dataset.restorationKey]=event.target.value;
-    return;
-  }
   if(event.target.id==='client-request-field'){
     state.clientRequest={...state.clientRequest,field:event.target.value};
     render();

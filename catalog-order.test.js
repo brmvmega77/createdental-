@@ -262,7 +262,7 @@ test('different restorations keep independent teeth in either selection order',(
  assert.deepEqual(bridges.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[24,25,26]],[zirconia,[12,13,14]]]);
 });
 
-test('restoration production terms count units by tier across materials and service lines',()=>{
+test('restoration production terms count units by tier across service lines of the same material',()=>{
   const work='Реставрации';
   const position=(tier,material,units)=>({work,workOption:`Реставрация из ${material} (${tier})`,units});
   for(const material of ['дисиликата лития','ZrO2','дисиликата лития / ZrO2']){
@@ -273,10 +273,10 @@ test('restoration production terms count units by tier across materials and serv
       assert.equal(productionDaysForOrder({work,material:row.workOption,quantity:units}),days);
     }
   }
-  const lines=[position('стандарт','ZrO2',4),position('стандарт','дисиликата лития',3)];
+  const lines=[position('стандарт','ZrO2',4),position('стандарт','ZrO2',3)];
   assert.equal(productionDaysForOrder({variants:lines}),10);
   lines.push(position('мастер','ZrO2',5));
   assert.equal(productionDaysForOrder({variants:lines}),10);
-  lines.push(position('мастер','дисиликата лития',6));
+  lines.push(position('мастер','ZrO2',6));
   assert.equal(productionDaysForOrder({variants:lines}),14);
 });

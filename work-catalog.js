@@ -228,18 +228,25 @@ export function catalogForPrompt(){
 const catalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/gi,' ').trim();
 
 export const restorationMaterials=Object.freeze(['Дисиликат лития','Диоксид циркония (ZrO2)']);
-export function requiresRestorationMaterial(variant){
+function restorationOptions(variant){
   const work=variant.workId||variant.work, option=variant.serviceId||variant.workOption||variant.material;
   const selection=resolveWorkSelection(work,option);
+  if(!catalogText(selection.category?.name||work).includes('реставрац'))return [];
   const name=catalogText(selection.option?.name||option);
-  return catalogText(selection.category?.name||work).includes('реставрац')&&name.includes('дисиликат')&&name.includes('zro2');
+  return restorationMaterials.filter((_,index)=>index===0?name.includes('дисиликат'):/zro2|циркони/.test(name));
 }
-export function restorationMaterialError(variants){
+export function requiresRestorationMaterial(variant){
+  return restorationOptions(variant).length>1;
+}
+export function restorationMaterialError(variants,{allowMissing=false}={}){
+  const materials=new Set();
   for(const variant of variants){
-    if(requiresRestorationMaterial(variant)&&!restorationMaterials.includes(variant.restorationMaterial))return 'Выберите материал для каждой реставрации.';
-    if(variant.restorationMaterial!=null&&(!requiresRestorationMaterial(variant)||!restorationMaterials.includes(variant.restorationMaterial)))return 'Проверьте материал выбранной услуги.';
+    const options=restorationOptions(variant),chosen=variant.restorationMaterial;
+    if(chosen&&!options.includes(chosen))return 'Проверьте материал выбранной услуги.';
+    if(options.length>1&&!chosen&&!allowMissing)return 'Выберите материал для всех реставраций заказа.';
+    if(options.length===1||chosen)materials.add(chosen||options[0]);
   }
-  return '';
+  return materials.size>1?'В одном заказе все реставрации должны быть из одного материала. Для другого материала оформите отдельный заказ.':'';
 }
 
 export function isHighVolumeLithiumRestoration(workValue,optionValue=''){
