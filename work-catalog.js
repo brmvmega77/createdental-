@@ -242,9 +242,6 @@ export function restorationMaterialError(variants){
   return '';
 }
 
-// Lithium-disilicate restorations have a batch rule: once the order contains
-// more than ten units of either of these services, the production term is 14
-// working days regardless of the regular per-service term.
 export function isHighVolumeLithiumRestoration(workValue,optionValue=''){
   const selection=resolveWorkSelection(workValue,optionValue);
   const categoryName=catalogText(selection.category?.name||workValue);
@@ -252,31 +249,51 @@ export function isHighVolumeLithiumRestoration(workValue,optionValue=''){
   return categoryName.includes('реставрац')&&optionName.includes('дисиликат')&&optionName.includes('лития');
 }
 
+const restorationTiers={
+  standard:{group:'standard',limit:6,regularDays:8,largeDays:10},
+  master:{group:'master',limit:10,regularDays:10,largeDays:14}
+};
+
+export function productionBatchRule(workValue,optionValue=''){
+  const {category,option}=resolveWorkSelection(workValue,optionValue);
+  if(!catalogText(category?.name||workValue).includes('реставрац'))return null;
+  const name=catalogText(option?.name||optionValue);
+  if(/дисиликат|zro2|циркони/.test(name)){
+    const words=name.split(' ');
+    if(words.includes('стандарт'))return restorationTiers.standard;
+    if(words.includes('мастер'))return restorationTiers.master;
+  }
+  if(isHighVolumeLithiumRestoration(workValue,optionValue)){
+    return {group:option?.id||name,limit:10,largeDays:14};
+  }
+  return null;
+}
+
+function productionTerm(option,rule,units){
+  if(rule&&units>rule.limit)return rule.largeDays;
+  return option?option.productionDays??null:rule?.regularDays??null;
+}
+
 export function productionDaysForSelection(workValue,optionValue='',teeth=[],units,pricingUnit){
   const selection=resolveWorkSelection(workValue,optionValue);
-  if(isHighVolumeLithiumRestoration(workValue,optionValue)&&priceUnitsForSelection(workValue,teeth,units,pricingUnit||selection.category?.pricingUnit)>10)return 14;
-  return selection.option?.productionDays??null;
+  const quantity=priceUnitsForSelection(workValue,teeth,units,pricingUnit||selection.category?.pricingUnit,optionValue);
+  return productionTerm(selection.option,productionBatchRule(workValue,optionValue),quantity);
 }
 
 export function productionDaysForOrder(order={}){
-  const variants=Array.isArray(order.variants)&&order.variants.length?order.variants:[{work:order.work,workOption:order.workOption||order.material}];
-  const lines=variants.map(variant=>{
-    const workValue=variant?.workId||variant?.work,optionValue=variant?.serviceId||variant?.workOption;
-    const selection=resolveWorkSelection(workValue,optionValue),teeth=variant?.selectedTeeth||variant?.teeth||[],units=priceUnitsForSelection(workValue,teeth,variant?.units,variant?.pricingUnit||selection.category?.pricingUnit);
-    return {workValue,optionValue,selection,teeth,units};
-  });
+  const variants=Array.isArray(order.variants)&&order.variants.length?order.variants:[{...order,units:order.units??order.quantity}];
   const batchUnits=new Map();
-  for(const line of lines)if(isHighVolumeLithiumRestoration(line.workValue,line.optionValue)){
-    const key=line.selection.option?.id||`${line.workValue}|||${line.optionValue}`;
-    batchUnits.set(key,(batchUnits.get(key)||0)+line.units);
-  }
-  const terms=lines.map(line=>{
-    if(isHighVolumeLithiumRestoration(line.workValue,line.optionValue)){
-      const key=line.selection.option?.id||`${line.workValue}|||${line.optionValue}`;
-      if((batchUnits.get(key)||0)>10)return 14;
+  const lines=variants.map(variant=>{
+    const work=variant.workId||variant.work,service=variant.serviceId||variant.workOption||variant.material;
+    const {category,option}=resolveWorkSelection(work,service);
+    const rule=productionBatchRule(work,service);
+    if(rule){
+      const units=priceUnitsForSelection(work,variant.selectedTeeth||variant.teeth||[],variant.units,variant.pricingUnit||category?.pricingUnit,service);
+      batchUnits.set(rule.group,(batchUnits.get(rule.group)||0)+units);
     }
-    return line.selection.option?.productionDays??null;
-  }).filter(Number.isFinite);
+    return {option,rule};
+  });
+  const terms=lines.map(({option,rule})=>productionTerm(option,rule,batchUnits.get(rule?.group))).filter(Number.isFinite);
   return terms.length?Math.max(...terms):null;
 }
 

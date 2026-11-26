@@ -1,16 +1,16 @@
 {
-  "task": "Список подзаказов в карточке начисления",
-  "baseCommit": "4d888defdea1f3c49842fbf0dd11dbdc29d713f7",
-  "baseRelease": "20261125T141514Z-4d888defdea1",
+  "task": "Сроки реставраций стандарт и мастер по количеству единиц",
+  "baseCommit": "15889569b4fd6a54c48a178390b359ba26189a2e",
+  "baseRelease": "20261125T142416Z-15889569b4fd",
   "files": [
     "app.js",
+    "catalog-order.test.js",
     "index.html",
-    "payroll-api.js",
-    "payroll-api.test.js",
-    "payroll-ui.js",
+    "price-print.js",
     "release-intent.json",
-    "styles.css",
     "technician.js",
+    "tools/interface-controls.test.mjs",
+    "work-catalog.js",
     "worker.js"
   ],
   "removals": []

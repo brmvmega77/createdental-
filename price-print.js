@@ -1,4 +1,4 @@
-import {isHighVolumeLithiumRestoration,promoPriceForSelection} from './work-catalog.js';
+import {productionBatchRule,promoPriceForSelection} from './work-catalog.js';
 
 // A clinic sheet uses the saved catalogue and that clinic's current special prices.
 export function buildClinicPriceCatalog(data){
@@ -20,8 +20,9 @@ const dayLabel=days=>{
 };
 const deadlineMarkup=(category,option)=>{
   const days=typeof option==='string'?null:option?.productionDays;
-  if(!isHighVolumeLithiumRestoration(category?.name,typeof option==='string'?option:option?.name))return dayLabel(days);
-  return `<div class="price-print-terms"><span class="price-print-quantity">≤ 10 ед.</span><span>${dayLabel(days)}</span><span class="price-print-quantity">11+ ед.</span><span>14 рабочих дней</span></div>`;
+  const batch=productionBatchRule(category?.name,typeof option==='string'?option:option?.name);
+  if(!batch)return dayLabel(days);
+  return `<div class="price-print-terms"><span class="price-print-quantity">≤ ${batch.limit} ед.</span><span>${dayLabel(days)}</span><span class="price-print-quantity">${batch.limit+1}+ ед.</span><span>${dayLabel(batch.largeDays)}</span></div>`;
 };
 
 function markup(catalog,logo){

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {promoAccordionMarkup,downwardMenuLayout} from '../public/assets/interface-controls.js';
-import {workCatalog,rubles,isHighVolumeLithiumRestoration,camMethodLabel,promoPricingEnabled} from '../work-catalog.js';
+import {workCatalog,rubles,productionBatchRule,camMethodLabel,promoPricingEnabled} from '../work-catalog.js';
 import {preparePromoDraft,promoClinicPickerMarkup} from '../promo-clinic-ui.js';
 import * as production from '../production-routes.js';
 import {pathFor} from '../routes.js';
@@ -20,14 +20,14 @@ test('dropdown layout always begins below the field including a late selected mo
 test('actual pricing page uses accordion bodies without losing code, active status or price fields',()=>{
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start);assert(start>0&&end>start);
   const state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,promoOpenIndex:-1,pricingEditingRows:{},pricingEditingCategories:{},pricingOrderChanged:false};
-  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();');
-  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,isHighVolumeLithiumRestoration,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
+  const render=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','productionBatchRule','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();');
+  const html=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[{code:'DEMO',name:'Sample',prices:{}}],String,rubles,productionBatchRule,()=>'<svg></svg>','<svg></svg>',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   assert.match(html,/<details[^>]*data-tech-promo-index="0"/);assert.match(html,/data-promo-field="code"/);assert.match(html,/data-promo-price/);assert(!html.includes('Перетаскивайте разделы или услуги'));
   assert.ok(!/data-promo-price disabled/.test(html));assert.match(html,/Выберите клиники и задайте для них специальные цены/);assert.ok(!html.includes('Специальные цены временно отключены'));
   assert.equal((html.match(/data-pricing-field="days"/g)||[]).length,workCatalog.reduce((sum,category)=>sum+category.options.length,0));const deadlines=[...html.matchAll(/<select[^>]*data-pricing-field="days"[^>]*>([\s\S]*?)<\/select>/g)];assert.equal(deadlines.length,workCatalog.reduce((sum,category)=>sum+category.options.length,0));
   assert.ok(deadlines.every(([select])=>/ disabled(?:\s|>)/.test(select)));
   state.pricingEditingRows['0:0']=true;
-  const edited=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
+  const edited=render(state,structuredClone(workCatalog),()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,productionBatchRule,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   const editedSelects=[...edited.matchAll(/<select[^>]*data-pricing-field="days"[^>]*>/g)];
   assert.equal(editedSelects.filter(([select])=>!select.includes('disabled')).length,1);
   const css=fs.readFileSync(new URL('../public/assets/chief-restore.css',import.meta.url),'utf8');assert.match(css,/\.tech-pricing-deadline-editor>\.down-select\{display:block\}/);
@@ -46,7 +46,7 @@ test('clinic, chief, staff and print modules resolve one live catalogue includin
   workCatalog.splice(0,workCatalog.length,...structuredClone(saved));
   for(const mod of modules)assert.deepEqual(mod.workCatalog,saved);
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start),state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,pricingEditingRows:{},pricingEditingCategories:{}};
-  const html=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','isHighVolumeLithiumRestoration','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,isHighVolumeLithiumRestoration,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
+  const html=Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','productionBatchRule','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,productionBatchRule,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   assert.match(html,/Стандарт/);assert.match(html,/Мастер/);assert.match(html,/10.?000 ₽/);assert.match(html,/12.?000 ₽/);
  }finally{workCatalog.splice(0,workCatalog.length,...before)}
 });

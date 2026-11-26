@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {workCatalog,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
+import {workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -260,4 +260,23 @@ test('different restorations keep independent teeth in either selection order',(
  }
  const bridges=create();bridges.state.toothMode='Мост';bridges.selectWorkOption(slav);bridges.clickTooth(26);assert.equal(bridges.state.orderVariants.length,0);bridges.clickTooth(24);bridges.selectWorkOption(zirconia);bridges.clickTooth(14);bridges.clickTooth(12);
  assert.deepEqual(bridges.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[24,25,26]],[zirconia,[12,13,14]]]);
+});
+
+test('restoration production terms count units by tier across materials and service lines',()=>{
+  const work='Реставрации';
+  const position=(tier,material,units)=>({work,workOption:`Реставрация из ${material} (${tier})`,units});
+  for(const material of ['дисиликата лития','ZrO2','дисиликата лития / ZrO2']){
+    for(const [tier,units,days] of [['стандарт',6,8],['стандарт',7,10],['мастер',10,10],['мастер',11,14]]){
+      const row=position(tier,material,units);
+      assert.equal(productionDaysForOrder({variants:[row]}),days);
+      assert.equal(productionDaysForSelection(work,row.workOption,[],units),days);
+      assert.equal(productionDaysForOrder({work,material:row.workOption,quantity:units}),days);
+    }
+  }
+  const lines=[position('стандарт','ZrO2',4),position('стандарт','дисиликата лития',3)];
+  assert.equal(productionDaysForOrder({variants:lines}),10);
+  lines.push(position('мастер','ZrO2',5));
+  assert.equal(productionDaysForOrder({variants:lines}),10);
+  lines.push(position('мастер','дисиликата лития',6));
+  assert.equal(productionDaysForOrder({variants:lines}),14);
 });
