@@ -974,16 +974,35 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     await send(chatId,'Связь этого чата с CRM отключена главным техником.',{},false).catch(()=>{});return true;
   }
 
-  async function sendOrderPicker(chatId,clinic,page=0){
-    const orders=activeOrdersForClinic(portalSnapshot(),clinic.id);
+  function sendOrderStatus(chatId,snapshot,order){
+    return send(chatId,`Заказ ${order.id}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:quickMenuMarkup()});
+  }
+  async function sendOrderPicker(chatId,clinic,page=0,requestedId=''){
+    const snapshot=portalSnapshot(),orders=activeOrdersForClinic(snapshot,clinic.id);
+    if(requestedId){
+      const order=orders.find(item=>item.id.toUpperCase()===requestedId.toUpperCase());
+      if(order)return sendOrderStatus(chatId,snapshot,order);
+      return send(chatId,'Заказ с таким номером не найден среди действующих заказов вашей клиники. Посмотреть список: /status.');
+    }
     if(!orders.length)return send(chatId,'У клиники пока нет действующих заказов.',{reply_markup:quickMenuMarkup()});
-    const size=12,last=Math.ceil(orders.length/size)-1,index=Math.min(page,last);
-    const rows=orders.slice(index*size,(index+1)*size).map(order=>[{text:orderPickerLabel(order),callback_data:`tgorder:status:${order.id}`}]);
-    const pages=[];
-    if(index>0)pages.push({text:'‹ Назад',callback_data:`tgstatuspage:${index-1}`});
-    if(index<last)pages.push({text:'Дальше ›',callback_data:`tgstatuspage:${index+1}`});
+    if(orders.length===1)return sendOrderStatus(chatId,snapshot,orders[0]);
+    const size=8,last=Math.ceil(orders.length/size)-1,index=Math.min(page,last);
+    const visible=orders.slice(index*size,(index+1)*size);
+    const lines=visible.map(order=>
+      `${String(order.patient||'Пациент не указан').slice(0,120)} · ${order.id}\n${orderStage(snapshot,order)} · Срок: ${order.date||'не указан'}`
+    );
+    const rows=[];
+    for(const order of visible){
+      const data=`tgorder:status:${order.id}`;
+      if(Buffer.byteLength(data)<=64)rows.push([{text:orderPickerLabel(order),callback_data:data}]);
+    }
+    const pages=[],links=[];
+    if(index>0){pages.push({text:'‹ Назад',callback_data:`tgstatuspage:${index-1}`});links.push(`Назад /status_${index}`)}
+    if(index<last){pages.push({text:'Дальше ›',callback_data:`tgstatuspage:${index+1}`});links.push(`Дальше /status_${index+2}`)}
     if(pages.length)rows.push(pages);
-    return send(chatId,'Выберите заказ, чтобы посмотреть статус и срок.',{reply_markup:{inline_keyboard:rows}});
+    const title=last?`Заказы клиники · ${index+1} из ${last+1}`:'Заказы клиники';
+    const text=[title,...lines,'Подробнее — отправьте /status и номер заказа.',...links].join('\n\n');
+    return send(chatId,text,{reply_markup:{inline_keyboard:rows}});
   }
   async function handleCallback(callback){
     const message=callback.message,clinic=boundClinicForMessage(message||{});
@@ -1002,7 +1021,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       const order=activeOrdersForClinic(snapshot,clinic.id).find(item=>item.id===id);
       if(!order)return answerCallback(callback.id,'Заказ не найден');
       await answerCallback(callback.id,'Статус готов');
-      return send(chatId,`Заказ ${order.id}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:quickMenuMarkup()});
+      return sendOrderStatus(chatId,snapshot,order);
     }
     await answerCallback(callback.id,'Эта кнопка устарела. Открываю меню.');
     return sendMenu(chatId);
@@ -1025,7 +1044,9 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       return;
     }
     if(['/start','/connect','/help','/menu'].includes(command)||normalizedUsername(text)===normalizedUsername(botIdentity.username)||normalize(text)==='бот')return sendMenu(message.chat.id);
-    if(command==='/status')return sendOrderPicker(message.chat.id,clinic);
+    if(command==='/status')return sendOrderPicker(message.chat.id,clinic,0,text.split(/\s+/).slice(1).join(' '));
+    const statusPage=command.match(/^\/status_([1-9]\d{0,6})$/);
+    if(statusPage)return sendOrderPicker(message.chat.id,clinic,Number(statusPage[1])-1);
     if(command==='/human')return send(message.chat.id,'@CreateDental_io, вас зовут в этот чат.');
     if(['/new','/edit','/file','/due','/cancel'].includes(command))return sendMenu(message.chat.id);
     if(message.document||message.photo)return send(message.chat.id,'Файлы к заказу можно приложить в кабинете клиники.',{reply_markup:quickMenuMarkup()});
