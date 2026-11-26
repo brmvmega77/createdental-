@@ -1,7 +1,7 @@
 {
-  "task": "Уточнить подписи типов заказа в кабинете клиники",
-  "baseCommit": "b28f327a57d66fa1b238616c5caf4dd2d75314dd",
-  "baseRelease": "20261126T013134Z-b28f327a57d6",
+  "task": "Исправить подсказку выбора комплектующих для коронки",
+  "baseCommit": "d24ee76e2581fe80a61ba0dfb5f9208078cd3f53",
+  "baseRelease": "20261126T123811Z-d24ee76e2581",
   "files": [
     "app.js",
     "index.html",
