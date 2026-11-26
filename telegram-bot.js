@@ -1027,7 +1027,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     return sendMenu(chatId);
   }
   async function sendMenu(chatId){
-    return send(chatId,'/status — Статус заказа\n/human — Позвать человека',{reply_markup:quickMenuMarkup()});
+    return send(chatId,'Что нужно сделать?',{reply_markup:quickMenuMarkup()});
   }
 
   async function handleMessage(message){

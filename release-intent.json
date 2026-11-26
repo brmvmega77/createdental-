@@ -1,7 +1,7 @@
 {
-  "task": "Показывать список заказов, статусы, сроки и переход между страницами текстом в Telegram",
-  "baseCommit": "174cc6ff9986455cbf6e6fbffb2f35ab536e97b7",
-  "baseRelease": "20261126T155316Z-174cc6ff9986",
+  "task": "Вернуть компактное меню Гарри с вопросом и двумя кнопками в одном ряду",
+  "baseCommit": "54647dce064256f7376f799fb214dbdbb2f39fc1",
+  "baseRelease": "20261126T155918Z-54647dce0642",
   "files": [
     "release-intent.json",
     "telegram-bot.js",

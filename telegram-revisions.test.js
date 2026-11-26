@@ -37,8 +37,9 @@ test('Harry serves status and human contact while rejecting retired order action
  for(const id of ['MULTI','NATURAL'])assert.ok(list.text.includes(id+'\\nНовый · Срок: 30.11.2026'));
  assert.ok(sent.some(m=>m.text.startsWith('Заказ NATURAL')&&m.text.includes('Статус: Новый')));
  assert.ok(sent.some(m=>m.text.startsWith('Заказ с таким номером не найден')));
- const menuIndex=sent.findIndex(m=>m.text.startsWith('/status — Статус заказа')&&m.text.includes('/human — Позвать человека'));
+ const menuIndex=sent.findIndex(m=>m.text==='Что нужно сделать?');
  assert.notEqual(menuIndex,-1);
+ assert.deepEqual(sent[menuIndex].reply_markup.inline_keyboard,[[{text:'🔎 Статус заказа',callback_data:'tgquick:status'},{text:'👤 Позвать человека',callback_data:'tgquick:human'}]]);
  assert.deepEqual(repaired.find(m=>m.message_id===menuIndex+1)?.reply_markup,sent[menuIndex].reply_markup);
  assert.deepEqual(registered,['menu','status','human']);
  assert.equal(sent.filter(m=>m.text.includes('@CreateDental_io')).length,2);
