@@ -1,11 +1,14 @@
 {
-  "task": "Исправить подсказку выбора комплектующих для коронки",
-  "baseCommit": "d24ee76e2581fe80a61ba0dfb5f9208078cd3f53",
-  "baseRelease": "20261126T123811Z-d24ee76e2581",
+  "task": "Оформить сроки стандарта и мастера так же, как у реставрации по Славичеку",
+  "baseCommit": "19644f5cae4720bc9fea98689ef5c1b0117adcfe",
+  "baseRelease": "20261126T124115Z-19644f5cae47",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json"
+    "public/assets/chief-restore.css",
+    "release-intent.json",
+    "technician.js",
+    "tools/interface-controls.test.mjs"
   ],
   "removals": []
 }

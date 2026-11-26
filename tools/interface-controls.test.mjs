@@ -48,12 +48,13 @@ test('clinic, chief, staff and print modules resolve one live catalogue includin
   const start=source.indexOf('  function pricingPage(){'),end=source.indexOf('  function camSettingsPage(){',start),state={pricingDraft:null,deliverySettingsDraft:null,promoCodesDraft:null,pricingEditingRows:{},pricingEditingCategories:{}};
   const render=()=>Function('state','workCatalog','deliverySettings','promoCodes','safe','rubles','productionBatchRule','icon','chiefEditIcon','promoAccordionMarkup','promoPricingEnabled','clients','preparePromoDraft','promoClinicPickerMarkup',source.slice(start,end)+';return pricingPage();')(state,workCatalog,()=>({freeThreshold:4000,fee:500}),()=>[],String,rubles,productionBatchRule,()=>'', '',promoAccordionMarkup,promoPricingEnabled,[],preparePromoDraft,promoClinicPickerMarkup);
   const html=render();
-  for(const [quantity,days] of [['1–6',8],['От 7',10],['1–10',10],['От 11',14]])assert.ok(html.includes(`<dt>${quantity} ед.</dt><dd>${days} рабочих дней</dd>`));
-  assert.ok(!html.includes('data-pricing-field="days"'));
+  const notes=[...html.matchAll(/<small class="tech-pricing-deadline-note">([^<]+)<\/small>/g)].map(match=>match[1]);
+  assert.deepEqual(notes,['До 6 ед. включительно — 8 рабочих дней. От 7 ед. — 10 рабочих дней.','До 10 ед. включительно — 10 рабочих дней. От 11 ед. — 14 рабочих дней.']);
+  assert.equal((html.match(/disabled data-pricing-field="days"/g)||[]).length,2);
   state.pricingEditingRows['0:0']=true;
   const editing=render();
-  assert.match(editing,/<select aria-label="Срок для 1–6 ед\."[^>]+data-pricing-field="days"/);
-  assert.ok(editing.includes('<dt>От 7 ед.</dt><dd>10 рабочих дней</dd>'));
+  assert.match(editing,/<select aria-label="Срок производства" title="8 рабочих дней"\s+data-pricing-field="days"/);
+  assert.ok(notes.every(note=>editing.includes(note)));
   assert.match(html,/Стандарт/);assert.match(html,/Мастер/);assert.match(html,/10.?000 ₽/);assert.match(html,/12.?000 ₽/);
  }finally{workCatalog.splice(0,workCatalog.length,...before)}
 });
