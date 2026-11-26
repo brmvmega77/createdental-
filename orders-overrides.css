@@ -725,3 +725,12 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   border-radius: 4px;
   padding: 1px 3px;
 }
+
+/* The stage names read as one column in grouped, list and card views. */
+[data-chief-order-results] :is(.tech-stage, .chief-order-card-stage) {
+  color: var(--cd-night-secondary, #555);
+}
+[data-chief-order-results] .tech-orders-table .tech-stage {
+  padding: 0;
+  background: transparent;
+}
