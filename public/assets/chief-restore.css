@@ -2202,6 +2202,30 @@ html[data-theme="dark"] .finance-panel .finance-error {color:#f2a7a7}
   .finance-entry-actions button {min-height:44px}
 }
 
+/* Keep quantity and lead time together within the production column. */
+.tech-pricing-terms {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: var(--cd-night-ink,#333);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.tech-pricing-terms > div {
+  display: grid;
+  grid-template-columns: 4.8em minmax(0,1fr);
+  align-items: baseline;
+  column-gap: 8px;
+}
+.tech-pricing-terms dt { color: var(--cd-night-secondary,#606060); font-weight: 500; }
+.tech-pricing-terms dd { margin: 0; font-weight: 650; }
+.is-editing .tech-pricing-terms > div:first-child { grid-template-columns: 1fr; }
+@media(max-width:760px) {
+  #app[data-tech-pricing-restored] .tech-pricing-list .tech-catalog-row > .tech-pricing-tiered:nth-child(3) { grid-column: 1/-1; grid-row: 3; }
+  .tech-pricing-terms { font-size: 14px; }
+}
+
 /* Expense categories share the finance palette in light and dark themes. */
 .finance-categories {grid-column:1/-1;padding:16px 0;border-block:1px solid var(--finance-line);min-width:0}
 .finance-categories p {margin:0 0 16px;color:var(--finance-muted);font-size:13px;line-height:1.5}
