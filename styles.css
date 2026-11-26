@@ -561,6 +561,7 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 /* Clinic order builder: tooth selection, work catalogue and live summary */
 .order-builder-wizard{padding:26px;overflow:hidden}
 .patient-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.patient-name-fields{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
 .order-builder{display:grid;grid-template-columns:minmax(255px,.82fr) minmax(390px,1.25fr) minmax(245px,.74fr);gap:28px;align-items:start}
 .order-builder section,.order-builder aside{min-width:0}
 .order-builder h2{margin:0;font-size:20px;line-height:1.25}
