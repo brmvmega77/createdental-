@@ -1,7 +1,7 @@
 {
-  "task": "Подсветить карточки заказов по сроку сдачи",
-  "baseCommit": "048ff0a4fb1c55ada98729290dd38ce9eed04f9f",
-  "baseRelease": "20261126T191701Z-048ff0a4fb1c",
+  "task": "Использовать обычный цвет текста для дат на подсвеченных карточках заказов",
+  "baseCommit": "2ddb7f4c1135b305e9e973f85b5d1964b42f51f2",
+  "baseRelease": "20261126T192045Z-2ddb7f4c1135",
   "files": [
     "index.html",
     "orders-overrides.css",

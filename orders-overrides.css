@@ -707,23 +707,10 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
 
 /* Production deadlines in the chief technician's table and mobile cards. */
 [data-chief-order-results] .chief-due-date {
+  color: inherit;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   white-space: nowrap;
-}
-.chief-due-date.due-later { color: #167043; }
-.chief-due-date.due-soon { color: #856100; }
-.chief-due-date.due-tomorrow { color: #b52e36; }
-.chief-due-date.due-today { color: #111; }
-[data-theme="dark"] .chief-due-date.due-later { color: #80d5a3; }
-[data-theme="dark"] .chief-due-date.due-soon { color: #f0c75b; }
-[data-theme="dark"] .chief-due-date.due-tomorrow { color: #ff9a9e; }
-[data-theme="dark"] .chief-due-date.due-today {
-  color: #fff;
-  background: #101113;
-  border: 1px solid #676d73;
-  border-radius: 4px;
-  padding: 1px 3px;
 }
 
 /* The stage names read as one column in grouped, list and card views. */
@@ -777,10 +764,5 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   [data-chief-order-results] tr:has(.due-today) :is(td, .tech-order-group-primary, .tech-order-group-stat, strong, small, .tech-order-type-label, .tech-stage, .tech-order-participants, .tech-order-participants li),
   [data-chief-order-results] .chief-order-card:has(.due-today) .chief-order-card-stage {
     color: #eef0f2 !important;
-  }
-  html:not([data-theme="dark"]) [data-chief-order-results] .due-today {
-    background: #f3f4f4;
-    border-radius: 4px;
-    padding: 1px 3px;
   }
 }
