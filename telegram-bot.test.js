@@ -242,8 +242,8 @@ test('detects when this bot is added to a group',()=>{
 
 test('keeps the welcome guide within the Telegram message limit',()=>{
   assert.ok(telegramInternals.welcomeText.includes('/menu'));
-  assert.ok(telegramInternals.welcomeText.includes('до 10 файлов'));
-  assert.ok(!telegramInternals.welcomeText.includes('Файл до 20 МБ'));
+  assert.match(telegramInternals.welcomeText,/проверить статус или позвать сотрудника/);
+  assert.doesNotMatch(telegramInternals.welcomeText,/Новый заказ|загрузить файл|отменить заказ/i);
   assert.ok(telegramInternals.welcomeText.length<4096);
 });
 

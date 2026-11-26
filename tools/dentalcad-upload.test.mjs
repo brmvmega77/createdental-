@@ -47,7 +47,7 @@ test('server validates dentalCAD as binary data and preserves file purpose and s
  for(const ext of rawExtensions){assert(valid('.'+ext,Buffer.from([0,1,255,42])));assert(!valid('.'+ext,Buffer.alloc(0)));assert.equal(validate({name:'photo.'+ext,size:123,purpose:'source-photo'}).purpose,'source-photo');assert.throws(()=>validate({name:'photo.'+ext,size:123,purpose:'cad-review'}));}
  for(const input of [{name:'bad.dentalCAD.exe',size:123},{name:names[0],size:0},{name:names[0],size:201*1024*1024},{name:names[0],size:123,purpose:'cad-review'},{name:names[0],size:123,purpose:'source-photo'}])assert.throws(()=>validate(input));
 });
-test('HTTP: clinic, chief, employee, messages, photo uploads and links store dentalCAD and camera RAW on Disk',async t=>{
+test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and camera RAW on Disk while retired Telegram links are rejected',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-dentalcad-')),data=path.join(dir,'.data');fs.mkdirSync(data);
  const employees=[{id:'w1',name:'CAD',originalName:'CAD',status:'active',specialty:'CAD/CAM оператор'},{id:'w2',name:'Коллега',originalName:'Коллега',status:'active',specialty:'CAM оператор'}];
  const order={id:'DENTALCAD',clinicId:'clinic',clinic:'Клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',status:'В работе',date:'31.12.2026',teeth:[11],sum:'4 000 ₽'};
@@ -72,7 +72,7 @@ test('HTTP: clinic, chief, employee, messages, photo uploads and links store den
  }
  for(const user of ['chief','clinic']){const prepared=ok(await api('/api/uploads/init',user,{target:'message',clinicId:'clinic',name:user+'-message.'+ext,size:123}));assert.equal(ok(await api('/api/uploads/'+prepared.uploadId+'/complete',user,{}),201).attachment.type,'application/octet-stream');}
  const staff=ok(await api('/api/staff-chat/files/init','w1',{peerId:'worker:w2',name:'staff.'+ext,size:123}));assert.equal(ok(await api('/api/staff-chat/files/complete','w1',{uploadId:staff.uploadId})).attachment.name,'staff.'+ext);
- const large=ok(await api('/api/large-upload/'+linkToken(ext)+'/init','',{name:'link.'+ext,size:123}));assert.equal(ok(await api('/api/large-upload/'+linkToken(ext)+'/complete/'+large.uploadId,'',{}),201).file.name,'link.'+ext);
+ assert.equal((await api('/api/large-upload/'+linkToken(ext)+'/init','',{name:'link.'+ext,size:123})).status,410);
  if(rawExtensions.includes(ext))for(const purpose of ['source-photo','result-photo']){const photo=ok(await api('/api/uploads/init','chief',{target:'order',orderId:order.id,name:purpose+'.'+ext,size:123,purpose}));assert.equal(ok(await api('/api/uploads/'+photo.uploadId+'/complete','chief',{}),201).file.purpose,purpose);}
  }
  assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:order.id,name:'source.NEF',size:123,purpose:'source-photo'})).status,403);
@@ -80,5 +80,5 @@ test('HTTP: clinic, chief, employee, messages, photo uploads and links store den
  assert.equal((await api('/api/uploads/init','chief',{target:'order',orderId:order.id,name:'wrong.dentalCAD',size:123,purpose:'cad-review'})).status,400);
  assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:'OTHER',name:'private.dentalCAD',size:123})).status,404);
  assert.equal((await api('/api/uploads/init','',{target:'order',orderId:order.id,name:'no-auth.dentalCAD',size:123})).status,401);
- const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,extensions.length*4+rawExtensions.length*2);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
+ const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,extensions.length*3+rawExtensions.length*2);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
 });

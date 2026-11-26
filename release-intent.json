@@ -1,18 +1,148 @@
 {
-  "task": "Разрешить главному технику менять цену услуги в сохранённом заказе",
-  "baseCommit": "fa9a913750f68a33bba1491308e00dbdd8555012",
-  "baseRelease": "20261126T125326Z-fa9a913750f6",
+  "task": "Оставить Гарри статусы заказов, уведомления и вызов сотрудника",
+  "baseCommit": "ca8d812e1fafc8985ea0a383b19ca69355eec710",
+  "baseRelease": "20261126T130104Z-ca8d812e1faf",
   "files": [
-    "app.js",
-    "index.html",
-    "lab-orders.js",
-    "order-revision.js",
-    "order-revision.test.js",
-    "public/assets/chief-order-jaws.css",
+    "README.md",
+    "portal-data.js",
     "release-intent.json",
     "server.js",
-    "technician.js",
-    "workflow-edgecases.test.js"
+    "telegram-bot.js",
+    "telegram-bot.test.js",
+    "telegram-revisions.test.js",
+    "tools/dentalcad-upload.test.mjs",
+    "tools/order-flow-fixes.test.mjs"
   ],
-  "removals": []
+  "removals": [
+    {
+      "file": "server.js",
+      "symbol": "attachTelegramFileToOrder",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "claimLargeUploadDraft",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "createLargeUploadDraftLink",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "createLargeUploadLink",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "getLargeUploadDraftStatus",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "handleLargeUpload",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "largeLinkKey",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "server.js",
+      "symbol": "saveTelegramAttachment",
+      "reason": "Отключение загрузки и прикрепления файлов к заказам из Telegram по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "analyze",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "attachmentList",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "canConfirm",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "contextKey",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "currentContext",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "currentGuidedAction",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "doctorChoiceState",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "doctorPrompt",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "downloadTelegramFile",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "editMessage",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "executePending",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "promptEditPosition",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "propose",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "rememberContext",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "rememberGuidedAction",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "saveTelegramPhoto",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "sendConfirmation",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    },
+    {
+      "file": "telegram-bot.js",
+      "symbol": "takeGuidedAction",
+      "reason": "Удаление сценариев оформления, правки, отмены и прикрепления файлов в клиническом боте по запросу пользователя."
+    }
+  ]
 }

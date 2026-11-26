@@ -53,6 +53,8 @@ const defaults=()=>({
 });
 let state=defaults();
 let saveQueue=Promise.resolve();
+let committedOrderListener;
+export function onCommittedOrders(listener){committedOrderListener=listener}
 const databaseUrl=process.env.PORTAL_DATABASE_URL||process.env.DATABASE_URL||'';
 const databasePool=databaseUrl?new Pool({connectionString:databaseUrl,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000}):null;
 const portalSchemaVersion=1;
@@ -666,6 +668,9 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       if(state.salaryAccruals!==previousAccruals)changedKeys.add('salaryAccruals');
       await persistState([...changedKeys]);
     } catch(error){state.clients=previousClients;state.orders=previousOrders;state[key]=previous;state.promoCodes=previousPromoCodes;state.orderOverrides=previousOverrides;state.collectionVersions=previousVersions;state.orderHistory=previousHistory;state.salaryAccruals=previousAccruals;if(key==='workCatalog')workCatalog.splice(0,workCatalog.length,...cloneCatalog(previous));throw error}
+    if(committedOrderListener&&(key==='orders'||key==='orderOverrides')){
+      try{committedOrderListener(previousState,state)}catch(error){console.error('Order stage notification failed:',error.message)}
+    }
   });
   await saveQueue;
   return portalSnapshot();

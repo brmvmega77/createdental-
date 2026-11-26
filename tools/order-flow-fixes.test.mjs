@@ -61,5 +61,6 @@ test('CAD return identifies chief QC, legacy QC and later doctor decisions indep
  assert.equal(change.cadReview.returnedByRole,'technician');assert.equal(isChief(change),true);assert.equal(isChief({...change,cadReview:{status:'returned',reviewedAt:change.qualityDecision.at}}),true);
  assert.equal(isChief({...change,cadReview:{status:'returned',reviewedAt:'2026-11-18T12:00:00Z'}}),false);
  assert.equal(isChief({...change,cadReview:{status:'returned',reviewedByRole:'clinic',returnedByRole:'clinic',reviewedAt:change.qualityDecision.at}}),false);
- for(const file of ['server.js','telegram-bot.js'])assert.match(read(file),/returnedByRole:approved\?'':'clinic',reviewedByRole:'clinic'/);
+ assert.doesNotMatch(read('telegram-bot.js'),/action==='tgcad'/);
+ assert.match(read('server.js'),/returnedByRole:approved\?'':'clinic',reviewedByRole:'clinic'/);
 });

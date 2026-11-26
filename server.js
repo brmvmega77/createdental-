@@ -26,7 +26,7 @@ import {spawn} from 'node:child_process';
 import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
-import {removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
+import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
 import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,revokeOtherSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
@@ -817,10 +817,7 @@ async function handlePortal(req,res,url){
       if(key==='orderOverrides')for(const [id,detail] of Object.entries(value)){
         const before=snapshot.orderOverrides[id]||{};
         if(detail&&(detail.assignee!==before.assignee||detail.technician!==before.technician||detail.preprodTechnician!==before.preprodTechnician||detail.frameTechnician!==before.frameTechnician||detail.category1Technician!==before.category1Technician||detail.painter!==before.painter||detail.ceramicist!==before.ceramicist||detail.cadOperator!==before.cadOperator||detail.milling?.completedAt&&!before.milling?.completedAt)){const order=snapshot.orders.find(item=>item.id===id);if(order)void employeeTelegramBridge?.notifyAssignment(order,detail,before).catch(error=>console.error('Employee Telegram assignment notification failed:',error.message))}
-        if(detail?.stage==='Согласование CAD'&&before.stage!=='Согласование CAD'){
-          const order=snapshot.orders.find(item=>item.id===id),previewUrl=createCadPreviewLink(order&&{...order,cadReview:detail.cadReview});
-          if(order&&requiresDoctorCadApproval(order)&&previewUrl)void telegramBridge?.sendAutomatedMessage(order.clinicId,`CAD по заказу ${order.parentOrderId||order.id}${order.parentOrderId?' · '+order.material:''} готов к согласованию врача.`,{reply_markup:{inline_keyboard:[[{text:'Открыть CAD',url:previewUrl}],[{text:'✅ Принять заказ',callback_data:`tgcad:approve:${order.id}`}],[{text:'↩️ Вернуть заказ',callback_data:`tgcad:return:${order.id}`}]]}}).catch(error=>console.error('Telegram CAD notification failed:',error.message));
-        }
+
       }
       if(key==='tasks')for(const task of value){
         const before=snapshot.tasks.find(item=>item.id===task.id);
@@ -1002,8 +999,6 @@ async function reviewClientRequest(req,res,user,requestId,decision){
       }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}
     }
     await recordPortalEvent(order.id,{role:'technician',name:reviewedBy},decision==='approve'?'client_request_approved':'client_request_rejected',{clinicId:order.clinicId,summary:request.manual&&decision==='approve'?'Правки по запросу клиники внесены':`Запрос на ${clientRequestLabel(request.type)} ${decision==='approve'?'одобрен':'отклонён'}`,clientRequestId:request.id}).catch(()=>{});
-    const resultText=decision==='approve'?(request.manual?`Правки по заказу ${order.id} внесены главным техником.`:`Запрос на ${clientRequestLabel(request.type)} по заказу ${order.id} одобрен главным техником.`):`Запрос на ${clientRequestLabel(request.type)} по заказу ${order.id} отклонён главным техником.`;
-    void telegramBridge?.sendAutomatedMessage(order.clinicId,resultText).catch(error=>console.error('Telegram client request notification failed:',error.message));
     return json(res,200,{ok:true,request:reviewedRequest,portal:portalSnapshot()});
   }catch(error){if(error.status===400)return json(res,400,{error:error.message});if(error.message==='collection_conflict')return json(res,409,{error:'Данные заказа изменились. Обновите страницу.'});console.error('Client request decision failed:',error.message);return json(res,500,{error:'Не удалось обработать запрос'})}
 }
@@ -1391,85 +1386,6 @@ async function handleUploads(req,res,url){
   }
   return json(res,404,{error:'Не найдено'});
 }
-function largeLinkKey(token){return createHash('sha256').update(String(token)).digest('hex')}
-function createLargeUploadLink(clinicId,orderId,requestedBy='Клиент Telegram'){
-  if(!readIntegrationSecret('yandexDiskToken'))throw new Error('Яндекс Диск ещё не подключён в профиле главного техника');
-  const snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===orderId&&item.clinicId===clinicId);
-  if(!order)throw new Error('Заказ не найден');
-  if(order.telegramDraft||snapshot.orderOverrides[order.id]?.stage==='Черновик из Telegram')throw new Error('Файлы можно загрузить после того, как главный техник примет заказ');
-  const token=randomBytes(32).toString('base64url'),key=largeLinkKey(token);
-  largeUploadLinks.set(key,{key,clinicId,orderId,requestedBy:String(requestedBy).slice(0,120),createdAt:Date.now(),expiresAt:Date.now()+uploadSessionLifetime,usedAt:0,startedCount:0,completedCount:0});
-  void persistLargeUploadLinks().catch(error=>console.error('Large upload link state save failed:',error.message));
-  const base=String(process.env.PUBLIC_BASE_URL||'https://createdental.io').replace(/\/$/,'');
-  return `${base}/large-upload.html?token=${encodeURIComponent(token)}`;
-}
-function createLargeUploadDraftLink(clinicId,draftInfo={},requestedBy='Клиент Telegram'){
-  if(!readIntegrationSecret('yandexDiskToken'))throw new Error('Яндекс Диск ещё не подключён в профиле главного техника');
-  const clinic=portalClient(clinicId);if(!clinic)throw new Error('Клиника не найдена');
-  const token=randomBytes(32).toString('base64url'),key=largeLinkKey(token);
-  largeUploadLinks.set(key,{key,clinicId,orderId:'',draft:true,draftInfo:{patient:String(draftInfo.patient||'').slice(0,160),work:String(draftInfo.work||'').slice(0,220),date:String(draftInfo.date||'').slice(0,40)},draftAttachmentIds:[],requestedBy:String(requestedBy).slice(0,120),createdAt:Date.now(),expiresAt:Date.now()+uploadSessionLifetime,usedAt:0,startedCount:0,completedCount:0});
-  void persistLargeUploadLinks().catch(error=>console.error('Large upload draft link state save failed:',error.message));
-  const base=String(process.env.PUBLIC_BASE_URL||'https://createdental.io').replace(/\/$/,'');
-  return {href:`${base}/large-upload.html?token=${encodeURIComponent(token)}`,key};
-}
-function getLargeUploadDraftStatus(key){
-  const link=largeUploadLinks.get(String(key||''));
-  return {files:link?.draft?Number(link.completedCount)||0:0};
-}
-async function handleLargeUpload(req,res,url){
-  const match=url.pathname.match(/^\/api\/large-upload\/([A-Za-z0-9_-]{30,80})(?:\/(init|complete|cancel|finish)(?:\/([a-f0-9]{36}))?)?$/);
-  if(!match)return json(res,404,{error:'Ссылка не найдена'});
-  const token=match[1],action=match[2]||'',uploadId=match[3]||'',link=largeUploadLinks.get(largeLinkKey(token));
-  if(!link||link.expiresAt<Date.now()||link.usedAt)return json(res,410,{error:'Ссылка истекла или уже использована'});
-  const snapshot=portalSnapshot(),order=link.draft?null:snapshot.orders.find(item=>item.id===link.orderId&&item.clinicId===link.clinicId),clinic=portalClient(link.clinicId);
-  if(!clinic||(!link.draft&&!order))return json(res,404,{error:'Заказ не найден'});
-  if(order&&(order.status==='Отменён'||order.telegramDraft||snapshot.orderOverrides[order.id]?.stage==='Черновик из Telegram'))return json(res,409,{error:'Загрузка файлов доступна после приёма заказа главным техником'});
-  if(req.method==='GET'&&!action)return json(res,200,{clinic:clinic.name,orderId:link.draft?'Новый заказ':order.id,patient:link.draft?link.draftInfo.patient:order.patient,work:link.draft?link.draftInfo.work:orderWorkLabel(order),date:link.draft?link.draftInfo.date:order.date,draft:Boolean(link.draft),maxSize:maximumAttachmentSize,maxFiles:maximumLargeUploadFiles,uploadedFiles:link.completedCount||0,existingFiles:link.draft?[]:(orderFiles[order.id]||[]).map(file=>({name:file.name,size:Number(file.size)||0})),expiresAt:new Date(link.expiresAt).toISOString()});
-  if(req.method==='POST'&&action==='init'){
-    if((link.startedCount||0)>=maximumLargeUploadFiles)return json(res,409,{error:`По одной ссылке можно загрузить не больше ${maximumLargeUploadFiles} файлов`});
-    let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные файла'})}
-    let description;try{description=validateUploadDescription({name:body.name,size:body.size,type:body.type,purpose:'order-file'})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
-    if(!link.draft&&duplicateOrderFile(order.id,description))return json(res,409,{error:`Файл «${description.name}» уже загружен в этот заказ`});
-    link.startedCount=(link.startedCount||0)+1;
-    try{return json(res,200,await beginDiskUpload({...description,target:link.draft?'telegram-draft':'order',orderId:order?.id||'',clinicId:clinic.id,owner:`large:${link.key}`,actorRole:'clinic',largeLinkKey:link.key}))}
-    catch(error){link.startedCount=Math.max(0,(link.startedCount||1)-1);console.error('Large upload init failed:',error.message);return json(res,502,{error:'Не удалось подготовить загрузку на Яндекс Диск'})}
-  }
-  if(req.method==='POST'&&action==='complete'&&uploadId){
-    const item=diskUploadSessions.get(uploadId);
-    if(!item||item.expiresAt<Date.now()||item.owner!==`large:${link.key}`||item.largeLinkKey!==link.key)return json(res,404,{error:'Загрузка не найдена или истекла'});
-    if(item.completing)return json(res,409,{error:'Загрузка уже обрабатывается'});item.completing=true;
-    try{
-      const result=await completeDiskUpload(item,`Telegram · ${link.requestedBy}`),file=result.file||result.attachment;
-      if(link.draft&&!result.alreadyRecorded)link.draftAttachmentIds=[...(link.draftAttachmentIds||[]),file.id];
-      if(!result.alreadyRecorded)link.completedCount=(link.completedCount||0)+1;
-      await persistLargeUploadLinks();
-      diskUploadSessions.delete(item.id);
-      return json(res,201,{ok:true,file,orderId:link.draft?'':order.id});
-    }catch(error){item.completing=false;console.error('Large upload completion failed:',error.message);return json(res,error.status===409?409:400,{error:error.message||'Не удалось подтвердить загрузку'})}
-  }
-  if(req.method==='POST'&&action==='cancel'&&uploadId){
-    const item=diskUploadSessions.get(uploadId);
-    if(!item||item.expiresAt<Date.now()||item.owner!==`large:${link.key}`||item.largeLinkKey!==link.key)return json(res,404,{error:'Загрузка не найдена или истекла'});
-    if(item.completing)return json(res,409,{error:'Файл уже отправляется'});
-    try{await deleteDiskResource(readIntegrationSecret('yandexDiskToken'),item.diskPath)}catch(error){console.error('Large upload cancel cleanup failed:',error.message)}
-    diskUploadSessions.delete(item.id);link.startedCount=Math.max(0,(link.startedCount||1)-1);
-    return json(res,200,{ok:true});
-  }
-  if(req.method==='POST'&&action==='finish'){
-    const completed=Math.min(maximumLargeUploadFiles,Number(link.completedCount)||0);
-    if(!completed)return json(res,409,{error:'Сначала загрузите хотя бы один файл'});
-    const previousUsedAt=link.usedAt;
-    link.usedAt=Date.now();
-    try{await persistLargeUploadLinks()}catch(error){link.usedAt=previousUsedAt;console.error('Large upload finish state save failed:',error.message);return json(res,503,{error:'Не удалось завершить загрузку. Повторите попытку'})}
-    const notification=link.draft
-      ?`Файлы пациента загружены (${completed}). Вернитесь к созданию заказа и продолжите оформление.`
-      :`✅ ${completed} ${completed===1?'файл':completed<5?'файла':'файлов'} загружено к заказу ${order.id}. Файлы уже прикреплены к заказу и доступны главному технику.`;
-    const extra=link.draft?{reply_markup:{inline_keyboard:[[{text:'✅ Файлы загружены, продолжить',callback_data:'tgnew:files:done'}]]}}:{};
-    const notified=await telegramBridge?.sendAutomatedMessage(link.clinicId,notification,extra).catch(error=>{console.error('Telegram upload completion notification failed:',error.message);return false})||false;
-    return json(res,201,{ok:true,files:completed,orderId:link.draft?'':order.id,telegramNotified:notified});
-  }
-  return json(res,405,{error:'Метод не поддерживается'});
-}
 const cadFileRemovalLocks=new Set();
 async function removeCadOrderFile(user,record){
  const {orderId,file}=record,snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===orderId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;
@@ -1765,7 +1681,6 @@ async function handleCadReview(req,res,url){
     await replacePortalCollection('orderOverrides',next,{role:'clinic',name:reviewer});
     await recordPortalEvent(orderId,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:order.clinicId,summary:approved?'CAD подтверждён врачом':`CAD возвращён моделировщику: ${comment}`,comment}).catch(()=>{});
     for(const target of cadTargets.filter(item=>item.id!==orderId))await recordPortalEvent(target.id,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:target.clinicId,summary:approved?'Общий CAD подтверждён врачом':`Общий CAD возвращён моделировщику: ${comment}`,comment,sharedFrom:sourceId}).catch(()=>{});
-    void telegramBridge?.sendAutomatedMessage(order.clinicId,approved?`CAD по заказу ${order.id} подтверждён. Заказ передан в изготовление.`:`CAD по заказу ${order.id} возвращён моделировщику. Комментарий: ${comment}`).catch(error=>console.error('Telegram CAD decision notification failed:',error.message));
     return json(res,200,{ok:true,orderOverride:publicClinicOverride(portalSnapshot().orderOverrides[orderId])});
   }catch(error){console.error('CAD review decision failed:',error.message);return json(res,500,{error:'Не удалось сохранить решение по CAD'})}
 }
@@ -2087,89 +2002,6 @@ async function saveClinicChats(){
   await clinicSaveQueue;
 }
 
-async function saveTelegramAttachment(clinicId,{name,type,data,previewData,kind='document',orderEligible=false,sender=''}){
-  if(!portalClient(clinicId))throw new Error('clinic_not_found');
-  if(!Buffer.isBuffer(data)||!data.length)throw new Error('Файл пустой');
-  if(data.length>20*1024*1024)throw new Error('Файл больше 20 МБ. Используйте кнопку «Файл до 200 МБ»');
-  const safeName=String(name||'telegram-file').replace(/[\\/\0-\x1f]/g,'_').trim().slice(0,180);
-  const ext=path.extname(safeName).toLowerCase(),storedType=sharedAttachmentTypes[ext];
-  if(!safeName||!storedType)throw new Error('Формат файла не поддерживается');
-  if(!validAttachmentSignature(ext,data))throw new Error('Содержимое файла не соответствует его формату');
-  const clinicFiles=Object.values(clinicMessageFiles).filter(file=>file.clinicId===clinicId);
-  const usedBytes=clinicFiles.reduce((total,file)=>total+(Number(file.size)||0),0);
-  if(clinicFiles.length>=1000||usedBytes+data.length>2*1024*1024*1024)throw new Error('Достигнут лимит файлов клиники');
-  const id=randomBytes(18).toString('hex');
-  await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
-  await fs.promises.writeFile(path.join(clinicMessageUploadDir,id),data,{flag:'wx',mode:0o600});
-  const record={id,clinicId,name:safeName,size:data.length,type:storedType,uploadedAt:new Date().toISOString(),uploadedBy:`Telegram · ${String(sender||'Клиент').slice(0,120)}`,kind:kind==='photo'?'photo':'document',orderEligible:Boolean(orderEligible)};
-  clinicMessageFiles[id]=record;await saveClinicMessageFiles();
-  const preview=Buffer.isBuffer(previewData)&&previewData.length&&previewData.length<=350*1024?`data:image/jpeg;base64,${previewData.toString('base64')}`:'';
-  return {id,name:record.name,size:record.size,type:record.type,preview,kind:record.kind,orderEligible:record.orderEligible};
-}
-
-async function attachTelegramFileToOrder(orderId,clinicId,attachment,telegramActionId=''){
-  const order=portalSnapshot().orders.find(item=>item.id===orderId&&item.clinicId===clinicId);
-  const source=clinicMessageFiles[String(attachment?.id||'')];
-  if(!order||!source||source.clinicId!==clinicId||!source.orderEligible)throw new Error('Файл или заказ не найден');
-  await ensurePublicOrderFolder(orderId);
-  const existing=(orderFiles[orderId]||[]).find(file=>telegramActionId&&file.telegramActionId===telegramActionId&&file.sourceAttachmentId===source.id);
-  if(existing)return existing;
-  const duplicate=duplicateOrderFile(orderId,source);
-  if(duplicate)throw new Error(`Файл «${source.name}» уже загружен в этот заказ`);
-  const id=randomBytes(18).toString('hex');
-  let storageFields={};
-  if(source.storage==='yandex-disk'&&source.diskPath){
-    const token=readIntegrationSecret('yandexDiskToken'),orderFolder=`${orderDiskFolder(orderId)}/`;
-    let diskPath=source.diskPath;
-    if(!diskPath.startsWith(orderFolder)){
-      const destination=newDiskPath({clinicId,orderId,target:'order',name:source.name,purpose:'order-file'});
-      const usedByAnotherOrder=Object.entries(orderFiles).some(([candidateOrderId,files])=>candidateOrderId!==orderId&&(files||[]).some(file=>file.diskPath===diskPath));
-      if(usedByAnotherOrder)await copyDiskResource(token,diskPath,destination);
-      else{
-        await moveDiskResource(token,diskPath,destination);
-        source.diskPath=destination;
-        await saveClinicMessageFiles();
-      }
-      diskPath=destination;
-    }
-    storageFields={storage:'yandex-disk',diskPath};
-  }
-  else{
-    const data=await fs.promises.readFile(path.join(clinicMessageUploadDir,source.id));
-    const token=readIntegrationSecret('yandexDiskToken');
-    if(token){
-      const diskPath=newDiskPath({orderId,name:source.name}),upload=await createDiskUpload(token,diskPath);
-      const response=await fetch(upload.href,{method:upload.method||'PUT',headers:{'Content-Type':source.type},body:data,signal:AbortSignal.timeout(60000)});
-      if(!response.ok)throw new Error('Яндекс Диск не принял файл из Telegram');
-      const metadata=await diskMetadata(token,diskPath);
-      if(Number(metadata.size)!==data.length)throw new Error('Размер файла на Яндекс Диске не совпадает');
-      storageFields={storage:'yandex-disk',diskPath};
-    }else{
-      await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
-      await fs.promises.writeFile(path.join(uploadDir,id),data,{flag:'wx',mode:0o600});
-    }
-  }
-  const record={id,name:source.name,size:source.size,type:source.type,uploadedAt:new Date().toISOString(),uploadedBy:source.uploadedBy||'Telegram',purpose:'order-file',source:'telegram',sourceAttachmentId:source.id,telegramActionId,...storageFields};
-  orderFiles[orderId]=[...(orderFiles[orderId]||[]),record];await persistOrderFiles();
-  await recordPortalEvent(orderId,{role:'clinic',name:portalClient(clinicId)?.name||'Клиника'},'file_uploaded',{summary:'Файл из Telegram добавлен к заказу',fileName:record.name,purpose:'order-file',clinicId}).catch(()=>{});
-  return record;
-}
-
-async function claimLargeUploadDraft(key,orderId,telegramActionId=''){
-  const link=largeUploadLinks.get(String(key||''));
-  if(!link?.draft||!orderId)return {attached:0,total:0};
-  const ids=[...(link.draftAttachmentIds||[])];
-  let attached=0;
-  for(const id of ids){
-    const source=clinicMessageFiles[String(id)];
-    if(!source||!source.orderEligible)continue;
-    try{await attachTelegramFileToOrder(orderId,link.clinicId,{id:source.id,name:source.name,size:source.size,type:source.type,orderEligible:true},telegramActionId);attached+=1}
-    catch(error){console.error('Large draft attachment claim failed:',error.message)}
-  }
-  link.claimedOrderId=orderId;link.claimedAt=Date.now();link.claimedCount=attached;
-  return {attached,total:ids.length};
-}
-
 async function appendTelegramClinicMessage(clinicId,{text,attachment=null,sender,senderUsername='',senderLabel='',telegramMessageId,telegramChatId,messageRole='client'}){
   if(!portalClient(clinicId))throw new Error('clinic_not_found');
   const chat=clinicChats[clinicId]||={messages:[],updatedAt:''};
@@ -2488,7 +2320,7 @@ const requestHandler=async (req,res) => {
     if(!isOperator(req))return json(res,supportToken?401:503,{error:supportToken?'Требуется ключ оператора':'Метрики не настроены'});
     return json(res,200,{ok:true,service:'create-dental',metrics:apiMetricsSnapshot()});
   }
-  if(url.pathname.startsWith('/api/large-upload/')){try{return await handleLargeUpload(req,res,url)}catch(error){console.error('Large upload request failed:',error.message);return json(res,500,{error:'Ошибка загрузки файла'})}}
+  if(url.pathname.startsWith('/api/large-upload/'))return json(res,410,{error:'Загрузка по ссылке из Telegram закрыта. Используйте кабинет клиники.'});
   if(url.pathname.startsWith('/api/cad-preview/')){try{return await handleCadPreview(req,res,url)}catch(error){console.error('CAD preview request failed:',error.message);return json(res,500,{error:'Ошибка предпросмотра CAD'})}}
   if(url.pathname.startsWith('/api/owner/'))return handleOwner(req,res,url);
   if(url.pathname==='/api/chief/leads'||url.pathname.startsWith('/api/chief/leads/'))return handleChiefLeads(req,res,url,{user:session(req),json,readBody});
@@ -2536,11 +2368,11 @@ await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(uploadDir,0o700);
 await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(clinicMessageUploadDir,0o700);
-telegramBridge=createTelegramBridge({onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,saveTelegramAttachment,attachOrderFile:attachTelegramFileToOrder,loadClinicAttachment:loadTelegramAttachment,createLargeUploadLink,createLargeUploadDraftLink,getLargeUploadDraftStatus,claimLargeUploadDraft,createCadPreviewLink,onOrderCreated:ensurePublicOrderFolder});
+telegramBridge=createTelegramBridge({onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
+onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,
   uploadCadFile:uploadEmployeeCadFile,
-  notifyCadReview:async({order})=>{const previewUrl=createCadPreviewLink(order);const extra=previewUrl?{reply_markup:{inline_keyboard:[[{text:'Открыть CAD',url:previewUrl}],[{text:'✅ Принять заказ',callback_data:`tgcad:approve:${order.id}`}],[{text:'↩️ Вернуть заказ',callback_data:`tgcad:return:${order.id}`}]]}}:{};await telegramBridge?.sendAutomatedMessage(order.clinicId,`CAD по заказу ${order.parentOrderId||order.id}${order.parentOrderId?' · '+order.material:''} готов к согласованию врача.`,extra).catch(error=>console.error('Telegram CAD notification failed:',error.message))}
 });
 financeTelegramBridge=createFinanceTelegramBridge({
   file:process.env.FINANCE_TELEGRAM_STATE_FILE||path.join(process.env.DATA_DIR||path.join(root,'.data'),'finance-telegram.json'),
