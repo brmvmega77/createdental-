@@ -748,7 +748,7 @@ async function handlePortal(req,res,url){
         }
         const promo=snapshot.promoCodes?.find(item=>item.active!==false&&item.code===before.promoCode);
         if(before.parentOrderId!==order.parentOrderId||before.serviceKey!==order.serviceKey||JSON.stringify(before.labWorkIds)!==JSON.stringify(order.labWorkIds))throw new Error('Связь производственной работы с заказом изменять нельзя');
-        const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
+        const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{allowUnitPriceEdits:true,deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
         const serviceChanged=!samePortalValue(before.variants||[],updated.variants||[]);
         const manualDeadline=updated.date!==before.date||updated.deadlineOverride===true&&before.deadlineOverride!==true;
         if(manualDeadline||serviceChanged){

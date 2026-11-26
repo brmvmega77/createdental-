@@ -151,7 +151,8 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   parent={...parent,variants:annotated,labWorkIds:childIds,nextLabWorkNumber:nextWorkNumber};
   if(changedKey==='orders'&&oldParent&&(!equal(parent.variants,oldParent.variants))){parent.servicesTotal=Math.round(subtotal*100)/100;
    if(parent.servicesTotal!==oldParent.servicesTotal){const settings=state.deliverySettings||{freeThreshold:4000,fee:500};parent.deliveryFee=parent.servicesTotal<Number(settings.freeThreshold)?Number(settings.fee):0;}
-   parent.sum=parent.urgent?withUrgencyPrice(parent).sum:rubles(parent.servicesTotal+(Number(parent.deliveryFee)||0));
+   if(parent.urgent)parent=withUrgencyPrice(parent);
+   else parent.sum=rubles(parent.servicesTotal+(Number(parent.deliveryFee)||0));
    parent.teeth=[...new Set(annotated.flatMap(v=>v.selectedTeeth||v.teeth||[]))].sort((a,b)=>a-b);parent.bridgeRanges=annotated.flatMap(v=>v.bridgeRanges||[]);parent.work=groups.length>1?`Несколько услуг (${groups.length})`:annotated[0].work;parent.material=annotated.map(v=>v.workOption).join(' · ');parent=reconcilePayment(oldParent,parent);}
   const old={...(overrides[parent.id]||{})},previousDetail=previous.orderOverrides?.[parent.id]||{};
   if(changedKey==='orderOverrides'&&old.stage==='Принято доктором'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'Принято доктором',doctorAcceptedAt:old.doctorAcceptedAt};

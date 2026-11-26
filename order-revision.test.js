@@ -75,3 +75,18 @@ test('payment state is reconciled when an agreed order total changes',()=>{
  const increased=reconcilePayment(previous,{...previous,sum:'4 000 ₽'});assert.equal(increased.paidAmount,2500);assert.equal(increased.paidAt,'');assert.equal(increased.paymentStatus,'Частично оплачено');
  const reduced=reconcilePayment(previous,{...previous,sum:'2 000 ₽'});assert.equal(reduced.paidAmount,2000);assert.equal(reduced.paymentStatus,'Оплачено');
 });
+
+test('chief unit price applies only to its line and survives subsequent revisions',()=>{
+ const first={...variant,selectedTeeth:[11,12]},second={...variant,selectedTeeth:[21],unitPrice:900};
+ const order={variants:[first,second],servicesTotal:7900,deliveryFee:0,urgent:true,urgency:{percent:20}};
+ const options={allowUnitPriceEdits:true};
+ const result=reviseOrderVariants(order,[{...first,unitPrice:1234.56},second],options);
+ assert.deepEqual(result.variants.map(row=>row.amount),[2469.12,900]);
+ assert.equal(result.servicesTotal,3369.12);
+ assert.equal(result.deliveryFee,500);
+ assert.equal(result.urgency.amount,773.82);
+ assert.equal(reviseOrderServices({...order,...result},{teeth:[11,12,13]},{variantIndex:0}).variants[0].amount,3703.68);
+ assert.equal(reviseOrderVariants(order,[{...first,unitPrice:0},second],options).servicesTotal,900);
+ for(const price of [-1,1.234,'125',Infinity])assert.throws(()=>reviseOrderVariants(order,[{...first,unitPrice:price},second],options),/цену за единицу/);
+ assert.equal(reconcilePayment({paidAt:'2026-01-01',sum:'100 ₽'},{sum:'150 ₽'}).paidAmount,100);
+});

@@ -1,5 +1,6 @@
 import {withUrgencyPrice} from './urgent-work.js';
 import {resolveWorkSelection,priceUnitsForSelection,rubles,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,promoPriceForSelection} from './work-catalog.js';
+import {orderServicePricing} from './order-price-display.js';
 import {samePortalValue} from './collection-concurrency.js';
 export class OrderRevisionError extends Error{constructor(message,code='invalid_revision'){super(message);this.code=code;this.status=400;}}
 export function reconcilePayment(previous,next){
@@ -7,8 +8,8 @@ export function reconcilePayment(previous,next){
  if(!Number.isFinite(total))return next;
  const hadPayment=Boolean(previous?.paidAt)||previous?.paidAmount!==undefined||String(previous?.paymentStatus||'')==='Оплачено';
  if(!hadPayment)return next;
- const recorded=previous?.paidAmount===undefined&&previous?.paidAt?total:Number(previous?.paidAmount)||0;
- const paid=Math.max(0,Math.min(total,recorded)),fullyPaid=paid>=total;
+ const recorded=previous?.paidAmount===undefined&&previous?.paidAt?money(previous.sum):Number(previous?.paidAmount)||0;
+ const paid=Math.max(0,Math.min(total,Number.isFinite(recorded)?recorded:0)),fullyPaid=paid>=total;
  return {...next,paidAmount:paid,paidAt:fullyPaid?(previous.paidAt||new Date().toISOString()):'',paymentStatus:fullyPaid?'Оплачено':paid>0?'Частично оплачено':'Не оплачено'};
 }
 export const hasServiceChanges=changes=>['work','material','teeth','toothMode','bridgeRanges','variants'].some(key=>Object.hasOwn(changes||{},key));
@@ -16,11 +17,11 @@ const money=value=>typeof value==='number'?value:!/[0-9]/.test(String(value??'')
 const teethOf=v=>[...new Set((v.selectedTeeth||v.teeth||[]).map(Number))].sort((a,b)=>a-b);
 export function orderVariants(order){
  const rows=structuredClone(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[],toothMode:order.toothMode||'Одиночка',bridgeRanges:order.bridgeRanges||[]}]);
- // Legacy single-service orders can recover their agreed price from the saved total.
- if(rows.length===1&&!Number.isFinite(rows[0].unitPrice)){
-  const v=rows[0],selection=resolveWorkSelection(v.workId||v.work,v.serviceId||v.workOption),units=priceUnitsForSelection(v.workId||v.work,teethOf(v),v.units,v.pricingUnit,v.serviceId||v.workOption);
-  const subtotal=Number.isFinite(order.servicesTotal)?order.servicesTotal:order.sum?money(order.sum)-(Number(order.deliveryFee)||0):NaN;
-  if(Number.isFinite(subtotal)&&subtotal>=0&&selection.option) v.unitPrice=Math.round(subtotal/units*100)/100;
+ // Recover agreed unit prices from snapshots before consulting the current catalogue.
+ for(const row of rows){
+  if(Number.isFinite(row.unitPrice))continue;
+  const pricing=orderServicePricing(order,row,rows.length===1);
+  if(pricing.amount!==null)row.unitPrice=Math.round(pricing.amount/pricing.units*100)/100;
  }
  return rows;
 }
@@ -38,11 +39,19 @@ export function mergeOrderVariant(previous,next){
  return merged;
 }
 function shape(v){return {work:v.work,workOption:v.workOption,selectedTeeth:teethOf(v),toothMode:v.toothMode||'Одиночка',units:v.units??null,bridgeRanges:v.bridgeRanges||[]};}
-export function reviseOrderVariants(order,incoming,{deliverySettings={freeThreshold:4000,fee:500},promoPrices={}}={}){
+export function reviseOrderVariants(order,incoming,{deliverySettings={freeThreshold:4000,fee:500},promoPrices={},allowUnitPriceEdits=false}={}){
  if(!Array.isArray(incoming)||!incoming.length||incoming.length>10)throw new OrderRevisionError('В заказе должно быть от 1 до 10 услуг');
  const before=orderVariants(order);
+ const priceChanges=incoming.map((variant,index)=>{
+  if(!allowUnitPriceEdits||variant.unitPrice==null)return false;
+  const saved=before[Number.isInteger(variant.sourcePosition)?variant.sourcePosition:index];
+  if(saved&&sameService(saved,variant)&&variant.unitPrice===saved.unitPrice)return false;
+  const price=variant.unitPrice;
+  if(!Number.isFinite(price)||price<0||price>100000000||Math.round(price*100)/100!==price)throw new OrderRevisionError('Укажите цену за единицу от 0 до 100 000 000 ₽ с точностью до копейки');
+  return true;
+ });
  // No service edit means no recalculation, including delivery and legacy prices.
- if(incoming.length===before.length&&incoming.every((v,i)=>samePortalValue(shape(v),shape(before[i]))))return {...Object.fromEntries(['work','material','teeth','quantity','toothMode','bridgeRanges','servicesTotal','deliveryFee','sum'].filter(key=>Object.hasOwn(order,key)).map(key=>[key,structuredClone(order[key])])),variants:structuredClone(order.variants?.length?order.variants:before)};
+ if(!priceChanges.includes(true)&&incoming.length===before.length&&incoming.every((v,i)=>samePortalValue(shape(v),shape(before[i]))))return {...Object.fromEntries(['work','material','teeth','quantity','toothMode','bridgeRanges','servicesTotal','deliveryFee','sum'].filter(key=>Object.hasOwn(order,key)).map(key=>[key,structuredClone(order[key])])),variants:structuredClone(order.variants?.length?order.variants:before)};
  const prostheticIssue=prostheticSelectionError(incoming);
  if(prostheticIssue)throw new OrderRevisionError(prostheticIssue);
  const siliconeKeyIssue=siliconeKeySelectionError(incoming);
@@ -53,9 +62,9 @@ export function reviseOrderVariants(order,incoming,{deliverySettings={freeThresh
   const previous=before[Number.isInteger(variant.sourcePosition)?variant.sourcePosition:index];
   const same=Boolean(previous&&sameService(previous,variant));
   const knownPrice=same&&Number.isFinite(previous?.unitPrice??variant.unitPrice)?previous?.unitPrice??variant.unitPrice:undefined;
-  if(!selection.option&&knownPrice===undefined)throw new OrderRevisionError('Услуга больше недоступна. Выберите актуальную услугу из прайса');
+  if(!selection.option&&knownPrice===undefined&&!(same&&priceChanges[index]))throw new OrderRevisionError('Услуга больше недоступна. Выберите актуальную услугу из прайса');
   const promo=selection.option?promoPriceForSelection(promoPrices,selection.category.id,selection.option.id):null;
-  const unitPrice=knownPrice??(Number.isFinite(promo)?promo:Number(selection.price));
+  const unitPrice=priceChanges[index]?variant.unitPrice:knownPrice??(Number.isFinite(promo)?promo:Number(selection.price));
   if(!Number.isFinite(unitPrice)||unitPrice<0)throw new OrderRevisionError('Не удалось определить цену услуги');
   const siliconeKey=isSiliconeKeySelection(selection.category?.id||variant.work,selection.option?.id||variant.workOption);
   const pricingUnit=siliconeKey?'jaw':variant.pricingUnit||selection.category?.pricingUnit,selectedTeeth=teethOf(variant);

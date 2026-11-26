@@ -29,6 +29,16 @@ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('St
 const api=async(path,user='chief',body,method=body===undefined?'GET':'PUT')=>{const r=await fetch(url+path,{method,headers:{'X-Portal-Token':'audit-'+user,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};};
 const ok=r=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r.body;},get=async()=>ok(await api('/api/portal'));
 let p=await get();p.orders=p.orders.map(o=>o.id==='NOTE'?{...o,patient:'Новое ФИО',sum:'2 000 ₽'}:o);ok(await api('/api/portal/orders','chief',p.orders));let savedNote=(await get()).orders.find(o=>o.id==='NOTE');assert.equal(savedNote.sum,'2 500 ₽');assert.equal(savedNote.deliveryFee,500);
+// A chief can change an agreed price on a completed order while the clinic sees the saved result.
+p=await get();
+const completed=p.orders.find(order=>order.id==='DONE');
+completed.variants[0].unitPrice=1250.75;
+ok(await api('/api/portal/orders','chief',p.orders));
+const clinicOrder=ok(await api('/api/portal','a')).orders.find(order=>order.id==='DONE');
+assert.equal(clinicOrder.variants[0].amount,1250.75);
+assert.equal(clinicOrder.servicesTotal,1250.75);
+assert.equal(clinicOrder.deliveryFee,500);
+assert.equal((await get()).orderOverrides.DONE.stage,'Принято доктором');
 p=await get();p.orderOverrides.REASSIGN={...p.orderOverrides.REASSIGN,painter:'esthetic2',ceramicist:'esthetic2'};ok(await api('/api/portal/orderOverrides','chief',p.orderOverrides));p=await get();assert.equal(p.orderOverrides.REASSIGN.painterStatus,'');assert.deepEqual(p.orderOverrides.REASSIGN.workerAcceptances,{});
 let own=ok(await api('/api/portal','esthetic2')).orderOverrides;own.REASSIGN={...own.REASSIGN,stage:'Контроль качества',painterStatus:'ОТК',ceramicistStatus:'ОТК',qualityRequest:{kind:'esthetic',employeeId:'esthetic2',requestedAt:at}};assert.equal((await api('/api/portal/orderOverrides','esthetic2',own)).status,409);
 own=ok(await api('/api/portal','esthetic2')).orderOverrides;own.REASSIGN={...own.REASSIGN,painterStatus:'В работе',ceramicistStatus:'В работе'};ok(await api('/api/portal/orderOverrides','esthetic2',own));

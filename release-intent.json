@@ -1,12 +1,18 @@
 {
-  "task": "Добавить необязательное отчество пациента при оформлении заказа",
-  "baseCommit": "81f2c46c59b5420c079a8e6429edd3de203520c0",
-  "baseRelease": "20261126T124332Z-81f2c46c59b5",
+  "task": "Разрешить главному технику менять цену услуги в сохранённом заказе",
+  "baseCommit": "fa9a913750f68a33bba1491308e00dbdd8555012",
+  "baseRelease": "20261126T125326Z-fa9a913750f6",
   "files": [
     "app.js",
     "index.html",
+    "lab-orders.js",
+    "order-revision.js",
+    "order-revision.test.js",
+    "public/assets/chief-order-jaws.css",
     "release-intent.json",
-    "styles.css"
+    "server.js",
+    "technician.js",
+    "workflow-edgecases.test.js"
   ],
   "removals": []
 }

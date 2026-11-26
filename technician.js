@@ -1,4 +1,5 @@
 const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
+import {orderVariants} from './order-revision.js?v=chief-order-price-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=finance-settings-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
@@ -16,7 +17,7 @@ import {orderDoctorCommentMarkup,orderParticipants,orderWorkTypes,matchesPartici
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-chat-recovery-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=finance-settings-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled} from './work-catalog.js';
+import {workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {openPricePrint} from './price-print.js?v=restoration-terms-1';
 import {openOrderPrint} from './order-print.js?v=restoration-material-1';
@@ -486,7 +487,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }
     return [...groups.values()].filter(group=>group.accepted).map(group=>{
       const order=group.accepted,date=new Date(order.doctorAcceptedAt);
-      const amount=Number(String(group.root?.sum||'').replace(/[^0-9]/g,''))||group.children.reduce((sum,item)=>sum+Number(String(item.sum||'').replace(/[^0-9]/g,'')),0);
+      const amount=orderAmountValue(group.root)??group.children.reduce((sum,item)=>sum+(orderAmountValue(item)??0),0);
       return {year:date.getFullYear(),month:date.getMonth(),clinic:order.clinic,technician:order.assignee,amount,order};
     }).filter(record=>!Number.isNaN(record.year));
   }
@@ -539,7 +540,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const previousRevenue=previous.reduce((sum,row)=>sum+row.amount,0);
     const change=previousRevenue?Math.round((revenue/previousRevenue-1)*100):null;
     const created=uniqueGroupOrders(allOrders().filter(order=>{const date=new Date(order.createdAt);return !Number.isNaN(date.getTime())&&date.getFullYear()===analyticsYear&&date.getMonth()===state.month&&(state.technician==='Все техники'||order.assignee===state.technician)})).length;
-    const paid=uniqueGroupOrders(allOrders().filter(order=>order.paidAt&&(()=>{const date=new Date(order.paidAt);return !Number.isNaN(date.getTime())&&date.getFullYear()===analyticsYear&&date.getMonth()===state.month&&(state.technician==='Все техники'||order.assignee===state.technician)})())).reduce((sum,order)=>sum+Number(String(order.sum).replace(/[^0-9]/g,'')),0);
+    const paid=uniqueGroupOrders(allOrders().filter(order=>order.paidAt&&(()=>{const date=new Date(order.paidAt);return !Number.isNaN(date.getTime())&&date.getFullYear()===analyticsYear&&date.getMonth()===state.month&&(state.technician==='Все техники'||order.assignee===state.technician)})())).reduce((sum,order)=>sum+(orderAmountValue(order)??0),0);
     return `<div class="tech-kpis tech-revenue-kpis">
       <article><span>Потенциальная выручка</span><strong>${money(potentialRevenue(allOrders()))}</strong><small>Заказы месяца до приёмки врачом</small></article>
       <article><span>Выручка после приёмки</span><strong>${money(revenue)}</strong><small class="${change!==null&&change>=0?'positive':'negative'}">${change===null?'Первый месяц':(change>=0?'+':'')+change+'% к прошлому месяцу'}</small></article>
@@ -838,19 +839,27 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const editUsesQuantity=variant=>variantNeedsNoTeeth(variant)&&!variant.editLinkedQuantity;
   const editUnits=variant=>surgicalVariantUnits(variant)??variant.units;
   const sortedEditTeeth=teeth=>[...new Set(teeth)].sort((a,b)=>a-b);
+  function editUnitPrice(variant){
+    if(variant.editPriceText!==undefined)return variant.editPriceText===''?null:Number(variant.editPriceText);
+    if(Number.isFinite(variant.unitPrice))return variant.unitPrice;
+    const promoCode=orderById(state.editOrderId)?.promoCode;
+    const prices=promoCodes()?.find(item=>item.active!==false&&item.code===promoCode)?.prices;
+    return promoPriceForSelection(prices,variant.work,variant.workOption)??estimateWork({work:variant.work,option:variant.workOption}).price;
+  }
   function editVariantPrice(variant){
-    const {work,workOption,selectedTeeth}=variant,units=editUnits(variant);
-    if(Number.isFinite(variant.unitPrice))return variant.unitPrice*priceUnitsForSelection(work,selectedTeeth,units,variant.pricingUnit,workOption);
-    return estimateWork({work,option:workOption,teeth:selectedTeeth,units}).amount;
+    const price=editUnitPrice(variant);
+    const units=priceUnitsForSelection(variant.work,variant.selectedTeeth,editUnits(variant),variant.pricingUnit,variant.workOption);
+    return Number.isFinite(price)?Math.round(price*units*100)/100:null;
   }
   function editVariantFromCard(card){
-    const {editBridgeStart,editLinkedQuantity,...variant}=state.editOrderVariants[Number(card.dataset.editVariant)];
+    const {editBridgeStart,editLinkedQuantity,editPriceText,...variant}=state.editOrderVariants[Number(card.dataset.editVariant)];
+    if(editPriceText!==undefined)variant.unitPrice=editPriceText===''?null:Number(editPriceText);
     if(variant.toothMode!=='Челюсть')variant.toothMode=variant.bridgeRanges.length?'Мост':'Одиночка';
     return variant;
   }
   function refreshEditPrices(form){
     form.querySelectorAll('[data-edit-variant]').forEach(card=>{
-      const amount=editVariantPrice(editVariantFromCard(card));
+      const amount=editVariantPrice(state.editOrderVariants[Number(card.dataset.editVariant)]);
       card.querySelector('[data-edit-amount]').textContent=amount===null?'Стоимость уточняется':rubles(amount);
     });
   }
@@ -968,7 +977,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const cards=variants.map((variant,index)=>{
       const modeLocked=editUsesQuantity(variant)||variantUsesJawSplit(variant);
       const modes=editUsesQuantity(variant)?'<option value="Одиночка">Количество</option>':editToothModes.map(mode=>`<option${variant.toothMode===mode?' selected':''}>${mode}</option>`).join('');
-      const amount=editVariantPrice(variant);
+      const amount=editVariantPrice(variant),unitPrice=editUnitPrice(variant);
       return `<article class="tech-edit-variant" data-edit-variant="${index}">
         <header class="tech-edit-service-head">
           <div class="tech-edit-service-title"><h4 data-edit-card-price>${safe(variant.work||'Новая услуга')}</h4><span>Услуга ${index+1}</span></div>
@@ -978,8 +987,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
           </div>
         </header>
         <div class="tech-edit-grid">
-          <label>Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label>
+          <label class="tech-edit-service-choice">Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label>
           <label>Режим<select aria-label="Режим выбора" data-edit-mode${modeLocked?' disabled':''}>${modes}</select></label>
+          <label>Цена за единицу, ₽<input type="number" inputmode="decimal" min="0" max="100000000" step="0.01" data-edit-unit-price value="${safe(variant.editPriceText??unitPrice??'')}" ${variant.editPriceText!==undefined||Number.isFinite(unitPrice)?'required':''} placeholder="Укажите цену"></label>
         </div>
         <div data-edit-picker>${editToothPicker(variant)}</div>
       </article>`;
@@ -2354,7 +2364,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(action==='close-cad'){cadPreviewRequest++;if(state.cadPreview?.url)URL.revokeObjectURL(state.cadPreview.url);state.cadPreview=null;render();return}
       if(action==='toggle-paid'){
         const order=orders.find(item=>item.id===id);
-        if(order)await saveOrderRecord(id,order.paidAt?{paidAt:'',paidAmount:0,paymentStatus:'Не оплачено'}:{paidAt:new Date().toISOString(),paidAmount:Number(String(order.sum||'').replace(/[^0-9]/g,''))||0,paymentStatus:'Оплачено'});
+        if(order)await saveOrderRecord(id,order.paidAt?{paidAt:'',paidAmount:0,paymentStatus:'Не оплачено'}:{paidAt:new Date().toISOString(),paidAmount:orderAmountValue(order)??0,paymentStatus:'Оплачено'});
         return;
       }
       if(action==='disk'){
@@ -2375,7 +2385,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         if(variantNeedsNoTeeth(fallback)&&order.quantity)fallback.units=order.quantity;
         state.editOrderId=id;
         const stored=orders.find(item=>item.id===id)||orders.find(item=>item.clinicOrder?.id===id)?.clinicOrder||order;
-        state.editOrderVariants=(stored.variants?.length?stored.variants:[fallback]).map(createEditVariant);
+        state.editOrderVariants=orderVariants({...stored,variants:stored.variants?.length?stored.variants:[fallback]}).map(createEditVariant);
         editOrderFields=Object.fromEntries(['patient','birth','shade','date','comment'].map(key=>[key,order[key]??'']));
         state.confirmOrderDeleteId=null;render();return;
       }
@@ -2945,9 +2955,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     event.preventDefault();
     const form=event.target,id=form.dataset.orderId,order=orderById(id);
     if(!order)return toast('Заказ не найден');
-    const total=Number(String(order.sum||'').replace(/[^0-9]/g,''))||0;
+    const total=orderAmountValue(order)??0;
     const paidAmount=Number(form.elements.namedItem('paidAmount').value);
-    if(!Number.isInteger(paidAmount)||paidAmount<0||paidAmount>total)return toast('Укажите оплаченную сумму от 0 до суммы заказа');
+    if(!Number.isFinite(paidAmount)||Math.round(paidAmount*100)/100!==paidAmount||paidAmount<0||paidAmount>total)return toast('Укажите оплаченную сумму от 0 до суммы заказа');
     const paymentDueDate=form.elements.namedItem('paymentDueDate').value;
     const button=form.querySelector('button[type="submit"]');button.disabled=true;
     try{
@@ -3048,6 +3058,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(isActive()&&event.target.form?.id==='tech-order-edit-form'){
       const field=event.target;
       if(editOrderFields&&Object.hasOwn(editOrderFields,field.name))editOrderFields[field.name]=field.value;
+      if(field.matches('[data-edit-unit-price]')){
+        state.editOrderVariants[Number(field.closest('[data-edit-variant]').dataset.editVariant)].editPriceText=field.value;
+        field.required=true;
+        refreshEditPrices(field.form);
+      }
       if(field.matches('[data-edit-units]')){
         state.editOrderVariants[Number(field.closest('[data-edit-variant]').dataset.editVariant)].units=field.valueAsNumber;
         refreshEditPrices(field.form);
