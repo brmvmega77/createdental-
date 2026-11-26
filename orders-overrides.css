@@ -708,13 +708,13 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
 /* Production deadlines in the chief technician's table and mobile cards. */
 [data-chief-order-results] .chief-due-date {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 800;
   white-space: nowrap;
 }
 .chief-due-date.due-later { color: #167043; }
 .chief-due-date.due-soon { color: #856100; }
 .chief-due-date.due-tomorrow { color: #b52e36; }
-.chief-due-date.due-today { color: #111; font-weight: 700; }
+.chief-due-date.due-today { color: #111; }
 [data-theme="dark"] .chief-due-date.due-later { color: #80d5a3; }
 [data-theme="dark"] .chief-due-date.due-soon { color: #f0c75b; }
 [data-theme="dark"] .chief-due-date.due-tomorrow { color: #ff9a9e; }

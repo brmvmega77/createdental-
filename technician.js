@@ -671,7 +671,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const today = Date.parse(laboratoryDay.format(now) + 'T00:00:00Z');
     const days = (due - today) / 86400000;
     const date = iso.split('-').reverse().join('.');
-    if (days < 0) return date;
+    if (days < 0) return `<time class="chief-due-date" datetime="${iso}">${date}</time>`;
     let tone = 'later', label = 'До сдачи больше трёх дней';
     if (days === 0) { tone = 'today'; label = 'Сдача сегодня'; }
     else if (days === 1) { tone = 'tomorrow'; label = 'Сдача завтра'; }

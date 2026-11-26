@@ -1,7 +1,7 @@
 {
-  "task": "Цвет дат сдачи в списке заказов главного техника",
-  "baseCommit": "3baa144e16a36774757346f116317d0381904bb2",
-  "baseRelease": "20261126T161240Z-3baa144e16a3",
+  "task": "Усилить начертание дат сдачи в заказах главного техника",
+  "baseCommit": "ecde4276c1aa89ad2424702d83cf908d17fe6da1",
+  "baseRelease": "20261126T185523Z-ecde4276c1aa",
   "files": [
     "app.js",
     "index.html",
