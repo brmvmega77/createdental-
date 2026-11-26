@@ -29,7 +29,9 @@ function isJawSplitSelection(work,option){const selection=resolveWorkSelection(w
 function isNoTeethSelection(work,option){return String(work||'')==='Протетика'&&prostheticNoTeethOptions.has(String(option||''))}
 const allowedIntents=new Set(['create_order','update_order','cancel_order','status_request','accept_order','rework_order','general_message','clarify']);
 const botCommands=[
-  {command:'menu',description:'Открыть меню действий'}
+  {command:'menu',description:'Открыть меню Гарри'},
+  {command:'status',description:'Статус заказа'},
+  {command:'human',description:'Позвать человека'}
 ];
 const welcomeText=`Гарри · Create Dental
 
@@ -878,6 +880,10 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
   }
   async function send(chatId,text,extra={},mirror=true){
     const result=await api('sendMessage',{chat_id:chatId,text,disable_web_page_preview:true,...extra});
+    if(extra.reply_markup?.inline_keyboard?.length&&result?.message_id&&!result.reply_markup?.inline_keyboard?.length){
+      try{await api('editMessageReplyMarkup',{chat_id:chatId,message_id:result.message_id,reply_markup:extra.reply_markup})}
+      catch(error){if(!/message is not modified/i.test(error.message))console.error('Telegram keyboard update failed:',error.message)}
+    }
     if(mirror){
       const clinicId=Object.entries(state.bindings).find(([,binding])=>String(typeof binding==='object'?binding.chatId:binding)===String(chatId))?.[0];
       if(clinicId)await onBotMessage(clinicId,{text,sender:'Ответ AI',telegramMessageId:result?.message_id,telegramChatId:String(chatId),messageRole:'bot'}).catch(()=>{});
@@ -1002,7 +1008,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     return sendMenu(chatId);
   }
   async function sendMenu(chatId){
-    return send(chatId,'Что нужно сделать?',{reply_markup:quickMenuMarkup()});
+    return send(chatId,'/status — Статус заказа\n/human — Позвать человека',{reply_markup:quickMenuMarkup()});
   }
 
   async function handleMessage(message){

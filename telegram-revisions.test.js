@@ -12,10 +12,12 @@ test('Harry serves status and human contact while rejecting retired order action
  fs.writeFileSync('.data/telegram-bot.json',JSON.stringify({bindings:{a:{chatId:'123'}},pending:{natural:item}}));
  const callbacks=['tgquick:new','tgquick:file','tgquick:edit','tgquick:cancel','tgnew:finish','tglarge:MULTI','tgcad:approve:MULTI','tgquick:status','tgorder:status:MULTI','tgquick:human','tgoldedit:teeth:MULTI','tgoldvariant:teeth:MULTI|1','tgoldchoice:MULTI:teeth|reset','tgoldchoice:MULTI:teeth|22','tgoldchoice:MULTI:teeth|done','tgconfirm:natural','tgvariant:natural:0'];
  const updates=callbacks.map((data,index)=>({update_id:index+1,callback_query:{id:String(index+1),from,message,data}}));
- for(const text of ['/new','/edit','/file','/due','/cancel','/menu'])updates.push({update_id:updates.length+1,message:{...message,from,text}});
+ for(const text of ['/new','/edit','/file','/due','/cancel','/menu@fake_bot','/status@fake_bot','/human@fake_bot'])updates.push({update_id:updates.length+1,message:{...message,from,text}});
  updates.push({update_id:updates.length+1,message:{...message,from,document:{file_id:'old'}}});
- const sent=[];let polled=false,bridge,done;const completed=new Promise(resolve=>done=resolve);
+ const sent=[],repaired=[],registered=[];let polled=false,bridge,done;const completed=new Promise(resolve=>done=resolve);
  globalThis.fetch=async(url,options)=>{assert.ok(String(url).startsWith('https://api.telegram.org/'),'No real external calls in tests');const method=String(url).split('/').at(-1),body=JSON.parse(options.body||'{}');let result=true;
+ if(method==='editMessageReplyMarkup')repaired.push(body);
+ if(method==='setMyCommands')registered.push(...body.commands.map(command=>command.command));
  if(method==='getMe')result={id:1,username:'fake_bot'};
  if(method==='getUpdates'){if(!polled){polled=true;result=updates;}else{bridge.stop();done();result=[];}}
  if(method==='sendMessage'||method==='editMessageText'){sent.push(body);result={message_id:sent.length,chat:{id:123}};}
@@ -30,6 +32,11 @@ test('Harry serves status and human contact while rejecting retired order action
  assert.ok(sent.some(m=>m.text.includes('Файлы к заказу можно приложить в кабинете клиники')));
  for(const row of sent.flatMap(m=>m.reply_markup?.inline_keyboard.flat()||[]))assert.match(row.callback_data,/^(tgquick:(status|human)|tgorder:status:)/);
  assert.ok(sent.some(m=>m.reply_markup?.inline_keyboard.flat().map(b=>b.callback_data).join(',')==='tgquick:status,tgquick:human'));
+ const menuIndex=sent.findIndex(m=>m.text.startsWith('/status — Статус заказа')&&m.text.includes('/human — Позвать человека'));
+ assert.notEqual(menuIndex,-1);
+ assert.deepEqual(repaired.find(m=>m.message_id===menuIndex+1)?.reply_markup,sent[menuIndex].reply_markup);
+ assert.deepEqual(registered,['menu','status','human']);
+ assert.equal(sent.filter(m=>m.text.includes('@CreateDental_io')).length,2);
  const after={...snapshot,orderOverrides:{...snapshot.orderOverrides,MULTI:{stage:'В доставке'}}};
  const count=sent.length;
  await bridge.notifyStageChanges(snapshot,after);await bridge.notifyStageChanges(after,after);
