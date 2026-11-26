@@ -1,7 +1,7 @@
 {
-  "task": "Вернуть компактное меню Гарри с вопросом и двумя кнопками в одном ряду",
-  "baseCommit": "54647dce064256f7376f799fb214dbdbb2f39fc1",
-  "baseRelease": "20261126T155918Z-54647dce0642",
+  "task": "Показывать заказы Гарри только кнопками и открывать статус выбранного заказа",
+  "baseCommit": "745777ce91058bcbe6b65cbb5a9b95f77bea6e3b",
+  "baseRelease": "20261126T160300Z-745777ce9105",
   "files": [
     "release-intent.json",
     "telegram-bot.js",

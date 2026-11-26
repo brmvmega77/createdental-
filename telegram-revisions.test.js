@@ -32,9 +32,10 @@ test('Harry serves status and human contact while rejecting retired order action
  assert.ok(sent.some(m=>m.text.includes('Файлы к заказу можно приложить в кабинете клиники')));
  for(const row of sent.flatMap(m=>m.reply_markup?.inline_keyboard.flat()||[]))assert.match(row.callback_data,/^(tgquick:(status|human)|tgorder:status:)/);
  assert.ok(sent.some(m=>m.reply_markup?.inline_keyboard.flat().map(b=>b.callback_data).join(',')==='tgquick:status,tgquick:human'));
- const list=sent.find(m=>m.text.startsWith('Заказы клиники'));
+ const list=sent.find(m=>m.text==='Выберите заказ');
  assert.ok(list);
- for(const id of ['MULTI','NATURAL'])assert.ok(list.text.includes(id+'\\nНовый · Срок: 30.11.2026'));
+ assert.deepEqual(list.reply_markup.inline_keyboard.map(([b])=>b.callback_data).sort(),['tgorder:status:MULTI','tgorder:status:NATURAL']);
+ assert.ok(sent.some(m=>m.text.startsWith('Заказ MULTI')&&m.text.includes('Статус: Новый')&&m.text.includes('Срок: 30.11.2026')));
  assert.ok(sent.some(m=>m.text.startsWith('Заказ NATURAL')&&m.text.includes('Статус: Новый')));
  assert.ok(sent.some(m=>m.text.startsWith('Заказ с таким номером не найден')));
  const menuIndex=sent.findIndex(m=>m.text==='Что нужно сделать?');

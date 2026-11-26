@@ -5,7 +5,7 @@ import {availableClinicDoctors} from './clinic-doctors.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
@@ -977,6 +977,10 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
   function sendOrderStatus(chatId,snapshot,order){
     return send(chatId,`Заказ ${order.id}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:quickMenuMarkup()});
   }
+  function orderStatusCallback(id){
+    const data=`tgorder:status:${id}`;
+    return Buffer.byteLength(data)<=64?data:'tgorder:key:'+createHash('sha256').update(id).digest('base64url');
+  }
   async function sendOrderPicker(chatId,clinic,page=0,requestedId=''){
     const snapshot=portalSnapshot(),orders=activeOrdersForClinic(snapshot,clinic.id);
     if(requestedId){
@@ -985,24 +989,16 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       return send(chatId,'Заказ с таким номером не найден среди действующих заказов вашей клиники. Посмотреть список: /status.');
     }
     if(!orders.length)return send(chatId,'У клиники пока нет действующих заказов.',{reply_markup:quickMenuMarkup()});
-    if(orders.length===1)return sendOrderStatus(chatId,snapshot,orders[0]);
     const size=8,last=Math.ceil(orders.length/size)-1,index=Math.min(page,last);
-    const visible=orders.slice(index*size,(index+1)*size);
-    const lines=visible.map(order=>
-      `${String(order.patient||'Пациент не указан').slice(0,120)} · ${order.id}\n${orderStage(snapshot,order)} · Срок: ${order.date||'не указан'}`
-    );
-    const rows=[];
-    for(const order of visible){
-      const data=`tgorder:status:${order.id}`;
-      if(Buffer.byteLength(data)<=64)rows.push([{text:orderPickerLabel(order),callback_data:data}]);
-    }
-    const pages=[],links=[];
-    if(index>0){pages.push({text:'‹ Назад',callback_data:`tgstatuspage:${index-1}`});links.push(`Назад /status_${index}`)}
-    if(index<last){pages.push({text:'Дальше ›',callback_data:`tgstatuspage:${index+1}`});links.push(`Дальше /status_${index+2}`)}
+    const rows=orders.slice(index*size,(index+1)*size).map(order=>[{
+      text:orderPickerLabel(order),callback_data:orderStatusCallback(order.id)
+    }]);
+    const pages=[];
+    if(index>0)pages.push({text:'‹ Назад',callback_data:`tgstatuspage:${index-1}`});
+    if(index<last)pages.push({text:'Дальше ›',callback_data:`tgstatuspage:${index+1}`});
     if(pages.length)rows.push(pages);
-    const title=last?`Заказы клиники · ${index+1} из ${last+1}`:'Заказы клиники';
-    const text=[title,...lines,'Подробнее — отправьте /status и номер заказа.',...links].join('\n\n');
-    return send(chatId,text,{reply_markup:{inline_keyboard:rows}});
+    const title=last?`Выберите заказ · ${index+1} из ${last+1}`:'Выберите заказ';
+    return send(chatId,title,{reply_markup:{inline_keyboard:rows}});
   }
   async function handleCallback(callback){
     const message=callback.message,clinic=boundClinicForMessage(message||{});
@@ -1016,9 +1012,9 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       await answerCallback(callback.id,'Выберите заказ');
       return sendOrderPicker(chatId,clinic,Number(data.split(':')[1])||0);
     }
-    if(data.startsWith('tgorder:status:')){
-      const snapshot=portalSnapshot(),id=data.slice('tgorder:status:'.length);
-      const order=activeOrdersForClinic(snapshot,clinic.id).find(item=>item.id===id);
+    if(data.startsWith('tgorder:status:')||data.startsWith('tgorder:key:')){
+      const snapshot=portalSnapshot();
+      const order=activeOrdersForClinic(snapshot,clinic.id).find(item=>orderStatusCallback(item.id)===data);
       if(!order)return answerCallback(callback.id,'Заказ не найден');
       await answerCallback(callback.id,'Статус готов');
       return sendOrderStatus(chatId,snapshot,order);
