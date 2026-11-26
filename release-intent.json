@@ -1,14 +1,11 @@
 {
-  "task": "Оба срока реставраций в основной колонке прайса",
-  "baseCommit": "f42e9643e046826d67e724c6b9d9a2b06a5e2871",
-  "baseRelease": "20261126T011521Z-f42e9643e046",
+  "task": "Уточнить подписи типов заказа в кабинете клиники",
+  "baseCommit": "b28f327a57d66fa1b238616c5caf4dd2d75314dd",
+  "baseRelease": "20261126T013134Z-b28f327a57d6",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chief-restore.css",
-    "release-intent.json",
-    "technician.js",
-    "tools/interface-controls.test.mjs"
+    "release-intent.json"
   ],
   "removals": []
 }
