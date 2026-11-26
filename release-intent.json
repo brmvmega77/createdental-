@@ -1,7 +1,7 @@
 {
-  "task": "Показывать заказы Гарри только кнопками и открывать статус выбранного заказа",
-  "baseCommit": "745777ce91058bcbe6b65cbb5a9b95f77bea6e3b",
-  "baseRelease": "20261126T160300Z-745777ce9105",
+  "task": "Оставить в подсказках команд Гарри только вызов меню",
+  "baseCommit": "4f25e69e6ab06c71f7c55ed256b0880581ed52ab",
+  "baseRelease": "20261126T160947Z-4f25e69e6ab0",
   "files": [
     "release-intent.json",
     "telegram-bot.js",

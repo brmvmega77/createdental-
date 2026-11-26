@@ -28,11 +28,7 @@ const prostheticNoTeethOptions=new Set(['Титановое основание G
 function isJawSplitSelection(work,option){const selection=resolveWorkSelection(work,option);return isSiliconeKeySelection(work,option)||selection.category?.pricingUnit==='jaw'&&Boolean(selection.option)}
 function isNoTeethSelection(work,option){return String(work||'')==='Протетика'&&prostheticNoTeethOptions.has(String(option||''))}
 const allowedIntents=new Set(['create_order','update_order','cancel_order','status_request','accept_order','rework_order','general_message','clarify']);
-const botCommands=[
-  {command:'menu',description:'Открыть меню Гарри'},
-  {command:'status',description:'Статус заказа'},
-  {command:'human',description:'Позвать человека'}
-];
+const botCommands=[{command:'menu',description:'Открыть меню Гарри'}];
 const welcomeText=`Гарри · Create Dental
 
 Я сообщу, когда изменится статус вашего заказа. Откройте /menu, чтобы проверить статус или позвать сотрудника лаборатории.`;

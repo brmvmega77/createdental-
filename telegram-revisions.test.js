@@ -42,7 +42,7 @@ test('Harry serves status and human contact while rejecting retired order action
  assert.notEqual(menuIndex,-1);
  assert.deepEqual(sent[menuIndex].reply_markup.inline_keyboard,[[{text:'🔎 Статус заказа',callback_data:'tgquick:status'},{text:'👤 Позвать человека',callback_data:'tgquick:human'}]]);
  assert.deepEqual(repaired.find(m=>m.message_id===menuIndex+1)?.reply_markup,sent[menuIndex].reply_markup);
- assert.deepEqual(registered,['menu','status','human']);
+ assert.deepEqual(registered,['menu']);
  assert.equal(sent.filter(m=>m.text.includes('@CreateDental_io')).length,2);
  const after={...snapshot,orderOverrides:{...snapshot.orderOverrides,MULTI:{stage:'В доставке'}}};
  const count=sent.length;
