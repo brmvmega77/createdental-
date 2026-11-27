@@ -1,4 +1,4 @@
-const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=1');
+const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
 import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
@@ -1608,11 +1608,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=qc-photos-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=qc-photos-2');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=qc-photos-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=qc-photos-2');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

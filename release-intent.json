@@ -1,20 +1,15 @@
 {
-  "task": "Просмотр фото в диалогах и фотографии к комментарию ОТК при возврате исполнителю",
-  "baseCommit": "172262082246f4688f8e37819d459fd7a9e4c03f",
-  "baseRelease": "20261127T153528Z-172262082246",
+  "task": "Убрать видимое имя файла из предпросмотра фотографии",
+  "baseCommit": "53c4a364d31dc3a69b2c6c31df630ae0e351facf",
+  "baseRelease": "20261127T160207Z-53c4a364d31d",
   "files": [
     "app.js",
     "index.html",
-    "portal-data.js",
     "public/assets/photo-preview.css",
     "public/assets/photo-preview.js",
-    "public/assets/quality-photos.js",
     "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "server.js",
     "technician.js",
-    "tools/dentalcad-upload.test.mjs",
-    "tools/shared-cad-quality.test.mjs",
     "worker.js"
   ],
   "removals": []

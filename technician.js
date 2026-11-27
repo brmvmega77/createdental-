@@ -1,11 +1,11 @@
 const {pastedPhotos,readClipboardPhotos,addQualityFiles,uploadQualityPhotos}=await import(import.meta.url.startsWith('file:')?'./public/assets/quality-photos.js':'/assets/quality-photos.js?v=1');
-const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=1');
+const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
 const {hasCabinetEditor}=await import(import.meta.url.startsWith('file:')?'./public/assets/cabinet-editing.js':'/assets/cabinet-editing.js?v=1');
 const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
 import {orderVariants} from './order-revision.js?v=chief-order-price-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {chatReadingPosition,restoreChatPosition}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-scroll.js':'/assets/chat-scroll.js?v=chat-latest-1');
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=qc-photos-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=qc-photos-2');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');

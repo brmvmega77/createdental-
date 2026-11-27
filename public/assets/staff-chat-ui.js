@@ -1,4 +1,4 @@
-import {isPreviewImage,photoAttributes} from './photo-preview.js?v=1';
+import {isPreviewImage,photoAttributes} from './photo-preview.js?v=2';
 import {chatReadingPosition,restoreChatPosition} from './chat-scroll.js?v=chat-latest-1';
 import {portalToken} from '../../portal-client.js?v=load-timeout-20261115-1';
 import {pathFor} from '../../routes.js?v=finance-settings-1';

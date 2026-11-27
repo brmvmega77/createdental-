@@ -19,8 +19,7 @@ async function showPhoto(button){
   const dialog=document.createElement('dialog');
   dialog.className='cd-photo-preview';
   dialog.setAttribute('aria-label',photoName||'Просмотр фотографии');
-  dialog.innerHTML='<header><strong></strong><button type="button" class="btn outline" autofocus aria-label="Закрыть фотографию">×</button></header><div class="cd-photo-stage"><p role="status">Загрузка фотографии…</p><img hidden alt=""></div>';
-  dialog.querySelector('strong').textContent=photoName;
+  dialog.innerHTML='<header><button type="button" class="btn outline" autofocus aria-label="Закрыть фотографию">×</button></header><div class="cd-photo-stage"><p role="status">Загрузка фотографии…</p><img hidden alt=""></div>';
   const image=dialog.querySelector('img'),status=dialog.querySelector('p'),controller=new AbortController();
   let objectUrl;
   dialog.querySelector('button').onclick=()=>dialog.close();
