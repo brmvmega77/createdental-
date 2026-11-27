@@ -1,17 +1,14 @@
 {
-  "task": "Общий вид этапов в карточках заказов сотрудников и клиник",
-  "baseCommit": "ed8a55969351cee551f2c3ae1fa8701762badf57",
-  "baseRelease": "20261127T135632Z-ed8a55969351",
+  "task": "Сверить статусы, фильтры и счётчики заказов клиник с этапами производства",
+  "baseCommit": "e54ec03bd29d08a4b3c20407800c9a7c1c973e07",
+  "baseRelease": "20261127T141702Z-e54ec03bd29d",
   "files": [
     "app.js",
     "index.html",
-    "order-list-utils.js",
-    "public/assets/chief-restore.css",
-    "public/assets/production-timeline.css",
+    "production-stages.js",
     "release-intent.json",
-    "technician.js",
-    "tools/cad-preprod-sequence.test.mjs",
-    "worker.js"
+    "tools/clinic-home-no-filters.test.mjs",
+    "tools/clinic-order-route.test.mjs"
   ],
   "removals": []
 }

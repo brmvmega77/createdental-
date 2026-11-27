@@ -48,3 +48,51 @@ export const compactStageLabel = stage => ({
 }[stage] || stage);
 
 export const productionStageLabel = stage => compactStageLabel(productionStages[productionStageIndex(stage)]?.label || stage);
+
+// The list shows a particular stage, while each tab groups the stages of one workflow phase.
+const clinicPhases = [
+  ['Новые', 'Новые', [
+    ['Новый', 'Черновик из Telegram', 'Ожидает распределения', 'Ожидает подтверждения']
+  ]],
+  ['В работе', 'В работе', [
+    ['В работе'], ['Подготовка'], ['Препрод'], ['Моделирование'], ['Изготовление'],
+    ['Техник первой категории'], ['Контроль качества'], ['В работе у Каркасиста'], ['В работе у Красильщика']
+  ]],
+  ['На согласовании', 'CAD на согласовании у врача', [
+    ['На согласовании', 'Согласование CAD', 'Согласование', 'Согласование врача', 'CAD на согласовании у врача']
+  ]],
+  ['Приняты', 'Приняты', [['Работа принята', 'Готово к выдаче']]],
+  ['В пути к вам', 'Доставка в клинику', [['В пути к вам', 'В доставке', 'Доставка в клинику', 'Доставка']]],
+  ['На доработке', 'На доработке', [['На доработке']]],
+  ['Принято', 'Принято врачом', [['Принято', 'Принято доктором', 'Принято врачом', 'Завершен', 'Завершён', 'Готово']]],
+  ['Отменён', 'Отменённые', [['Отменён', 'Отменен', 'Удалён', 'Удален']]]
+];
+const clinicStagesByName = new Map();
+for (const [phase, , stages] of clinicPhases) {
+  for (const [status, ...aliases] of stages) {
+    for (const name of [status, ...aliases]) clinicStagesByName.set(name, {phase, status});
+  }
+}
+
+export function clinicOrderStatus(order, detail = {}) {
+  if (clinicStatusPhase(order.status) === 'Отменён') return 'Отменён';
+  const stage = detail.stage || order.stage || order.status || 'Новый';
+  // A grouped order in production may have children at different stages.
+  if (stage === 'Изготовление' && order.labWorkIds?.length) return 'В работе';
+  return clinicStagesByName.get(stage)?.status || stage;
+}
+
+export function clinicStatusPhase(status) {
+  return clinicStagesByName.get(status)?.phase || '';
+}
+
+export function clinicStatusTabs(orders) {
+  const counts = new Map();
+  for (const order of orders) {
+    const key = clinicStatusPhase(order.status);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [['Все', orders.length, 'Все'], ...clinicPhases
+    .filter(([key]) => key !== 'Отменён' || counts.has(key))
+    .map(([key, label]) => [label, counts.get(key) || 0, key])];
+}
