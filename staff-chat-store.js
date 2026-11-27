@@ -57,7 +57,7 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,worker
   authorize(user);const byId=new Map(people().map(person=>[person.id,person]));
   return state.threads.filter(thread=>participant(user,thread)).map(thread=>{
    const last=thread.messages.at(-1),key=counterpart(user,thread),peer=byId.get(key)||formerPerson(key);
-   return {id:thread.id,peer,lastMessage:last?.text||(last?.attachments?.length?'Файл: '+last.attachments[0].name:''),updatedAt:last?.time||'',unreadCount:thread.messages.filter(message=>authorKey(message,thread)!==readKey(user)&&message.sequence>(thread.reads?.[readKey(user)]||0)).length};
+   return {id:thread.id,peer,lastSequence:last?.sequence||0,lastMessage:last?.text||(last?.attachments?.length?'Файл: '+last.attachments[0].name:''),updatedAt:last?.time||'',unreadCount:thread.messages.filter(message=>authorKey(message,thread)!==readKey(user)&&message.sequence>(thread.reads?.[readKey(user)]||0)).length};
   }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
  }
  function notifications(user){

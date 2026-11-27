@@ -22,8 +22,9 @@ export function staffMessagesMarkup(messages,role){
  }).join('');
 }
 export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
- let state,token='',loading=false,refreshAgain=false,opening=0,readMessage='',disposed=false;
+ let state,token='',loading=false,refreshAgain=false,opening=0,disposed=false;
  let remountPosition=null,openingInbox=false;
+ const readThrough=new Map();
  let previews=new Map();
  const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -56,7 +57,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    button.querySelector('svg')?.replaceWith(image);
   }catch{cache.delete(id)}
  }
- const reset=()=>{previews=new Map();observer.disconnect();state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false,preview:false};readMessage='';opening++};reset();
+ const reset=()=>{previews=new Map();observer.disconnect();state={people:[],conversations:[],peer:null,messages:[],order:null,draft:'',error:'',query:'',sending:false,ready:false,hasEarlier:false,threadLoading:false,mobileList:true,requestId:'',drafts:{},files:[],progress:'',choosingFiles:false};readThrough.clear();opening++};reset();
  function ensureSession(){const current=portalToken();if(current!==token){token=current;reset()}}
  async function api(path,body){const expected=portalToken(),response=await fetch('/api/staff-chat/'+path,{method:body?'POST':'GET',headers:{'X-Portal-Token':expected,...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(expected!==portalToken())throw Error('Сеанс изменился');if(!response.ok)throw Error(data.error||'Не удалось загрузить переписку');return data}
  const unread=()=>state.conversations.reduce((sum,item)=>sum+item.unreadCount,0);
@@ -77,7 +78,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
     <button type="button" class="staff-chat-back" data-staff-back aria-label="Все собеседники">${back}</button>
     ${avatar(peer)}<span><strong>${escape(peer.name)}</strong><small>${escape(specialtyLabel(peer)||'Сотрудник')}</small></span>
    </header>
-   <div class="chat-bubbles staff-chat-log" role="log" aria-live="polite" aria-label="Сообщения" tabindex="0">
+   <div class="chat-bubbles staff-chat-log" role="log" data-last-message="${escape(state.messages.at(-1)?.id||'')}" aria-live="polite" aria-label="Сообщения" tabindex="0">
     ${earlier}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}
    </div>
    <form class="staff-chat-compose">
@@ -110,27 +111,43 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   observer.disconnect();mount.innerHTML=markup();mount.querySelectorAll('[data-staff-image]').forEach(button=>observer.observe(button));const next=mount.querySelector('.staff-chat-log');if(next)restoreChatPosition(next,prepend?next.scrollHeight-oldHeight+oldTop:bottom?null:readingPosition);
   const focus=textarea?mount.querySelector('[data-staff-text]'):search?mount.querySelector('[data-staff-search]'):null;if(focus){focus.focus({preventScroll:true});if(typeof selection==='number')focus.setSelectionRange(selection,selection)}syncBadges();
  }
- async function markRead(){
-  if(!isPage()||document.hidden||state.preview||state.mobileList&&matchMedia('(max-width:760px)').matches||!state.peer)return;
-  const message=state.messages.at(-1);if(!message||message.id===readMessage)return;const peerId=state.peer.id;
-  try{await api('read',{peerId,messageId:message.id});readMessage=message.id;const conversation=state.conversations.find(item=>item.peer.id===peerId);if(conversation)conversation.unreadCount=0;syncBadges()}catch{}
+ function applyReadReceipt(conversation){
+  const sequence=readThrough.get(conversation.peer.id);
+  if(sequence!==undefined&&conversation.lastSequence<=sequence)conversation.unreadCount=0;
  }
- async function selectPeer(peerId,{preview=false}={}){
+ async function markRead(){
+  if(disposed||!isActive()||!isPage()||document.hidden||!state.peer)return;
+  const log=root().querySelector('.staff-chat-log'),message=state.messages.at(-1);
+  if(!message||!log?.clientHeight||log.dataset.lastMessage!==message.id)return;
+  const peerId=state.peer.id;
+  if(message.sequence<=(readThrough.get(peerId)??0))return;
+  try{
+   await api('read',{peerId,messageId:message.id});
+   readThrough.set(peerId,Math.max(readThrough.get(peerId)??0,message.sequence));
+   const conversation=state.conversations.find(item=>item.peer.id===peerId);
+   if(conversation){
+    applyReadReceipt(conversation);
+    if(!conversation.unreadCount)root().querySelector(`[data-staff-peer="${CSS.escape(peerId)}"] .staff-unread`)?.remove();
+   }
+   syncBadges();
+  }catch{/* Retry on the next refresh while the thread is visible. */}
+ }
+ async function selectPeer(peerId,{mobileList=false}={}){
   if(state.sending)return;const peer=peers().find(person=>person.id===peerId);if(!peer)return;
   if(state.peer)state.drafts[state.peer.id]={draft:state.draft,requestId:state.requestId,files:state.files};
-  const version=++opening;state.peer=peer;state.messages=[];state.error='';state.preview=preview;state.mobileList=preview;state.draft=state.drafts[peerId]?.draft||'';state.requestId=state.drafts[peerId]?.requestId||'';state.files=state.drafts[peerId]?.files||[];state.hasEarlier=false;state.threadLoading=true;readMessage='';paint();
+  const version=++opening;state.peer=peer;state.messages=[];state.error='';state.mobileList=mobileList;state.draft=state.drafts[peerId]?.draft||'';state.requestId=state.drafts[peerId]?.requestId||'';state.files=state.drafts[peerId]?.files||[];state.hasEarlier=false;state.threadLoading=true;paint();
   try{const data=await api('thread?peerId='+encodeURIComponent(peerId));if(version!==opening)return;state.threadLoading=false;state.peer=data.peer;state.messages=data.messages||[];state.hasEarlier=data.hasEarlier;paint({bottom:true});await markRead()}catch(error){if(version===opening){state.threadLoading=false;state.error=error.message;paint()}}
  }
  async function refresh(){
   if(disposed||!isActive()||document.hidden)return;if(loading){refreshAgain=true;return}ensureSession();if(!token)return;loading=true;const expected=token,context=state.order?.id||'';
   try{
-   const data=await api('conversations');if(expected!==token)return;state.conversations=data.conversations||[];syncBadges();
+   const data=await api('conversations');if(expected!==token)return;state.conversations=data.conversations||[];state.conversations.forEach(applyReadReceipt);syncBadges();
    if(isPage()){
     const people=await api('people'+(context?'?orderId='+encodeURIComponent(context):''));if(expected!==token||context!==(state.order?.id||'')){refreshAgain=true;return}state.people=people.people||[];state.ready=true;
     if(state.pendingPeerId){const id=state.pendingPeerId;state.pendingPeerId='';await selectPeer(id);return}
     const recent=state.conversations[0]?.peer.id;
     if(!state.peer&&!context&&!state.query&&recent&&!matchMedia('(max-width:760px)').matches){
-      await selectPeer(recent,{preview:true});return;
+      await selectPeer(recent,{mobileList:true});return;
     }
     if(state.peer){const peerId=state.peer.id,version=opening,last=state.messages.at(-1)?.sequence||0,thread=await api('thread?peerId='+encodeURIComponent(peerId)+(last?'&after='+last:''));if(version===opening&&state.peer?.id===peerId){state.peer=thread.peer;if(thread.messages?.length){state.messages=[...state.messages,...thread.messages.filter(message=>!state.messages.some(old=>old.id===message.id))];if(!last)state.hasEarlier=thread.hasEarlier}paint();await markRead()}}
     else paint();
@@ -139,7 +156,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  }
  async function submit(){
   if(state.sending||state.threadLoading||!state.peer||state.peer.inactive||!state.draft.trim()&&!state.files.length)return;
-  state.sending=true;state.preview=false;state.error='';const peerId=state.peer.id,text=state.draft,requestId=state.requestId||crypto.randomUUID();state.requestId=requestId;paint();
+  state.sending=true;state.error='';const peerId=state.peer.id,text=state.draft,requestId=state.requestId||crypto.randomUUID();state.requestId=requestId;paint();
   try{
    for(let i=0;i<state.files.length;i++){
     const item=state.files[i];if(item.uploaded)continue;
@@ -199,14 +216,16 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  document.addEventListener('input',event=>{if(!isActive()||!isPage()||state.choosingFiles)return;const mount=root().querySelector('[data-staff-chat-mount]');if(!mount?.contains(event.target))return;if(event.target.matches('[data-staff-text]')){state.draft=event.target.value;state.requestId='';const button=mount.querySelector('.staff-send');if(button)button.disabled=!state.draft.trim()&&!state.files.length||state.sending}else if(event.target.matches('[data-staff-search]')){state.query=event.target.value;paint()}});
  document.addEventListener('submit',event=>{if(isActive()&&isPage()&&event.target.matches('.staff-chat-compose')){event.preventDefault();void submit()}});
  document.addEventListener('keydown',event=>{if(isActive()&&isPage()&&event.target.matches('.staff-attach')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.querySelector('input:not(:disabled)')?.click();return}if(isActive()&&isPage()&&event.target.matches('[data-staff-text]')&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();void submit()}});
+ const onVisibilityChange=()=>{if(!document.hidden&&isActive()&&isPage())void refresh()};
+ document.addEventListener('visibilitychange',onVisibilityChange);
  const timer=setInterval(()=>void refresh(),10000);
  return {
   page(){ensureSession();remountPosition=openingInbox?null:chatReadingPosition(root().querySelector('.staff-chat-log'));openingInbox=false;return '<div data-staff-chat-mount>'+markup()+'</div>'},
-  mount(){paint({position:remountPosition});void refresh()},
+  mount(){paint({position:remountPosition});void markRead();void refresh()},
   badge(){ensureSession();return `<i class="staff-chat-nav-badge" data-staff-chat-badge ${unread()?'':'hidden'}>${unread()>99?'99+':unread()}</i>`},
   openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
   openInbox(){ensureSession();openingInbox=true;state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
   async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;opening++;onNavigate();await refresh()},
-  destroy(){observer.disconnect();previews.clear();disposed=true;clearInterval(timer)}
+  destroy(){document.removeEventListener('visibilitychange',onVisibilityChange);observer.disconnect();previews.clear();disposed=true;clearInterval(timer)}
  };
 }

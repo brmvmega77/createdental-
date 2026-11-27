@@ -93,3 +93,17 @@ test('chief-to-chief dialogues work and matching subject IDs in different roles 
  const message=await store.send(c1,{peerId:'technician:c2',text:'Коллега'});assert.equal(store.thread(c2,'technician:c1').messages[0].id,message.id);assert.equal(store.conversations({role:'worker',subjectId:'c1'}).length,0);
  await store.send(w1,{peerId:'worker:c1',text:'Сотруднику'});assert.equal(store.thread({role:'worker',subjectId:'c1'},'worker:w1').messages.length,1);assert.equal(store.thread(c1,'worker:w1').messages.length,0);
 });
+
+test('a read receipt only clears messages through the displayed sequence in that conversation',async t=>{
+ const {store,w1,w2,c1}=fixture(t);
+ const first=await store.send(w1,{peerId:'c1',text:'Первое'});
+ const newer=await store.send(w1,{peerId:'c1',text:'Следующее'});
+ await store.send(w2,{peerId:'c1',text:'Другой диалог'});
+ const counts=()=>Object.fromEntries(store.conversations(c1).map(c=>[c.peer.id,c.unreadCount]));
+ await store.markRead(c1,'worker:w1',first.id);
+ assert.equal(store.conversations(c1).find(c=>c.peer.id==='worker:w1').lastSequence,newer.sequence);
+ assert.deepEqual(counts(),{'worker:w1':1,'worker:w2':1});
+ await store.markRead(c1,'worker:w1',newer.id);
+ await store.markRead(c1,'worker:w1',first.id);
+ assert.deepEqual(counts(),{'worker:w1':0,'worker:w2':1});
+});
