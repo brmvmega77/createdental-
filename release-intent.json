@@ -1,14 +1,12 @@
 {
-  "task": "Сверить статусы, фильтры и счётчики заказов клиник с этапами производства",
-  "baseCommit": "e54ec03bd29d08a4b3c20407800c9a7c1c973e07",
-  "baseRelease": "20261127T141702Z-e54ec03bd29d",
+  "task": "Добавить техникам фильтр заказов, возвращённых на доработку",
+  "baseCommit": "376969c8139b1e71a8a07b550ded17018c83caa8",
+  "baseRelease": "20261127T144952Z-376969c8139b",
   "files": [
     "app.js",
     "index.html",
-    "production-stages.js",
     "release-intent.json",
-    "tools/clinic-home-no-filters.test.mjs",
-    "tools/clinic-order-route.test.mjs"
+    "worker.js"
   ],
   "removals": []
 }
