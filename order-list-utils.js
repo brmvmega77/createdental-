@@ -1,10 +1,32 @@
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const isSurgicalSocketOption = value => /дополнительное\s+гн[её]здо\s+под\s+имплантант(?:\s+в\s+хирургическом\s+шаблоне)?/i.test(clean(value).replace(/\s+/g, ' '));
 
+const escapeOrderText = text => text.replace(/[&<>]/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[character]));
+
+const laboratoryDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+export function orderDeadline(value, empty = '—', now = new Date()) {
+  const raw = String(value || '').trim();
+  const iso = raw.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
+  const due = Date.parse(iso + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(due) ||
+      new Date(due).toISOString().slice(0, 10) !== iso) return escapeOrderText(raw || empty);
+  const today = Date.parse(laboratoryDay.format(now) + 'T00:00:00Z');
+  const days = (due - today) / 86400000;
+  const date = iso.split('-').reverse().join('.');
+  if (days < 0) return `<time class="order-due-date" datetime="${iso}">${date}</time>`;
+  let tone = 'later', label = 'До сдачи больше трёх дней';
+  if (days === 0) { tone = 'today'; label = 'Сдача сегодня'; }
+  else if (days === 1) { tone = 'tomorrow'; label = 'Сдача завтра'; }
+  else if (days <= 3) { tone = 'soon'; label = 'До сдачи ' + days + ' дня'; }
+  return `<time class="order-due-date due-${tone}" datetime="${iso}" title="${label}" aria-label="${date}. ${label}">${date}</time>`;
+}
+
 export function orderDoctorCommentMarkup(comment) {
   const text = clean(comment);
   if (!text) return '';
-  const escaped = text.replace(/[&<>]/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[character]));
+  const escaped = escapeOrderText(text);
   return `<section class="order-doctor-comment"><h3>Комментарий врача</h3><p data-user-content dir="auto">${escaped}</p></section>`;
 }
 

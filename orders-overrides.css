@@ -705,8 +705,8 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
  .order-print-services small{font-size:7pt!important;margin-bottom:1mm!important}
 }
 
-/* Production deadlines in the chief technician's table and mobile cards. */
-[data-chief-order-results] .chief-due-date {
+/* Production deadlines in clinic and laboratory order lists. */
+[data-order-deadlines] .order-due-date {
   color: inherit;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
@@ -714,33 +714,33 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
 }
 
 /* The stage names read as one column in grouped, list and card views. */
-[data-chief-order-results] :is(.tech-stage, .chief-order-card-stage) {
+[data-order-deadlines] :is(.tech-stage, .chief-order-card-stage) {
   color: var(--cd-night-secondary, #555);
 }
-[data-chief-order-results] .tech-orders-table .tech-stage {
+[data-order-deadlines] .tech-orders-table .tech-stage {
   padding: 0;
   background: transparent;
 }
 
 /* Each order surface follows its own displayed deadline, including suborders. */
-[data-chief-order-results] {
+[data-order-deadlines] {
   --due-surface-later: #edf6ef;
   --due-surface-soon: #fff4d7;
   --due-surface-tomorrow: #fcebea;
   --due-surface-today: #303438;
   --due-hover-ink: #24292c;
 }
-[data-theme="dark"] [data-chief-order-results] {
+[data-theme="dark"] [data-order-deadlines] {
   --due-surface-later: #25382e;
   --due-surface-soon: #3c3525;
   --due-surface-tomorrow: #402d30;
   --due-surface-today: #17191c;
   --due-hover-ink: #fff;
 }
-:is(tr, .chief-order-card):has(.chief-due-date.due-later) { --due-surface: var(--due-surface-later); }
-:is(tr, .chief-order-card):has(.chief-due-date.due-soon) { --due-surface: var(--due-surface-soon); }
-:is(tr, .chief-order-card):has(.chief-due-date.due-tomorrow) { --due-surface: var(--due-surface-tomorrow); }
-:is(tr, .chief-order-card):has(.chief-due-date.due-today) {
+:is(tr, .chief-order-card, .worker-mobile-order-card):has(.order-due-date.due-later) { --due-surface: var(--due-surface-later); }
+:is(tr, .chief-order-card, .worker-mobile-order-card):has(.order-due-date.due-soon) { --due-surface: var(--due-surface-soon); }
+:is(tr, .chief-order-card, .worker-mobile-order-card):has(.order-due-date.due-tomorrow) { --due-surface: var(--due-surface-tomorrow); }
+:is(tr, .chief-order-card, .worker-mobile-order-card):has(.order-due-date.due-today) {
   --due-surface: var(--due-surface-today);
   --due-hover-ink: #fff;
   --chief-ink: #f5f6f7;
@@ -750,19 +750,34 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   --chief-paper: #303438;
 }
 @media (hover: hover) {
-  [data-chief-order-results] :is(tr, .chief-order-card):hover {
+  [data-order-deadlines] :is(tr, .chief-order-card, .worker-mobile-order-card):hover {
     --due-active-surface: color-mix(in srgb, var(--due-surface), var(--due-hover-ink) 5%);
   }
 }
+/* The clinic's table becomes a grid card on phones. Its labels and the
+   worker card's metadata need light ink on the graphite surface. */
+[data-order-deadlines] :is(.orders-table tr, .worker-table tr, .worker-mobile-order-card):has(.due-today) {
+  --cd-night-ink: #f5f6f7;
+  --cd-night-secondary: #d3d8da;
+}
+[data-order-deadlines] .worker-mobile-order-card .tech-stage {
+  background: transparent;
+}
+
 /* Existing cabinet themes paint the summary and each table cell separately. */
 @layer chief-deadline-surfaces {
-  [data-chief-order-results] tr:has(.chief-due-date[class*=" due-"]) > td,
-  [data-chief-order-results] .tech-order-group-summary:has(.chief-due-date[class*=" due-"]),
-  [data-chief-order-results] .chief-order-card:has(.chief-due-date[class*=" due-"]) {
+  [data-order-deadlines] tr:has(.order-due-date[class*=" due-"]) > td,
+  [data-order-deadlines] .tech-order-group-summary:has(.order-due-date[class*=" due-"]),
+  [data-order-deadlines] :is(tr, .chief-order-card, .worker-mobile-order-card):has(.order-due-date[class*=" due-"]) {
     background-color: var(--due-active-surface, var(--due-surface)) !important;
   }
-  [data-chief-order-results] tr:has(.due-today) :is(td, .tech-order-group-primary, .tech-order-group-stat, strong, small, .tech-order-type-label, .tech-stage, .tech-order-participants, .tech-order-participants li),
-  [data-chief-order-results] .chief-order-card:has(.due-today) .chief-order-card-stage {
+  [data-order-deadlines] .orders-table tr:has(.due-today) .badge {
+    color: #eef0f2 !important;
+    background: transparent !important;
+  }
+  [data-order-deadlines] tr:has(.due-today) :is(td, .tech-order-group-primary, .tech-order-group-stat, strong, small, .tech-order-type-label, .tech-stage, .tech-order-participants, .tech-order-participants li),
+  [data-order-deadlines] .chief-order-card:has(.due-today) .chief-order-card-stage,
+  [data-order-deadlines] .worker-mobile-order-card:has(.due-today) .tech-stage {
     color: #eef0f2 !important;
   }
 }

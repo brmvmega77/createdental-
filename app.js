@@ -9,7 +9,7 @@ import {routeFromPath,pathFor,navigate} from './routes.js?v=finance-settings-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {restorationMaterials,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
-import {orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=doctor-comment-1';
+import {orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=order-deadlines-1';
 import {productionStages,compactStageLabel} from './production-stages.js?v=order-intake-20261117-1';
 import {routeForOrder} from './production-routes.js?v=cad-after-preprod-20261118-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
@@ -713,7 +713,7 @@ function clinicOrderServiceSummary(order){
 }
 function orderTable(list,{compact=false}={}){
   const heading=(key,label)=>`<th aria-sort="${state.sortKey===key?(state.sortDirection==='asc'?'ascending':'descending'):'none'}"><button class="order-sort" data-order-sort="${key}">${label}<span aria-hidden="true">${state.sortKey===key?(state.sortDirection==='asc'?'↑':'↓'):'↕'}</span></button></th>`;
-  return `<div class="table-wrap"><table class="orders-table ${compact?'clinic-dashboard-order-table':'clinic-order-list-table'}"><thead><tr><th>ID заказа</th><th>Пациент</th>${compact?'':heading('work','Тип работы')+heading('createdAt','Создан')}${heading('date','Срок')}${heading('status','Статус')}${heading('sum','Сумма')}</tr></thead><tbody>${list.map(o=>`<tr data-order="${escapeHtml(o.id)}" tabindex="0"><td><strong>${escapeHtml(displayOrderId(o.id))}</strong></td><td>${compact?`<div class="clinic-dashboard-patient"><span>${escapeHtml(o.patient)}</span><small>${escapeHtml(clinicOrderServiceSummary(o))}</small></div>`:escapeHtml(o.patient)}</td>${compact?'':`<td>${escapeHtml(clinicOrderWorkLabel(o))}</td><td>${o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—'}</td>`}<td>${escapeHtml(orderDateLabel(o.date))}</td><td>${badge(escapeHtml(displayClientStatus(o.status)))}</td><td><strong>${escapeHtml(o.sum)}</strong></td></tr>`).join('')||`<tr><td colspan="${compact?5:7}" class="empty">Заказы не найдены</td></tr>`}</tbody></table></div>`;
+  return `<div class="table-wrap" data-order-deadlines><table class="orders-table ${compact?'clinic-dashboard-order-table':'clinic-order-list-table'}"><thead><tr><th>ID заказа</th><th>Пациент</th>${compact?'':heading('work','Тип работы')+heading('createdAt','Создан')}${heading('date','Срок')}${heading('status','Статус')}${heading('sum','Сумма')}</tr></thead><tbody>${list.map(o=>`<tr data-order="${escapeHtml(o.id)}" tabindex="0"><td><strong>${escapeHtml(displayOrderId(o.id))}</strong></td><td>${compact?`<div class="clinic-dashboard-patient"><span>${escapeHtml(o.patient)}</span><small>${escapeHtml(clinicOrderServiceSummary(o))}</small></div>`:escapeHtml(o.patient)}</td>${compact?'':`<td>${escapeHtml(clinicOrderWorkLabel(o))}</td><td>${o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—'}</td>`}<td>${orderDeadline(orderDateLabel(o.date))}</td><td>${badge(escapeHtml(displayClientStatus(o.status)))}</td><td><strong>${escapeHtml(o.sum)}</strong></td></tr>`).join('')||`<tr><td colspan="${compact?5:7}" class="empty">Заказы не найдены</td></tr>`}</tbody></table></div>`;
 }
 function orderDate(order){if(!/^\d{2}\.\d{2}\.\d{4}$/.test(String(order.date||'')))return new Date(Number.NaN);const [day,month,year]=order.date.split('.').map(Number);return new Date(year,month-1,day)}
 function deadlineCalendar(){
@@ -1555,11 +1555,11 @@ async function hydratePortal(){
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=chief-stage-neutral-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=order-deadlines-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=restoration-terms-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=order-deadlines-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

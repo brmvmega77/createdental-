@@ -1,11 +1,21 @@
 {
-  "task": "Использовать обычный цвет текста для дат на подсвеченных карточках заказов",
-  "baseCommit": "2ddb7f4c1135b305e9e973f85b5d1964b42f51f2",
-  "baseRelease": "20261126T192045Z-2ddb7f4c1135",
+  "task": "Общая подсветка сроков заказов в кабинетах сотрудников и клиник",
+  "baseCommit": "3d8b16b4b453f58fd46df7b10dae3ec8a2ba4167",
+  "baseRelease": "20261126T192404Z-3d8b16b4b453",
   "files": [
+    "app.js",
     "index.html",
+    "order-list-utils.js",
     "orders-overrides.css",
-    "release-intent.json"
+    "release-intent.json",
+    "technician.js",
+    "worker.js"
   ],
-  "removals": []
+  "removals": [
+    {
+      "file": "technician.js",
+      "symbol": "orderDeadline",
+      "reason": "Функция перенесена в order-list-utils.js для общего отображения сроков в кабинетах клиник и сотрудников, включая главного техника."
+    }
+  ]
 }
