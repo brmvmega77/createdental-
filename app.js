@@ -1,3 +1,4 @@
+import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=clinic-draft-upload-1');
@@ -1530,6 +1531,7 @@ function refreshClinicPricingMarkup(){
   if(state.step!==1&&state.step!==3)return;
   const editing=document.activeElement;
   if(editing?.matches('input,textarea,select'))return;
+  if(hasCabinetEditor(document))return;
   clinicPricingMarkupPending=false;
   if(state.step===3){newOrder();return;}
   const choices=document.querySelector('.work-picker > .work-detail,.work-picker > .order-work-grid'),cart=document.querySelector('.order-draft');
@@ -1575,15 +1577,41 @@ async function downloadClinicPrice(button){
   finally{clinicPriceDownloadInFlight=false;if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=label;}}
 }
 async function hydratePortal(){
+  return loadPortalView(false);
+}
+function refreshWouldInterruptEditor(){
+  return (portalUser?.role==='clinic'&&state.page==='new')||hasCabinetEditor(document,{protectForms:true});
+}
+let deferredPortalRefresh=false,portalRefreshRunning=false;
+async function refreshVisiblePortal(){
+  if(portalRefreshRunning||!portalReady||document.visibilityState!=='visible')return;
+  portalRefreshRunning=true;
+  deferredPortalRefresh=false;
+  try{await loadPortalView(true)}
+  catch(error){portalError=error.message;notify('Не удалось обновить данные: '+error.message)}
+  finally{portalRefreshRunning=false}
+}
+async function loadPortalView(background){
+  const token=background?portalToken():null;
+  const path=background?location.pathname:null;
+  function pauseBackgroundRefresh(){
+    if(!background)return false;
+    if(!portalReady||portalToken()!==token||location.pathname!==path||document.visibilityState!=='visible')return true;
+    if(!refreshWouldInterruptEditor())return false;
+    deferredPortalRefresh=true;
+    return true;
+  }
+  if(pauseBackgroundRefresh())return;
   // Start the technician cabinet from a compact response. The complete
   // history and logo payload is fetched in the background for detail pages.
   const data=await loadPortal('compact');
+  if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=chat-latest-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=form-return-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=chat-latest-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=form-return-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);
@@ -1598,7 +1626,7 @@ async function hydratePortal(){
       if(!portalReady||portalUser?.subjectId!==data.user.subjectId)return;
       portalHistory=historyData.orderHistory||[];
       localStorage.setItem('create-dental-tech-clients',JSON.stringify(clientsData.clients||[]));
-      technicianCabinet?.render();
+      if(state.role==='technician'&&!hasCabinetEditor(document))technicianCabinet?.render();
     }).catch(()=>{});
   }
 }
@@ -2234,7 +2262,7 @@ document.addEventListener('submit',async event=>{
 });
 document.addEventListener('click',event=>{if(event.target.closest('[data-startup-retry]'))location.reload()});
 window.addEventListener('popstate',syncRoute);
-setInterval(()=>{if(document.visibilityState!=='visible')return;refreshClinicPricing();loadMessages();technicianCabinet?.refreshMessages();technicianCabinet?.refreshClientRequests?.();technicianCabinet?.refreshProduction?.()},3000);
+setInterval(()=>{if(document.visibilityState!=='visible')return;refreshClinicPricing();loadMessages();technicianCabinet?.refreshMessages();technicianCabinet?.refreshClientRequests?.();technicianCabinet?.refreshProduction?.();if(deferredPortalRefresh)void refreshVisiblePortal()},3000);
 setInterval(()=>{if(document.visibilityState!=='visible'||!portalReady)return;refreshNotificationCenter().then(()=>{const center=document.querySelector('.notification-center');if(center)center.outerHTML=notificationCenterMarkup()}).catch(()=>{})},20000);
 render();
 if(portalToken())hydratePortal().catch(error=>{
@@ -2246,7 +2274,7 @@ document.addEventListener('focusout',()=>queueMicrotask(refreshClinicPricingMark
 window.addEventListener('focus',()=>{clinicPricingUpdatedAt=0;refreshClinicPricing()});
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&portalReady&&portalUser?.role==='clinic'){clinicPricingUpdatedAt=0;refreshClinicPricing();if(state.page==='new')return;}
-  if(document.visibilityState==='visible'&&portalReady&&!document.querySelector('input:focus,textarea:focus,select:focus')){
-    hydratePortal().catch(error=>{portalError=error.message;notify('Не удалось обновить данные: '+error.message)});
+  if(document.visibilityState==='visible'&&portalReady){
+    void refreshVisiblePortal();
   }
 });

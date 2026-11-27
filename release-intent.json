@@ -1,17 +1,17 @@
 {
-  "task": "Открывать переписки кабинетов на последнем сообщении",
-  "baseCommit": "454dfcff68e9fee18886764695666ae1f3fd9c45",
-  "baseRelease": "20261127T145624Z-454dfcff68e9",
+  "task": "Сохранить открытые формы и введённые значения при возврате на вкладку",
+  "baseCommit": "93a56f0d01fe13731cc5aa0be7e04137ae719056",
+  "baseRelease": "20261127T150854Z-93a56f0d01fe",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/chat-scroll.js",
-    "public/assets/staff-chat-ui.js",
+    "payroll-ui.js",
+    "public/assets/cabinet-editing.js",
+    "public/assets/chief-accounting.js",
+    "public/assets/chief-finance.js",
     "release-intent.json",
-    "support.html",
-    "support.js",
     "technician.js",
-    "tools/clinic-chat-scroll.test.mjs",
+    "tools/clinic-order-route.test.mjs",
     "worker.js"
   ],
   "removals": []

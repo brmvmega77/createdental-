@@ -59,7 +59,7 @@ export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
     const requestGeneration=generation,requestIdentity=identityKey;
     if(state.loading||state.dirty||state.saving||!isActive()||!force&&state.loadedAt&&Date.now()-state.loadedAt<20000)return;
     state.loading=true;state.error='';paint();
-    try{const data=await request('/api/payroll');if(requestGeneration!==generation||requestIdentity!==portalToken())return;state.data=data;state.draft=worker?null:structuredClone(state.data.settings);state.loadedAt=Date.now();onSummary(state.data)}catch(error){if(requestGeneration===generation)state.error=error.message}finally{if(requestGeneration===generation){state.loading=false;if(isActive())paint()}}
+    try{const data=await request('/api/payroll');if(requestGeneration!==generation||requestIdentity!==portalToken()||state.dirty)return;state.data=data;state.draft=worker?null:structuredClone(state.data.settings);state.loadedAt=Date.now();onSummary(state.data)}catch(error){if(requestGeneration===generation)state.error=error.message}finally{if(requestGeneration===generation){state.loading=false;if(isActive()&&!state.dirty)paint()}}
   }
   document.addEventListener('input',event=>{
     if(!isActive()||!event.target.closest('[data-payroll-surface]')||state.saving)return;

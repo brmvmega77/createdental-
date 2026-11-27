@@ -30,3 +30,26 @@ test('clinic routes support legacy IDs, service aliases and browser back without
 test('a background refresh respects the page selected while its response is pending',async()=>{
  const c=cabinet();let finish;const snapshot=await c.loadPortal();c.loadPortal=()=>new Promise(resolve=>finish=resolve);const refresh=c.hydratePortal();c.location.pathname='/clinic/messages';finish(snapshot);await refresh;assert.equal(c.view.at(-1).page,'messages');
 });
+
+test('returning to a tab refreshes a list but leaves an open editor intact, including during a pending request',async()=>{
+ const c=cabinet();
+ c.document.visibilityState='visible';
+ c.portalToken=()=> 'session';
+ c.refreshClinicPricing=async()=>{};
+ let editing=true;
+ c.hasCabinetEditor=()=>editing;
+ const snapshot=await c.loadPortal();
+ let calls=0,finish;
+ c.loadPortal=()=>{calls++;return new Promise(resolve=>finish=resolve)};
+ await c.loadPortalView(true);
+ assert.equal(calls,0);
+ editing=false;
+ const pending=c.loadPortalView(true);
+ editing=true;
+ finish(snapshot);await pending;
+ assert.equal(c.view.length,0);
+ editing=false;
+ const idle=c.loadPortalView(true);
+ finish(snapshot);await idle;
+ assert.equal(c.view.length,1);
+});

@@ -1,3 +1,4 @@
+const {hasCabinetEditor}=await import(import.meta.url.startsWith('file:')?'./public/assets/cabinet-editing.js':'/assets/cabinet-editing.js?v=1');
 const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
 import {orderVariants} from './order-revision.js?v=chief-order-price-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
@@ -9,8 +10,8 @@ const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
 import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cad-after-preprod-20261118-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
-import {createPayrollUI} from './payroll-ui.js?v=payroll-suborders-1';
-const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=finance-settings-1');
+import {createPayrollUI} from './payroll-ui.js?v=form-return-1';
+const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=form-return-1');
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
@@ -399,9 +400,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   async function refreshProduction(){
     if(!isActive()||!(state.page==='production'||state.page==='detail'&&orderById(state.orderId)?.serviceWorks?.length)||productionRefreshInFlight||state.editOrderId||state.orderUpload||state.cadPreview)return;
+    if(hasCabinetEditor(root()))return;
+    const page=state.page,orderId=state.orderId;
     productionRefreshInFlight=true;
     try{
       const before=productionSignature(),data=await loadPortal('compact');
+      if(!isActive()||state.page!==page||state.orderId!==orderId||hasCabinetEditor(root()))return;
       if(Array.isArray(data.orders))orders.splice(0,orders.length,...data.orders);
       if(data.orderOverrides&&typeof data.orderOverrides==='object'){
         overrides=data.orderOverrides;
@@ -1598,7 +1602,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(!response.ok)throw new Error('Не удалось проверить интеграцию');
       state.integration=(await response.json()).status||{};
     }catch(error){toast(error.message)}
-    finally{state.integrationLoading=false;if(isActive()&&state.page==='profile')shell(profilePage())}
+    finally{state.integrationLoading=false;if(isActive()&&state.page==='profile'&&!hasCabinetEditor(root()))shell(profilePage())}
   }
   function messageDateLabel(value){
     const date=new Date(value),today=new Date(),yesterday=new Date();yesterday.setDate(today.getDate()-1);
@@ -3149,10 +3153,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     root().querySelectorAll('.tech-order-row').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(state.search.toLowerCase())});
   });
   async function refreshClientRequests(){
-    if(!isActive()||state.page!=='requests')return;
+    if(!isActive()||state.page!=='requests'||hasCabinetEditor(root()))return;
     try{
       const response=await fetch('/api/portal',{headers:{'X-Portal-Token':portalToken()},cache:'no-store'});if(!response.ok)return;
       const portal=await response.json(),current=clientRequests(),next=Array.isArray(portal.clientRequests)?portal.clientRequests:[];
+      if(!isActive()||state.page!=='requests'||hasCabinetEditor(root()))return;
       if(JSON.stringify(current)!==JSON.stringify(next)){
         current.splice(0,current.length,...next);
         if(Array.isArray(portal.orders))orders.splice(0,orders.length,...portal.orders);

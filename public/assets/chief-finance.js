@@ -1,4 +1,5 @@
-import {createChiefAccounting} from './chief-accounting.js?v=2';
+import {hasCabinetEditor} from './cabinet-editing.js?v=1';
+import {createChiefAccounting} from './chief-accounting.js?v=form-return-1';
 
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -425,7 +426,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(focus)queueMicrotask(()=>surface.querySelector(focus)?.focus({preventScroll:true}));
   }
 
-  async function load(force=false){
+  async function load(force=false,{background=false}={}){
     syncSession();
     if(!isActive())return;
     if(reportView){
@@ -443,7 +444,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const session=token;
     pending='load';
     loadError=null;
-    render();
+    if(!background)render();
     try{
       const next=await request(session);
       if(session!==portalToken())return;
@@ -451,7 +452,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }catch(failure){
       if(session===portalToken())loadError=failure.status?failure.message:'Не удалось загрузить журнал. Нажмите «Обновить».';
     }finally{
-      if(session===portalToken()){pending=null;if(!reportView)render();}
+      if(session===portalToken()){pending=null;if(!reportView&&(!background||(!tabs[kind].draft&&!hasCabinetEditor(root()))))render();}
     }
   }
 
@@ -691,7 +692,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(telegram.open&&!telegram.status)void updateTelegram();
   },true);
   window.addEventListener('focus',()=>{
-    if(isActive()&&!reportView&&!tabs[kind].draft&&!root().querySelector('[data-finance-delete][open]'))void load(true);
+    if(isActive()&&!reportView&&!tabs[kind].draft&&!hasCabinetEditor(root()))void load(true,{background:true});
   });
 
   return {load,telegramMarkup:telegramSettings,openPayment(id){

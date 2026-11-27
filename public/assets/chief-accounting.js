@@ -41,7 +41,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
   }
   const todayValue=()=>report?.period.today||today();
   const dated=(name,label,value,options={})=>dateField(name,label,value,{today:todayValue(),...options});
-  const container=()=>isActive()&&root().querySelector('[data-chief-accounting]');
+  const container=()=>isActive()?root().querySelector('[data-chief-accounting]'):null;
   const paint=()=>{const element=container();if(element)element.innerHTML=markup();};
   async function request(path,config={}){
     const response=await fetch(endpoint+path,{cache:'no-store',...config,headers:{'Content-Type':'application/json','X-Portal-Token':session}});
