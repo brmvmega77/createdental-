@@ -9,6 +9,8 @@ This directory is a local mirror of the ChatGPT project “Create Dental”.
 
 ## Project instructions
 
+Во всех кабинетах Create Dental любой попап должен закрываться по клику или касанию вне его границ. Если открыто несколько окон, закрывай только верхнее. Клики внутри окна обрабатывают его элементы управления. Закрытие по фону само по себе не отправляет форму. Проверяй это поведение на компьютере и телефоне при создании или изменении попапа.
+
 ## Mandatory release workflow
 
 - Canonical checkout: the isolated release-control project, branch `codex/release-guardrails-20261114` until reviewed into the main branch. Never overwrite it with an older mirror.

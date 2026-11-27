@@ -1720,6 +1720,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     root().innerHTML=`<aside class="sidebar tech-sidebar ${sidebarCollapsed()?'sidebar-collapsed':''}" id="tech-sidebar"><button class="brand brand-home" data-tech-page="overview" aria-label="На главную"><img class="portal-logo" src="${logo}" alt="Create Dental">${sidebarMark}</button>${sidebarCollapseMarkup()}<div class="tech-side-label">КАБИНЕТ ГЛАВНОГО ТЕХНИКА</div><nav class="sidebar-nav" aria-label="Разделы кабинета">${navMarkup}</nav><button type="button" class="mobile-sidebar-logout" data-auth-logout>↪ <span>Выйти из кабинета</span></button></aside><button type="button" class="mobile-drawer-backdrop" data-tech-action="menu-close" aria-label="Закрыть меню"></button><div class="shell tech-shell ${sidebarCollapsed()?'sidebar-shell-collapsed':''}" data-chief-page="${state.page}"><header class="topbar"><a class="chief-mobile-brand" href="${pathFor('technician','overview')}" data-tech-page="overview" aria-label="Create Dental · Обзор"><img src="${logo}" alt="Create Dental"></a><button class="mobile-menu" data-tech-action="menu" aria-label="Открыть меню">☰</button><div class="topbar-spacer"></div>${languageSwitcherMarkup()}${themeToggleMarkup()}${notificationCenterMarkup()}<button class="role-toggle" data-auth-logout>Выйти</button><button class="profile" data-tech-page="profile" aria-label="Профиль главного техника">${avatar}<span><strong>${safe(profile.displayName||'Главный техник')}</strong><small>Главный техник</small></span>${icon('chevron',13)}</button></header><main class="content tech-content ${state.page==='staff-messages'?'staff-chat-content':''}">${content}</main>${portalFooter()}</div>${mobileNav}${mobileMenu}<div class="toast ${state.toast?'visible':''}">${safe(state.toast)}</div>${qualityReworkDialog()}`;
   }
   let qualityDraft=null;
+  function closeQualityRework(){
+    state.qualityReworkOrderId=null;
+    if(!qualityDraft?.saving)qualityDraft=null;
+    render();
+  }
   function qualityReworkDialog(){
     const order=state.qualityReworkOrderId&&orderById(state.qualityReworkOrderId);
     if(!qualityDraft||!order||order.stage!=='Контроль качества')return '';
@@ -2342,6 +2347,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const toothControl=event.target.closest('#tech-order-edit-form :is([data-edit-tooth],[data-edit-clear-teeth],[data-edit-jaw-toggle])');
     if(toothControl){if(!editOrderSaving)changeEditTeeth(toothControl);return;}
     const modal=event.target.closest('[data-tech-modal]');
+    if(event.target===modal&&modal?.dataset.techModal==='quality-rework'){closeQualityRework();return}
     if(modal&&event.target===modal){if(state.orderUpload?.uploading||editOrderSaving)return;if(modal.dataset.techModal==='cad-preview'){cadPreviewRequest++;if(state.cadPreview?.url)URL.revokeObjectURL(state.cadPreview.url)}state.editOrderId=null;state.editOrderVariants=null;state.confirmOrderDeleteId=null;state.orderUpload=null;state.cadPreview=null;render();return}
       const orderAction=event.target.closest('[data-tech-order-action]');
     if(orderAction){
@@ -2461,7 +2467,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         return;
       }
       if(action.dataset.techAction==='menu-close'){root().querySelector('#chief-mobile-menu[open]')?.close();return}
-      if(action.dataset.techAction==='cancel-quality-rework'){if(qualityDraft?.saving)return;qualityDraft=null;state.qualityReworkOrderId=null;render();return}
+      if(action.dataset.techAction==='cancel-quality-rework'){closeQualityRework();return}
       if(!order)return;
       if(action.dataset.techAction==='approve-draft'){
         if(order.parentOrderId||confirmingOrderId)return;
@@ -2483,7 +2489,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         const request=order.qualityRequest,qualityApprovedAt=new Date().toISOString(),final=request?.kind==='final';
         if((action.dataset.techAction==='approve-final')!==final)return;
         if(action.dataset.qualityKind!==undefined&&action.dataset.qualityKind!==(request?.kind||''))return;
-        if(state.qualitySavingId)return;
+        if(state.qualitySavingId||qualityDraft?.saving)return;
         state.qualitySavingId=id;action.disabled=true;
         const change=qualityApprovalChange(order,action.dataset.qualityKind??request?.kind??'',qualityApprovedAt);
         if(!change){state.qualitySavingId='';return}
@@ -2498,6 +2504,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         return;
       }
       if(action.dataset.techAction==='rework'&&order.stage==='Контроль качества'){
+        if(qualityDraft?.saving){toast('Отправляем возврат на доработку');return}
         qualityDraft={orderId:id,requestAt:order.qualityRequest?.requestedAt,kind:order.qualityRequest?.kind,category:'',reason:'',files:[],error:'',saving:false};state.qualityReworkOrderId=id;render();return;
       }
       if(action.dataset.techAction==='rework-resume'&&order.stage==='На доработке')saveOrder(id,{stage:order.reworkKind==='preprod'?'Препрод':'Изготовление',manufacturingStatus:order.reworkKind==='preprod'?'':order.reworkKind==='esthetic'?manufacturingStatuses[1]:manufacturingStatuses[0],preprodTechnicianStatus:order.reworkKind==='preprod'?'Принял работу':'',technicianStatus:'В работе'});
@@ -3050,7 +3057,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       await savePortal('orderOverrides',next);overrides=next;
       localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
       qualityDraft=null;state.qualityReworkOrderId=null;toast('Работа возвращена на доработку.');
-    }catch(error){draft.error=error.message;draft.saving=false;render()}
+    }catch(error){
+      draft.error=error.message;draft.saving=false;
+      if(state.qualityReworkOrderId===id)render();
+      else{qualityDraft=null;toast('Не удалось вернуть работу: '+error.message)}
+    }
   });
   document.addEventListener('submit',async event=>{
     if(!isActive()||event.target.id!=='tech-task-form')return;
