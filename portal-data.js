@@ -605,7 +605,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
 
         if(after.qualityDecision?.at&&after.qualityDecision.at!==before.qualityDecision?.at){
           const decision=after.qualityDecision;
-          generated.push(eventFor(id,actor,decision.result==='approved'?'quality_check_approved':'quality_check_rejected',{kind:decision.kind,reasonCategory:decision.reasonCategory||'',reason:decision.reason||'',requestedAt:decision.requestedAt||'',summary:decision.result==='approved'?'ОТК пройдена':`ОТК: ${decision.reasonCategory||'возврат на доработку'}`}));
+          generated.push(eventFor(id,actor,decision.result==='approved'?'quality_check_approved':'quality_check_rejected',{kind:decision.kind,reasonCategory:decision.reasonCategory||'',reason:decision.reason||'',...(decision.photos?.length?{photos:decision.photos}:{}),requestedAt:decision.requestedAt||'',summary:decision.result==='approved'?'ОТК пройдена':`ОТК: ${decision.reasonCategory||'возврат на доработку'}`}));
         }
         if(after.estheticQualityApprovedAt&&after.estheticQualityApprovedAt!==before.estheticQualityApprovedAt&&after.qualityDecision?.kind!=='esthetic'){
           generated.push(eventFor(id,actor,'quality_check_approved',{kind:'esthetic',summary:'ОТК эстетики пройдена'}));

@@ -1,15 +1,20 @@
 {
-  "task": "Снимать счётчики непрочитанных сообщений в открытом рабочем диалоге",
-  "baseCommit": "162bc2730f044083c699642acc6ea3b108202f38",
-  "baseRelease": "20261127T152215Z-162bc2730f04",
+  "task": "Просмотр фото в диалогах и фотографии к комментарию ОТК при возврате исполнителю",
+  "baseCommit": "172262082246f4688f8e37819d459fd7a9e4c03f",
+  "baseRelease": "20261127T153528Z-172262082246",
   "files": [
     "app.js",
     "index.html",
+    "portal-data.js",
+    "public/assets/photo-preview.css",
+    "public/assets/photo-preview.js",
+    "public/assets/quality-photos.js",
     "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "staff-chat-store.js",
+    "server.js",
     "technician.js",
-    "tools/staff-chat.test.mjs",
+    "tools/dentalcad-upload.test.mjs",
+    "tools/shared-cad-quality.test.mjs",
     "worker.js"
   ],
   "removals": []

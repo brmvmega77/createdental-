@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import vm from 'node:vm';
 import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath,pathToFileURL} from 'node:url';
 import {appendUploadQueue,isClinicDraftFileAllowed} from '../public/assets/order-upload-queue.js';
+import {qualityReturnChange} from '../flow-rules.js';
 import {workCatalog} from '../work-catalog.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const source=name=>fs.readFileSync(path.join(root,name),'utf8');
@@ -51,7 +52,7 @@ test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-dentalcad-')),data=path.join(dir,'.data');fs.mkdirSync(data);
  const employees=[{id:'w1',name:'CAD',originalName:'CAD',status:'active',specialty:'CAD/CAM оператор'},{id:'w2',name:'Коллега',originalName:'Коллега',status:'active',specialty:'CAM оператор'}];
  const order={id:'DENTALCAD',clinicId:'clinic',clinic:'Клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',status:'В работе',date:'31.12.2026',teeth:[11],sum:'4 000 ₽'};
- fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[order],employees,clients:[{id:'clinic',name:'Клиника',approved:true}],orderOverrides:{DENTALCAD:{cadOperator:'CAD',stage:'Моделирование'}},orderHistory:[],tasks:[]}));
+ fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[order,{...order,id:'QUALITY'}],employees,clients:[{id:'clinic',name:'Клиника',approved:true}],orderOverrides:{DENTALCAD:{cadOperator:'CAD',stage:'Моделирование'},QUALITY:{cadOperator:'CAD',stage:'Контроль качества',cadReview:{fileId:'cad-file',fileName:'CAD.html',revision:1,status:'pending',sentAt:'2026-11-26T08:00:00Z'},qualityRequest:{kind:'cad',requestedAt:'2026-11-26T08:00:00Z'}}},orderHistory:[],tasks:[]}));
  fs.writeFileSync(path.join(data,'accounts.json'),'[]');
  fs.writeFileSync(path.join(data,'sessions.json'),JSON.stringify(['chief','clinic','w1'].map(id=>['sha256:'+createHash('sha256').update('dentalcad-'+id).digest('hex'),{role:id==='chief'?'technician':id==='clinic'?'clinic':'worker',subjectId:id,expires:Date.now()+3600000}])));
  const extensions=['dentalCAD',...rawExtensions],linkToken=ext=>'dentalcad-fixture-upload-link-token-'+ext;
@@ -64,6 +65,23 @@ test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and
  await new Promise((resolve,reject)=>{let errors='';const timer=setTimeout(()=>reject(Error(errors||'startup timeout')),7000);child.stderr.on('data',v=>errors+=v);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',v=>{if(String(v).includes('Create Dental:')){clearTimeout(timer);resolve()}})});
  const api=async(route,user='chief',body)=>{const response=await fetch(`http://127.0.0.1:${port}${route}`,{method:body?'POST':'GET',headers:{'X-Portal-Token':user?'dentalcad-'+user:'','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}};
  const ok=(result,status=200)=>{assert.equal(result.status,status,JSON.stringify(result));return result.data};
+ const descriptor={target:'order',orderId:'QUALITY',name:'review.png',size:123,type:'image/png',purpose:'quality-photo'};
+ for(const user of ['clinic','w1'])assert.equal((await api('/api/uploads/init',user,descriptor)).status,403);
+ const prepared=ok(await api('/api/uploads/init','chief',descriptor));
+ const photo=ok(await api('/api/uploads/'+prepared.uploadId+'/complete','chief',{}),201).file;
+ const photoStatus=async user=>(await fetch(`http://127.0.0.1:${port}/api/order-files/${photo.id}?download=1`,{headers:{'X-Portal-Token':'dentalcad-'+user}})).status;
+ assert.equal(await photoStatus('w1'),404);
+ const snapshot=ok(await api('/api/portal','chief')),old=snapshot.orderOverrides.QUALITY;
+ const change=qualityReturnChange(old,'Другое','Исправить участок на фото',new Date().toISOString());
+ const save=async photos=>fetch(`http://127.0.0.1:${port}/api/portal/orderOverrides`,{method:'PUT',headers:{'Content-Type':'application/json','X-Portal-Token':'dentalcad-chief'},body:JSON.stringify({...snapshot.orderOverrides,QUALITY:{...old,...change,qualityDecision:{...change.qualityDecision,photos}}})});
+ const ref={id:photo.id,name:photo.name,type:photo.type};
+ assert.equal((await save([{...ref,id:'foreign'}])).status,400);
+ const saved=await save([ref]);assert.equal(saved.status,200,await saved.text());
+ assert.equal(await photoStatus('w1'),200);assert.equal(await photoStatus('clinic'),404);
+ const workerView=ok(await api('/api/portal','w1')),clientView=ok(await api('/api/portal','clinic'));
+ assert.deepEqual(workerView.orderOverrides.QUALITY.qualityDecision.photos,[ref]);
+ assert(workerView.orderHistory.some(event=>event.orderId==='QUALITY'&&event.photos?.[0]?.id===ref.id));
+ assert(!JSON.stringify(clientView).includes(photo.id));assert(!JSON.stringify(ok(await api('/api/orders/QUALITY/files','clinic'))).includes(photo.id));
  for(const ext of extensions){
  for(const [index,user] of ['chief','clinic','w1'].entries()){
   const name=user+'.'+(index===1?ext.toUpperCase():ext),prepared=ok(await api('/api/uploads/init',user,{target:'order',orderId:order.id,name,size:123,type:'image/x-camera-raw',purpose:'order-file'}));

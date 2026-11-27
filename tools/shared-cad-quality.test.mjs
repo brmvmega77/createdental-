@@ -29,7 +29,7 @@ test('shared CAD can be found under any service in the parent without merging in
 });
 test('returning the shared CAD displays the parent order in the reason dialog',()=>{
  const start=source.indexOf('  function qualityReworkDialog(){'),end=source.indexOf('  function arrangeProductionTimeline(){',start);
- const html=Function('state','orderById','safe','displayOrderId',source.slice(start,end)+';return qualityReworkDialog();')({qualityReworkOrderId:cad.id},()=>cad,safe,displayOrderId);
+ const html=Function('state','orderById','safe','displayOrderId','qualityDraft',source.slice(start,end)+';return qualityReworkDialog();')({qualityReworkOrderId:cad.id},()=>cad,safe,displayOrderId,{reason:'',files:[],category:''});
  assert.match(html,/Вернуть CAD заказа PARENT на доработку/);assert(!html.includes('PARENT_W1'));
 });
 

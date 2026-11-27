@@ -1,3 +1,4 @@
+import {isPreviewImage,photoAttributes} from './photo-preview.js?v=1';
 import {chatReadingPosition,restoreChatPosition} from './chat-scroll.js?v=chat-latest-1';
 import {portalToken} from '../../portal-client.js?v=load-timeout-20261115-1';
 import {pathFor} from '../../routes.js?v=finance-settings-1';
@@ -11,14 +12,13 @@ export function staffMessageDate(value,now=new Date()){
  const key=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
  return key(date)===key(now)?'Сегодня':key(date)===key(yesterday)?'Вчера':date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 }
-const isPreviewImage=file=>/^image\/(?:png|jpeg|webp|gif|avif)$/i.test(file.type||'')||/\.(?:png|jpe?g|webp|gif|avif)$/i.test(file.name||'');
 export function staffMessagesMarkup(messages,role){
  let previous='';
  return messages.map(message=>{
   const own=message.isOwn??(message.fromRole===role);
   const date=new Date(message.time),valid=!Number.isNaN(date.getTime()),day=valid?`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`:'unknown',divider=day!==previous?`<div class="chat-date-divider"><span>${escape(staffMessageDate(message.time))}</span></div>`:'';previous=day;
   const order=message.orderId?`<div class="staff-message-order">${message.orderAvailable?`<a href="${escape(pathFor(role,'detail',message.openOrderId||message.orderId))}" data-staff-order="${escape(message.openOrderId||message.orderId)}">Заказ ${escape(message.orderLabel)}</a>`:`<span>Заказ ${escape(message.orderLabel)} · недоступен</span>`}<button type="button" data-staff-reply-order="${escape(message.orderId)}" data-order-label="${escape(message.orderLabel)}" aria-label="Ответить по этому заказу" ${message.orderAvailable?'':'disabled'}>${svg('m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7')}</button></div>`:'';
-  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" ${isPreviewImage(file)?'data-staff-image':''} aria-label="Скачать ${escape(file.name)}">${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
+  return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" ${isPreviewImage(file)?`data-staff-image ${photoAttributes('staff',file)}`:`data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" aria-label="Скачать ${escape(file.name)}"`}>${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
  }).join('');
 }
 export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
@@ -47,7 +47,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
   }finally{bitmap.close()}
  }
  async function showPreview(button){
-  const id=button.dataset.staffFile,session=portalToken(),cache=previews;
+  const id=button.dataset.photoId,session=portalToken(),cache=previews;
   if(!session||session!==token)return;
   if(!cache.has(id))cache.set(id,loadPreview(id,session));
   try{
