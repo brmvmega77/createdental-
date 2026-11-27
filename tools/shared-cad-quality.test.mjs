@@ -37,7 +37,7 @@ test('a shared CAD reference does not prevent resubmitting its source, while a s
  const server=fs.readFileSync(new URL('../server.js',import.meta.url),'utf8'),start=server.indexOf('function cadProductionSiblings('),end=server.indexOf('function isPreprodEmployee(',start);
  const source={id:'GROUP_W1',parentOrderId:'GROUP'},sibling={id:'GROUP_W2',parentOrderId:'GROUP'},unrelated={id:'OTHER_W1',parentOrderId:'OTHER'};
  const snapshot={orders:[source,sibling,unrelated],orderOverrides:{GROUP_W2:{cadReview:{fileId:'same-file',sharedFrom:source.id}},OTHER_W1:{cadReview:{fileId:'unrelated'}}}};
- const context={requiresDoctorCadApproval:()=>true,orderFiles:{},portalSnapshot:()=>snapshot};vm.createContext(context);vm.runInContext(server.slice(start,end),context);
+ const context={supportsCadReview:()=>true,orderFiles:{},portalSnapshot:()=>snapshot};vm.createContext(context);vm.runInContext(server.slice(start,end),context);
  assert.equal(context.hasSiblingCad(source,snapshot),false);
  context.orderFiles[sibling.id]=[{purpose:'cad-review'}];assert.equal(context.hasSiblingCad(source,snapshot),true);
  context.orderFiles={};delete snapshot.orderOverrides[sibling.id].cadReview.sharedFrom;assert.equal(context.hasSiblingCad(source,snapshot),true);

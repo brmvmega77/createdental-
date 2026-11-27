@@ -79,7 +79,7 @@ export const completeOrderMilling=orderId=>request(`/api/orders/${encodeURICompo
 export const assignOrderEmployee=(orderId,input)=>request(`/api/orders/${encodeURIComponent(orderId)}/assignment`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
 export const deleteOrder=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}`,{method:'DELETE'});
 export const submitCadReview=(orderId,fileId)=>request(`/api/orders/${encodeURIComponent(orderId)}/cad-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'submit',fileId})});
-export const decideCadReview=(orderId,action,comment='',attachments=[])=>request(`/api/orders/${encodeURIComponent(orderId)}/cad-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,comment,attachments})});
+export const decideCadReview=(orderId,action,comment='',attachments=[],version={})=>request(`/api/orders/${encodeURIComponent(orderId)}/cad-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,comment,attachments,fileId:version.fileId,revision:version.revision})});
 export const loadCadPreviewLink=async(orderId,fileId)=>{
   const data=await request(`/api/orders/${encodeURIComponent(orderId)}/cad-preview-link?fileId=${encodeURIComponent(fileId)}`);
   if(!data.url)throw new Error('Не удалось открыть CAD-файл');

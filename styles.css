@@ -2879,7 +2879,7 @@ html[data-theme="dark"] .tech-delivery-settings{background:#202428;border-color:
 .clinic-doctors>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
 .clinic-doctors h2{margin:0 0 8px;font-size:21px}
 .clinic-doctors p{margin:0;color:var(--cd-night-secondary,#808080);font-size:13px;line-height:1.5}
-#clinic-doctor-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(180px,1fr) auto;align-items:end;gap:14px;margin-bottom:24px}
+#clinic-doctor-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:end;gap:14px;margin-bottom:24px}
 #clinic-doctor-form .field{min-width:0}
 #clinic-doctor-form input{width:100%;min-height:43px;padding:11px 13px;border:1px solid #eeeeee;border-radius:7px;background:#fff;color:#333;font-size:14px}
 .clinic-doctor-form-actions,.clinic-doctor-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -3612,3 +3612,9 @@ html[data-theme="dark"] #app .order-extra-layout .field > span:first-child {colo
   .order-extra-layout {grid-template-columns:minmax(0,1fr);row-gap:20px}
   .order-extra-column,.order-shade-material {gap:16px}
 }
+
+.doctor-telegram{margin-top:8px;max-width:36rem}
+.doctor-telegram summary{cursor:pointer;color:var(--cd-night-ink,#333);font-weight:600}
+.doctor-telegram[open] [data-doctor-link-content]{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.doctor-telegram [data-doctor-link-content]>p,.doctor-telegram .field{flex-basis:100%}
+.doctor-telegram .field{min-width:0}

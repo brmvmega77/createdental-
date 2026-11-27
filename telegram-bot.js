@@ -1,3 +1,4 @@
+import {createCadTelegram} from './telegram-cad.js';
 import {workProgress} from './lab-orders.js';
 import {hasServiceChanges,reviseOrderServices} from './order-revision.js';
 import {cadDecisionChange} from './flow-rules.js';
@@ -840,7 +841,7 @@ async function readSecret(name){
   try{return (await fs.promises.readFile(file,'utf8')).trim()}catch(error){if(error.code==='ENOENT')return '';throw error}
 }
 
-export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
+export function createTelegramBridge({saveCadDecision,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
   let token='',speechKey='',gptKey='',folderId='';
   let botIdentity={};
   let stopped=false,polling=false,state={offset:0,bindings:{},bindingRequests:{},pending:{},completed:{},contexts:{},guided:{},carts:{},messageActions:{},inbox:{}};
@@ -886,6 +887,11 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     }
     return result;
   }
+  const cad=createCadTelegram({
+    state:()=>state,snapshot:portalSnapshot,secret:()=>token,username:()=>botIdentity.username,baseUrl:publicUrl,
+    persist:saveState,send,answer:answerCallback,decide:saveCadDecision,mirror:onClinicMessage,
+    edit:(chatId,messageId,text)=>api('editMessageText',{chat_id:chatId,message_id:messageId,text,reply_markup:{inline_keyboard:[]}})
+  });
   async function answerCallback(id,text){return api('answerCallbackQuery',{callback_query_id:id,text,show_alert:false})}
   function quickMenuMarkup(){
     return {inline_keyboard:[[
@@ -971,6 +977,8 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
   }
 
   function sendOrderStatus(chatId,snapshot,order){
+    const source=snapshot.orders.find(item=>(item.id===order.id||item.parentOrderId===order.id)&&cad.ticketFor(snapshot,item));
+    if(source){const {text,extra}=cad.card(cad.ticketFor(snapshot,source));return send(chatId,text,extra,false)}
     return send(chatId,`Заказ ${order.id}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:quickMenuMarkup()});
   }
   function orderStatusCallback(id){
@@ -1000,6 +1008,8 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     const message=callback.message,clinic=boundClinicForMessage(message||{});
     if(!clinic)return answerCallback(callback.id,'Чат не подключён');
     const data=String(callback.data||''),chatId=message.chat.id;
+    const decision=data.match(/^cad:(ok|fix):([A-Za-z0-9_-]{43})$/);
+    if(decision)return cad.callback(callback,clinic,decision[1],decision[2]);
     if(data==='tgquick:human'){
       await answerCallback(callback.id,'Позвал человека');
       return send(chatId,'@CreateDental_io, вас зовут в этот чат.');
@@ -1028,6 +1038,8 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     if(message.from?.is_bot)return;
     const text=cleanText(message.text||message.caption,6000);
     const command=(text.split(/\s+/)[0]||'').toLowerCase().split('@')[0];
+    const invite=text.match(/^\/start(?:@\w+)?\s+doctor_([A-Za-z0-9_-]{32})$/);
+    if(invite&&!message._edited)return cad.claim(message,invite[1]);
     let clinic=boundClinicForMessage(message);
     if(!clinic){
       const requested=requestedClinicForMessage(message);
@@ -1035,6 +1047,7 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       else if(['/start','/connect','/help'].includes(command))await send(message.chat.id,'Добавьте временный код клиники вида CD-CL-12345678 в название группового чата и отправьте /connect. Главный техник подтвердит подключение в CRM.',{},false);
       return;
     }
+    if(message.reply_to_message&&await cad.handleReply(message,clinic))return;
     if(['/start','/connect','/help','/menu'].includes(command)||normalizedUsername(text)===normalizedUsername(botIdentity.username)||normalize(text)==='бот')return sendMenu(message.chat.id);
     if(command==='/status')return sendOrderPicker(message.chat.id,clinic,0,text.split(/\s+/).slice(1).join(' '));
     const statusPage=command.match(/^\/status_([1-9]\d{0,6})$/);
@@ -1093,11 +1106,12 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
     stopped=false;
     const status=await reloadSecrets();
     if(!status.ready){console.log('Telegram bridge disabled: secret files are not configured');return false}
+    if(Object.keys(state.cadOutbox||{}).length)void flushCadOutbox();
     health.startedAt=new Date().toISOString();
     const recovered=Object.values(state.inbox||{});if(recovered.length)await Promise.all(recovered.map(queueUpdate));
     console.log('Telegram bridge enabled');return true;
   }
-  function stop(){stopped=true}
+  function stop(){stopped=true;clearTimeout(cadRetryTimer)}
   function status(){
     const configured={telegramBot:Boolean(token),speechKit:Boolean(speechKey),yandexGpt:Boolean(gptKey),folderId:Boolean(folderId)};
     const ready=configured.telegramBot;
@@ -1160,30 +1174,60 @@ export function createTelegramBridge({onClinicMessage=async()=>{},onBotMessage=a
       await fs.promises.rm(temporary,{recursive:true,force:true}).catch(()=>{});
     }
   }
-  async function notifyOrderStage(order,stage,details=''){
-    if(!order?.clinicId)return false;
-    return sendAutomatedMessage(order.clinicId,`Заказ ${order.id}\nПациент: ${order.patient}${orderDoctorText(order)}\nНовый статус: ${stage}${details}`);
+  async function notifyOrderStage(order,stage){
+    if(stage!=='Согласование CAD')return false;
+    const current=portalSnapshot(),record=current.orders.find(item=>item.id===order.id);
+    const ticket=record&&cad.ticketFor(current,record);
+    if(!ticket)return false;
+    const {text,extra}=cad.card(ticket);
+    await send(ticket.chatId,text,extra,false);
+    return true;
   }
-  let stageDelivery=Promise.resolve();
-  function notifyStageChanges(before,after){
-    const previous=new Map(before.orders.map(order=>[order.id,order]));
-    const parents=new Map(after.orders.filter(order=>!order.parentOrderId).map(order=>[order.id,order]));
-    const changed=new Map();
-    for(const order of after.orders){
-      const old=previous.get(order.id),stage=orderStage(after,order);
-      if(!old||orderStage(before,old)===stage||!state.bindings[order.clinicId])continue;
-      const parent=parents.get(order.parentOrderId||order.id);
-      if(!parent)continue;
-      if(!changed.has(parent))changed.set(parent,[]);
-      if(order.parentOrderId)changed.get(parent).push(`${order.material||order.work||order.id} — ${stage}`);
-    }
-    for(const [parent,lines] of changed){
-      const stage=orderStage(after,parent),details=lines.length?'\n'+lines.join('\n'):'';
-      stageDelivery=stageDelivery.then(()=>notifyOrderStage(parent,stage,details)).catch(error=>console.error('Telegram stage notification failed:',error.message));
-    }
+  let stageDelivery=Promise.resolve(),cadRetryTimer;
+  function flushCadOutbox(){
+    stageDelivery=stageDelivery.catch(()=>{}).then(async()=>{
+      await saveState();
+      if(stopped||!token)return;
+      for(const [key,item] of Object.entries(state.cadOutbox||{})){
+        const ticket=cad.find(key,item.clinicId);
+        if(ticket){
+          if(item.nextAttempt>Date.now())continue;
+          try{await notifyOrderStage(ticket.order,'Согласование CAD')}
+          catch(error){
+            item.attempts=(item.attempts||0)+1;
+            item.nextAttempt=Date.now()+Math.min(300000,5000*2**Math.min(item.attempts,6));
+            console.error('Telegram CAD notification failed:',error.message);
+            continue;
+          }
+        }
+        delete state.cadOutbox[key];
+        await saveState();
+      }
+      const pending=Object.values(state.cadOutbox||{});
+      clearTimeout(cadRetryTimer);
+      if(pending.length){
+        await saveState();
+        cadRetryTimer=setTimeout(flushCadOutbox,Math.max(1000,Math.min(...pending.map(item=>item.nextAttempt||0))-Date.now()));
+        cadRetryTimer.unref();
+      }
+    }).catch(error=>console.error('Telegram CAD outbox:',error.message));
     return stageDelivery;
   }
-  return {start,stop,status,reloadSecrets,sendClinicMessage,sendAutomatedMessage,syncClinicChatPhoto,notifyOrderStage,notifyStageChanges,approveBinding,rejectBinding,unbindClinic};
+  function notifyStageChanges(before,after){
+    const previous=new Map(before.orders.map(order=>[order.id,order]));
+    let added=false;
+    for(const order of after.orders){
+      const ticket=cad.ticketFor(after,order);
+      if(!ticket)continue;
+      const old=previous.get(order.id);
+      if(old&&cad.ticketFor(before,old)?.key===ticket.key)continue;
+      state.cadOutbox??={};
+      state.cadOutbox[ticket.key]??={clinicId:order.clinicId};
+      added=true;
+    }
+    return added?flushCadOutbox():stageDelivery;
+  }
+  return {start,stop,status,doctorConnection:cad.doctorConnection,resolveCadPreview:cad.resolveCadPreview,reloadSecrets,sendClinicMessage,sendAutomatedMessage,syncClinicChatPhoto,notifyOrderStage,notifyStageChanges,approveBinding,rejectBinding,unbindClinic};
 }
 
 export const telegramInternals={codeFromText,parseJson,normalizeVariant,normalizeAnalysis,canonicalizeCatalogSelection,analysisVariants,isNoTeethSelection,isJawSplitSelection,priceEstimate,findOrder,surnameStem,surnameMatches,patientMatchesReference,attachmentCommandAnalysis,isSupportUsername,supportLabel,telegramMedia,messageAddsBot,welcomeText,hasFullPatientName,enforcePatientNameRequirement,extractExplicitPatientName,repairPatientName,missingCreateFields,mergeCreateAnalysis,createOrderMissingPrompt,createOrderChoiceMarkup,createOrderWizardPrompt,guidedDuePrompt,weekendDateAlternatives,weekendDateChoiceMarkup,backGuidedOrder,parseGuidedTeethInput,parseGuidedPatientInput,guidedPatientPrompt,patientConfirmationMarkup,productionTypeMarkup,fileChoiceMarkup,fileUploadWaitingMarkup,fileUploadMarkup,guidedReadyMarkup,displayDate,isoDateFromDisplay,hasExplicitDueMonth,parseTelegramDate,editRequestFieldHints,orderCanReceiveFiles,orderPickerLabel,clientRequestType,telegramDueDateForAnalysis,currentServiceDueDate,latestServiceDueDate,telegramDeadlineError,summaryLines,activeClinicDoctors,selectedClinicDoctor,doctorLabel,orderDoctorText};

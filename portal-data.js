@@ -467,6 +467,7 @@ export function portalClient(id){return state.clients.find(client=>client.id===i
 export function portalEmployee(id){return state.employees.find(employee=>employee.id===id)}
 
 function validClinicDoctors(clinic){
+  if(clinic.doctorCadApproval!==undefined&&typeof clinic.doctorCadApproval!=='boolean')return false;
   if(clinic.clinicHiddenDoctorIds!==undefined&&(!Array.isArray(clinic.clinicHiddenDoctorIds)||clinic.clinicHiddenDoctorIds.length>200||!clinic.clinicHiddenDoctorIds.every(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(id))))return false;
   if(clinic.doctorsRevision!==undefined&&(!Number.isSafeInteger(clinic.doctorsRevision)||clinic.doctorsRevision<0))return false;
   if(clinic.doctors===undefined)return true;
@@ -474,6 +475,7 @@ function validClinicDoctors(clinic){
   const ids=new Set(),names=new Set();
   return clinic.doctors.every(item=>{
     if(!item||typeof item.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(item.id)||ids.has(item.id)||typeof item.name!=='string'||item.name.trim().length<2||item.name.length>120||/[<>\r\n]/.test(item.name)||typeof item.active!=='boolean')return false;
+    if(item.cadApproval!==undefined&&!['clinic','required','skip'].includes(item.cadApproval))return false;
     if(item.specialty!==undefined&&(typeof item.specialty!=='string'||item.specialty.length>80||/[<>\r\n]/.test(item.specialty)))return false;
     ids.add(item.id);const name=item.name.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru');
     const visible=item.active&&!(clinic.clinicHiddenDoctorIds||[]).includes(item.id);
@@ -558,7 +560,15 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     if(key==='orders'){next=next.map(stripLabProjection);for(const parent of previous.filter(isLabGroup))if(!next.some(order=>order.id===parent.id))next.push(parent);}
     if(key==='orderOverrides')for(const parent of state.orders.filter(isLabGroup))if(!Object.hasOwn(next,parent.id)&&previous[parent.id])next[parent.id]=previous[parent.id];
     if(key==='orders')next=next.map(order=>{
-      if((previous||[]).some(item=>item.id===order.id))return order;
+      const existing=previous.find(item=>item.id===order.id);
+      if(existing){
+        if(existing.doctorCadApproval===undefined)delete order.doctorCadApproval;
+        else order.doctorCadApproval=existing.doctorCadApproval;
+        return order;
+      }
+      const clinic=state.clients.find(item=>item.id===order.clinicId);
+      const doctorPreference=availableClinicDoctors(clinic).find(item=>item.id===order.doctorId)?.cadApproval;
+      order.doctorCadApproval=doctorPreference==='required'||(doctorPreference!=='skip'&&clinic?.doctorCadApproval!==false);
       if(order.variants?.length)order={...order,variants:order.variants.map(variant=>{
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
@@ -567,7 +577,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       })};
 
       if((previous||[]).some(item=>item.id===order.id)||!Object.hasOwn(order,'doctorId'))return order;
-      const clinic=state.clients.find(item=>item.id===order.clinicId),active=availableClinicDoctors(clinic);
+      const active=availableClinicDoctors(clinic);
       if(!order.doctorId){if(active.length)throw new Error('invalid_doctor');return {...order,doctor:''};}
       const doctor=active.find(item=>item.id===order.doctorId);
       if(!doctor)throw new Error('invalid_doctor');

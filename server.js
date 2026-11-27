@@ -10,7 +10,7 @@ import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
-import {requiresDoctorCadApproval,routeForOrder,cadReadyForProduction} from './production-routes.js';
+import {requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
@@ -362,7 +362,7 @@ function cadProductionSiblings(order,snapshot=portalSnapshot()){
   return snapshot.orders.filter(item=>item.id!==order.id&&(item.parentOrderId===parentId||item.id===parentId));
 }
 function hasSiblingCad(order,snapshot=portalSnapshot()){
-  return cadProductionSiblings(order,snapshot).some(item=>requiresDoctorCadApproval(item)&&((snapshot.orderOverrides[item.id]?.cadReview?.fileId&&!snapshot.orderOverrides[item.id]?.cadReview?.sharedFrom)||(orderFiles[item.id]||[]).some(file=>file.purpose==='cad-review')));
+  return cadProductionSiblings(order,snapshot).some(item=>supportsCadReview(item)&&((snapshot.orderOverrides[item.id]?.cadReview?.fileId&&!snapshot.orderOverrides[item.id]?.cadReview?.sharedFrom)||(orderFiles[item.id]||[]).some(file=>file.purpose==='cad-review')));
 }
 function isPreprodEmployee(employee){return /гипсов|препрод|pre\s*prod|предпрод/i.test(String(employee?.specialty||''));}
 function isPainterEmployee(employee){
@@ -429,7 +429,7 @@ async function handleCadPreviewLink(req,res,url){
 async function handleCadPreview(req,res,url){
   const match=url.pathname.match(/^\/api\/cad-preview\/([A-Za-z0-9_-]{30,80})$/);
   if(!match)return json(res,404,{error:'Ссылка на CAD не найдена'});
-  const token=match[1],link=cadPreviewLinks.get(cadPreviewKey(token));
+  const token=match[1],link=cadPreviewLinks.get(cadPreviewKey(token))||telegramBridge?.resolveCadPreview(token);
   if(!link||link.expiresAt<=Date.now()){if(link)cadPreviewLinks.delete(cadPreviewKey(token));return json(res,410,{error:'Ссылка на CAD истекла'});}
   const snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===link.orderId&&item.clinicId===link.clinicId);
   const details=snapshot.orderOverrides[link.orderId]||{},file=[...(orderFiles[link.orderId]||[]),...(order?.parentOrderId?orderFiles[order.parentOrderId]||[]:[])].find(item=>item.id===link.fileId&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
@@ -560,7 +560,7 @@ async function handlePortal(req,res,url){
     if(user.role==='clinic'){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
-        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','promoCode','_revision']);
+        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','promoCode','_revision']);
         const changes=Object.fromEntries(Object.entries(value[0]).filter(([key])=>allowed.has(key)));
         if(Object.hasOwn(changes,'promoCode')){
           const code=normalizePromoCode(changes.promoCode),previous=snapshot.clients.find(item=>item.id===user.subjectId);
@@ -1241,7 +1241,7 @@ async function beginDiskUpload(item){
 }
 async function uploadEmployeeCadFile({employee,order,name,type,data}){
   if(!employee||employee.status!=='active'||!order||!Buffer.isBuffer(data))throw new Error('Неверные данные CAD-файла');
-  if(!requiresDoctorCadApproval(order))throw new Error('Для этой услуги согласование CAD не требуется');
+  if(!supportsCadReview(order))throw new Error('Для этой услуги согласование CAD не требуется');
   if(hasSiblingCad(order))throw new Error('Для пациента уже загружен CAD. Используйте один CAD на весь заказ');
   const description=validateUploadDescription({name,size:data.length,type,purpose:'cad-review'}),snapshot=portalSnapshot(),details=snapshot.orderOverrides[order.id]||{};
   if(!isCadOperatorEmployee(employee)||(details.cadOperator||details.assignee)!==employee.originalName||details.stage!=='Моделирование')throw new Error('CAD-файл можно загрузить только назначенному CAD оператору на этапе «Моделирование»');
@@ -1380,7 +1380,7 @@ async function handleUploads(req,res,url){
       if(!canAccessOrder(user,order))return json(res,404,{error:'Заказ не найден'});
       if(description.purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png',...rawPhotoExtensions].includes(description.ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG, PNG или RAW'});
       if(description.purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp',...rawPhotoExtensions].includes(description.ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG, WebP или RAW'});
-      if(description.purpose==='cad-review'&&!requiresDoctorCadApproval(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
+      if(description.purpose==='cad-review'&&!supportsCadReview(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
       if(description.purpose==='cad-review'&&hasSiblingCad(order))return json(res,409,{error:'Для пациента уже загружен CAD. Используйте один CAD на весь заказ'});
       if(description.purpose==='result-photo'&&user.role==='worker'&&portalSnapshot().orderOverrides[order.id]?.stage!=='Контроль качества')return json(res,409,{error:'Фото результата можно добавить на этапе контроля качества'});
       if(description.purpose==='cad-review'&&user.role!=='technician'&&(user.role!=='worker'||!isCadOperatorEmployee(portalEmployee(user.subjectId))||(portalSnapshot().orderOverrides[order.id]?.cadOperator||portalSnapshot().orderOverrides[order.id]?.assignee)!==portalEmployee(user.subjectId)?.originalName||portalSnapshot().orderOverrides[order.id]?.stage!=='Моделирование'))return json(res,409,{error:'CAD-файл можно отправить только CAD оператору на этапе «Моделирование»'});
@@ -1463,7 +1463,7 @@ async function handleOrderFiles(req,res,url){
     if(purpose==='result-photo'&&(user.role==='clinic'||!['.jpg','.jpeg','.png',...rawPhotoExtensions].includes(ext)))return json(res,403,{error:'Фото результата может добавить только лаборатория в формате JPG, PNG или RAW'});
     if(purpose==='source-photo'&&(order.productionType!=='analog'||user.role!=='technician'||!['.jpg','.jpeg','.png','.webp',...rawPhotoExtensions].includes(ext)))return json(res,403,{error:'Исходные фото доступны только для аналогового заказа и только главному технику в формате JPG, PNG, WebP или RAW'});
     if(purpose==='result-photo'&&user.role==='worker'&&portalSnapshot().orderOverrides[orderId]?.stage!=='Контроль качества')return json(res,409,{error:'Фото результата можно добавить на этапе контроля качества'});
-    if(purpose==='cad-review'&&!requiresDoctorCadApproval(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
+    if(purpose==='cad-review'&&!supportsCadReview(order))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
     if(purpose==='cad-review'&&hasSiblingCad(order))return json(res,409,{error:'Для пациента уже загружен CAD. Используйте один CAD на весь заказ'});
     if(ext==='.html'&&purpose!=='cad-review'||purpose==='cad-review'&&ext!=='.html')return json(res,400,{error:'Для согласования CAD нужен HTML-файл'});
     if(purpose==='cad-review'&&user.role!=='technician'&&(user.role!=='worker'||!isCadOperatorEmployee(portalEmployee(user.subjectId))||(portalSnapshot().orderOverrides[orderId]?.cadOperator||portalSnapshot().orderOverrides[orderId]?.assignee)!==portalEmployee(user.subjectId)?.originalName||portalSnapshot().orderOverrides[orderId]?.stage!=='Моделирование'))return json(res,409,{error:'CAD-файл можно отправить только CAD оператору на этапе «Моделирование»'});
@@ -1659,7 +1659,7 @@ async function handleCadReview(req,res,url){
   const orderId=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/cad-review$/)?.[1]||'',snapshot=portalSnapshot();
   const order=snapshot.orders.find(item=>item.id===orderId);if(!order)return json(res,404,{error:'Заказ не найден'});
   const details=snapshot.orderOverrides[orderId]||{},now=new Date().toISOString();
-  if(!requiresDoctorCadApproval({...order,...details}))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
+  if(!supportsCadReview({...order,...details}))return json(res,409,{error:'Для этой услуги согласование CAD не требуется'});
   if(isLabGroup(order))return json(res,409,{error:'Выберите CAD конкретной услуги в общем заказе'});
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
   if(body.action==='submit'){
@@ -1670,27 +1670,39 @@ async function handleCadReview(req,res,url){
     const file=(orderFiles[orderId]||[]).find(item=>item.id===String(body.fileId||'')&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
     if(!file)return json(res,404,{error:'CAD HTML не найден'});
     const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now,sentBy:employee.name,employeeId:employee.id,revision:Math.max(Number(details.cadReview?.revision)||0,Number(details.cadRevision)||0)+1,comment:''};
-    const next={...snapshot.orderOverrides,[orderId]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad',employeeId:user.subjectId,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now,next:'CAD на согласование у врача'},cadReview:review}};
+    const next={...snapshot.orderOverrides,[orderId]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad',employeeId:user.subjectId,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now,next:order.doctorCadApproval===false?'Следующий этап производства':'CAD на согласование у врача'},cadReview:review}};
     try{
       await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name});
       await recordPortalEvent(orderId,{role:'worker',name:employee.name},'cad_review_requested',{clinicId:order.clinicId,summary:`CAD передан главному технику на ОТК · версия ${review.revision}`,fileId:file.id,fileName:file.name}).catch(()=>{});
       return json(res,201,{ok:true,orderOverride:portalSnapshot().orderOverrides[orderId]});
     }catch(error){console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
   }
-  if(!['approve','return'].includes(body.action))return json(res,400,{error:'Неизвестное действие'});
   if(user.role!=='clinic'||order.clinicId!==user.subjectId)return json(res,403,{error:'Решение может принять только врач этой клиники'});
-  if(details.stage!=='Согласование CAD'||details.cadReview?.status!=='pending')return json(res,409,{error:'CAD уже рассмотрен или не отправлен на согласование'});
-  const reviewer=user.displayName||portalClient(user.subjectId)?.contact||portalClient(user.subjectId)?.name||'Врач',comment=String(body.comment||'').replace(/[<>]/g,'').trim().slice(0,2000);
-  if(body.action==='return'&&comment.length<5)return json(res,400,{error:'Опишите, что нужно исправить'});
+  try{
+    const result=await saveClinicCadDecision(user.subjectId,orderId,body,user.displayName||portalClient(user.subjectId)?.contact||portalClient(user.subjectId)?.name||'Врач');
+    return json(res,200,{ok:true,orderOverride:publicClinicOverride(result)});
+  }catch(error){return json(res,error.status||500,{error:error.status?error.message:'Не удалось сохранить решение по CAD'})}
+}
+
+async function saveClinicCadDecision(clinicId,orderId,body,reviewer){
+  const snapshot=portalSnapshot(),order=snapshot.orders.find(item=>item.id===orderId&&item.clinicId===clinicId);
+  if(!order||isLabGroup(order))throw Object.assign(new Error('Заказ не найден'),{status:404});
+  const details=snapshot.orderOverrides[orderId]||{},now=new Date().toISOString();
+  if(!['approve','return'].includes(body.action))throw Object.assign(new Error('Неизвестное действие'),{status:400});
+  if(!requiresDoctorCadApproval({...order,...details}))throw Object.assign(new Error('Для этого заказа согласование врача не требуется'),{status:409});
+  if(details.stage!=='Согласование CAD'||details.cadReview?.status!=='pending')throw Object.assign(new Error('CAD уже рассмотрен или не отправлен на согласование'),{status:409});
+  if(body.fileId&&(details.cadReview.fileId!==body.fileId||details.cadReview.revision!==body.revision))throw Object.assign(new Error('Уже доступна другая версия CAD'),{status:409});
+  const comment=String(body.comment||'').replace(/[<>]/g,'').trim().slice(0,2000);
+  if(body.action==='return'&&comment.length<5)throw Object.assign(new Error('Опишите, что нужно исправить'),{status:400});
   const attachmentIds=[...new Set(Array.isArray(body.attachments)?body.attachments.map(id=>String(id||'')).filter(Boolean).slice(0,10):[])];
   const orderAttachments=(orderFiles[orderId]||[]).filter(file=>attachmentIds.includes(file.id)&&file.purpose==='cad-review-attachment');
-  if(orderAttachments.length!==attachmentIds.length)return json(res,400,{error:'Не удалось проверить прикреплённые файлы'});
+  if(orderAttachments.length!==attachmentIds.length)throw Object.assign(new Error('Не удалось проверить прикреплённые файлы'),{status:400});
   const approved=body.action==='approve',review={...details.cadReview,status:approved?'approved':'returned',returnedByRole:approved?'':'clinic',reviewedByRole:'clinic',reviewedAt:now,reviewedBy:reviewer,comment:approved?'':comment,...(orderAttachments.length?{attachments:orderAttachments.map(publicUploadRecord)}:{})};
   const parentId=order.parentOrderId||order.id;
   const cadTargets=snapshot.orders.filter(item=>item.id===order.id||item.parentOrderId===parentId);
   const sourceId=details.cadReview.sharedFrom||order.id;
   const source=cadTargets.find(target=>target.id===sourceId);
-  if(!source||snapshot.orderOverrides[sourceId]?.cadReview?.fileId!==details.cadReview.fileId)return json(res,409,{error:'Общий CAD изменился. Обновите заказ и повторите решение.'});
+  if(!source||snapshot.orderOverrides[sourceId]?.cadReview?.fileId!==details.cadReview.fileId)throw Object.assign(new Error('Общий CAD изменился. Обновите заказ и повторите решение.'),{status:409});
   delete review.sharedFrom;
   const next={...snapshot.orderOverrides};
   for(const target of cadTargets){
@@ -1699,11 +1711,14 @@ async function handleCadReview(req,res,url){
     next[target.id]={...targetDetails,...cadDecisionChange({...target,...targetDetails},approved,targetReview)};
   }
   try{
-    await replacePortalCollection('orderOverrides',next,{role:'clinic',name:reviewer});
+    await replacePortalCollection('orderOverrides',next,{role:'clinic',name:reviewer},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+  }catch(error){
+    if(error.message==='collection_conflict')throw Object.assign(new Error('Заказ изменился. Проверьте текущий статус CAD.'),{status:409});
+    throw error;
+  }
     await recordPortalEvent(orderId,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:order.clinicId,summary:approved?'CAD подтверждён врачом':`CAD возвращён моделировщику: ${comment}`,comment}).catch(()=>{});
     for(const target of cadTargets.filter(item=>item.id!==orderId))await recordPortalEvent(target.id,{role:'clinic',name:reviewer},approved?'cad_review_approved':'cad_review_returned',{clinicId:target.clinicId,summary:approved?'Общий CAD подтверждён врачом':`Общий CAD возвращён моделировщику: ${comment}`,comment,sharedFrom:sourceId}).catch(()=>{});
-    return json(res,200,{ok:true,orderOverride:publicClinicOverride(portalSnapshot().orderOverrides[orderId])});
-  }catch(error){console.error('CAD review decision failed:',error.message);return json(res,500,{error:'Не удалось сохранить решение по CAD'})}
+  return portalSnapshot().orderOverrides[orderId];
 }
 
 async function handleOrderResource(req,res,url){
@@ -1793,7 +1808,7 @@ async function handleNotifications(req,res){
       if(event.action==='rework_requested')return `Заказ ${event.orderId}: запрошена доработка`;
       if(event.action==='cad_review_requested')return event.summary?.includes('ОТК')?`Заказ ${event.orderId}: CAD передан главному технику на проверку`:`Заказ ${event.orderId}: CAD ожидает согласования врача`;
       if(event.action==='cad_review_approved')return `Заказ ${event.orderId}: врач подтвердил CAD`;
-      if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: ${event.actorRole==='clinic'?'врач':'главный техник'} вернул CAD с комментарием`;
+      if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: ${event.actorRole==='clinic'?'врач':'главный техник'} вернул CAD${event.comment?' · '+event.comment:' с комментарием'}`;
       if(event.action==='file_uploaded')return `Заказ ${event.orderId}: ${event.purpose==='result-photo'?'добавлено фото готовой работы':'добавлен файл'}`;
       if(event.action==='message_replied')return `Лаборатория ответила на сообщение`;
       return `Заказ ${event.orderId}: ${event.summary||'есть обновление'}`;
@@ -2374,6 +2389,16 @@ const requestHandler=async (req,res) => {
     try{return await handleClinicMessages(req,res,url)}catch{return json(res,500,{error:'Ошибка сообщений'})}
   }
   if(url.pathname.startsWith('/api/client-requests/'))return handleClientRequestDecision(req,res,url);
+  const doctorTelegramRoute=url.pathname.match(/^\/api\/clinic\/doctors\/([A-Za-z0-9_-]{1,80})\/telegram$/);
+  if(doctorTelegramRoute){
+    const user=session(req);
+    if(user?.role!=='clinic')return json(res,403,{error:'Войдите в кабинет клиники'});
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
+    try{
+      const {action,confirmKey}=req.method==='GET'?{action:'status'}:await readBody(req,1000);
+      return json(res,200,await telegramBridge.doctorConnection(user.subjectId,doctorTelegramRoute[1],action,confirmKey));
+    }catch(error){return json(res,error.status||400,{error:error.status?error.message:'Не удалось изменить привязку Telegram'})}
+  }
   if(url.pathname==='/api/portal'||url.pathname.startsWith('/api/portal/'))return handlePortal(req,res,url);
   if (url.pathname.startsWith('/api/')) {
     try { return await handleChat(req,res,url); } catch { return json(res, 500, {error:'Ошибка сервера'}); }
@@ -2389,7 +2414,7 @@ await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(uploadDir,0o700);
 await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(clinicMessageUploadDir,0o700);
-telegramBridge=createTelegramBridge({onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
+telegramBridge=createTelegramBridge({saveCadDecision:saveClinicCadDecision,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
 onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,

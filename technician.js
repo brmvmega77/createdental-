@@ -10,7 +10,7 @@ const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(impo
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=cad-after-preprod-20261118-1';
+import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=clinic-cad-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=form-return-1';
 const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=form-return-1');
@@ -72,7 +72,7 @@ export function qualityApprovalChange(order,expectedKind,qualityApprovedAt){
   if(order.stage!=='Контроль качества'||!['cad','preprod','cam','category1','esthetic','final'].includes(request?.kind)||(request?.kind||'')!==expectedKind)return null;
   if(request?.kind==='cad')return requiresDoctorCadApproval(order)
     ? {stage:'Согласование CAD',qualityRequest:null,cadOperatorStatus:'Согласование с врачом',cadQualityApprovedAt:qualityApprovedAt}
-    : {...nextQualityStage(order,'cad',qualityApprovedAt),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:qualityApprovedAt};
+    : {...nextQualityStage(order,'cad',qualityApprovedAt),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:qualityApprovedAt,...(order.doctorCadApproval===false&&order.cadReview?.fileId?{cadReview:{...order.cadReview,status:'approved',reviewedByRole:'technician',reviewedBy:'Главный техник',reviewedAt:qualityApprovedAt}}:{})};
   else if(final)return {stage:order.parentOrderId?'Работа принята':'В доставке',qualityRequest:null,technicianStatus:'Работа сдана',completedAt:qualityApprovedAt,qualityApprovedAt,finalQualityApprovedAt:qualityApprovedAt};
   const kind=request.kind,statusField={preprod:'preprodTechnicianStatus',cam:'frameTechnicianStatus',category1:'category1TechnicianStatus',esthetic:'painterStatus'}[kind];
   return {...nextQualityStage(order,kind,qualityApprovedAt),[statusField]:'Работа сдана',...(kind==='esthetic'?{ceramicistStatus:'Работа сдана'}:{}),qualityApprovedAt,[`${kind}QualityApprovedAt`]:qualityApprovedAt};

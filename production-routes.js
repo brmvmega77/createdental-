@@ -81,6 +81,12 @@ function serviceNeedsDoctorReview(work='',service=''){
 }
 
 export function requiresDoctorCadApproval(order={}){
+  if(order.doctorCadApproval===false)return false;
+  return supportsCadReview(order);
+}
+
+// The laboratory still checks the model when a clinic skips its own review.
+export function supportsCadReview(order={}){
   if(order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status))return true;
   const services=orderServices(order);
   if(services.some(item=>configuredProductionFlowForService(item.work,item.service,order.productionType==='analog'?'analog':'digital').includes('doctor')))return true;
@@ -169,8 +175,9 @@ export function productionFlowForOrder(order={},catalog=[]){
   const context=productionContextForOrder(order);
   const services=orderServices(order);
   const first=services[0]||{};
-  const flow=configuredProductionFlowForService(first.work,first.service,order.productionType==='analog'?'analog':'digital',catalog);
-  if(order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status)&&!flow.includes('doctor')){
+  const configured=configuredProductionFlowForService(first.work,first.service,order.productionType==='analog'?'analog':'digital',catalog);
+  const flow=order.doctorCadApproval===false?configured.filter(step=>step!=='doctor'):configured;
+  if(order.doctorCadApproval!==false&&order.cadReview?.sharedFrom&&['pending','approved','returned'].includes(order.cadReview.status)&&!flow.includes('doctor')){
     const after=flow.includes('cad')?flow.indexOf('cad')+1:flow.includes('preprod')?flow.indexOf('preprod')+1:1;
     flow.splice(after,0,'doctor');
   }

@@ -47,7 +47,7 @@ test('Harry serves status and human contact while rejecting retired order action
  const after={...snapshot,orderOverrides:{...snapshot.orderOverrides,MULTI:{stage:'В доставке'}}};
  const count=sent.length;
  await bridge.notifyStageChanges(snapshot,after);await bridge.notifyStageChanges(after,after);
- assert.equal(sent.length,count+1);assert.match(sent.at(-1).text,/Новый статус: В доставке/);
+ assert.equal(sent.length,count,'Delivery and repeated snapshots must not notify the clinic');
  assert.equal(bridge.status().lastError,'');console.log('Telegram position flow passed');
  `;
  try{const output=execFileSync(process.execPath,['--input-type=module','-e',source],{cwd:temporary,env:{...process.env,PORTAL_DATABASE_URL:'',DATABASE_URL:'',TELEGRAM_BOT_TOKEN:'fake',YANDEX_SPEECHKIT_API_KEY:'fake',YANDEX_GPT_API_KEY:'fake',YANDEX_FOLDER_ID:'fake',TELEGRAM_HTTP_PROXY_URL:''},encoding:'utf8',timeout:10000});assert.match(output,/Telegram position flow passed/);}finally{fs.rmSync(temporary,{recursive:true,force:true});}

@@ -14,7 +14,7 @@ test('Clinic doctor changes are versioned; orders bind only their clinic doctor 
  const {portalSnapshot:snapshot,replacePortalCollection:save,removePortalOrder:remove}=await import(${JSON.stringify(pathToFileURL(path.resolve('portal-data.js')).href)});
  const actor={role:'clinic',name:'Администратор'};
  let clients=snapshot().clients;
- clients=clients.map(item=>({...item,doctors:[{id:'doctor-'+item.id,name:'Врач '+item.id,specialty:'Ортопед',active:true}],doctorsRevision:0}));
+ clients=clients.map(item=>({...item,doctorCadApproval:false,doctors:[{cadApproval:'required',id:'doctor-'+item.id,name:'Врач '+item.id,specialty:'Ортопед',active:true}],doctorsRevision:0}));
  await save('clients',clients,actor);
  assert.equal(snapshot().clients[0].doctorsRevision,1);
  assert.equal(snapshot().clients[0].doctors[0].specialty,'Ортопед');
@@ -23,9 +23,11 @@ test('Clinic doctor changes are versioned; orders bind only their clinic doctor 
  await assert.rejects(save('orders',[{...order,doctorId:''}],actor),/invalid_doctor/);
  await save('orders',[{...order,doctorId:'doctor-a'}],actor);
  assert.equal(snapshot().orders[0].doctor,'Врач a');
+ assert.equal(snapshot().orders[0].doctorCadApproval,true);
  const stale=snapshot().clients;
  await save('clients',stale.map(item=>item.id==='a'?{...item,doctors:[{id:'doctor-a',name:'Новое имя',active:false}]}:item),actor);
  assert.equal(snapshot().orders[0].doctor,'Врач a');
+ assert.equal(snapshot().orders[0].doctorCadApproval,true);
  assert.equal(snapshot().clients[0].doctorsRevision,2);
  await assert.rejects(save('orders',[{...order,id:'DOC-NEW',doctorId:'doctor-a'},...snapshot().orders],actor),/invalid_doctor/);
  await assert.rejects(save('clients',stale,actor),/doctors_conflict/);
@@ -45,6 +47,7 @@ test('Clinic doctor changes are versioned; orders bind only their clinic doctor 
  await save('clients',hidden,actor);
  await save('orders',[...snapshot().orders,{...order,id:'NO-DOCTOR',doctorId:''}],actor);
  assert.equal(snapshot().orders.find(item=>item.id==='NO-DOCTOR').doctor,'');
+ assert.equal(snapshot().orders.find(item=>item.id==='NO-DOCTOR').doctorCadApproval,false);
  await save('clients',snapshot().clients.map(item=>item.id==='a'?{...item,doctors:[...item.doctors,{id:'replacement',name:item.doctors[0].name,active:true}]}:item),actor);
  assert.equal(snapshot().clients[0].doctors.length,2);
  let printed='';
@@ -56,6 +59,7 @@ test('Clinic doctor changes are versioned; orders bind only their clinic doctor 
  assert.equal((printed.match(/Врач a/g)||[]).length,1);
  assert.equal((printed.match(/order-print-sheet/g)||[]).length,1);
  await remove('NO-DOCTOR',actor);assert.equal(snapshot().orders.length,1);assert.equal(snapshot().orders[0].doctor,'Врач a');
+ assert.equal(snapshot().orders[0].doctorCadApproval,true);
  console.log('doctor checks passed');
  `;
  try{

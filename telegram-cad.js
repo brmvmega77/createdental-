@@ -1,0 +1,134 @@
+import {createHash,createHmac,randomBytes} from 'node:crypto';
+import {availableClinicDoctors} from './clinic-doctors.js';
+
+const digest=value=>createHash('sha256').update(value).digest('hex');
+const bindingKey=(clinicId,doctorId)=>JSON.stringify([clinicId,doctorId]);
+const fail=(message,status=409)=>{throw Object.assign(new Error(message),{status})};
+const escape=value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const activeDoctor=(clinic,id)=>availableClinicDoctors(clinic).find(doctor=>doctor.id===id);
+const label=id=>String(id||'').replace(/^CD-/,'');
+const chatOf=binding=>typeof binding==='object'?binding?.chatId:binding;
+
+export function createCadTelegram({state,snapshot,secret,username,baseUrl,persist,send,answer,edit,decide,mirror}){
+  const connections=()=>state().doctorConnections??={};
+  const prompts=()=>state().cadPrompts??={};
+  function prune(){
+    for(const [key,item] of Object.entries(connections()))if(!item.active&&item.expires<=Date.now())delete connections()[key];
+    for(const [key,item] of Object.entries(prompts()))if(item.expires<=Date.now())delete prompts()[key];
+  }
+  async function doctorConnection(clinicId,doctorId,action,confirmKey){
+    const clinic=snapshot().clients.find(item=>item.id===clinicId&&!item.deleted);
+    if(!activeDoctor(clinic,doctorId))fail('Врач не найден',404);
+    prune();
+    const key=bindingKey(clinicId,doctorId),entry=connections()[key];
+    if(action==='status')return {state:entry?.active?'linked':entry?.userId?'confirm':entry?'invited':'none',account:entry?.account||'',confirmKey:entry?.userId&&!entry.active?digest(entry.userId):undefined};
+    if(action==='unlink'){delete connections()[key];await persist();return {state:'none'}}
+    if(action==='invite'){
+      if(!username()||!secret())fail('Гарри пока не подключён',503);
+      if(entry?.active)fail('Сначала отключите прежний аккаунт');
+      const code=randomBytes(24).toString('base64url');
+      connections()[key]={clinicId,doctorId,hash:digest(code),expires:Date.now()+10*60*1000};
+      await persist();
+      return {state:'invited',url:'https://t.me/'+username()+'?start=doctor_'+code};
+    }
+    if(action==='confirm'&&entry?.userId&&!entry.active&&confirmKey===digest(entry.userId)){
+      if(Object.values(connections()).some(other=>other.active&&other.clinicId===clinicId&&other.userId===entry.userId))fail('Этот Telegram уже привязан к другому врачу клиники');
+      entry.active=true;delete entry.expires;
+      await persist();return {state:'linked',account:entry.account};
+    }
+    fail('Обновите данные привязки');
+  }
+  async function claim(message,code){
+    const chat=message.chat;
+    if(chat.type!=='private'||!message.from?.id)return send(chat.id,'Откройте ссылку из кабинета клиники в личном чате с Гарри.',{},false);
+    prune();
+    const entry=Object.values(connections()).find(item=>item.hash===digest(code));
+    if(!entry||!activeDoctor(snapshot().clients.find(c=>c.id===entry.clinicId),entry.doctorId))return send(chat.id,'Ссылка истекла или уже использована. Запросите новую в кабинете клиники.',{},false);
+    delete entry.hash;
+    entry.userId=String(message.from.id);
+    entry.account=[message.from.first_name,message.from.last_name,message.from.username?'@'+message.from.username:''].filter(Boolean).join(' ').slice(0,200)||entry.userId;
+    await persist();return send(chat.id,'Аккаунт найден. Подтвердите его в карточке врача в кабинете клиники.',{},false);
+  }
+  function ticketFor(data,order){
+    const detail=data.orderOverrides?.[order.id],review=detail?.cadReview;
+    const chatId=chatOf(state().bindings[order.clinicId]);
+    if(!chatId||!secret()||order.labWorkIds?.length||order.doctorCadApproval===false||order.status==='Отменён'||detail?.stage!=='Согласование CAD'||review?.status!=='pending'||!review.fileId||review.sharedFrom)return null;
+    const key=createHmac('sha256',secret()).update(JSON.stringify([String(chatId),order.clinicId,order.id,order.doctorId,review.fileId,review.revision,review.sentAt])).digest('base64url');
+    return {key,order,review,chatId};
+  }
+  function find(key,clinicId){
+    const data=snapshot();
+    for(const order of data.orders){
+      if(clinicId&&order.clinicId!==clinicId)continue;
+      const ticket=ticketFor(data,order);
+      if(ticket?.key===key)return ticket;
+    }
+  }
+  function resolveCadPreview(key){
+    const ticket=find(key);
+    if(ticket)return {clinicId:ticket.order.clinicId,orderId:ticket.order.id,fileId:ticket.review.fileId};
+  }
+  function card(ticket){
+    const {order,review,key}=ticket;
+    const title='<b>CAD на согласовании</b>';
+    const text=title+'\nЗаказ '+escape(label(order.parentOrderId||order.id))+' · версия '+escape(review.revision)+'\n\n'+[escape(order.patient),order.doctor?'Врач · '+escape(order.doctor):''].filter(Boolean).join('\n');
+    return {text,extra:{parse_mode:'HTML',reply_markup:{inline_keyboard:[
+      [{text:'Открыть КАД',url:baseUrl+'/cad-preview.html?token='+key}],
+      [{text:'Согласовать КАД',callback_data:'cad:ok:'+key}],
+      [{text:'Отправить КАД на доработку',callback_data:'cad:fix:'+key}]
+    ]}}};
+  }
+  function assigned(ticket,clinic,user){
+    if(!ticket||!user?.id||user.is_bot||!activeDoctor(clinic,ticket.order.doctorId))return false;
+    const link=connections()[bindingKey(clinic.id,ticket.order.doctorId)];
+    return link?.active&&link.userId===String(user.id);
+  }
+  const promptKey=(chatId,id)=>JSON.stringify([String(chatId),id]);
+  async function requestReason(ticket,user,originalId){
+    prune();
+    const mention='<a href="tg://user?id='+encodeURIComponent(user.id)+'">'+escape(ticket.order.doctor||'Доктор')+'</a>';
+    const prompt=await send(ticket.chatId,mention+', что нужно изменить в CAD заказа '+escape(label(ticket.order.parentOrderId||ticket.order.id))+'? Ответьте на это сообщение.',{parse_mode:'HTML',reply_markup:{force_reply:true,selective:true,input_field_placeholder:'Комментарий главному технику'}},false);
+    prompts()[promptKey(ticket.chatId,prompt.message_id)]={key:ticket.key,userId:String(user.id),originalId,expires:Date.now()+7*86400000};
+    await persist();
+  }
+  async function apply(ticket,action,clinic,comment=''){
+    const doctor=activeDoctor(clinic,ticket.order.doctorId);
+    await decide(clinic.id,ticket.order.id,{action,comment,fileId:ticket.review.fileId,revision:ticket.review.revision},doctor.name);
+  }
+  async function receipt(ticket,originalId,text){
+    try{await edit(ticket.chatId,originalId,text)}catch{await send(ticket.chatId,text,{},false)}
+  }
+  async function callback(query,clinic,action,key){
+    const ticket=find(key,clinic.id);
+    if(!ticket)return answer(query.id,'Эта версия CAD уже закрыта или заменена.');
+    if(!assigned(ticket,clinic,query.from))return answer(query.id,'Решение доступно назначенному врачу после привязки Telegram в кабинете клиники.');
+    if(action==='fix'){
+      await answer(query.id,'Напишите, что нужно изменить.');
+      return requestReason(ticket,query.from,query.message.message_id);
+    }
+    try{await apply(ticket,'approve',clinic)}catch(error){return answer(query.id,error.status?error.message:'Не удалось сохранить решение. Повторите попытку.')}
+    await answer(query.id,'CAD согласован').catch(()=>{});
+    await receipt(ticket,query.message.message_id,'CAD согласован · заказ '+label(ticket.order.parentOrderId||ticket.order.id)+'\n'+activeDoctor(clinic,ticket.order.doctorId).name);
+  }
+  async function handleReply(message,clinic){
+    const chatId=message.chat.id,id=promptKey(chatId,message.reply_to_message?.message_id),entry=prompts()[id];
+    if(!entry)return false;
+    if(message._edited||entry.userId!==String(message.from?.id))return true;
+    const ticket=find(entry.key,clinic.id);
+    if(entry.expires<=Date.now()||!assigned(ticket,clinic,message.from)){
+      delete prompts()[id];await persist();await send(chatId,'Этот запрос уже закрыт или привязка врача изменилась.',{},false);return true;
+    }
+    const comment=String(message.text||'').replace(/[<>]/g,'').trim();
+    if(comment.length<5||comment.length>2000){
+      await send(chatId,'Для возврата нужен текст от 5 до 2000 символов.',{},false);
+      await requestReason(ticket,message.from,entry.originalId);return true;
+    }
+    try{await apply(ticket,'return',clinic,comment)}catch(error){await send(chatId,error.status?error.message:'Не удалось отправить CAD на доработку. Повторите ответ на запрос.',{},false);return true}
+    delete prompts()[id];await persist();
+    const orderLabel=label(ticket.order.parentOrderId||ticket.order.id),doctor=activeDoctor(clinic,ticket.order.doctorId).name;
+    await mirror(clinic.id,{text:'CAD на доработку · заказ '+orderLabel+'\n'+comment,sender:doctor,telegramChatId:String(chatId),telegramMessageId:message.message_id,messageRole:'client'}).catch(error=>console.error('CAD rework chat copy failed:',error.message));
+    await receipt(ticket,entry.originalId,'CAD отправлен на доработку · заказ '+orderLabel+'\n'+doctor+'\n\n'+comment);
+    return true;
+  }
+  return {doctorConnection,claim,ticketFor,find,resolveCadPreview,card,callback,handleReply};
+}
