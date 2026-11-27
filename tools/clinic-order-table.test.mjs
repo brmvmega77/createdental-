@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {workCatalog} from '../work-catalog.js';
-import {orderWorkTypes,orderWorkLabel,displayOrderId} from '../order-list-utils.js';
+import {orderDeadline,orderWorkTypes,orderWorkLabel,displayOrderId} from '../order-list-utils.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8'),helpers=source.slice(source.indexOf('const clinicServiceNames='),source.indexOf('function orderDate(order)'));
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function harness(){const context={workCatalog,orderWorkTypes,orderWorkLabel,displayOrderId,escapeHtml,state:{sortKey:'',sortDirection:'asc'},clinicIntlLocale:()=> 'ru-RU',orderDateLabel:value=>value||'Без фиксированного срока',displayClientStatus:value=>value,badge:value=>`<span class="badge">${value}</span>`};vm.createContext(context);vm.runInContext(helpers,context);return context;}
+function harness(){const context={workCatalog,orderDeadline,orderWorkTypes,orderWorkLabel,displayOrderId,escapeHtml,state:{sortKey:'',sortDirection:'asc'},clinicIntlLocale:()=> 'ru-RU',orderDateLabel:value=>value||'Без фиксированного срока',displayClientStatus:value=>value,badge:value=>`<span class="badge">${value}</span>`};vm.createContext(context);vm.runInContext(helpers,context);return context;}
 const lines=()=>Array.from({length:6},(_,i)=>({work:['Планирование и диагностика','Реставрации','Протетика','Протетика','Протетика','Дополнительные работы'][i],workOption:'Услуга '+i,serviceId:'service-'+i,selectedTeeth:[11,12],units:2}));
 test('multi-service list labels show the service count rather than catalogue categories or item quantities',()=>{
  const h=harness(),variants=lines();assert.equal(h.clinicOrderWorkLabel({variants}),'Несколько услуг (6)');assert.equal(h.clinicOrderWorkLabel({variants:variants.slice(0,3)}),'Несколько услуг (3)');

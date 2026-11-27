@@ -9,6 +9,7 @@
     "orders-overrides.css",
     "release-intent.json",
     "technician.js",
+    "tools/clinic-order-table.test.mjs",
     "worker.js"
   ],
   "removals": [
