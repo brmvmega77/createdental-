@@ -1,3 +1,4 @@
+import {chatReadingPosition,restoreChatPosition} from '/assets/chat-scroll.js?v=chat-latest-1';
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let token = sessionStorage.getItem('create-dental-support-token') || '';
@@ -11,23 +12,31 @@ async function request(url, options={}) {
   return data;
 }
 
+let refreshVersion = 0;
+let refreshing = false;
 async function refresh() {
   if (!token) return;
+  const version = ++refreshVersion;
+  refreshing = true;
   try {
     const {conversations} = await request('/api/support/conversations');
+    if (version !== refreshVersion) return;
     $('#login').hidden = true;
     $('#workspace').hidden = false;
     $('#threads').innerHTML = conversations.length ? conversations.map(chat => `<button class="thread ${selected===chat.id?'active':''}" data-conversation="${chat.id}"><strong>Клиент · ${chat.id.slice(0,8)}</strong><small>${escapeHtml(chat.lastMessage)}</small></button>`).join('') : '<p class="empty" style="padding:20px">Диалогов пока нет</p>';
     if (selected) {
       const {messages} = await request('/api/support/messages?conversation=' + selected);
+      if (version !== refreshVersion) return;
       const signature = JSON.stringify(messages);
       if (signature !== lastMessages) {
+        const top = lastMessages ? chatReadingPosition($('#messages')) : null;
         lastMessages = signature;
         $('#messages').innerHTML = messages.map(message => `<div class="message ${message.from==='support'?'support':''}">${escapeHtml(message.text)}<time>${new Date(message.time).toLocaleString('ru-RU')}</time></div>`).join('');
-        $('#messages').scrollTop = $('#messages').scrollHeight;
+        restoreChatPosition($('#messages'), top);
       }
     }
   } catch (error) {
+    if (version !== refreshVersion) return;
     if (error.message.includes('ключ') || error.message.includes('настроена')) {
       $('#workspace').hidden = true;
       $('#login').hidden = false;
@@ -37,6 +46,8 @@ async function refresh() {
     } else {
       $('#chat-title').textContent = error.message;
     }
+  } finally {
+    if (version === refreshVersion) refreshing = false;
   }
 }
 
@@ -59,13 +70,16 @@ $('#threads').addEventListener('click', event => {
 });
 $('#reply-form').addEventListener('submit', async event => {
   event.preventDefault();
+  const conversation = selected;
   const text = $('#reply').value.trim();
   if (!selected || !text) return;
   try {
     await request('/api/support/reply', {method:'POST',body:JSON.stringify({conversation:selected,text})});
+    if (selected !== conversation) return;
     $('#reply').value = '';
+    restoreChatPosition($('#messages'));
     await refresh();
   } catch (error) { $('#chat-title').textContent = error.message; }
 });
 if (token) refresh();
-setInterval(refresh, 3000);
+setInterval(() => { if (!refreshing) void refresh(); }, 3000);

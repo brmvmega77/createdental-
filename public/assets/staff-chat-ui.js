@@ -1,3 +1,4 @@
+import {chatReadingPosition,restoreChatPosition} from './chat-scroll.js?v=chat-latest-1';
 import {portalToken} from '../../portal-client.js?v=load-timeout-20261115-1';
 import {pathFor} from '../../routes.js?v=finance-settings-1';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,6 +23,7 @@ export function staffMessagesMarkup(messages,role){
 }
 export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
  let state,token='',loading=false,refreshAgain=false,opening=0,readMessage='',disposed=false;
+ let remountPosition=null,openingInbox=false;
  let previews=new Map();
  const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -102,10 +104,10 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
     </div>
    </div>`;
  }
- function paint({bottom=false,prepend=false}={}){
+ function paint({bottom=false,prepend=false,position}={}){
   if(!isActive()||!isPage()||state.choosingFiles)return;const mount=root().querySelector('[data-staff-chat-mount]');if(!mount)return;
-  const log=mount.querySelector('.staff-chat-log'),oldTop=log?.scrollTop||0,oldHeight=log?.scrollHeight||0,nearBottom=!log||log.scrollHeight-log.scrollTop-log.clientHeight<80,focused=document.activeElement,textarea=focused?.matches('[data-staff-text]'),search=focused?.matches('[data-staff-search]'),selection=focused?.selectionStart;
-  observer.disconnect();mount.innerHTML=markup();mount.querySelectorAll('[data-staff-image]').forEach(button=>observer.observe(button));const next=mount.querySelector('.staff-chat-log');if(next)next.scrollTop=prepend?next.scrollHeight-oldHeight+oldTop:bottom||nearBottom?next.scrollHeight:oldTop;
+  const log=mount.querySelector('.staff-chat-log'),oldTop=log?.scrollTop||0,oldHeight=log?.scrollHeight||0,readingPosition=position===undefined?chatReadingPosition(log):position,focused=document.activeElement,textarea=focused?.matches('[data-staff-text]'),search=focused?.matches('[data-staff-search]'),selection=focused?.selectionStart;
+  observer.disconnect();mount.innerHTML=markup();mount.querySelectorAll('[data-staff-image]').forEach(button=>observer.observe(button));const next=mount.querySelector('.staff-chat-log');if(next)restoreChatPosition(next,prepend?next.scrollHeight-oldHeight+oldTop:bottom?null:readingPosition);
   const focus=textarea?mount.querySelector('[data-staff-text]'):search?mount.querySelector('[data-staff-search]'):null;if(focus){focus.focus({preventScroll:true});if(typeof selection==='number')focus.setSelectionRange(selection,selection)}syncBadges();
  }
  async function markRead(){
@@ -199,11 +201,11 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
  document.addEventListener('keydown',event=>{if(isActive()&&isPage()&&event.target.matches('.staff-attach')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.querySelector('input:not(:disabled)')?.click();return}if(isActive()&&isPage()&&event.target.matches('[data-staff-text]')&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();void submit()}});
  const timer=setInterval(()=>void refresh(),10000);
  return {
-  page(){ensureSession();return '<div data-staff-chat-mount>'+markup()+'</div>'},
-  mount(){paint();void refresh()},
+  page(){ensureSession();remountPosition=openingInbox?null:chatReadingPosition(root().querySelector('.staff-chat-log'));openingInbox=false;return '<div data-staff-chat-mount>'+markup()+'</div>'},
+  mount(){paint({position:remountPosition});void refresh()},
   badge(){ensureSession();return `<i class="staff-chat-nav-badge" data-staff-chat-badge ${unread()?'':'hidden'}>${unread()>99?'99+':unread()}</i>`},
   openPeer(peerId){ensureSession();state.pendingPeerId=peerId;state.order=null;state.peer=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
-  openInbox(){ensureSession();state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
+  openInbox(){ensureSession();openingInbox=true;state.pendingPeerId='';state.order=null;state.people=[];state.ready=false;state.query='';onNavigate();void refresh()},
   async openOrder(order){ensureSession();state.pendingPeerId='';state.order={id:order.id,label:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')};state.peer=null;state.people=[];state.ready=false;state.error='';state.messages=[];state.draft='';state.files=[];state.query='';state.mobileList=true;opening++;onNavigate();await refresh()},
   destroy(){observer.disconnect();previews.clear();disposed=true;clearInterval(timer)}
  };

@@ -1,11 +1,17 @@
 {
-  "task": "Добавить техникам фильтр заказов, возвращённых на доработку",
-  "baseCommit": "376969c8139b1e71a8a07b550ded17018c83caa8",
-  "baseRelease": "20261127T144952Z-376969c8139b",
+  "task": "Открывать переписки кабинетов на последнем сообщении",
+  "baseCommit": "454dfcff68e9fee18886764695666ae1f3fd9c45",
+  "baseRelease": "20261127T145624Z-454dfcff68e9",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/chat-scroll.js",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
+    "support.html",
+    "support.js",
+    "technician.js",
+    "tools/clinic-chat-scroll.test.mjs",
     "worker.js"
   ],
   "removals": []

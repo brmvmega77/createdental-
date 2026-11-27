@@ -1,7 +1,8 @@
 const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
 import {orderVariants} from './order-revision.js?v=chief-order-price-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=finance-settings-1');
+const {chatReadingPosition,restoreChatPosition}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-scroll.js':'/assets/chat-scroll.js?v=chat-latest-1');
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chat-latest-1');
 const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=raw-complete-20261118-1');
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
@@ -1625,9 +1626,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function messagesPage(){
     const active=state.conversations.find(item=>item.id===state.activeConversation);
     const avatar=(item)=>`<span class="contact-avatar ${item.logo?'has-image':''}">${item.logo?`<img src="${safe(item.logo)}" alt="">`:safe(item.name.slice(0,2).toUpperCase())}</span>`;
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">КЛИНИКИ</span><h1>Сообщения</h1></div></div><div class="messages-layout chief-messages ${state.conversations.length?'':'is-empty'} ${active&&state.mobileConversationOpen?'chief-thread-open':''}"><div class="contacts">${state.conversations.map(item=>`<button class="contact ${item.id===state.activeConversation?'active':''}" data-tech-conversation="${safe(item.id)}">${avatar(item)}<span><strong>${safe(item.name)}</strong><small>${safe(item.lastMessage)}</small></span></button>`).join('')}</div><div class="conversation">${active?`<div class="conversation-head"><button type="button" class="chief-chat-back" data-chief-chat-back aria-label="К списку диалогов">${icon('chevron',18)}</button>${avatar(active)}<span><strong>${safe(active.name)}</strong><small>Диалог с клиникой</small></span></div><div class="chat-bubbles" id="chief-chat-bubbles">${state.conversationMessages.length?chiefMessagesMarkup(state.conversationMessages):'<p class="chat-empty">Сообщений пока нет.</p>'}</div><form class="chat-compose chat-compose-files" id="chief-chat-form">${state.messageAttachment?`<div class="chat-pending-file">${messageAttachmentMarkup(state.messageAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="chief-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.dentalCAD,.3fr,.arq,.arw,.bay,.bmq,.cap,.cr2,.cr3,.crw,.cs1,.dc2,.dcr,.dcs,.dng,.drf,.dsc,.dxo,.eip,.erf,.fff,.gpr,.hdr,.ia,.iiq,.k25,.kc2,.kdc,.lfp,.lfr,.mdc,.mef,.mfw,.mos,.mrw,.nef,.nrw,.orf,.ori,.pef,.ptx,.pxn,.qtk,.raf,.raw,.rdc,.rw2,.rwl,.rwz,.sr2,.srf,.srw,.sti,.tif,.tiff,.x3f,.cip,.crn,.ply,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input name="text" maxlength="2000" placeholder="Напишите ответ..." autocomplete="off" value="${safe(messageDraft)}" ${messageSending?'readonly':''}><button class="send-btn" aria-label="Отправить ответ" ${messageSending?'disabled':''}>➤</button></form>`:state.conversations.length?'<p class="chat-empty">Выберите клинику из списка.</p>':'<p class="chat-empty">Сообщений от клиник пока нет. Здесь появятся новые диалоги.</p>'}<p class="chat-error" data-chief-chat-error role="status" ${messageSendError||state.messagesError?'':'hidden'}>${safe(messageSendError||state.messagesError)}</p></div></div>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">КЛИНИКИ</span><h1>Сообщения</h1></div></div><div class="messages-layout chief-messages ${state.conversations.length?'':'is-empty'} ${active&&state.mobileConversationOpen?'chief-thread-open':''}"><div class="contacts">${state.conversations.map(item=>`<button class="contact ${item.id===state.activeConversation?'active':''}" data-tech-conversation="${safe(item.id)}">${avatar(item)}<span><strong>${safe(item.name)}</strong><small>${safe(item.lastMessage)}</small></span></button>`).join('')}</div><div class="conversation">${active?`<div class="conversation-head"><button type="button" class="chief-chat-back" data-chief-chat-back aria-label="К списку диалогов">${icon('chevron',18)}</button>${avatar(active)}<span><strong>${safe(active.name)}</strong><small>Диалог с клиникой</small></span></div><div class="chat-bubbles" id="chief-chat-bubbles" data-conversation-id="${safe(active.id)}">${state.conversationMessages.length?chiefMessagesMarkup(state.conversationMessages):'<p class="chat-empty">Сообщений пока нет.</p>'}</div><form class="chat-compose chat-compose-files" id="chief-chat-form">${state.messageAttachment?`<div class="chat-pending-file">${messageAttachmentMarkup(state.messageAttachment,true)}</div>`:''}<label class="chat-attach-button" title="Прикрепить файл">📎<input id="chief-chat-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.stl,.dentalCAD,.3fr,.arq,.arw,.bay,.bmq,.cap,.cr2,.cr3,.crw,.cs1,.dc2,.dcr,.dcs,.dng,.drf,.dsc,.dxo,.eip,.erf,.fff,.gpr,.hdr,.ia,.iiq,.k25,.kc2,.kdc,.lfp,.lfr,.mdc,.mef,.mfw,.mos,.mrw,.nef,.nrw,.orf,.ori,.pef,.ptx,.pxn,.qtk,.raf,.raw,.rdc,.rw2,.rwl,.rwz,.sr2,.srf,.srw,.sti,.tif,.tiff,.x3f,.cip,.crn,.ply,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.txt,.rtf,.html" hidden></label><input name="text" maxlength="2000" placeholder="Напишите ответ..." autocomplete="off" value="${safe(messageDraft)}" ${messageSending?'readonly':''}><button class="send-btn" aria-label="Отправить ответ" ${messageSending?'disabled':''}>➤</button></form>`:state.conversations.length?'<p class="chat-empty">Выберите клинику из списка.</p>':'<p class="chat-empty">Сообщений от клиник пока нет. Здесь появятся новые диалоги.</p>'}<p class="chat-error" data-chief-chat-error role="status" ${messageSendError||state.messagesError?'':'hidden'}>${safe(messageSendError||state.messagesError)}</p></div></div>`;
   }
-  function scrollChiefChat(){const box=root().querySelector('#chief-chat-bubbles');if(box)box.scrollTop=box.scrollHeight}
+  function chiefChatPosition(){
+    const box=root().querySelector('#chief-chat-bubbles');
+    return box?.dataset.conversationId===state.activeConversation?chatReadingPosition(box):null;
+  }
+  function scrollChiefChat(top=null){restoreChatPosition(root().querySelector('#chief-chat-bubbles'),top)}
   function decorateOrderMessaging(){
     if(state.page==='detail'){
       const order=orderById(state.orderId);
@@ -1660,7 +1665,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const changed=JSON.stringify([conversations,selected,messages])!==JSON.stringify([state.conversations,state.activeConversation,state.conversationMessages]);
       selectChiefConversation(selected);
       state.conversations=conversations;state.conversationMessages=messages;state.messagesError='';
-      if(changed&&!messageSending&&!root().querySelector('#chief-chat-form input:focus')){shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat)}
+      if(changed&&!messageSending){
+        const top=chiefChatPosition(),input=root().querySelector('#chief-chat-form input[name="text"]');
+        const focused=input&&input===document.activeElement,selection=focused?[input.selectionStart,input.selectionEnd]:null;
+        shell(messagesPage());decorateOrderMessaging();scrollChiefChat(top);
+        if(focused){const next=root().querySelector('#chief-chat-form input[name="text"]');if(next){next.focus({preventScroll:true});next.setSelectionRange(...selection)}}
+      }
       else showChiefChatError();
     }catch(error){
       if(requestId!==messagesRequest||!isActive()||state.page!=='messages')return;
@@ -1913,6 +1923,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     try {const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients')||'null');if(Array.isArray(saved))clients=saved} catch { /* Keep current directory. */ }
     const pages={leads:()=>'<section class="chief-leads" data-chief-leads></section>',overview,orders:ordersPage,production:productionPage,pulse:pulsePage,tasks:tasksPage,requests:clientRequestsPage,detail:orderDetail,clients:clientsPage,messages:messagesPage,'staff-messages':()=>staffChat.page(),analytics:analyticsPage,team:teamPage,intake:qualityPage,quality:qualityPage,pricing:pricingPage,'cam-settings':camSettingsPage,'production-settings':productionSettingsPage,salary:salaryPage,profile:profilePage};
     const financePage=chiefFinancePages[state.page];
+    const chatTop=state.page==='messages'?chiefChatPosition():null;
     const pageContent=financePage?finance.markup(financePage):(pages[state.page]||overview)();
     shell(pageContent+(['orders','detail'].includes(state.page)?orderEditModal():''));
     if(state.page==='overview')void showTeamPhotos();
@@ -1927,7 +1938,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const cadFrame=root().querySelector('#tech-cad-preview-frame');if(cadFrame&&state.cadPreview?.url)cadFrame.src=state.cadPreview.url;
     arrangeAssignmentFilters();
     arrangeProductionTimeline();
-    if(state.page==='messages')queueMicrotask(()=>{refreshMessages();scrollChiefChat()});
+    if(state.page==='messages'){scrollChiefChat(chatTop);void refreshMessages()}
     if(state.page==='profile'&&!state.integration)queueMicrotask(loadIntegrationStatus);
   }
   document.addEventListener('pointerdown',event=>{
@@ -2886,7 +2897,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }finally{
       messageSending=false;
       if(isActive()&&state.page==='messages'){
-        shell(messagesPage());decorateOrderMessaging();queueMicrotask(scrollChiefChat);void refreshMessages();
+        const top=currentThread()&&!messageSendError?null:chiefChatPosition();
+        shell(messagesPage());decorateOrderMessaging();scrollChiefChat(top);void refreshMessages();
       }
     }
   },true);
