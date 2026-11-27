@@ -6,6 +6,15 @@ const escapeOrderText = text => text.replace(/[&<>]/g, character => ({'&':'&amp;
 const laboratoryDay = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
 });
+const timelineStateLabels = {done: 'Завершён', current: 'Текущий', upcoming: 'Предстоит'};
+
+export function timelineStageMarkup(label, state, {status = timelineStateLabels[state], content = ''} = {}) {
+  return `<li class="tech-timeline-stage ${state}"${state === 'current' ? ' aria-current="step"' : ''}>
+    <i class="tech-timeline-marker" aria-hidden="true"></i><div class="tech-timeline-stage-heading"><span>${escapeOrderText(label)}</span><span class="tech-timeline-stage-state">${escapeOrderText(status)}</span></div>
+    ${content}
+  </li>`;
+}
+
 export function orderDeadline(value, empty = '—', now = new Date()) {
   const raw = String(value || '').trim();
   const iso = raw.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');

@@ -1,0 +1,134 @@
+/* Production status uses both text and distinct shapes in either theme. */
+.tech-timeline.production-timeline {
+  --timeline-done: #23684d;
+  --timeline-done-fill: #dceee4;
+  --timeline-current: #224f69;
+  --timeline-current-fill: #e8f1f6;
+  --timeline-muted: #64686c;
+  --timeline-marker: #828991;
+  row-gap: 8px;
+}
+html[data-theme="dark"] .tech-timeline.production-timeline {
+  --timeline-done: #9dd9ba;
+  --timeline-done-fill: #254337;
+  --timeline-current: #bcdaed;
+  --timeline-current-fill: #273b48;
+  --timeline-muted: #adb4bd;
+  --timeline-marker: #88939d;
+}
+.tech-timeline.production-timeline > .tech-timeline-stage {
+  grid-template-columns: 16px minmax(0,1fr);
+  align-items: start;
+  gap: 8px 10px;
+  min-width: 0;
+  padding-block: 6px;
+  color: var(--timeline-muted);
+  font-weight: 500;
+}
+.production-timeline .tech-timeline-stage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-height: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.production-timeline :is(.done,.current) > .tech-timeline-stage-heading {
+  color: var(--cd-night-ink,#333);
+  font-weight: 700;
+}
+.production-timeline .tech-timeline-stage-state,
+.production-timeline .tech-timeline-step-state {
+  color: var(--timeline-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.production-timeline .done > .tech-timeline-stage-heading .tech-timeline-stage-state {color: var(--timeline-done)}
+.production-timeline .current > .tech-timeline-stage-heading .tech-timeline-stage-state,
+.production-timeline .current > .tech-timeline-step-state {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--timeline-current-fill);
+  color: var(--timeline-current);
+}
+.tech-timeline.production-timeline li > .tech-timeline-marker {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--timeline-marker);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.tech-timeline.production-timeline > li > .tech-timeline-marker {margin-top: 2px}
+.tech-timeline.production-timeline .done > .tech-timeline-marker {
+  border-color: transparent;
+  background: var(--timeline-done-fill);
+  color: var(--timeline-done);
+}
+.production-timeline .done > .tech-timeline-marker::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  box-sizing: border-box;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.tech-timeline.production-timeline .current > .tech-timeline-marker {
+  box-shadow: none;
+  border-color: var(--timeline-current);
+  color: var(--timeline-current);
+}
+.production-timeline .current > .tech-timeline-marker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tech-timeline.production-timeline > li.tech-timeline-stage > .tech-stage-progress {
+  position: static;
+  grid-column: 2;
+  grid-row: auto;
+  width: min(100%,240px);
+  margin: 0 !important;
+  transform: none;
+}
+.production-timeline .tech-timeline-steps {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0 0 3px;
+  padding: 0 0 0 12px;
+  border-inline-start: 1px solid var(--cd-night-edge,#e6e6e6);
+  list-style: none;
+}
+.production-timeline .tech-timeline-steps .tech-timeline-role {
+  margin: 0;
+  padding: 2px 0 4px !important;
+}
+.production-timeline .tech-timeline-steps .tech-timeline-role :is(strong,small) {color: var(--timeline-muted)}
+.tech-timeline.production-timeline .tech-timeline-steps .tech-timeline-specialist {
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 0;
+  color: var(--timeline-muted);
+  font-weight: 500;
+}
+.tech-timeline.production-timeline .tech-timeline-steps .tech-timeline-specialist.current {
+  color: var(--cd-night-ink,#333);
+  font-weight: 700;
+}
+.tech-timeline.production-timeline .tech-timeline-specialist > .tech-timeline-marker {width: 14px;height: 14px}
+.production-timeline .tech-timeline-specialist:not(.current) > .tech-timeline-step-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

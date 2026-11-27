@@ -13,7 +13,7 @@ const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {orderDeadline,orderDoctorCommentMarkup,orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=order-deadlines-1';
+import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-chat-recovery-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=finance-settings-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
@@ -128,7 +128,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=pricing-quantity-note-1';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=timeline-parity-1';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -1713,7 +1713,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const order=orderById(state.orderId);
     const timeline=root().querySelector('.tech-detail-side .tech-timeline');
     if(!order||!timeline)return;
-    timeline.classList.add('chief-production-timeline');
+    timeline.classList.add('production-timeline');
     timeline.setAttribute('aria-label','Этапы производства');
     const labels=['Ожидает принятия','В работе','ОТК','Передал дальше'];
     const displayStatus=status=>status==='Принял работу'?'В работе':status==='Работа сдана'?'Передал дальше':status;
@@ -1824,11 +1824,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         :item.label==='Контроль качества'?'Финальная ОТК'
         :compactStageLabel(item.label);
       const steps=specialist?nestedRole(specialist[0],specialist[1],stageState,inspecting):'';
-      const status=inspecting?'На ОТК':stateLabels[stageState];
-      return `<li class="tech-timeline-stage ${stageState}"${stageState==='current'?' aria-current="step"':''}>
-        ${marker}<div class="tech-timeline-stage-heading"><span>${safe(label)}</span><span class="tech-timeline-stage-state">${status}</span></div>
-        ${progress!=null&&progress>0?stageProgress(progress):''}${steps}
-      </li>`;
+      const content=(progress!=null&&progress>0?stageProgress(progress):'')+steps;
+      return timelineStageMarkup(label,stageState,{status:inspecting?'На ОТК':undefined,content});
     }).join('');
     timeline.innerHTML=overall;
     const badge=root().querySelector('.tech-heading .tech-stage');

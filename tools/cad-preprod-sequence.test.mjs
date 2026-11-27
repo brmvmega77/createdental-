@@ -4,6 +4,7 @@ import {cadIntakeReady,productionAssignmentAllowed,routeForOrder} from '../produ
 import {workerTransitionAllowed} from '../flow-rules.js';
 import {qualityApprovalChange,productionStages,compactStageLabel,productionStageLabel,manufacturingStatuses} from '../technician.js';
 import {camWorkflowStatus,camWorkflowStagesForOrder,camWorkflowProgress} from '../cam-workflow.js';
+import {timelineStageMarkup} from '../order-list-utils.js';
 import {workCatalog} from '../work-catalog.js';
 const order={id:'PRECAD',productionType:'analog',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name};
 const cad={id:'cad',name:'CAD',originalName:'CAD',specialty:'CAD/CAM оператор',status:'active'};
@@ -33,7 +34,7 @@ test('chief timeline distinguishes passed stages, a pending review and future st
  const start=source.indexOf('  function arrangeProductionTimeline(){'),end=source.indexOf('  function arrangeAssignmentFilters(){',start);
  const render=Function('order','dependencies',`
    const {productionStages,productionAssignmentAllowed,manufacturingStatuses,camWorkflowStatus,camWorkflowProgress,
-     camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel}=dependencies;
+     camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel,timelineStageMarkup}=dependencies;
    const state={page:'detail'},orderById=()=>order,safe=String,qualityStageTitle=kind=>'ОТК '+kind;
    const timeline={classList:{add(){}},setAttribute(){}};
    const root=()=>({querySelector:selector=>selector.endsWith('.tech-timeline')?timeline:null});
@@ -41,7 +42,7 @@ test('chief timeline distinguishes passed stages, a pending review and future st
    arrangeProductionTimeline();
    return timeline.innerHTML;`);
  const dependencies={productionStages,productionAssignmentAllowed,manufacturingStatuses,camWorkflowStatus,
-   camWorkflowProgress,camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel};
+   camWorkflowProgress,camWorkflowStagesForOrder,routeForOrder,compactStageLabel,productionStageLabel,timelineStageMarkup};
  const states=detail=>Object.fromEntries([...render({...order,...detail},dependencies)
    .matchAll(/class="tech-timeline-stage (\w+)"[^>]*>\s*<i[^>]*><\/i><div[^>]*><span>([^<]+)<\/span>/g)]
    .map(([,state,label])=>[label,state]));

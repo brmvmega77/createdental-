@@ -1,22 +1,17 @@
 {
-  "task": "Общая подсветка сроков заказов в кабинетах сотрудников и клиник",
-  "baseCommit": "3d8b16b4b453f58fd46df7b10dae3ec8a2ba4167",
-  "baseRelease": "20261126T192404Z-3d8b16b4b453",
+  "task": "Общий вид этапов в карточках заказов сотрудников и клиник",
+  "baseCommit": "ed8a55969351cee551f2c3ae1fa8701762badf57",
+  "baseRelease": "20261127T135632Z-ed8a55969351",
   "files": [
     "app.js",
     "index.html",
     "order-list-utils.js",
-    "orders-overrides.css",
+    "public/assets/chief-restore.css",
+    "public/assets/production-timeline.css",
     "release-intent.json",
     "technician.js",
-    "tools/clinic-order-table.test.mjs",
+    "tools/cad-preprod-sequence.test.mjs",
     "worker.js"
   ],
-  "removals": [
-    {
-      "file": "technician.js",
-      "symbol": "orderDeadline",
-      "reason": "Функция перенесена в order-list-utils.js для общего отображения сроков в кабинетах клиник и сотрудников, включая главного техника."
-    }
-  ]
+  "removals": []
 }

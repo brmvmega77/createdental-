@@ -6,14 +6,14 @@ import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category
 import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
 import {createPayrollUI} from './payroll-ui.js?v=payroll-suborders-1';
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
-import {camWorkflowStages,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=restoration-terms-1';
+import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=timeline-parity-1';
 import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=milling-mail-20261118-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=finance-settings-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
-import {orderDeadline,orderDoctorCommentMarkup,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=order-deadlines-1';
+import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=timeline-parity-1';
 import {taskStatuses,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
 
 function workerCadModelFiles(order,files,cadOperator=false){
@@ -38,7 +38,7 @@ const displayActor=event=>event?.actor||(event?.actorRole==='clinic'?'Клиен
 const isCadOperatorEmployee=employee=>/cad\s*\/?\s*cam|cadcam|cad\s*оператор|моделировщик/i.test(String(employee?.specialty||''));
 const workerSpecialtyLabel=employee=>{if(isCadOperatorEmployee(employee))return 'CAD/CAM оператор';const value=String(employee?.specialty||'').trim();if(/гипсов|препрод|pre\s*prod|предпрод/i.test(value))return 'Препрод техник';if(/зубной\s+техник|каркасист|cam\s*оператор/i.test(value)||!value)return 'Каркасист';if(/красильщик|керамист|эстетист/i.test(value))return 'Красильщик';return value};
 const workerSpecialtyDisplayLabel=employee=>({'Каркасист':'CAM оператор','Красильщик':'Эстетист','CAD/CAM оператор':'CAD оператор','Препрод техник':'Препрод техник','Техник первой категории':'Техник I категории'}[workerSpecialtyLabel(employee)]||workerSpecialtyLabel(employee));
-const workerDisplayStatus=status=>status==='Принял работу'?'В работе':status==='Работа сдана'?'Передал дальше':status;
+const workerDisplayStatus=status=>['Принял работу','Принял в работу'].includes(status)?'В работе':status==='Работа сдана'?'Передал дальше':status;
 const workerQualityStageTitle=kind=>({cad:'ОТК — CAD оператор',preprod:'ОТК — препрод техник',cam:'ОТК — CAM оператор',category1:'ОТК — техник I категории',esthetic:'ОТК — эстетист',final:'Финальная ОТК'}[kind]||'ОТК');
 const workerDisplayStage=(stage,order)=>stage==='Контроль качества'&&order?.qualityRequest?.kind?workerQualityStageTitle(order.qualityRequest.kind):({'Согласование CAD':'CAD на согласовании у врача','На согласовании':'CAD на согласовании у врача','Работа принята':'Принято врачом','В доставке':'Доставка в клинику','В пути к вам':'Доставка в клинику','Принято доктором':'Принято врачом','Принято':'Принято врачом','Готово к выдаче':'Принято врачом','На доработке':'Доработка и эстетика'}[stage]||stage);
 const specialistProgress=status=>({'Ожидает принятия':0,'Принял работу':50,'Принял в работу':50,'В работе':50,'ОТК':75,'Согласование с врачом':90,'Работа сдана':100,'Передал дальше':100}[status]||0);
@@ -53,19 +53,6 @@ const cadOperatorStages=[
   {label:'Согласование с врачом',matches:['Согласование CAD']},
   {label:'Передал дальше',matches:['Изготовление','Работа принята','В доставке','Принято доктором']}
 ];
-const preprodStages=[
-  {label:'Принял работу'},
-  {label:'В работе'},
-  {label:'ОТК'},
-  {label:'Работа сдана'}
-];
-const technicianStages=[
-  {label:'Принял работу'},
-  {label:'В работе'},
-  {label:'ОТК'},
-  {label:'Работа сдана'}
-];
-
 export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isActive,currentUser,orderHistory=()=>[],tasks=()=>[],onUserUpdate=()=>{}}){
   const initialRoute=routeFromPath(location.pathname);
   const state={page:initialRoute.role==='worker'?initialRoute.page:'overview',employeeId:'',orderId:initialRoute.orderId||'',sortKey:'createdAt',sortDirection:'desc',orderStatusFilter:'Все',orderClinicFilter:'',orderMonthFilter:'',orderFilterOpen:false,orderSearch:'',profile:null,toast:'',telegramPairing:null,filesFor:'',orderFiles:[],orderFolderUrl:'',orderUpload:{orderId:'',status:'',message:''},cadUpload:{orderId:'',status:'',message:''},cadPreview:null,millingMail:null};
@@ -97,7 +84,8 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   }
   const isCadOperator=()=>isCadOperatorEmployee(current());
   const isPreprod=()=>isPreprodEmployee(current());
-  const visibleProductionStages=()=>isCategory1Employee(current())?['Ожидает принятия','В работе','ОТК','Передал дальше'].map(label=>({label})):isCadOperator()?cadOperatorStages:isPreprodEmployee(current())?preprodStages:isFrameEmployee(current())?camWorkflowStages.map(label=>({label})):technicianStages;
+  const visibleProductionStages=order=>isCadOperator()?cadOperatorStages:
+    (isFrameEmployee(current())?camWorkflowStagesForOrder(order):['Ожидает принятия','В работе','ОТК','Передал дальше']).map(label=>({label}));
   const avatarKey=()=>`create-dental-worker-avatar-${state.employeeId||currentUser()?.subjectId||'worker'}`;
   function storedAvatar(){try{return localStorage.getItem(avatarKey())||''}catch{return ''}}
   function storeAvatar(avatar){try{avatar?localStorage.setItem(avatarKey(),avatar):localStorage.removeItem(avatarKey())}catch{/* Local storage can be full or unavailable. */}}
@@ -253,9 +241,9 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     return label;
   }
   function workerTimelineState(order){
-    const stages=visibleProductionStages(),cad=isCadOperator();
+    const stages=visibleProductionStages(order),cad=isCadOperator();
     const status=cad?workerStageLabel(order):technicianStatus(order);
-    const timelineStatus=cad&&status==='Возвращено на доработку'?'В работе':status;
+    const timelineStatus=cad&&status==='Возвращено на доработку'?'В работе':workerDisplayStatus(status);
     const index=stages.findIndex(item=>item.label===timelineStatus);
     const progress=cad?Math.round(Math.max(0,index)/Math.max(1,stages.length-1)*100):isFrameEmployee(current())?camWorkflowProgress(order):specialistProgress(status);
     return {stages,status,index,progress};
@@ -392,10 +380,12 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     // Keep the detail timeline compact and role-specific. The previous legacy
     // list exposed every internal hand-off, making the card show duplicate
     // stages that are not actionable for the current employee.
-    const timelineState=workerTimelineState(order),stageItems=timelineState.stages;
-    const overallStages=stageItems.map(item=>item.label);
-    const currentWorkerStage=isCadOperator()?workerStageLabel(order):technicianStatus(order);
-    const index=timelineState.index;
+    const {stages:roleSteps,index,progress,status}=workerTimelineState(order);
+    const stepRows=roleSteps.map((step,position)=>{
+      const state=progress===100||position<index?'done':position===index?'current':'upcoming';
+      const label=state==='current'&&status==='Возвращено на доработку'?status:step.label;
+      return timelineStageMarkup(label,state);
+    }).join('');
     const events=orderHistory().filter(isVisibleOrderHistoryEvent).filter(event=>event.orderId===order.id).slice().reverse();
     const employee=current(),cadWorker=isCadOperator(),preprodWorker=!cadWorker&&isPreprod(),frameWorker=!cadWorker&&!preprodWorker&&isFrameEmployee(employee),painterWorker=!cadWorker&&!preprodWorker&&isPainterEmployee(employee),category1Worker=isCategory1Employee(employee),techStatus=technicianStatus(order),handedOff=(cadWorker?workerStageLabel(order):techStatus)==='Передал дальше'||techStatus==='Работа сдана';
     const nextByStage=cadWorker?{'Ожидает распределения':'Подготовка','Подготовка':'Моделирование'}:preprodWorker?{'Подготовка':'Препрод'}:{};
@@ -427,7 +417,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const removingFile=state.orderFiles.find(file=>file.id===state.cadRemovalConfirm?.fileId);
     const cadRemovalDialog=removingFile&&state.cadRemovalConfirm.orderId===order.id?`<div class="tech-dialog-backdrop" data-worker-modal="cad-remove"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-remove-cad-title" ${state.cadRemoving?'aria-busy="true"':''}><h2 id="worker-remove-cad-title">Удалить HTML-файл?</h2><p><strong>${safe(removingFile.name)}</strong></p><p>Проверка этого CAD будет отменена во всём заказе. После удаления можно загрузить правильный файл.</p><div class="order-folder-actions"><button type="button" class="btn outline" data-worker-action="cancel-remove-cad" ${state.cadRemoving?'disabled':''}>Отмена</button><button type="button" class="btn primary" data-worker-action="confirm-remove-cad" ${state.cadRemoving?'disabled':''}>${state.cadRemoving?'Удаляем…':'Удалить HTML'}</button></div></section></div>`:'';
 
-    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerDisplayStatus(workerStageLabel(order)))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" data-worker-stage-progress><div class="tech-progress-head"><span>Прогресс этапа</span><b data-worker-stage-progress-value>0%</b></div><div class="tech-progress-track"><i data-worker-stage-progress-bar style="width:0%"></i></div></div><ol class="tech-timeline">${overallStages.map((stage,position)=>`<li class="${position<index?'done':position===index?'current':''}"><i></i><span>${workerDisplayStage(stage,order)}</span></li>`).join('')}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p><button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
+    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerDisplayStatus(workerStageLabel(order)))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div><ol class="tech-timeline production-timeline" aria-label="Ход выполнения">${stepRows}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p><button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
   }
   function profile(){
     const profile=workerProfile();
@@ -469,13 +459,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   function arrangeProductionTimeline(){
     if(state.page!=='detail')return;
     const order=findMyOrder(state.orderId);
-    const timeline=root().querySelector('.worker-detail-side .tech-timeline');
-    if(!order||!timeline)return;
-    const {stages:stagesForWorker,index:currentIndex,progress}=workerTimelineState(order);
-    const progressValue=root().querySelector('[data-worker-stage-progress-value]'),progressBar=root().querySelector('[data-worker-stage-progress-bar]');
-    if(progressValue)progressValue.textContent=`${progress}%`;
-    if(progressBar)progressBar.style.width=`${progress}%`;
-    timeline.innerHTML=stagesForWorker.map((item,index)=>`<li class="${index<currentIndex?'done':index===currentIndex?'current':''} ${index===stagesForWorker.length-1&&index===currentIndex?'final':''}"><i></i><span>${safe(isCadOperator()&&index===currentIndex&&order.cadReview?.status==='returned'?'Возвращено на доработку':item.label)}</span></li>`).join('');
+    if(!order)return;
     if(!isCadOperator())root().querySelector('.cad-worker-panel')?.remove();
     const badge=root().querySelector('.tech-heading .tech-stage');
     if(badge)badge.textContent=workerDisplayStatus(workerDisplayStage(workerStageLabel(order)));
