@@ -1,16 +1,14 @@
 {
-  "task": "Указывать Telegram врача по нику для согласования CAD",
-  "baseCommit": "15eb6a5122ebc3853124f1ad83202afdd6f56d85",
-  "baseRelease": "20261127T165000Z-15eb6a5122eb",
+  "task": "Оформление окна возврата заказа на доработку в кабинете главного техника",
+  "baseCommit": "c3fa3e6b235780341995f289dac5c42c503fd853",
+  "baseRelease": "20261127T165420Z-c3fa3e6b2357",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/clinic-doctor-telegram.js",
+    "public/assets/photo-preview.css",
     "release-intent.json",
-    "server.js",
-    "styles.css",
-    "telegram-cad.js",
-    "tools/telegram-cad.test.mjs"
+    "technician.js",
+    "tools/shared-cad-quality.test.mjs"
   ],
   "removals": []
 }

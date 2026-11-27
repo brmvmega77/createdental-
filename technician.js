@@ -1723,14 +1723,32 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function qualityReworkDialog(){
     const order=state.qualityReworkOrderId&&orderById(state.qualityReworkOrderId);
     if(!qualityDraft||!order||order.stage!=='Контроль качества')return '';
-    return `<div class="tech-dialog-backdrop" data-tech-modal="quality-rework"><section class="tech-dialog pulse-rework-dialog" role="dialog" aria-modal="true" aria-labelledby="pulse-rework-title"><button type="button" class="tech-dialog-close" data-tech-action="cancel-quality-rework" aria-label="Закрыть">×</button><h2 id="pulse-rework-title">Вернуть ${order.qualityRequest?.kind==='cad'&&order.parentOrderId?`CAD заказа ${safe(displayOrderId(order.parentOrderId))}`:`заказ ${safe(displayOrderId(order))}`} на доработку</h2><p>Укажите конкретную причину. Она сохранится в истории заказа и статистике качества.</p><form id="quality-rework-form" class="tech-client-form"><fieldset class="qc-fields" ${qualityDraft.saving?'disabled':''}><label>Категория причины<select name="category" required><option value="">Выберите категорию</option>${['Посадка и геометрия','Цвет и эстетика','Не соответствует заданию','Файлы или исходные данные','Другое'].map(value=>`<option ${qualityDraft.category===value?'selected':''}>${value}</option>`).join('')}</select></label><label>Что нужно исправить<textarea name="reason" rows="3" minlength="8" maxlength="1000" required placeholder="Опишите проблему и ожидаемое исправление">${safe(qualityDraft.reason)}</textarea></label>
-      <div class="qc-photo-field"><strong>Фотографии</strong>
-        <input hidden data-qc-input type="file" accept="image/jpeg,image/png,image/webp" multiple>
-        <div class="qc-photo-tools"><button type="button" class="btn outline" data-qc-action="choose">Выбрать фото</button><button type="button" class="btn outline" data-qc-action="paste">Вставить из буфера</button></div>
-        <small>JPG, PNG или WebP. Можно вставить скриншот через Ctrl+V или ⌘V.</small>
-        ${qualityDraft.files.length?`<div class="qc-photo-list">${qualityDraft.files.map(({file},index)=>`<div><span>${safe(file.name)}</span><button type="button" class="btn outline" data-qc-remove="${index}" aria-label="Убрать ${safe(file.name)}">Убрать</button></div>`).join('')}</div>`:''}
-      </div>${qualityDraft.error?`<p role="alert" class="chat-error">${safe(qualityDraft.error)}</p>`:''}
-      <div class="tech-client-form-actions"><button type="button" class="btn outline" data-tech-action="cancel-quality-rework">Отмена</button><button type="submit" class="btn primary">${qualityDraft.saving?'Отправляем…':'Вернуть на доработку'}</button></div></fieldset></form></section></div>`;
+    const sharedCad=order.qualityRequest?.kind==='cad'&&order.parentOrderId;
+    const orderLabel=(sharedCad?'CAD заказа ':'Заказ ')+displayOrderId(sharedCad?order.parentOrderId:order);
+    const disabled=qualityDraft.saving?'disabled':'';
+    return `<div class="tech-dialog-backdrop" data-tech-modal="quality-rework">
+      <section class="tech-dialog pulse-rework-dialog" role="dialog" aria-modal="true" aria-labelledby="pulse-rework-title qc-order-label">
+        <header class="qc-dialog-head">
+          <div><h2 id="pulse-rework-title">Возврат на доработку</h2><p id="qc-order-label">${safe(orderLabel)}</p></div>
+          <button type="button" class="tech-dialog-close" data-tech-action="cancel-quality-rework" aria-label="Закрыть" ${disabled}>${icon('x',18)}</button>
+        </header>
+        <form id="quality-rework-form" class="tech-client-form">
+          <fieldset class="qc-fields" ${disabled}>
+            <label>Категория причины<select name="category" required><option value="">Выберите категорию</option>${['Посадка и геометрия','Цвет и эстетика','Не соответствует заданию','Файлы или исходные данные','Другое'].map(value=>`<option ${qualityDraft.category===value?'selected':''}>${value}</option>`).join('')}</select></label>
+            <label>Что нужно исправить<textarea name="reason" rows="3" minlength="8" maxlength="1000" required placeholder="Опишите, что технику нужно изменить">${safe(qualityDraft.reason)}</textarea></label>
+            <div class="qc-photo-field">
+              <div class="qc-photo-heading"><strong>Фотографии</strong><small>По желанию</small></div>
+              <input hidden data-qc-input type="file" accept="image/jpeg,image/png,image/webp" multiple>
+              <div class="qc-photo-tools"><button type="button" class="btn outline" data-qc-action="choose">${icon('paperclip',16)}Выбрать фото</button><button type="button" class="btn outline" data-qc-action="paste" aria-label="Вставить фото из буфера">Из буфера</button></div>
+              <small>JPG, PNG, WebP · Вставка скриншота: Ctrl+V или ⌘V</small>
+              ${qualityDraft.files.length?`<div class="qc-photo-list">${qualityDraft.files.map(({file},index)=>`<div><span>${safe(file.name)}</span><button type="button" class="btn outline" data-qc-remove="${index}" aria-label="Убрать ${safe(file.name)}">Убрать</button></div>`).join('')}</div>`:''}
+            </div>
+            ${qualityDraft.error?`<p role="alert" class="chat-error">${safe(qualityDraft.error)}</p>`:''}
+          </fieldset>
+          <footer class="qc-dialog-actions"><button type="button" class="btn outline" data-tech-action="cancel-quality-rework" ${disabled}>Отмена</button><button type="submit" class="btn primary" ${disabled}>${qualityDraft.saving?'Отправляем…':'Вернуть на доработку'}</button></footer>
+        </form>
+      </section>
+    </div>`;
   }
   function arrangeProductionTimeline(){
     if(state.page!=='detail')return;
