@@ -3618,3 +3618,7 @@ html[data-theme="dark"] #app .order-extra-layout .field > span:first-child {colo
 .doctor-telegram[open] [data-doctor-link-content]{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .doctor-telegram [data-doctor-link-content]>p,.doctor-telegram .field{flex-basis:100%}
 .doctor-telegram .field{min-width:0}
+
+.doctor-handle-form{display:flex;flex-wrap:wrap;align-items:end;gap:8px;width:100%}
+.doctor-handle-form .field{flex:1 1 190px}
+@media(max-width:600px){.doctor-handle-form .btn{width:100%}}

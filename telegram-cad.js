@@ -9,6 +9,12 @@ const activeDoctor=(clinic,id)=>availableClinicDoctors(clinic).find(doctor=>doct
 const label=id=>String(id||'').replace(/^CD-/,'');
 const chatOf=binding=>typeof binding==='object'?binding?.chatId:binding;
 
+function normalizeHandle(value){
+  if(typeof value!=='string')return '';
+  const match=value.trim().match(/^(?:(?:https?:\/\/)?t\.me\/([a-z0-9_]{1,32})\/?|@?([a-z0-9_]{1,32}))$/i);
+  return (match?.[1]||match?.[2]||'').toLowerCase();
+}
+
 export function createCadTelegram({state,snapshot,secret,username,baseUrl,persist,send,answer,edit,decide,mirror}){
   const connections=()=>state().doctorConnections??={};
   const prompts=()=>state().cadPrompts??={};
@@ -16,11 +22,23 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     for(const [key,item] of Object.entries(connections()))if(!item.active&&item.expires<=Date.now())delete connections()[key];
     for(const [key,item] of Object.entries(prompts()))if(item.expires<=Date.now())delete prompts()[key];
   }
-  async function doctorConnection(clinicId,doctorId,action,confirmKey){
+  async function doctorConnection(clinicId,doctorId,action,confirmKey,handle){
     const clinic=snapshot().clients.find(item=>item.id===clinicId&&!item.deleted);
     if(!activeDoctor(clinic,doctorId))fail('Врач не найден',404);
     prune();
     const key=bindingKey(clinicId,doctorId),entry=connections()[key];
+    if(action==='handle'){
+      if(!username()||!secret())fail('Гарри пока не подключён',503);
+      const name=normalizeHandle(handle);
+      if(!name)fail('Введите ник Telegram, например @ivan_petrov',400);
+      if(entry?.active)fail('Сначала отключите прежний аккаунт');
+      if(Object.values(connections()).some(other=>other!==entry&&other.clinicId===clinicId&&
+        (other.handle===name||other.account?.toLowerCase().endsWith(' @'+name))))fail('Этот ник уже указан у другого врача клиники');
+      connections()[key]={clinicId,doctorId,handle:name};
+      await persist();
+      return {state:'saved',handle:name};
+    }
+    if(action==='status'&&entry?.handle&&!entry.active)return {state:'saved',handle:entry.handle};
     if(action==='status')return {state:entry?.active?'linked':entry?.userId?'confirm':entry?'invited':'none',account:entry?.account||'',confirmKey:entry?.userId&&!entry.active?digest(entry.userId):undefined};
     if(action==='unlink'){delete connections()[key];await persist();return {state:'none'}}
     if(action==='invite'){
@@ -83,6 +101,18 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     const link=connections()[bindingKey(clinic.id,ticket.order.doctorId)];
     return link?.active&&link.userId===String(user.id);
   }
+  async function authorizeButton(ticket,clinic,user){
+    if(assigned(ticket,clinic,user))return true;
+    if(!user?.id||user.is_bot||!activeDoctor(clinic,ticket.order.doctorId))return false;
+    const key=bindingKey(clinic.id,ticket.order.doctorId),link=connections()[key];
+    if(!link?.handle||link.active||link.handle!==normalizeHandle(user.username))return false;
+    const userId=String(user.id);
+    if(Object.values(connections()).some(other=>other!==link&&other.active&&other.clinicId===clinic.id&&other.userId===userId))return false;
+    const pinned={...link,active:true,userId,account:'@'+user.username};
+    connections()[key]=pinned;
+    try{await persist()}catch(error){if(connections()[key]===pinned)connections()[key]=link;throw error}
+    return connections()[key]===pinned;
+  }
   const promptKey=(chatId,id)=>JSON.stringify([String(chatId),id]);
   async function requestReason(ticket,user,originalId){
     prune();
@@ -101,7 +131,7 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
   async function callback(query,clinic,action,key){
     const ticket=find(key,clinic.id);
     if(!ticket)return answer(query.id,'Эта версия CAD уже закрыта или заменена.');
-    if(!assigned(ticket,clinic,query.from))return answer(query.id,'Решение доступно назначенному врачу после привязки Telegram в кабинете клиники.');
+    if(!await authorizeButton(ticket,clinic,query.from))return answer(query.id,'Решение доступно назначенному врачу после привязки Telegram в кабинете клиники.');
     if(action==='fix'){
       await answer(query.id,'Напишите, что нужно изменить.');
       return requestReason(ticket,query.from,query.message.message_id);

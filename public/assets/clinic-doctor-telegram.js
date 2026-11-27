@@ -15,12 +15,16 @@ function paint(panel,result){
   }else if(result.state==='confirm'){
     panel.dataset.confirmKey=result.confirmKey;
     content='<p>Проверьте аккаунт врача: <strong>'+escape(result.account)+'</strong></p>'+button('confirm','Подтвердить аккаунт')+button('unlink','Отменить привязку');
-  }else if(result.state==='invited'){
-    content='<p>Передайте ссылку лично врачу. Она действует 10 минут. Когда врач нажмёт «Старт» в Гарри, обновите статус и подтвердите его аккаунт.</p>';
-    if(panel.dataset.invite)content+='<label class="field"><span>Ссылка для врача</span><input type="text" readonly value="'+escape(panel.dataset.invite)+'"></label>'+button('copy','Скопировать ссылку');
-    content+=button('status','Обновить статус')+button('invite','Новая ссылка');
   }else{
-    content='<p>Привяжите аккаунт, чтобы врач мог согласовывать свои заказы в Telegram.</p>'+button('invite','Создать ссылку');
+    const saved=result.state==='saved';
+    content='<form data-doctor-handle-form class="doctor-handle-form"><label class="field"><span>Имя пользователя в Telegram</span><input name="handle" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" required placeholder="@ivan_petrov" value="'+(saved?'@'+escape(result.handle):'')+'"></label><button type="submit" class="btn primary">Сохранить</button></form>';
+    if(saved)content+='<p role="status">Ник сохранён. Когда врач нажмёт кнопку решения по CAD в чате клиники, Гарри запомнит его аккаунт.</p>'+button('unlink','Убрать ник');
+    if(result.state==='none')content+=button('invite','У врача нет ника');
+    if(result.state==='invited'){
+      content+='<p>Передайте ссылку врачу. После запуска Гарри обновите статус и подтвердите аккаунт.</p>';
+      if(panel.dataset.invite)content+='<label class="field"><span>Ссылка на 10 минут</span><input readonly value="'+escape(panel.dataset.invite)+'"></label>'+button('copy','Скопировать ссылку');
+      content+=button('status','Обновить статус')+button('invite','Новая ссылка');
+    }
   }
   area.innerHTML=content;
 }
@@ -29,14 +33,15 @@ async function update(panel,action){
   panel.dataset.busy='1';
   const area=panel.querySelector('[data-doctor-link-content]'),token=portalToken();
   try{
+    area.querySelector('[role="alert"]')?.remove();
     if(action==='copy'){
-      const input=area.querySelector('input');input.select();
+      const input=area.querySelector('input[readonly]');input.select();
       try{await navigator.clipboard.writeText(input.value);area.querySelector('[data-doctor-link-action="copy"]').textContent='Скопировано'}catch{input.focus();input.select()}
       return;
     }
     const response=await fetch('/api/clinic/doctors/'+encodeURIComponent(panel.dataset.doctorLink)+'/telegram',{
       method:action==='status'?'GET':'POST',cache:'no-store',headers:{'X-Portal-Token':token,'Content-Type':'application/json'},
-      ...(action==='status'?{}:{body:JSON.stringify({action,confirmKey:panel.dataset.confirmKey})})
+      ...(action==='status'?{}:{body:JSON.stringify({action,confirmKey:panel.dataset.confirmKey,...(action==='handle'?{handle:area.querySelector('[name="handle"]').value}:{})})})
     });
     const data=await response.json();
     if(!panel.isConnected||portalToken()!==token)return;
@@ -44,7 +49,12 @@ async function update(panel,action){
     if(data.url)panel.dataset.invite=data.url;
     if(data.state!=='invited')delete panel.dataset.invite;
     paint(panel,data);
-  }catch(error){area.innerHTML='<p role="alert">'+escape(error.message)+'</p>'+button('status','Обновить статус')}
+  }catch(error){
+    if(action==='handle'){
+      area.insertAdjacentHTML('beforeend','<p role="alert">'+escape(error.message)+'</p>');
+      area.querySelector('input')?.focus();return;
+    }
+    area.innerHTML='<p role="alert">'+escape(error.message)+'</p>'+button('status','Обновить статус')}
   finally{delete panel.dataset.busy}
 }
 
@@ -52,6 +62,11 @@ if(typeof document!=='undefined'){
   document.addEventListener('toggle',event=>{
     if(event.target.matches?.('[data-doctor-link]')&&event.target.open)void update(event.target,'status');
   },true);
+  document.addEventListener('submit',event=>{
+    if(!event.target.matches('[data-doctor-handle-form]'))return;
+    event.preventDefault();
+    void update(event.target.closest('[data-doctor-link]'),'handle');
+  });
   document.addEventListener('click',event=>{
     const action=event.target.closest?.('[data-doctor-link-action]');
     if(action)void update(action.closest('[data-doctor-link]'),action.dataset.doctorLinkAction);

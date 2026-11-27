@@ -1,26 +1,16 @@
 {
-  "task": "Гарри: согласование CAD назначенным врачом и настройки клиники",
-  "baseCommit": "f8ecce1e632521ee979607ed8aa007c9e2e47e8d",
-  "baseRelease": "20261127T160812Z-f8ecce1e6325",
+  "task": "Указывать Telegram врача по нику для согласования CAD",
+  "baseCommit": "15eb6a5122ebc3853124f1ad83202afdd6f56d85",
+  "baseRelease": "20261127T165000Z-15eb6a5122eb",
   "files": [
     "app.js",
-    "clinic-doctors.test.js",
-    "employee-telegram-bot.js",
     "index.html",
-    "portal-client.js",
-    "portal-data.js",
-    "production-routes.js",
     "public/assets/clinic-doctor-telegram.js",
     "release-intent.json",
     "server.js",
     "styles.css",
-    "technician.js",
-    "telegram-bot.js",
     "telegram-cad.js",
-    "telegram-revisions.test.js",
-    "tools/shared-cad-quality.test.mjs",
-    "tools/telegram-cad.test.mjs",
-    "worker.js"
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }

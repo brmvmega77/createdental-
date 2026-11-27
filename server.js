@@ -2395,8 +2395,8 @@ const requestHandler=async (req,res) => {
     if(user?.role!=='clinic')return json(res,403,{error:'Войдите в кабинет клиники'});
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
     try{
-      const {action,confirmKey}=req.method==='GET'?{action:'status'}:await readBody(req,1000);
-      return json(res,200,await telegramBridge.doctorConnection(user.subjectId,doctorTelegramRoute[1],action,confirmKey));
+      const {action,confirmKey,handle}=req.method==='GET'?{action:'status'}:await readBody(req,1000);
+      return json(res,200,await telegramBridge.doctorConnection(user.subjectId,doctorTelegramRoute[1],action,confirmKey,handle));
     }catch(error){return json(res,error.status||400,{error:error.status?error.message:'Не удалось изменить привязку Telegram'})}
   }
   if(url.pathname==='/api/portal'||url.pathname.startsWith('/api/portal/'))return handlePortal(req,res,url);

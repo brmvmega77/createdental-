@@ -1,4 +1,4 @@
-const {doctorTelegramMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-doctor-telegram.js':'/assets/clinic-doctor-telegram.js?v=1');
+const {doctorTelegramMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-doctor-telegram.js':'/assets/clinic-doctor-telegram.js?v=2');
 const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
 import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';

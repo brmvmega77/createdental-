@@ -55,7 +55,8 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.equal((await api(link,'w')).status,403);
   const invite=(await act('invite')).data.url;
   let seq=40;
-  const tgUser=id=>({id,first_name:'Тест '+id});
+  const handles={10:'Doctor_Test',20:'Another_Doctor'};
+  const tgUser=id=>({id,username:handles[id],first_name:'Тест '+id});
   const chat={id:-1001,type:'supergroup'};
   function message(from,where,text,reply){const id=++seq;child.send({update_id:id,message:{message_id:id,chat:where,from:tgUser(from),text,...(reply?{reply_to_message:{message_id:reply}}:{})}});return id}
   const sendAndMatch=(start,pred)=>until(()=>calls.slice(start).find(pred));
@@ -65,6 +66,11 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.equal(candidate.state,'confirm');
   assert.equal((await act('confirm',{confirmKey:'wrong'})).status,409);
   assert.equal((await act('confirm',{confirmKey:candidate.confirmKey})).data.state,'linked');
+  assert.equal((await act('unlink')).data.state,'none');
+  assert.equal((await act('handle',{handle:'https://t.me/example/extra'})).status,400);
+  const saved=await act('handle',{handle:' https://t.me/DOCTOR_test '});
+  assert.deepEqual(saved.data,{state:'saved',handle:'doctor_test'});
+  assert.equal((await api('/api/clinic/doctors/d2/telegram','c','POST',{action:'handle',handle:'@Doctor_Test'})).status,409);
   async function toReview(id){
     const submit=await api('/api/orders/'+id+'/cad-review','w','POST',{action:'submit',fileId:files[id][0].id});
     assert.equal(submit.status,201,JSON.stringify(submit));
@@ -94,8 +100,11 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.match((await press(first,10,chat,'ok')).body.text,/согласован/);
   assert.equal((await open()).status,410);
   assert.match((await press(first,10,chat,'fix')).body.text,/закрыта/);
+  assert.equal((await api(link,'c')).data.state,'linked');
+  handles[10]='Renamed_Doctor';handles[20]='Doctor_Test';
   await toReview('RETURN');
   const second=await until(()=>cards()[1]);
+  assert.match((await press(second,20,chat,'fix')).body.text,/назначенному врачу/);
   await press(second,10,chat,'fix');
   const prompt=await until(()=>calls.find(c=>c.body.reply_markup?.force_reply));
   message(20,chat,'Комментарий другого участника',prompt.messageId);
