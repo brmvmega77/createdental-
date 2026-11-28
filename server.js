@@ -33,7 +33,7 @@ import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
 import {restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
-import {orderWorkLabel,displayOrderId} from './order-list-utils.js';
+import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
 
@@ -543,11 +543,17 @@ function chiefOrderInput(draft,snapshot){
     return {work:line.work,workOption:line.workOption,toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
       ...(line.unitPrice!=null?{unitPrice:line.unitPrice}:{}),...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
   });
+  if(typeof draft.date!=='string')throw new Error('Укажите корректную дату срока');
+  const now=new Date(),today=laboratoryDate(now);
+  const orderDay=draft.orderDay===undefined?today:draft.orderDay;
+  if(typeof orderDay!=='string'||!isValidIsoDate(orderDay))throw new Error('Укажите корректную дату создания заказа');
+  // The form provides a calendar day. Noon keeps historical dates on the same day in Moscow and UTC.
+  const createdAt=orderDay===today?now.toISOString():new Date(orderDay+'T12:00:00+03:00').toISOString();
   const rule=snapshot.promoCodes?.find(rule=>rule.active!==false&&rule.code===clinic.promoCode);
   const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings,promoPrices:rule?.prices,allowUnitPriceEdits:true});
   return {...selection,promoCode:rule?.code||'',id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
     birth:draft.birth||'',date:draft.date,shade:draft.shade,comment:draft.comment||'',productionType:draft.productionType,
-    status:'Новый',createdAt:new Date().toISOString(),image:'tooth.png'};
+    status:'Новый',createdAt,image:'tooth.png'};
 }
 
 async function handlePortal(req,res,url){
@@ -610,8 +616,12 @@ async function handlePortal(req,res,url){
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});
-        const invalidDeadline=additions.map(order=>orderDeadlineError(order,order.date,{unrestricted:chiefCreate||order.urgent===true,notBefore:new Date()})).find(Boolean);
+        const invalidDeadline=additions.map(order=>orderDeadlineError(order,order.date,{unrestricted:chiefCreate||order.urgent===true,notBefore:chiefCreate?undefined:new Date()})).find(Boolean);
         if(invalidDeadline)return json(res,400,{error:invalidDeadline});
+        if(chiefCreate){
+          const order=additions[0],dueDay=order.date.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/,'$3-$2-$1');
+          if(dueDay<laboratoryDate(new Date(order.createdAt)))return json(res,400,{error:'Срок сдачи не может быть раньше даты создания заказа'});
+        }
         // Keep the delivery rule authoritative on the server as well. The
         // clinic UI sends the service subtotal, but the API recomputes the
         // delivery amount before persisting a new order so stale clients

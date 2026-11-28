@@ -6,6 +6,7 @@ const escapeOrderText = text => text.replace(/[&<>]/g, character => ({'&':'&amp;
 const laboratoryDay = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
 });
+export const laboratoryDate = (value = new Date()) => laboratoryDay.format(value);
 const timelineStateLabels = {done: 'Завершён', current: 'Текущий', upcoming: 'Предстоит'};
 
 export function timelineStageMarkup(label, state, {status = timelineStateLabels[state], content = ''} = {}) {
@@ -21,7 +22,7 @@ export function orderDeadline(value, empty = '—', now = new Date()) {
   const due = Date.parse(iso + 'T00:00:00Z');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(due) ||
       new Date(due).toISOString().slice(0, 10) !== iso) return escapeOrderText(raw || empty);
-  const today = Date.parse(laboratoryDay.format(now) + 'T00:00:00Z');
+  const today = Date.parse(laboratoryDate(now) + 'T00:00:00Z');
   const days = (due - today) / 86400000;
   const date = iso.split('-').reverse().join('.');
   if (days < 0) return `<time class="order-due-date" datetime="${iso}">${date}</time>`;

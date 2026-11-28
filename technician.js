@@ -17,7 +17,7 @@ const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camAfterMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
+import {laboratoryDate,timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderParticipants,orderWorkTypes,matchesParticipantAndWork,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,displayOrderId,resolveOrderId} from './order-list-utils.js?v=chief-order-date-1';
 import {availableClinicDoctors} from './clinic-doctors.js';
 import {createChiefOrder,loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-create-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-create-1';
@@ -973,7 +973,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function newOrderForm(){
     return newOrderDraft??={
       id:`CD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,8).toUpperCase()}`,
-      fields:{clinicId:'',doctorId:'',productionType:'digital',patient:'',birth:'',shade:'',due:'',restorationMaterial:'',comment:''},
+      fields:{clinicId:'',doctorId:'',orderDay:laboratoryDate(),productionType:'digital',patient:'',birth:'',shade:'',due:'',restorationMaterial:'',comment:''},
       variants:[createEditVariant({work:'',workOption:''},-1)]
     };
   }
@@ -986,6 +986,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       <label>Клиника<select name="clinicId" required><option value="">Выберите клинику</option>${options(available,draft.clinicId)}</select></label>
       <label>Врач<select name="doctorId"${doctors.length?' required':' disabled'}><option value="">${doctors.length?'Выберите врача':draft.clinicId?'В клинике нет врачей':'Сначала выберите клинику'}</option>${options(doctors,draft.doctorId)}</select></label>
       <label>Тип заказа<select name="productionType"><option value="digital">Цифровой</option><option value="analog"${draft.productionType==='analog'?' selected':''}>Аналоговый</option></select></label>
+      ${dateField('orderDay','Дата создания заказа',draft.orderDay,{today:laboratoryDate(),max:'9999-12-31',idPrefix:'order-create'})}
     </div></section>`;
   }
   function orderEditModal(creating=false){
@@ -2952,7 +2953,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(editOrderSaving)return;
     const form=event.target,creating=state.page==='new-order';
     const date=creating?form.elements.due.value.split('-').reverse().join('.'):form.elements.namedItem('date').value.trim();
+    if(creating&&!form.elements.orderDay.value)return toast('Выберите дату создания заказа');
     if(creating&&!date)return toast('Выберите срок сдачи');
+    if(creating&&form.elements.due.value<form.elements.orderDay.value)return toast('Срок сдачи не может быть раньше даты создания заказа');
     if(!/^\d{2}\.\d{2}\.\d{4}$/.test(date))return toast('Укажите срок в формате дд.мм.гггг');
     const variants=[...form.querySelectorAll('[data-edit-variant]')].map(editVariantFromCard);
     if(variants.some(variant=>!variant.work||!variant.workOption))return toast('Выберите услугу для каждой позиции');

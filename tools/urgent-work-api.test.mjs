@@ -77,6 +77,19 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  ok(await api('chief','/api/portal/orders','POST',draft));
  assert.equal((await api('chief','/api/portal/orders','POST',draft)).status,409);
  const chiefCreated=ok(await api('clinic-b')).orders.find(order=>order.id===createdId);
+ assert.ok(Math.abs(Date.now()-Date.parse(chiefCreated.createdAt))<60000);
+ const historical={...draft,id:'CD-PAST-A1234567',orderDay:'2024-02-29',date:'03.03.2024',variants:[draft.variants[0],{...draft.variants[0],workOption:category.options[1].name,selectedTeeth:[21]}]};
+ for(const override of [{orderDay:'2025-02-29'},{orderDay:null},{orderDay:''},{date:'28.02.2024'}]){
+   assert.equal((await api('chief','/api/portal/orders','POST',{...historical,...override})).status,400);
+ }
+ ok(await api('chief','/api/portal/orders','POST',historical));
+ await stop();await start();
+ const recorded=ok(await api('clinic-b')).orders.find(order=>order.id===historical.id);
+ assert.equal(recorded.createdAt.slice(0,10),'2024-02-29');assert.equal(recorded.date,'03.03.2024');
+ const works=ok(await api('chief')).orders.filter(order=>order.parentOrderId===historical.id);
+ assert.equal(works.length,2);assert(works.every(work=>work.createdAt===recorded.createdAt));
+ const events=ok(await api('clinic-b')).orderHistory.filter(event=>event.orderId===historical.id&&event.action==='order_created');
+ assert(events.length>0);assert(events.every(event=>Math.abs(Date.now()-Date.parse(event.at))<60000));
  assert.equal(chiefCreated.doctor,'Тестовый врач');assert.equal(chiefCreated.clinic,'Другая клиника');
  assert.equal(chiefCreated.status,'Новый');assert.equal(chiefCreated.productionType,'analog');assert.equal(chiefCreated.servicesTotal,3250);assert.equal(chiefCreated.variants[0].unitPrice,3250);
  assert.ok(!ok(await api('clinic-a')).orders.some(order=>order.id===createdId));

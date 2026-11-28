@@ -1,20 +1,15 @@
 {
-  "task": "Пропуск текущего этапа при назначении специалиста в заказах и подзаказах главного техника",
-  "baseCommit": "19ed4bc52ef4c95040874448e60386cfdb1e350f",
-  "baseRelease": "20261128T151831Z-19ed4bc52ef4",
+  "task": "Добавить выбор даты создания заказа, включая прошедшие даты, в кабинете главного техника",
+  "baseCommit": "66db59f09e2ea7409eb8f4d265009b8fd4d411d0",
+  "baseRelease": "20261128T162550Z-66db59f09e2e",
   "files": [
     "app.js",
     "index.html",
-    "milling-handoff.js",
-    "milling-mail.js",
-    "order-assignment.js",
-    "portal-data.js",
-    "production-routes.js",
+    "order-list-utils.js",
     "release-intent.json",
     "server.js",
     "technician.js",
-    "tools/order-assignment.test.mjs",
-    "worker.js"
+    "tools/urgent-work-api.test.mjs"
   ],
   "removals": []
 }
