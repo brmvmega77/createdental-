@@ -1,14 +1,11 @@
 {
-  "task": "Исправить контраст номеров на схеме зубов",
-  "baseCommit": "72f54103521baa92ec730464a281fcfde2b15a24",
-  "baseRelease": "20261128T165230Z-72f54103521b",
+  "task": "Скруглить углы раскрытого блока подзаказов",
+  "baseCommit": "a065b022c5d8b88bcc8ad2c6661533217adcca4f",
+  "baseRelease": "20261128T171934Z-a065b022c5d8",
   "files": [
     "index.html",
-    "owner.html",
-    "public/assets/mobile-cabinets.css",
-    "public/assets/worker-mobile-ui.css",
-    "release-intent.json",
-    "styles.css"
+    "orders-overrides.css",
+    "release-intent.json"
   ],
   "removals": []
 }

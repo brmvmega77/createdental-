@@ -765,6 +765,21 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   background: transparent;
 }
 
+/* The expanded suborders form one card. Clip the painted cells at its outer corners. */
+@media (min-width: 761px) {
+  #app[data-tech-orders-restored] .tech-orders-table-grouped tbody tr.tech-order-child-row {
+    overflow: clip;
+  }
+  #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row.tech-order-child-first {
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+  }
+  #app[data-tech-orders-restored] .tech-orders-table-grouped .tech-order-child-row.tech-order-child-last {
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+  }
+}
+
 /* Existing cabinet themes paint the summary and each table cell separately. */
 @layer chief-deadline-surfaces {
   [data-order-deadlines] tr:has(.order-due-date[class*=" due-"]) > td,
