@@ -1013,7 +1013,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         <div class="tech-edit-grid">
           <label class="tech-edit-service-choice">Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label>
           <label>Режим<select aria-label="Режим выбора" data-edit-mode${modeLocked?' disabled':''}>${modes}</select></label>
-          <label>Цена за единицу, ₽<input type="number" inputmode="decimal" min="0" max="100000000" step="0.01" ${creating?'readonly':''} data-edit-unit-price value="${safe(variant.editPriceText??unitPrice??'')}" ${variant.editPriceText!==undefined||Number.isFinite(unitPrice)?'required':''} placeholder="Укажите цену"></label>
+          <label>Цена за единицу, ₽<input type="number" inputmode="decimal" min="0" max="100000000" step="0.01" data-edit-unit-price value="${safe(variant.editPriceText??unitPrice??'')}" ${variant.editPriceText!==undefined||Number.isFinite(unitPrice)?'required':''} placeholder="Укажите цену"></label>
         </div>
         <div data-edit-picker>${creating&&!variant.work?'':editToothPicker(variant)}</div>
       </article>`;
@@ -2804,7 +2804,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(state.page==='new-order'&&!card){
         const draft=newOrderForm().fields;
         if(Object.hasOwn(draft,field.name))draft[field.name]=field.value;
-        if(field.name==='clinicId'){draft.doctorId='';render()}
+        if(field.name==='clinicId'){
+          draft.doctorId='';
+          for(const variant of editorVariants())delete variant.editPriceText;
+          render();
+        }
         return;
       }
       if(!card)return;

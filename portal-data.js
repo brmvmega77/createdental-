@@ -573,7 +573,8 @@ export async function replacePortalCollection(key,value,actor={},options={}){
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
         const promo=promoPriceForSelection(state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices,selection.category.id,selection.option.id);
-        return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice:promo??Number(selection.option.price)};
+        const unitPrice=actor.role==='technician'&&options.keepChiefOrderPrices?variant.unitPrice:promo??Number(selection.option.price);
+        return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice};
       })};
 
       if((previous||[]).some(item=>item.id===order.id)||!Object.hasOwn(order,'doctorId'))return order;

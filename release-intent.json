@@ -6,6 +6,7 @@
     "app.js",
     "index.html",
     "portal-client.js",
+    "portal-data.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-order-jaws.css",
     "public/assets/staff-chat-ui.js",

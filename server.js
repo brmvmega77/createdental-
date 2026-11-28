@@ -541,10 +541,11 @@ function chiefOrderInput(draft,snapshot){
     if(!line||!Array.isArray(line.selectedTeeth)||!line.selectedTeeth.every(tooth=>Number.isInteger(tooth)&&tooth>=11&&tooth<=48&&tooth%10>=1&&tooth%10<=8))throw new Error('Проверьте выбранные зубы');
     if(line.units!=null&&(!Number.isSafeInteger(line.units)||line.units<1))throw new Error('Проверьте количество единиц');
     return {work:line.work,workOption:line.workOption,toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
-      ...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
+      ...(line.unitPrice!=null?{unitPrice:line.unitPrice}:{}),...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
   });
-  const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings});
-  return {...selection,id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
+  const rule=snapshot.promoCodes?.find(rule=>rule.active!==false&&rule.code===clinic.promoCode);
+  const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings,promoPrices:rule?.prices,allowUnitPriceEdits:true});
+  return {...selection,promoCode:rule?.code||'',id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
     birth:draft.birth||'',date:draft.date,shade:draft.shade,comment:draft.comment||'',productionType:draft.productionType,
     status:'Новый',createdAt:new Date().toISOString(),image:'tooth.png'};
 }
@@ -636,7 +637,7 @@ async function handlePortal(req,res,url){
         const normalizedAdditions=additions.map(raw=>{
           const order=stripLabProjection(raw);order.shade=order.shade.trim();delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           if(chiefCreate)order.deadlineOverride=true;
-          const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===orderClinicId),snapshot.promoCodes,snapshot.deliverySettings);
+          const priced=chiefCreate?order:priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===orderClinicId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
             priced.variants=priced.variants.map(variant=>isSiliconeKeySelection(variant.work,variant.workOption)?{...variant,units:siliconeKeyJaws(variant).length,pricingUnit:'jaw',toothMode:'Челюсть',bridgeRanges:[]}:variant);
             priced.quantity=priced.variants.reduce((sum,variant)=>sum+estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth||[],units:variant.units}).units,0);
@@ -827,7 +828,7 @@ async function handlePortal(req,res,url){
         draftsLocked=true;
         await stageClinicOrderFiles(newOrders,draftFilesByOrder,draftOrderFolders);
       }
-      await replacePortalCollection(key,value,{role:user.role,name:actorName(user)},{expectedVersion:req.headers['x-portal-version']===undefined?(snapshot.collectionVersions?.[key]||0):Number(req.headers['x-portal-version']),...(key==='promoCodes'&&req.headers['x-portal-clients-version']!==undefined?{expectedClientsVersion:Number(req.headers['x-portal-clients-version'])}:{})});
+      await replacePortalCollection(key,value,{role:user.role,name:actorName(user)},{keepChiefOrderPrices:chiefCreate,expectedVersion:req.headers['x-portal-version']===undefined?(snapshot.collectionVersions?.[key]||0):Number(req.headers['x-portal-version']),...(key==='promoCodes'&&req.headers['x-portal-clients-version']!==undefined?{expectedClientsVersion:Number(req.headers['x-portal-clients-version'])}:{})});
       if(key==='clients'&&Array.isArray(value)){
         for(const clinic of value){
           const previous=snapshot.clients.find(item=>item.id===clinic.id);
