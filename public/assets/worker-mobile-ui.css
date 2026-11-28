@@ -47,12 +47,6 @@
   display: none !important;
   opacity: 0 !important;
 }
-.worker-mobile-cabinet .tech-order-service-chart .tooth.selected text {
-  fill: #fff;
-  stroke: #666;
-  stroke-width: 1.5px;
-  paint-order: stroke;
-}
 @media (max-width: 900px), ((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) {
   .worker-mobile-cabinet > .tech-heading .tech-eyebrow { display: none; }
   .worker-mobile-cabinet > .tech-heading { margin: 10px 0 18px; }
@@ -172,12 +166,6 @@
     opacity: 0 !important;
   }
 
-  .worker-mobile-cabinet .tech-order-service-chart .tooth.selected text {
-    fill: #fff;
-    stroke: #808080;
-    stroke-width: 1.5px;
-    paint-order: stroke;
-  }
 }
 
 /* The technician cabinet uses the same inline filter pattern as the other

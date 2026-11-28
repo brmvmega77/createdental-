@@ -1,14 +1,14 @@
 {
-  "task": "Скрыть встроенные стрелки в числовых полях всех кабинетов и закрепить правило дизайна",
-  "baseCommit": "cfee57ec2071c1a4481c955b2884eb066a6986e8",
-  "baseRelease": "20261128T163922Z-cfee57ec2071",
+  "task": "Исправить контраст номеров на схеме зубов",
+  "baseCommit": "72f54103521baa92ec730464a281fcfde2b15a24",
+  "baseRelease": "20261128T165230Z-72f54103521b",
   "files": [
-    "FRONTEND_DESIGN_RULES.md",
     "index.html",
     "owner.html",
-    "public/assets/interface-controls.css",
+    "public/assets/mobile-cabinets.css",
+    "public/assets/worker-mobile-ui.css",
     "release-intent.json",
-    "support.html"
+    "styles.css"
   ],
   "removals": []
 }

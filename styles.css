@@ -42,11 +42,12 @@
 .teeth-layout{grid-template-columns:minmax(0,420px) minmax(300px,1fr);max-width:1000px}
 .tooth .tooth-outline{fill:#f7f3e3;stroke:#d3d5c4;stroke-width:2.2;stroke-linejoin:round}
 .tooth .tooth-detail{fill:none;stroke:#a0ac99;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.tooth text{fill:#222;font:500 22px/1 Arial,sans-serif;paint-order:stroke;stroke:#d4d4d4;stroke-width:1.5px}
+/* Tooth artwork stays light in both themes. Keep the label ink tied to the artwork. */
+.tooth text{fill:#202124;font:700 24px/1 Arial,sans-serif;paint-order:stroke fill;stroke:#efefef;stroke-width:3px;stroke-linejoin:round}
 .tooth:hover .tooth-outline{fill:#f5f5f5;stroke:#c8c8c8;stroke-width:3}
 .tooth.selected .tooth-outline{fill:#808080;stroke:#eeeeee;stroke-width:3}
 .tooth.selected .tooth-detail{fill:none;stroke:#eeeeee}
-.tooth.selected text{fill:#fff;stroke:#808080}
+.tooth.selected text{fill:#fff;stroke:#303030;stroke-width:4px}
 .tooth-hitbox{fill:transparent;stroke:transparent;stroke-width:2}
 .tooth-image{pointer-events:none;transition:filter .16s ease,opacity .16s ease}.tooth-selection-overlay{display:none!important;pointer-events:none}.order-service-chart .tooth-selection-overlay,.tech-order-service-chart .tooth-selection-overlay{display:none!important;opacity:0!important;pointer-events:none}
 .tooth[role="button"]{cursor:pointer;outline:none}
@@ -55,7 +56,6 @@
 .tooth.selected .tooth-image{filter:brightness(.65) saturate(0)}
 /* A medium gray keeps selected teeth distinct without hiding their anatomy. */
 .tooth-picker .desktop-tooth-chart .tooth.selected[aria-pressed="true"] .tooth-image{filter:brightness(.65) saturate(0)}
-.tooth-picker .tooth.selected text{fill:#fff;stroke:#666}
 /* Service cards reuse the same tooth artwork, but should match the picker’s
    medium-gray selected state instead of the high-contrast creation default. */
 .order-service-chart .tooth.selected .tooth-image,
@@ -1044,7 +1044,6 @@ html[data-theme="dark"] .order-variant-remove{background:#30363d;color:#cbd1d8}
 html[data-theme="dark"] .order-cart-add,
 html[data-theme="dark"] .order-variant-add{background:#202a35;border-color:#3d566d;color:#b9d0e4}
 html[data-theme="dark"] .order-service-card .tooth circle{fill:#202428;stroke:#89939e}
-html[data-theme="dark"] .order-service-card .tooth text{fill:#e6e8eb}
 html[data-theme="dark"] .timeline{border-color:#3a4047}
 html[data-theme="dark"] .clinic-production-timeline>div{color:#7f8994}
 html[data-theme="dark"] .clinic-production-timeline .complete{color:#aeb5bd}
@@ -1476,9 +1475,7 @@ html[data-theme="dark"] .summary-list strong{color:#eef0f2}
 html[data-theme="dark"] .summary-list>div:not(.attachment-grid){border-color:#343a41}
 html[data-theme="dark"] .summary-list span{color:#9da4ad}
 html[data-theme="dark"] .tooth circle{fill:#202428;stroke:#89939e}
-html[data-theme="dark"] .tooth text{fill:#e6e8eb}
 html[data-theme="dark"] .tooth.selected circle{fill:#808890;stroke:#aeb5bd}
-html[data-theme="dark"] .tooth.selected text{fill:#fff}
 
 /* Chief technician dark theme is the shared visual reference for every cabinet. */
 html[data-theme="dark"]{
