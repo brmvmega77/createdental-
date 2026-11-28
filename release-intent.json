@@ -1,15 +1,14 @@
 {
-  "task": "Добавить выбор даты создания заказа, включая прошедшие даты, в кабинете главного техника",
-  "baseCommit": "66db59f09e2ea7409eb8f4d265009b8fd4d411d0",
-  "baseRelease": "20261128T162550Z-66db59f09e2e",
+  "task": "Скрыть встроенные стрелки в числовых полях всех кабинетов и закрепить правило дизайна",
+  "baseCommit": "cfee57ec2071c1a4481c955b2884eb066a6986e8",
+  "baseRelease": "20261128T163922Z-cfee57ec2071",
   "files": [
-    "app.js",
+    "FRONTEND_DESIGN_RULES.md",
     "index.html",
-    "order-list-utils.js",
+    "owner.html",
+    "public/assets/interface-controls.css",
     "release-intent.json",
-    "server.js",
-    "technician.js",
-    "tools/urgent-work-api.test.mjs"
+    "support.html"
   ],
   "removals": []
 }
