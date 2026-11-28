@@ -27,4 +27,47 @@ test('HTTP: unrelated order changes do not reject preprod selection; same-order 
  ok(await assign('A','',fresh.orderOverrides.A._revision));fresh=await get();const race=await Promise.all([assign('A','p1',fresh.orderOverrides.A._revision),assign('B','p2',fresh.orderOverrides.B._revision)]);race.forEach(ok);fresh=await get();assert.equal(fresh.orderOverrides.A.preprodTechnician,'Препрод 1');assert.equal(fresh.orderOverrides.B.preprodTechnician,'Препрод 2');
  ok(await assign('A','',fresh.orderOverrides.A._revision));fresh=await get();const same=await Promise.all([assign('A','p1',fresh.orderOverrides.A._revision),assign('A','p2',fresh.orderOverrides.A._revision)]);assert.deepEqual(same.map(r=>r.status).sort(),[200,409]);
  fresh=await get();for(const id of ['A','B']){assert.equal(fresh.orderOverrides[id].stage,'Подготовка');assert.equal(fresh.orderOverrides[id].cadOperator,'CAD');assert.equal(fresh.orders.find(o=>o.id===id).sum,'4 000 ₽')}
+ const skipBody={action:'skip',role:'preprod',revisions:{A:fresh.orderOverrides.A._revision}};
+ const skip=(user,body)=>api('/api/orders/A/assignment',user,'POST',body);
+ assert.equal((await skip('clinic',skipBody)).status,403);
+ const skipped=ok(await skip('chief',skipBody));assert(skipped.orderOverrides.A.skippedProductionStages.preprod);
+ assert.equal((await skip('chief',skipBody)).status,409);
+ ok(await assign('A','cad',skipped.orderOverrides.A._revision,'chief','cad'));
+ assert.equal((await get()).orderOverrides.B.preprodTechnician,'Препрод 2');
+});
+
+test('stage skips follow the actual route, keep mandatory review, and create no payroll approval',async()=>{
+ const {skipAssignmentStages}=await import('../order-assignment.js');
+ const {productionAssignmentAllowed,cadReadyForProduction}=await import('../production-routes.js');
+ const order={...record('A'),doctorCadApproval:false};
+ const state={orders:[order],orderOverrides:{A:{stage:'Подготовка',preprodTechnician:'Препрод 1',_revision:3}}};
+ const skip=role=>Object.assign(state.orderOverrides,skipAssignmentStages(state,'A',{role,revisions:{A:3}},'2026-11-28T12:00:00Z'));
+ skip('preprod');
+ assert.equal(state.orderOverrides.A.preprodTechnician,'');
+ assert(productionAssignmentAllowed({...order,...state.orderOverrides.A},'cad'));
+ assert.throws(()=>skip('preprod'));
+ order.doctorCadApproval=true;
+ assert.throws(()=>skip('cad'),/согласование CAD/);
+ order.doctorCadApproval=false;
+ skip('cad');
+ assert.equal(state.orderOverrides.A.manufacturingStatus,'В работе у Каркасиста');
+ assert(cadReadyForProduction(order,state.orderOverrides.A));
+ assert.equal(state.orderOverrides.A.cadQualityApprovedAt,undefined);
+ skip('frame');
+ assert.equal(state.orderOverrides.A.manufacturingStatus,'В работе у Красильщика');
+ skip('painter');
+ assert.equal(state.orderOverrides.A.qualityRequest.kind,'final');
+ assert.equal(state.orderOverrides.A.finalQualityApprovedAt,undefined);
+ assert.throws(()=>skip('painter'));
+});
+
+test('skipping shared CAD checks every eligible child before changing the group',async()=>{
+ const {skipAssignmentStages}=await import('../order-assignment.js');
+ const children=['A','B'].map(id=>({...record(id),parentOrderId:'P',productionType:'digital',doctorCadApproval:false}));
+ const state={orders:[{id:'P',labWorkIds:['A','B']},...children],orderOverrides:{A:{stage:'Подготовка',_revision:3},B:{stage:'Моделирование',_revision:4}}};
+ const apply=revisions=>skipAssignmentStages(state,'P',{role:'cad',revisions});
+ assert.throws(()=>apply({A:3,B:2}));assert.throws(()=>apply({A:3}));
+ const one=skipAssignmentStages(state,'A',{role:'cad',revisions:{A:3}});
+ assert.deepEqual(Object.keys(one),['A']);assert.equal(state.orderOverrides.B.stage,'Моделирование');
+ const both=apply({A:3,B:4});for(const item of Object.values(both))assert.equal(item.stage,'Изготовление');
 });

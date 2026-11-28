@@ -31,11 +31,12 @@ export function createMillingHandoff({snapshot,saveOverrides,migrateFiles,getFil
    }else if(current)throw failure(409,'Этот заказ уже передан на фрезеровку или его отправка требует проверки. Обновите заказ.');
   };
   checkDelivery(initial);
-  const works=scope.orders.filter(usesMilling);
+  const works=scope.orders.filter(work=>!initial.orderOverrides[work.id]?.skippedProductionStages?.cam&&usesMilling(work));
   if(!works.length)throw failure(409,'В заказе нет работ для фрезеровки');
   const validate=(state)=>{
    authorize(state,id,actor);
    for(const work of works){const detail=state.orderOverrides[work.id]||{};
+    if(detail.skippedProductionStages?.cam)throw failure(409,'Состав работ на фрезеровку изменился');
     if(!cadReady(work,detail))throw failure(409,requiresApproval(work)?'Ожидается общее согласование CAD врачом':'Ожидается внутренняя ОТК CAD');
    }
    return mailFor(state,id,options);

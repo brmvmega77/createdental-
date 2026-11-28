@@ -1,11 +1,20 @@
 {
-  "task": "Исправить обрезание букв названий этапов в таблице заказов главного техника",
-  "baseCommit": "69dfc55999ceed7f80254d56f85d014d764e0cc3",
-  "baseRelease": "20261128T150512Z-69dfc55999ce",
+  "task": "Пропуск текущего этапа при назначении специалиста в заказах и подзаказах главного техника",
+  "baseCommit": "19ed4bc52ef4c95040874448e60386cfdb1e350f",
+  "baseRelease": "20261128T151831Z-19ed4bc52ef4",
   "files": [
+    "app.js",
     "index.html",
-    "orders-overrides.css",
-    "release-intent.json"
+    "milling-handoff.js",
+    "milling-mail.js",
+    "order-assignment.js",
+    "portal-data.js",
+    "production-routes.js",
+    "release-intent.json",
+    "server.js",
+    "technician.js",
+    "tools/order-assignment.test.mjs",
+    "worker.js"
   ],
   "removals": []
 }

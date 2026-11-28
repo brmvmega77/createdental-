@@ -204,6 +204,7 @@ export function cadReadyForProduction(order={},detail={}){
   const sharedReview=detail.cadReview||order.cadReview;
   if(sharedReview?.sharedFrom)return sharedReview.status==='approved';
   if(!productionFlowForOrder(order).flow.includes('cad'))return true;
+  if((detail.skippedProductionStages||order.skippedProductionStages)?.cad&&!requiresDoctorCadApproval({...order,...detail}))return true;
   if(requiresDoctorCadApproval(order))return detail.cadReview?.status==='approved';
   return Boolean(detail.cadQualityApprovedAt)||detail.cadReview?.status==='approved';
 }
@@ -211,7 +212,7 @@ export function cadReadyForProduction(order={},detail={}){
 export function cadIntakeReady(order={}){
  const roles=routeForOrder(order).roles,preprod=roles.indexOf('preprod'),cad=roles.indexOf('cad');
  if(preprod<0||cad<0||preprod>cad)return true;
- return ['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt);
+ return Boolean(order.skippedProductionStages?.preprod)||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)||Boolean(order.preprodQualityApprovedAt);
 }
 
 // Assignment windows follow the active specialist's stage, never a generic QC flag.
@@ -222,10 +223,19 @@ export function productionAssignmentAllowed(order={},role){
  const legacyActive=normalized==='esthetic'&&order.stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика'&&Boolean(order.painter||order.ceramicist);
  if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized)&&!legacyActive)return false;
  if(stage==='На доработке')return order.reworkKind===normalized;
+ if(order.skippedProductionStages?.[normalized])return false;
  if(normalized==='preprod')return order.productionType==='analog'&&['Подготовка','Препрод'].includes(stage);
  if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&cadIntakeReady(order);
  if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста';
  if(normalized==='esthetic')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика';
  if(normalized==='category1')return stage==='Техник первой категории';
  return false;
+}
+
+export function stageSkipReason(order,role){
+ if(!productionAssignmentAllowed(order,role))return 'Этот этап сейчас недоступен';
+ if(role==='preprod'&&(order.preprodQualityApprovedAt||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus)))return 'Препрод уже завершён';
+ if(role==='cad'&&requiresDoctorCadApproval(order)&&order.cadReview?.status!=='approved')return 'Требуется согласование CAD врачом';
+ if(role==='frame'&&['sending','uncertain'].includes(order.sharedMilling?.status))return 'Отправка на фрезеровку ещё не завершена';
+ return '';
 }

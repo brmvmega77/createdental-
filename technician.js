@@ -10,7 +10,7 @@ const {appendUploadQueue,canUploadQueue,removeUploadQueueItem}=await import(impo
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=clinic-cad-1';
+import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,stageSkipReason,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=stage-skip-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=form-return-1';
 const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=chief-create-1');
@@ -373,7 +373,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function chiefStageLabel(order){return order?.stage==='Изготовление'&&manufacturingStatuses.includes(order.manufacturingStatus)?order.manufacturingStatus:order?.stage||''}
   const qualityStageTitle=kind=>({cad:'ОТК CAD',preprod:'ОТК препрода',cam:'ОТК CAM',esthetic:'ОТК эстетики',final:'Финал ОТК'}[kind]||'ОТК');
   const displayChiefStage=(stage,order)=>stage==='Контроль качества'&&order?.qualityRequest?.kind?qualityStageTitle(order.qualityRequest.kind):compactStageLabel(stage);
-  function chiefDisplayStageLabel(order){if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
+  function chiefDisplayStageLabel(order){if(order?.stage==='Подготовка'&&order.skippedProductionStages?.preprod&&productionAssignmentAllowed(order,'cad'))return 'CAD';if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
   const displayChiefTimelineStage=(stage,order)=>displayChiefStage(stage,order);
   function chiefTimelineIndex(order){const label=chiefStageLabel(order);return Math.max(0,chiefStages.indexOf(label))}
   const doctorAcceptanceWindow=2*24*60*60*1000;
@@ -1306,6 +1306,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(role==='category1')return {category1Technician:value,assignee:value||work.painterKey||work.frameTechnicianKey||work.cadOperatorKey||''};
     return {painter:value,ceramicist:value,assignee:work.frameTechnicianKey||value||work.cadOperatorKey||''};
   }
+  function skipOption(works,role,group=false){
+    if(!works.length)return '';
+    const reason=works.map(work=>stageSkipReason(work,role)).find(Boolean);
+    const label=group?'Пропустить CAD · подзаказов: '+works.length:'Пропустить этап';
+    return `<option data-skip-stage value="__skip_stage__" ${reason?'disabled':''}>${safe(reason?'Пропуск недоступен · '+reason:label)}</option>`;
+  }
   function parentAssignmentMarkup(order,works){
     const definitions=parentAssignmentDefinitions;
     if(!definitions.length)return '';
@@ -1319,7 +1325,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const options=activeTeam().filter(definition.matches);
       const mixed=values.length>1;
       const status=definition.role==='cad'&&assignable.length?`Применится ко всем подзаказам (${works.length})`:mixed?'В подзаказах выбраны разные сотрудники':assignable.length?`Применится к ${assignable.length} из ${relevant.length} подзаказов`:'Назначение станет доступно на этапе работы';
-      return `<label class="parent-assignment-field"><span><small>Для: ${safe(affected)}</small><small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
+      return `<label class="parent-assignment-field"><span><small>Для: ${safe(affected)}</small><small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${skipOption(assignable,definition.role,true)}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
     }).join('');
     return `<div class="parent-control-section parent-assignment-section"><div class="parent-assignment-heading"><h3>CAD оператор</h3></div><div class="parent-assignment-grid">${rows}</div></div>`;
   }
@@ -1332,7 +1338,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function parentOrderDetail(order){
     if(orderFilesState.orderId!==order.id){orderFilesState.files=[];orderFilesState.folderUrl='';void refreshParentFiles(order.id);}
-    const works=order.serviceWorks||[],millingWorks=works.filter(work=>camMethodForOrder(work)==='milling'&&routeForOrder(work).flow.includes('cam')),receipt=parentSharedMilling(order);
+    const works=order.serviceWorks||[],millingWorks=works.filter(work=>!work.skippedProductionStages?.cam&&camMethodForOrder(work)==='milling'&&routeForOrder(work).flow.includes('cam')),receipt=parentSharedMilling(order);
     const reason=millingWorks.length?millingWorks.map(parentMillingBlockReason).find(Boolean)||'':'В заказе нет работ для фрезеровки.';
     const millingFiles=orderFilesState.files.filter(file=>/\.constructionInfo$/i.test(file.name||'')||/_cad\.stl$/i.test(file.name||''));
     const fileReason=orderFilesState.loading?'Проверяем производственные файлы…':orderFilesState.error||(!millingFiles.length?'Добавьте .constructionInfo или _cad.stl в общую папку заказа.':'');
@@ -1799,6 +1805,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       painter:preManufacturingQuality?'':displayStatus(order.painterStatus||order.ceramicistStatus)||(order.stage==='Контроль качества'&&qualityKind==='esthetic'?'ОТК':order.stage==='Работа принята'?'Передал дальше':order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[1]||order.stage==='На доработке'&&order.reworkKind==='esthetic'?'Ожидает принятия':'')
     };
     const roleState=role=>{
+      if(order.skippedProductionStages?.[({frame:'cam',painter:'esthetic'})[role]||role])return 'Этап пропущен';
       if(role==='preprod'&&order.stage==='Препрод')return 'Сейчас работает';
       if(role==='cad'&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad'))return 'Ожидает завершения препрода и ОТК';
       if(role==='cad'&&order.stage==='Согласование CAD')return 'Ожидает решения врача';
@@ -1939,9 +1946,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const employees=activeTeam().filter(matches);
       const key=state.assignmentPending?.id===order.id&&state.assignmentPending.role===role?state.assignmentPending.name:(role==='cad'?order.cadOperatorKey:role==='preprod'?order.preprodTechnicianKey:role==='frame'?order.frameTechnicianKey:role==='category1'?order.category1TechnicianKey:order.painterKey);
       const current=team.find(employee=>employee.originalName===key),currentInGroup=current&&matches(current);
-      return `<option value="">Не назначен</option>${current&&!activeTeam().some(employee=>employee.originalName===current.originalName)&&currentInGroup?`<option value="${safe(current.originalName)}" selected disabled>${safe(current.name||current.originalName)} · недоступен</option>`:''}${employees.map(employee=>`<option value="${safe(employee.originalName)}" ${key===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}`;
+      return `<option value="">Не назначен</option>${productionAssignmentAllowed(order,role)?skipOption([order],role):''}${current&&!activeTeam().some(employee=>employee.originalName===current.originalName)&&currentInGroup?`<option value="${safe(current.originalName)}" selected disabled>${safe(current.name||current.originalName)} · недоступен</option>`:''}${employees.map(employee=>`<option value="${safe(employee.originalName)}" ${key===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}`;
     };
     const specialistStatus=role=>{
+      if(order.skippedProductionStages?.[roleRoutes[role]])return 'Этап пропущен';
       if(state.assignmentPending?.id===order.id&&state.assignmentPending.role===role)return 'Сохраняем…';
       if(order.stage==='Контроль качества'){
         const checked={cad:'cad',preprod:'preprod',cam:'frame',esthetic:'painter',final:'painter'}[order.qualityRequest?.kind];
@@ -1964,6 +1972,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const childOrder=Boolean(order.parentOrderId)||Boolean(root().querySelector('.tech-assignment-parent-note')),routeRoles=new Set(routeForOrder(order).roles),roleRoutes={preprod:'preprod',cad:'cad',frame:'cam',category1:'category1',painter:'esthetic'};
     const assignmentFields=(analog?[['preprod','Препрод техник'],['cad','CAD оператор'],['frame','CAM оператор'],['category1','Техник I категории'],['painter','Эстетист']]:[['cad','CAD оператор'],['frame','CAM оператор'],['category1','Техник I категории'],['painter','Эстетист']]).filter(([role])=>role==='cad'?!childOrder:routeRoles.has(roleRoutes[role]));
     wrapper.innerHTML=assignmentFields.map(([role,label])=>`<label>${assignmentLabel(role,label)}<select data-tech-assign="${safe(order.id)}" data-tech-assign-role="${role}">${optionMarkup(role)}</select></label>`).join('');
+    if(childOrder&&cadUnlocked){
+      wrapper.insertAdjacentHTML('afterbegin',`<label>CAD оператор<select data-tech-assign="${safe(order.id)}" data-tech-assign-role="cad"><option value="">Назначается в общем заказе</option>${skipOption([order],'cad')}</select></label>`);
+    }
     const preprodSelect=wrapper.querySelector('[data-tech-assign-role="preprod"]'),frameSelect=wrapper.querySelector('[data-tech-assign-role="frame"]'),category1Select=wrapper.querySelector('[data-tech-assign-role="category1"]'),painterSelect=wrapper.querySelector('[data-tech-assign-role="painter"]'),cadSelect=wrapper.querySelector('[data-tech-assign-role="cad"]');
     if(preprodSelect&&!preprodUnlocked)preprodSelect.disabled=true;
     if(frameSelect&&!frameUnlocked)frameSelect.disabled=true;
@@ -2858,6 +2869,31 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(event.target.matches('[data-tech-order-month-filter]')){activeOrderFilters().orderMonthFilter=event.target.value;render();return}
     if(event.target.matches('[data-tech-month-select]')){state.month=Number(event.target.value);render()}
     if(event.target.matches('[data-tech-technician]')){state.technician=event.target.value;render()}
+    if(event.target.selectedOptions?.[0]?.hasAttribute('data-skip-stage')&&event.target.matches('[data-tech-assign],[data-tech-parent-assign]')){
+      const select=event.target,group=select.hasAttribute('data-tech-parent-assign');
+      const id=group?select.dataset.techParentAssign:select.dataset.techAssign,role=group?select.dataset.techParentRole:select.dataset.techAssignRole;
+      const order=orderById(id);
+      if(!order||state.assignmentPending){render();return;}
+      const works=group?order.serviceWorks.filter(work=>productionAssignmentAllowed(work,role)):[order];
+      const revisions=Object.fromEntries(works.map(work=>[work.id,overrides[work.id]?._revision||0]));
+      const token=portalToken();
+      state.assignmentPending={id,role};select.disabled=true;
+      (async()=>{
+        try{
+          const result=await assignOrderEmployee(id,{action:'skip',role,revisions});
+          if(token!==portalToken()||!isActive())return;
+          orders.splice(0,orders.length,...result.orders);
+          overrides=result.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
+          const next=orderById(works[0].id);
+          toast(works.length===1&&next?'Этап пропущен. Далее — '+chiefDisplayStageLabel(next):'Этап пропущен в подзаказах: '+works.length);
+        }catch(error){
+          if(token!==portalToken()||!isActive())return;
+          try{const fresh=await loadPortal('compact');if(token!==portalToken()||!isActive())return;orders.splice(0,orders.length,...fresh.orders);overrides=fresh.orderOverrides;}catch{}
+          toast(error.message||'Не удалось пропустить этап');
+        }finally{state.assignmentPending=null;if(token===portalToken()&&isActive())render();}
+      })();
+      return;
+    }
     if(event.target.matches('[data-tech-parent-assign]')){
       const select=event.target,parentId=select.dataset.techParentAssign,role=select.dataset.techParentRole,parent=orderById(parentId),name=select.value;
       const definition=parentAssignmentDefinitions.find(item=>item.role===role);

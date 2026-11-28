@@ -1,7 +1,7 @@
 import {cadNotifications} from './cad-notifications.js';
 import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
-import {orderAssignmentUpdate} from './order-assignment.js';
+import {orderAssignmentUpdate,skipAssignmentStages} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
@@ -1606,11 +1606,13 @@ async function handleOrderAssignment(req,res,url){
  const id=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/assignment$/)?.[1]||'';
  try{
   for(let attempt=0;attempt<3;attempt++){
-   const snapshot=portalSnapshot(),{order,before,next}=orderAssignmentUpdate(snapshot,id,input);
+   const snapshot=portalSnapshot(),skip=input?.action==='skip';
+   const assignment=skip?null:orderAssignmentUpdate(snapshot,id,input);
+   const changes=skip?skipAssignmentStages(snapshot,id,input):{[id]:assignment.next};
    try{
-    await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:next},{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+    await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,...changes},{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
     const saved=portalSnapshot().orderOverrides[id];
-    if(!samePortalValue(saved,before))void employeeTelegramBridge?.notifyAssignment(order,saved,before).catch(error=>console.error('Employee Telegram assignment notification failed:',error.message));
+    if(assignment&&!samePortalValue(saved,assignment.before))void employeeTelegramBridge?.notifyAssignment(assignment.order,saved,assignment.before).catch(error=>console.error('Employee Telegram assignment notification failed:',error.message));
     const fresh=await portalViewForUser(user,'compact');
     return json(res,200,{ok:true,orders:fresh.orders,orderOverrides:fresh.orderOverrides,employees:fresh.employees,collectionVersions:fresh.collectionVersions});
    }catch(error){if(error.message!=='collection_conflict'||attempt===2)throw error;}

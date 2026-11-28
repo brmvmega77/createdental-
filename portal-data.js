@@ -1,7 +1,7 @@
 import {cadNotificationChanges} from './cad-notifications.js';
 import {preprodNotificationChanges} from './preprod-notifications.js';
 import {validUrgencySettings} from './urgent-work.js';
-import {normalizeCatalogProductionFlows} from './production-routes.js';
+import {normalizeCatalogProductionFlows,productionFlowLabel} from './production-routes.js';
 import {applyPromoAssignments} from './promo-codes.js';
 import {reconcileLabOrders,isLabWork,isLabGroup,stripLabProjection} from './lab-orders.js';
 import {samePortalValue,versionCollection} from './collection-concurrency.js';
@@ -614,6 +614,9 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       for(const id of ids){
         const before=previous?.[id]||{},after=next?.[id]||{};
 
+        for(const [role,at] of Object.entries(after.skippedProductionStages||{})){
+          if(before.skippedProductionStages?.[role]!==at)generated.push(eventFor(id,actor,'production_stage_skipped',{kind:role,summary:'Пропущен этап «'+productionFlowLabel(role)+'»'}));
+        }
         if(after.qualityDecision?.at&&after.qualityDecision.at!==before.qualityDecision?.at){
           const decision=after.qualityDecision;
           generated.push(eventFor(id,actor,decision.result==='approved'?'quality_check_approved':'quality_check_rejected',{kind:decision.kind,reasonCategory:decision.reasonCategory||'',reason:decision.reason||'',...(decision.photos?.length?{photos:decision.photos}:{}),requestedAt:decision.requestedAt||'',summary:decision.result==='approved'?'ОТК пройдена':`ОТК: ${decision.reasonCategory||'возврат на доработку'}`}));

@@ -19,6 +19,7 @@ const teethOf=value=>[...new Set((Array.isArray(value)?value:String(value||'').m
 export function millingMailPreview(snapshot,id,usesMilling=()=>true){
  const {parent,orders}=millingScope(snapshot,id),groups=new Map(),inputs=[];
  for(const work of orders.filter(usesMilling)){
+  if(snapshot.orderOverrides[work.id]?.skippedProductionStages?.cam)continue;
   const detail=snapshot.orderOverrides[work.id]||{},order={...parent,...work,...detail};
   const selectedVariants=detail.variants??work.variants;
   const variants=selectedVariants?.length?selectedVariants:[{workOption:order.material,selectedTeeth:order.teeth}];
