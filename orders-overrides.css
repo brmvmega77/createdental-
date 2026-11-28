@@ -718,6 +718,7 @@ html[data-theme="dark"] .tech-print-order-button{border-color:#59616b!important;
   color: var(--cd-night-secondary, #555);
 }
 [data-order-deadlines] .tech-orders-table .tech-stage {
+  border-radius: 0;
   padding: 0;
   background: transparent;
 }
