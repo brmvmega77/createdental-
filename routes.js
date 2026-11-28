@@ -8,7 +8,7 @@ export const chiefFinancePages={
 };
 const pages={
   clinic:new Set(['home','new','orders','messages','clinic']),
-  technician:new Set(['overview','orders','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','leads','messages','staff-messages','analytics','team','quality','pricing','salary','profile',...Object.keys(chiefFinancePages)]),
+  technician:new Set(['overview','orders','new-order','production','production-settings','cam-settings','pulse','tasks','requests','intake','clients','leads','messages','staff-messages','analytics','team','quality','pricing','salary','profile',...Object.keys(chiefFinancePages)]),
   worker:new Set(['overview','orders','tasks','staff-messages','salary','profile'])
 };
 const localeSlugs={ru:'ru',am:'am',uz:'uz',kk:'kz',ar:'uea'};

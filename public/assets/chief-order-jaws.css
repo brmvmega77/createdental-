@@ -137,3 +137,26 @@
   .tech-edit-jaw-clear{min-height:44px}
   .tech-edit-dialog-footer .btn{flex:1}
 }
+
+.tech-dialog.tech-new-order {
+  width: min(100%, 880px);
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+  box-shadow: none;
+}
+.tech-new-order-section {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--edit-line);
+}
+.tech-new-order-section h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.tech-new-order .tech-edit-dialog-footer {
+  position: static;
+  border-radius: 0 0 16px 16px;
+}

@@ -72,6 +72,20 @@ export async function savePortal(collection,value){
   throw error;
  }
 }
+export async function createChiefOrder(order){
+ const token=portalToken();
+ let result;
+ try{
+   result=await request('/api/portal/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(order)});
+ }catch(error){
+   if(token!==portalToken()||error.status&&error.status!==409&&error.status<500)throw error;
+   const latest=await loadPortal('compact').catch(()=>null);
+   if(!latest?.orders?.some(item=>item.clinicId===order.clinicId&&(item.id===order.id||item.parentOrderId===order.id)))throw error;
+   result={saved:latest.orders,orderOverrides:latest.orderOverrides};
+ }
+ if(token!==portalToken())throw new Error('Сеанс изменился. Откройте кабинет заново.');
+ return result;
+}
 export const loadOrderFiles=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/files`);
 export const previewOrderMilling=orderId=>request(`/api/orders/${encodeURIComponent(orderId)}/milling?action=preview`,{method:'POST'});
 export const sendOrderToMilling=(orderId,options={})=>request(`/api/orders/${encodeURIComponent(orderId)}/milling${options.resend?`?resend=true&previousRequestId=${encodeURIComponent(options.previousRequestId||'')}`:''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:options.subject,previewToken:options.previewToken})});

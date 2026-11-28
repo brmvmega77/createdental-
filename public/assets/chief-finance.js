@@ -139,7 +139,7 @@ export function createCabinetDatePicker({root,getToday=()=>''}){
       const today=control.dataset.dateToday||getToday();
       const max=control.dataset.dateMax||today;
       if(!today||!max)return;
-      const month=(input.value&&input.value<=max?input.value:max).slice(0,7);
+      const month=(input.value&&input.value<=max?input.value:today<max?today:max).slice(0,7);
       calendar={field:control,input,max,today,month,clearable:control.hasAttribute('data-date-clearable'),
         yearPage:null,trigger:button,panel:control.querySelector('.date-picker-popover')};
       button.setAttribute('aria-expanded','true');

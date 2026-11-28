@@ -1,13 +1,18 @@
 {
-  "task": "Правило закрытия попапов по фону и применение в окне возврата ОТК",
-  "baseCommit": "e070463ed415e25b8dafa1731f7340454a16f6f3",
-  "baseRelease": "20261127T194633Z-e070463ed415",
+  "task": "Оформление заказа главным техником в разделе CRM с выбором клиники и врача",
+  "baseCommit": "f52ceadf6ad59886ccdae02315f63a2c9beb86ff",
+  "baseRelease": "20261127T195240Z-f52ceadf6ad5",
   "files": [
-    "AGENTS.md",
     "app.js",
     "index.html",
+    "portal-client.js",
+    "public/assets/chief-finance.js",
+    "public/assets/chief-order-jaws.css",
     "release-intent.json",
-    "technician.js"
+    "routes.js",
+    "server.js",
+    "technician.js",
+    "tools/urgent-work-api.test.mjs"
   ],
   "removals": []
 }

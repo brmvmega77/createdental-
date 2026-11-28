@@ -531,6 +531,24 @@ async function portalViewForUser(user,view=''){
   return snapshot;
 }
 
+function chiefOrderInput(draft,snapshot){
+  const clinic=snapshot.clients.find(item=>item.id===draft?.clinicId&&!item.deleted&&item.approved!==false);
+  if(!clinic)throw new Error('Выберите действующую клинику');
+  if(!/^CD-[A-Z0-9]+-[A-F0-9]{8}$/.test(draft.id))throw new Error('Неверный номер заказа');
+  if(!draft.patient?.trim()||!['digital','analog'].includes(draft.productionType))throw new Error('Укажите пациента и тип заказа');
+  if(!Array.isArray(draft.variants)||!draft.variants.length||draft.variants.length>10)throw new Error('Добавьте от 1 до 10 услуг');
+  const variants=draft.variants.map(line=>{
+    if(!line||!Array.isArray(line.selectedTeeth)||!line.selectedTeeth.every(tooth=>Number.isInteger(tooth)&&tooth>=11&&tooth<=48&&tooth%10>=1&&tooth%10<=8))throw new Error('Проверьте выбранные зубы');
+    if(line.units!=null&&(!Number.isSafeInteger(line.units)||line.units<1))throw new Error('Проверьте количество единиц');
+    return {work:line.work,workOption:line.workOption,toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
+      ...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
+  });
+  const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings});
+  return {...selection,id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
+    birth:draft.birth||'',date:draft.date,shade:draft.shade,comment:draft.comment||'',productionType:draft.productionType,
+    status:'Новый',createdAt:new Date().toISOString(),image:'tooth.png'};
+}
+
 async function handlePortal(req,res,url){
   const user=session(req);
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
@@ -552,12 +570,20 @@ async function handlePortal(req,res,url){
     if(section==='promoCodes'&&user.role!=='technician')return json(res,403,{error:'Доступ запрещён'});
     if(section)return json(res,200,{[section]:snapshot[section]??(section==='orderOverrides'?{}:[]),user:publicUser(user)});
   }
-  if(req.method==='PUT'&&['orders','orderOverrides','clients','employees','workCatalog','deliverySettings','promoCodes'].includes(key)){
+  const chiefCreate=req.method==='POST'&&key==='orders';
+  if(chiefCreate&&user.role!=='technician')return json(res,403,{error:'Заказ может оформить главный техник'});
+  if(chiefCreate||req.method==='PUT'&&['orders','orderOverrides','clients','employees','workCatalog','deliverySettings','promoCodes'].includes(key)){
     if(user.role==='worker'&&key!=='orderOverrides')return json(res,403,{error:'Доступ запрещён'});
     let value;
     try {value=await readBody(req,500000)} catch {return json(res,400,{error:'Неверные данные'})}
     const draftFilesByOrder=new Map();
-    if(user.role==='clinic'){
+    let orderClinicId=user.subjectId;
+    if(chiefCreate){
+      if(snapshot.orders.some(order=>order.id===value?.id))return json(res,409,{error:'Заказ с таким номером уже существует'});
+      try{value=[chiefOrderInput(value,snapshot)]}catch(error){return json(res,400,{error:error.message})}
+      orderClinicId=value[0].clinicId;
+    }
+    if(user.role==='clinic'||chiefCreate){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
         const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','promoCode','_revision']);
@@ -572,7 +598,7 @@ async function handlePortal(req,res,url){
         if(!Array.isArray(value))return json(res,400,{error:'Неверные данные'});
         const existing=new Set(snapshot.orders.map(item=>item.id));
         const additions=value.filter(item=>!existing.has(item.id));
-        if(!additions.length||additions.length>20||value.length!==snapshot.orders.filter(item=>item.clinicId===user.subjectId&&!isLabWork(item)).length+additions.length||additions.some(item=>item.clinicId!==user.subjectId||snapshot.orders.some(existingOrder=>existingOrder.id===item.id)))return json(res,403,{error:'Можно добавить до 20 своих заказов за один раз'});
+        if(!additions.length||additions.length>20||(!chiefCreate&&value.length!==snapshot.orders.filter(item=>item.clinicId===user.subjectId&&!isLabWork(item)).length+additions.length)||additions.some(item=>item.clinicId!==orderClinicId||snapshot.orders.some(existingOrder=>existingOrder.id===item.id)))return json(res,403,{error:'Можно добавить до 20 своих заказов за один раз'});
         if(additions.some(order=>!orderCatalogIsValid(order)))return json(res,400,{error:'Выберите услугу из актуального прайса'});
         if(additions.some(order=>typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
         for(const order of additions){
@@ -583,7 +609,7 @@ async function handlePortal(req,res,url){
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});
-        const invalidDeadline=additions.map(order=>orderDeadlineError(order,order.date,{unrestricted:order.urgent===true,notBefore:new Date()})).find(Boolean);
+        const invalidDeadline=additions.map(order=>orderDeadlineError(order,order.date,{unrestricted:chiefCreate||order.urgent===true,notBefore:new Date()})).find(Boolean);
         if(invalidDeadline)return json(res,400,{error:invalidDeadline});
         // Keep the delivery rule authoritative on the server as well. The
         // clinic UI sends the service subtotal, but the API recomputes the
@@ -609,7 +635,8 @@ async function handlePortal(req,res,url){
         }
         const normalizedAdditions=additions.map(raw=>{
           const order=stripLabProjection(raw);order.shade=order.shade.trim();delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
-          const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===user.subjectId),snapshot.promoCodes,snapshot.deliverySettings);
+          if(chiefCreate)order.deadlineOverride=true;
+          const priced=priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===orderClinicId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
             priced.variants=priced.variants.map(variant=>isSiliconeKeySelection(variant.work,variant.workOption)?{...variant,units:siliconeKeyJaws(variant).length,pricingUnit:'jaw',toothMode:'Челюсть',bridgeRanges:[]}:variant);
             priced.quantity=priced.variants.reduce((sum,variant)=>sum+estimateWork({work:variant.work,option:variant.workOption,teeth:variant.selectedTeeth||[],units:variant.units}).units,0);
@@ -749,7 +776,7 @@ async function handlePortal(req,res,url){
       });
     }
     if(user.role==='technician'&&key==='employees'&&Array.isArray(value)&&value.some(employee=>employee.email&&!emailAvailableForEmployee(employee.email,employee.id)))return json(res,409,{error:'Email сотрудника уже используется другим входом'});
-    if(user.role==='technician'&&key==='orders'&&Array.isArray(value)){
+    if(!chiefCreate&&user.role==='technician'&&key==='orders'&&Array.isArray(value)){
       value=value.map(stripLabProjection);
       for(const parent of snapshot.orders.filter(isLabGroup))if(!value.some(order=>order.id===parent.id))value.push(parent);
       try{value=value.map(order=>{
