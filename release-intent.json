@@ -8,11 +8,13 @@
     "portal-client.js",
     "public/assets/chief-finance.js",
     "public/assets/chief-order-jaws.css",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
     "routes.js",
     "server.js",
     "technician.js",
-    "tools/urgent-work-api.test.mjs"
+    "tools/urgent-work-api.test.mjs",
+    "worker.js"
   ],
   "removals": []
 }
