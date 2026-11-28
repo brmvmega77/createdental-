@@ -1008,6 +1008,19 @@ export function createTelegramBridge({saveCadDecision,publicUrl='https://created
     const message=callback.message,clinic=boundClinicForMessage(message||{});
     if(!clinic)return answerCallback(callback.id,'Чат не подключён');
     const data=String(callback.data||''),chatId=message.chat.id;
+    const demo=data.match(/^cad-demo:approve:([a-z0-9_]{1,32})$/);
+    if(demo){
+      const preview=publicUrl.replace(/\/$/,'')+'/assets/cad-example.html';
+      const buttons=message.reply_markup?.inline_keyboard?.flat()||[];
+      if(message.from?.id!==botIdentity.id||!buttons.some(button=>button.callback_data===data)||!buttons.some(button=>button.url===preview))
+        return answerCallback(callback.id,'Этот пример уже закрыт.');
+      if(callback.from?.is_bot||callback.from?.username?.toLowerCase()!==demo[1])
+        return answerCallback(callback.id,'Этот пример согласует @'+demo[1]+'.');
+      await api('editMessageText',{chat_id:chatId,message_id:message.message_id,
+        text:'Демонстрационный CAD согласован\nКоронка · зуб 16\nСогласовал @'+demo[1],
+        reply_markup:{inline_keyboard:[[{text:'Открыть КАД',url:preview}]]}});
+      return answerCallback(callback.id,'Демонстрационный CAD согласован');
+    }
     const decision=data.match(/^cad:(ok|fix):([A-Za-z0-9_-]{43})$/);
     if(decision)return cad.callback(callback,clinic,decision[1],decision[2]);
     if(data==='tgquick:human'){

@@ -92,6 +92,20 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await toReview('APPROVE');
   const first=await until(()=>cards()[0]),keys=first.body.reply_markup.inline_keyboard.flat();
   assert.deepEqual(keys.map(b=>b.text),['Открыть КАД','Согласовать КАД','Отправить КАД на доработку']);
+  const previewUrl=new URL('/assets/cad-example.html',keys[0].url).href;
+  const demoData='cad-demo:approve:doctor_test';
+  const demoMessage={chat,message_id:370,from:{id:999},reply_markup:{inline_keyboard:[
+    [{text:'Открыть КАД',url:previewUrl}],[{text:'Согласовать КАД',callback_data:demoData}]]}};
+  async function pressDemo(from,message){
+    const id=String(++seq),start=calls.length;
+    child.send({update_id:seq,callback_query:{id,from:tgUser(from),message,data:demoData}});
+    return (await sendAndMatch(start,c=>c.method==='answerCallbackQuery'&&c.body.callback_query_id===id)).body.text;
+  }
+  assert.match(await pressDemo(20,demoMessage),/@doctor_test/);
+  assert.match(await pressDemo(10,{...demoMessage,reply_markup:{inline_keyboard:[]}}),/закрыт/);
+  assert.match(await pressDemo(10,demoMessage),/согласован/);
+  assert(calls.some(c=>c.method==='editMessageText'&&c.body.message_id===370&&c.body.reply_markup.inline_keyboard.flat().length===1));
+  assert.equal((await api('/api/portal')).data.orderOverrides.APPROVE.cadReview.status,'pending');
   const token=new URL(keys[0].url).searchParams.get('token');
   const open=()=>fetch('http://127.0.0.1:'+port+'/api/cad-preview/'+token);
   assert.match(await (await open()).text(),/Fixture model/);

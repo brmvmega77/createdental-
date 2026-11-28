@@ -1,11 +1,13 @@
 {
-  "task": "Скруглить углы раскрытого блока подзаказов",
-  "baseCommit": "a065b022c5d8b88bcc8ad2c6661533217adcca4f",
-  "baseRelease": "20261128T171934Z-a065b022c5d8",
+  "task": "Дать посмотреть и согласовать демонстрационный CAD в Telegram",
+  "baseCommit": "7f4d2c6371b0cb00b513961caed974786a4fd1c1",
+  "baseRelease": "20261128T180125Z-7f4d2c6371b0",
   "files": [
-    "index.html",
-    "orders-overrides.css",
-    "release-intent.json"
+    "public/assets/cad-example.html",
+    "public/assets/cad-example.js",
+    "release-intent.json",
+    "telegram-bot.js",
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }
