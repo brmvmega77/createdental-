@@ -29,6 +29,10 @@ export function employeeTelegramChanges(previous,next){
     if(previous.accruals?.[id])continue;
     const order=next.orders?.[item.orderId]||previous.orders?.[item.orderId]||{id:item.orderId,parentId:item.orderId,patient:''};
     const amount=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(item.amount)+' ₽';
+    if(item.bonusNote){
+      groups.set(id,{changes:['Доначислено '+amount+' · '+item.bonusNote],salaryMonths:[item.month]});
+      continue;
+    }
     const group=add(order,'Начислено: '+amount+' · '+(order.work||item.orderId));
     if(!group.salaryMonths.includes(item.month))group.salaryMonths.push(item.month);
   }

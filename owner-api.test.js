@@ -191,3 +191,36 @@ test('expense categories are shared, persistent and removable without changing h
   assert.deepEqual((await request()).data.categories,['Новая']);
  }finally{await fixture.close();}
 });
+
+test('manual bonus is earned once, independently of orders and cash payouts',async()=>{
+  const fixture=await ownerFixture();
+  try{
+    const finance='/api/chief-finance';
+    const call=async(route,body,token='chief-token')=>{
+      const response=await fetch(fixture.base+route,{method:body?'POST':'GET',
+        headers:{'X-Portal-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+      return {status:response.status,data:await response.json()};
+    };
+    const bonus={type:'bonus',entryId:randomUUID(),employeeId:'worker-1',date:fixture.today,amount:5000,note:'Премия за месяц'};
+    assert.equal((await call(finance,bonus,'worker-token')).status,403);
+    for(const invalid of [{amount:0},{amount:1.234},{employeeId:'missing'},{note:' '},{date:'2099-02-31'}])
+      assert.equal((await call(finance,{...bonus,...invalid})).status,400);
+    const saves=await Promise.all([call(finance,bonus),call(finance,bonus)]);
+    assert.deepEqual(saves.map(item=>item.status),[200,200]);
+    assert.equal((await call(finance,{...bonus,amount:9000})).status,409);
+    const second=await call(finance,{...bonus,entryId:randomUUID(),amount:125.50,note:'Доплата за подготовку'});
+    assert.equal(second.status,200);
+    const journal=(await call(finance)).data;
+    assert.equal(journal.bonuses.length,2);
+    assert.deepEqual(journal.payouts,[]);
+    assert.deepEqual(journal.expenses,[]);
+    const worker=(await call('/api/payroll',null,'worker-token')).data;
+    assert.equal(worker.accruals.find(item=>item.note===bonus.note).amount,5000);
+    const report=(await call(finance+'/accounting')).data;
+    assert.equal(report.payroll[0].accrued,5125.50);
+    assert.equal(report.payroll[0].remaining,5125.50);
+    assert.equal(report.payroll[0].settled,0);
+    assert.equal(report.pnl.overhead,5125.50);
+    assert.ok(!report.sources.length);
+  }finally{await fixture.close();}
+});

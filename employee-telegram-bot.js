@@ -106,7 +106,7 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
           reason:clean(decision.kind===kind&&decision.result==='rejected'?decision.reason:details.cadReview?.status==='returned'&&isCad(employee)?details.cadReview.comment:details.reworkReason),
           cadReviewedAt:isCad(employee)?details.cadReview?.reviewedAt||'':'',cadStatus:isCad(employee)?details.cadReview?.status||'':''};
       }
-      const accruals=Object.fromEntries((snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).map(item=>[item.id,{orderId:item.orderId,amount:item.amount,month:moscowMonth(item.at)}]));
+      const accruals=Object.fromEntries((snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))).map(item=>[item.id,{orderId:item.orderId,bonusNote:item.role==='bonus'?item.note:undefined,amount:item.amount,month:moscowMonth(item.at)}]));
       result[employee.id]={orders,accruals};
     }
     return result;
@@ -127,10 +127,9 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
           }
           for(const month of event.salaryMonths)rows.push([{text:'Начисления за '+month,callback_data:'emp:earnings:'+month}]);
           rows.push([{text:'Моя работа',callback_data:'emp:orders'}]);
-          const heading=[event.patient,'Заказ '+String(event.parentId).replace(/^CD-/,'')].filter(Boolean).join('\n');
           let chunks=[''];
           for(const line of event.changes){if(chunks.at(-1).length+line.length>2800)chunks.push('');chunks[chunks.length-1]+=(chunks.at(-1)?'\n\n':'')+line;}
-          for(const chunk of chunks)await send(binding.chatId,card(event.patient||'Обновление заказа',muted('Заказ '+String(event.parentId).replace(/^CD-/,'')),chunk),{reply_markup:{inline_keyboard:rows}});
+          for(const chunk of chunks)await send(binding.chatId,(event.parentId?card(event.patient||'Обновление заказа',muted('Заказ '+String(event.parentId).replace(/^CD-/,'')),chunk):card('Доплата к зарплате',chunk)),{reply_markup:{inline_keyboard:rows}});
         }
         state.observations={...state.observations,[employeeId]:observation};
         }catch(error){health.lastError=error.message;if(/blocked by the user|chat not found|user is deactivated/i.test(error.message))state.observations={...state.observations,[employeeId]:observation};}

@@ -109,7 +109,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       </dl>
       ${details('Расходы лаборатории',pnl.expenseLines.length?`<ul class="accounting-list">${pnl.expenseLines.map(entry=>`<li><div>
         <strong>${safe(entry.note||entry.category)}</strong><small>${date(entry.date)} · ${safe(treatments[entry.treatment])}</small></div>
-        <strong>${money(entry.amount)}</strong>${button('Как учесть','classify',entry.id)}</li>`).join('')}</ul>`:'<p class="finance-empty">В журнале расходов за этот период нет записей.</p>')}
+        <strong>${money(entry.amount)}</strong>${entry.manualAccrual?'':button('Как учесть','classify',entry.id)}</li>`).join('')}</ul>`:'<p class="finance-empty">В журнале расходов за этот период нет записей.</p>')}
       <p class="accounting-note">Куплено материалов в запас за период — ${money(pnl.materialsPurchased)}. В себестоимость попадает стоимость материалов, внесённая по заказам.</p>
       <div class="accounting-heading"><h3>Учёт по заказам</h3></div>
       <p class="accounting-note">Цель по марже до материалов — ${model.marginGoal}%. Ниже цели ${pnl.belowGoal} из ${pnl.marginReady} заказов, для которых есть данные для расчёта.</p>

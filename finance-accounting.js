@@ -299,6 +299,10 @@ export function buildAccountingReport(state,orders,period,accruals=[]){
   const expenses=state.expenses.filter(entry=>between(entry.date,period)).map(entry=>({
     ...entry,treatment:state.expenseAccounting?.[entry.id]?.treatment||(entry.category==='Материалы'?'inventory':'overhead')
   }));
+  for(const item of accruals){
+    if(item.role==='bonus'&&between(item.date,period))
+      expenses.push({id:item.id,date:item.date,amount:item.amount,category:'Доплаты сотрудникам',note:item.note,treatment:'overhead',manualAccrual:true});
+  }
   const overhead=expenses.filter(entry=>entry.treatment==='overhead');
   const categoryTotals=new Map();
   for(const entry of overhead)categoryTotals.set(entry.category,(categoryTotals.get(entry.category)||0)+kopecks(entry.amount));
@@ -316,7 +320,7 @@ export function buildAccountingReport(state,orders,period,accruals=[]){
     pnl:{revenue:rubles(revenue),costs,tax:rubles(tax),gross:rubles(revenue-direct),overhead:rubles(overheadTotal),
       profit:rubles(revenue-direct-overheadTotal-tax),overheadByCategory:Array.from(categoryTotals,([name,value])=>({name,value:rubles(value)})),
       materialsPurchased:rubles(sum(expenses.filter(entry=>entry.treatment==='inventory'),entry=>kopecks(entry.amount))),
-      expenseLines:expenses.map(({id,date,amount,category,note,treatment})=>({id,date,amount,category,note,treatment})),
+      expenseLines:expenses.map(({id,date,amount,category,note,treatment,manualAccrual})=>({id,date,amount,category,note,treatment,manualAccrual})),
       orderIds:recognized.map(row=>row.id),missingPrice,missingHandoff,missingCosts,
       estimatedDelivery:recognized.filter(row=>row.deliveryEstimated).length,
       marginReady:recognized.filter(row=>row.margin!==null).length,belowGoal:recognized.filter(row=>row.belowGoal).length,

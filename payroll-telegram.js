@@ -16,6 +16,7 @@ export function employeePayrollEntries(employee,snapshot,selectedMonth){
     .filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))&&month(item.at)===selectedMonth)
     .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
     .flatMap(item=>{
+      if(item.role==='bonus')return [`${date(item.at)} · Доначисление · ${money(item.amount)}\n${item.note}`];
       const order=(snapshot.orders||[]).find(order=>order.id===item.orderId);
       const header=`${date(item.at)} · ${short(order?.parentOrderId||item.orderId,80)} · ${money(item.amount)}`;
       return (item.lines?.length?item.lines:[null]).map(line=>[header,
@@ -30,6 +31,7 @@ export function employeePayrollSummary(employee,snapshot,selectedMonth){
   const items=(snapshot.salaryAccruals||[]).filter(item=>item.employeeId===employee.id&&Number.isFinite(Date.parse(item.at))&&month(item.at)===selectedMonth);
   const services=new Set();let incomplete=false;
   for(const item of items){
+    if(item.role==='bonus')continue;
     if(!Array.isArray(item.lines)||!item.lines.length){incomplete=true;continue;}
     for(const line of item.lines){
       if(!line||(!line.key&&!line.service)){incomplete=true;continue;}
@@ -50,6 +52,10 @@ export function employeePayrollGroups(employee,snapshot,selectedMonth){
   };
   for(const item of snapshot.salaryAccruals||[]){
     if(item.employeeId!==employee.id||!Number.isFinite(Date.parse(item.at))||month(item.at)!==selectedMonth)continue;
+    if(item.role==='bonus'){
+      add('Доначисления',null,Math.round(item.amount*100));
+      continue;
+    }
     let accounted=0;
     for(const line of item.lines||[]){
       if(!line)continue;
@@ -79,7 +85,7 @@ export function employeePayrollText(employee,snapshot,{now=new Date(),selectedMo
   }else if(details){
     lines.push('',selected?'Начисления за месяц:':'Последние начисления:');
     for(const item of history.slice(Math.max(0,page)*10,Math.max(0,page)*10+10)){
-      const block=[`${date(item.at)} · ${short(item.orderId,80)} · ${money(item.amount)}`,item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,...(item.lines||[]).slice(0,3).map(line=>`${short(line.service,90)} · ${item.billingUnit==='order'?'1 заказ':line.units+' ед.'} × ${money(line.rate)} = ${money(line.amount)}`)];
+      const block=item.role==='bonus'?[`${date(item.at)} · Доначисление · ${money(item.amount)}`,item.note]:[`${date(item.at)} · ${short(item.orderId,80)} · ${money(item.amount)}`,item.legacy?'Прежняя ставка':`Ранг при начислении: ${item.rank}`,...(item.lines||[]).slice(0,3).map(line=>`${short(line.service,90)} · ${item.billingUnit==='order'?'1 заказ':line.units+' ед.'} × ${money(line.rate)} = ${money(line.amount)}`)];
       if((item.lines||[]).length>3)block.push('Остальные услуги — в кабинете на сайте.');
       if(lines.join('\n').length+block.join('\n').length>3400)break;
       lines.push('',...block);

@@ -169,12 +169,14 @@ async function initializeRelationalSchema(){
     CREATE TABLE IF NOT EXISTS portal_salary_accruals (
       accrual_id text PRIMARY KEY,
       employee_id text NOT NULL,
-      order_id text NOT NULL,
+      order_id text,
       role text NOT NULL,
       happened_at timestamptz NOT NULL,
       data jsonb NOT NULL,
       UNIQUE (order_id,role)
     );
+    -- Orderless earnings use SQL NULL; uniqueness still applies to every order/role pair.
+    ALTER TABLE portal_salary_accruals ALTER COLUMN order_id DROP NOT NULL;
     CREATE INDEX IF NOT EXISTS portal_salary_employee_date_idx ON portal_salary_accruals (employee_id,happened_at DESC);
     CREATE TABLE IF NOT EXISTS portal_order_overrides (
       order_id text PRIMARY KEY,
@@ -343,6 +345,28 @@ export function changeChiefLeads(change){
   saveQueue=operation;
   return operation;
 }
+export function addManualAccrual({entryId,employeeId,date,amount,note},actor){
+  const operation=saveQueue.catch(()=>{}).then(async()=>{
+    const id='bonus-'+entryId,previous=state.salaryAccruals||[];
+    const existing=previous.find(item=>item.id===id);
+    if(existing){
+      if(existing.employeeId!==employeeId||existing.date!==date||existing.amount!==amount||existing.note!==note)
+        throw Object.assign(new Error('Эта запись уже сохранена с другими данными.'),{status:409});
+      return;
+    }
+    const employee=state.employees.find(person=>person.id===employeeId&&!person.deleted);
+    if(!employee)throw Object.assign(new Error('Выберите сотрудника из списка.'),{status:400});
+    const createdAt=new Date().toISOString();
+    const entry={id,role:'bonus',employeeId,employeeName:employee.name,date,at:date+'T12:00:00+03:00',
+      createdAt,createdBy:actor,amount,note,lines:[]};
+    state.salaryAccruals=[...previous,entry];
+    try{await persistState(['salaryAccruals']);}
+    catch(error){state.salaryAccruals=previous;throw error;}
+  });
+  saveQueue=operation;
+  return operation;
+}
+
 export function portalSalaryAccruals(){return structuredClone(state.salaryAccruals||[])}
 
 async function normalizedRows(sql,params=[]){const result=await databasePool.query(sql,params);return result.rows.map(row=>row.data)}

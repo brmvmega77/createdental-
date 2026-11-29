@@ -1,5 +1,5 @@
 import {hasCabinetEditor} from './cabinet-editing.js?v=1';
-import {createChiefAccounting} from './chief-accounting.js?v=form-return-1';
+import {createChiefAccounting} from './chief-accounting.js?v=payroll-bonus-1';
 
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -190,7 +190,7 @@ export function createCabinetDatePicker({root,getToday=()=>''}){
 
 export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
-  let tabs={expense:newTab(),payout:newTab(),settings:newTab()};
+  let tabs={expense:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
   let kind='expense';
   let categoryEditor={name:'',deleting:''};
   let reportView=null;
@@ -205,7 +205,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     token=current;
     data=pending=loadError=null;
     closeCalendar();
-    tabs={expense:newTab(),payout:newTab(),settings:newTab()};
+    tabs={expense:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
     categoryEditor={name:'',deleting:''};
     telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
@@ -262,58 +262,58 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
 
   function editor(){
     const {draft}=tabs[kind];
-    const payout=kind==='payout',disabled=pending?' disabled':'';
+    const bonus=kind==='bonus',payout=kind==='payout',employeeEntry=bonus||payout,disabled=pending?' disabled':'';
     const categories=[...data.categories];
-    const historical=!payout&&draft.id&&data.expenses.find(item=>item.id===draft.id)?.category===draft.category&&!categories.includes(draft.category);
+    const historical=!employeeEntry&&draft.id&&data.expenses.find(item=>item.id===draft.id)?.category===draft.category&&!categories.includes(draft.category);
     if(historical)categories.push(draft.category);
-    const hasSelection=payout?data.employees.some(employee=>employee.id===draft.employeeId):categories.includes(draft.category);
-    const choices=payout?data.employees.map(employee=>option(employee.id,
+    const hasSelection=employeeEntry?data.employees.some(employee=>employee.id===draft.employeeId):categories.includes(draft.category);
+    const choices=employeeEntry?data.employees.map(employee=>option(employee.id,
       employee.status==='active'?employee.name:`${employee.name} (неактивен)`,draft.employeeId)):
       categories.map(category=>option(category,category+(historical&&category===draft.category?' (удалена)':''),draft.category));
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
-      <h3>${payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
+      <h3>${bonus?'Новое доначисление':payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
       <fieldset${disabled}>
-        <label>${payout?'Сотрудник':'Категория'}<select name="${payout?'employeeId':'category'}" required>
-          <option value="" disabled${hasSelection?'':' selected'}>${payout?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
+        <label>${employeeEntry?'Сотрудник':'Категория'}<select name="${employeeEntry?'employeeId':'category'}" required>
+          <option value="" disabled${hasSelection?'':' selected'}>${employeeEntry?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
         </select></label>
-        ${dateField('date',payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
+        ${dateField('date',bonus?'Дата начисления':payout?'Дата выплаты':'Дата расхода',draft.date,{today:data.today})}
         ${payout?dateField('workDate','За какую дату',draft.workDate,{today:data.today,max:draft.date}):''}
-        ${payout?'':`<div class="expense-calculation"><div class="expense-quantity"><label for="expense-quantity">Количество, шт.</label><div class="expense-stepper"><button type="button" class="btn outline" data-expense-decrement aria-label="Уменьшить количество на одну штуку" ${Number(draft.quantity??1)>1?'':'disabled'}>−</button><input id="expense-quantity" name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required><button type="button" class="btn outline" data-expense-increment aria-label="Увеличить количество на одну штуку">+</button></div></div>`}
-        <label>${payout?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
-        ${payout?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
+        ${employeeEntry?'':`<div class="expense-calculation"><div class="expense-quantity"><label for="expense-quantity">Количество, шт.</label><div class="expense-stepper"><button type="button" class="btn outline" data-expense-decrement aria-label="Уменьшить количество на одну штуку" ${Number(draft.quantity??1)>1?'':'disabled'}>−</button><input id="expense-quantity" name="quantity" type="number" min="1" step="1" value="${safe(draft.quantity??1)}" required><button type="button" class="btn outline" data-expense-increment aria-label="Увеличить количество на одну штуку">+</button></div></div>`}
+        <label>${employeeEntry?'Сумма, ₽':'Цена за штуку, ₽'}<input name="amount" type="text" inputmode="decimal" maxlength="18" placeholder="0,00" value="${safe(draft.amount)}" required></label>
+        ${employeeEntry?'':`<div class="expense-summary"><span>Итого</span><output data-expense-total>${expenseTotalLabel(draft)}</output></div></div>`}
 
-        <label class="finance-note">${payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id&&!payout?'':' required'}>${safe(draft.note)}</textarea></label>
+        <label class="finance-note">${bonus?'Основание':payout?'За что выплата':'Назначение расхода'}<textarea name="note" rows="2" maxlength="300" placeholder="${bonus?'Например, премия за ноябрь':payout?'Например, подготовка моделей':'Например, покупка красок'}"${draft.id&&!payout?'':' required'}>${safe(draft.note)}</textarea></label>
         <div class="tech-client-form-actions"><button type="button" class="btn outline" data-finance-action="cancel">Отмена</button>
-          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':draft.id?'Сохранить изменения':payout?'Записать выплату':'Сохранить расход'}</button></div>
+          <button type="submit" class="btn primary">${pending===kind?'Сохраняем…':draft.id?'Сохранить изменения':payout?'Записать выплату':bonus?'Начислить':'Сохранить расход'}</button></div>
       </fieldset>
     </form>`;
   }
 
   function journal(){
-    const payout=kind==='payout';
+    const bonus=kind==='bonus',payout=kind==='payout',employeeEntry=bonus||payout;
     const month=tabs[kind].month??data.today.slice(0,7);
-    const entries=payout?data.payouts:data.expenses;
+    const entries=bonus?(data.bonuses||[]):payout?data.payouts:data.expenses;
     const monthKeys=[...new Set([data.today.slice(0,7),month,...entries.map(entry=>entry.date.slice(0,7))])].filter(Boolean).sort().reverse();
     const rows=entries.filter(entry=>!month||entry.date.startsWith(month))
       .sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
     const total=rows.reduce((sum,entry)=>sum+Math.round(entry.amount*100),0)/100;
     const dateOptions=monthKeys.map(key=>option(key,months.format(new Date(key+'-01T00:00:00Z')),month));
     return `<div class="finance-journal-head">
-      <div><h3>Журнал</h3><p>${payout?'Выплачено':'Всего расходов'} <strong>${money.format(total)}</strong></p></div>
+      <div><h3>${bonus?'Журнал доначислений':'Журнал'}</h3><p>${bonus?'Доначислено':payout?'Выплачено':'Всего расходов'} <strong>${money.format(total)}</strong></p></div>
       <label class="finance-period">Период<select data-finance-month>
         ${option('','За всё время',month)}${dateOptions.join('')}
       </select></label>
-    </div>${rows.length?`<ul class="finance-journal finance-expenses" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
+    </div>${rows.length?`<ul class="finance-journal finance-expenses" aria-label="${bonus?'Доначисления сотрудникам':payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
       ${rows.map(entry=>`<li>
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
-        <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
-          ${payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
-          ${!payout&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
-          ${payout?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
+        <div class="finance-entry"><strong>${safe(employeeEntry?entry.employeeName:entry.note||entry.category)}</strong>
+          ${bonus?`<span>${safe(entry.note)}</span>`:payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
+          ${!employeeEntry&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
+          ${employeeEntry?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
-        ${payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" data-edit-payout="${safe(entry.id)}" aria-label="Изменить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Изменить</button><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
+        ${bonus?'':payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" data-edit-payout="${safe(entry.id)}" aria-label="Изменить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Изменить</button><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
       </li>`).join('')}
-    </ul>`:`<p class="finance-empty">За выбранный период ${payout?'выплат':'расходов'} пока нет.</p>`}`;
+    </ul>`:`<p class="finance-empty">За выбранный период ${bonus?'доначислений':payout?'выплат':'расходов'} пока нет.</p>`}`;
   }
 
   function expenseActions(entry){
@@ -401,10 +401,18 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }
   }
 
+  function employeeTabs(){
+    if(!['payout','bonus'].includes(kind))return '';
+    return '<div class="payroll-section-tabs" role="group" aria-label="Операции с зарплатой">'+
+      [['payout','Выплаты'],['bonus','Доначисления']].map(([key,label])=>
+        `<button type="button" data-finance-kind="${key}" aria-pressed="${key===kind}" class="${key===kind?'active':''}" ${pending?'disabled':''}>${label}</button>`
+      ).join('')+'</div>';
+  }
+
   function body(){
     if(reportView)return `<div data-chief-accounting>${accounting.markup()}</div>`;
     const {draft,error,notice}=tabs[kind];
-    return `<p class="finance-feedback" role="status">${safe(notice||(!data&&!loadError?(kind==='settings'?'Загружаем категории…':'Загружаем журнал…'):''))}</p>
+    return `${employeeTabs()}<p class="finance-feedback" role="status">${safe(notice||(!data&&!loadError?(kind==='settings'?'Загружаем категории…':'Загружаем журнал…'):''))}</p>
       <p class="finance-feedback finance-error" role="alert">${safe(error||loadError||'')}</p>
       ${data?(kind==='settings'?categoryManager():`${draft?editor():''}${journal()}`):''}`;
   }
@@ -414,7 +422,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     const add=surface.querySelector('[data-finance-action="add"]');
     add.hidden=Boolean(reportView)||kind==='settings'||!data||Boolean(tabs[kind].draft);
     add.disabled=Boolean(pending);
-    add.textContent=kind==='payout'?'Добавить выплату':'Добавить расход';
+    add.textContent=kind==='bonus'?'Доначислить':kind==='payout'?'Добавить выплату':'Добавить расход';
   }
 
   function render(focus){
@@ -492,7 +500,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
       fields.entryId=tab.submitted.id;
     }
-    const success=editedId?'Изменения сохранены.':savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
+    const success=editedId?'Изменения сохранены.':savedKind==='bonus'?'Доначисление добавлено к зарплате.':savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
     await persist(fields,{
       success,
       onSaved:()=>{
@@ -607,6 +615,11 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }
     if(control.dataset.financeAction==='reload'){void load(true);return;}
     if(pending)return;
+    if(control.dataset.financeKind){
+      kind=control.dataset.financeKind;
+      render('[data-finance-kind="'+kind+'"]');
+      return;
+    }
     const tab=tabs[kind];
     if(kind==='settings'&&control.dataset.categoryAction){
       const action=control.dataset.categoryAction;
@@ -706,7 +719,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     if(next){
       if(!reportView)refreshAccounting=true;
       accounting.show(next);
-    }else kind=view;
+    }else if(view!=='payout'||kind!=='bonus')kind=view;
     reportView=next;
     return `<div class="chief-finance" data-chief-finance>${content(title)}</div>`;
   }};

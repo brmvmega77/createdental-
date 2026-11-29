@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword,chiefMessageRecipients} from './auth-data.js';
-import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee,portalSalaryAccruals} from './portal-data.js';
+import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee,portalSalaryAccruals,addManualAccrual} from './portal-data.js';
 import {buildOwnerReport,reportingPeriod,dateKey} from './owner-metrics.js';
 import {createOwnerStore,activeExpenseCategories} from './owner-store.js';
 import {accountingOrders,accountingTypes,buildAccountingReport} from './finance-accounting.js';
@@ -82,6 +82,7 @@ export async function handleChiefFinance(req,res,user){
         .map(({id,name,status})=>({id,name,status}));
       return send(res,200,{
         version:ledger.version,today:dateKey(new Date().toISOString()),
+        bonuses:portalSalaryAccruals().filter(item=>item.role==='bonus'),
         expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:activeExpenseCategories(ledger)
       });
     }
@@ -93,7 +94,7 @@ export async function handleChiefFinance(req,res,user){
     }
     const modifies=['edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type);
     const id=modifies?body.id:body?.entryId;
-    if(!['expense','payout','edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
+    if(!['expense','payout','bonus','edit-expense','delete-expense','delete-payout','edit-payout'].includes(body?.type)||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)){
       return send(res,400,{error:'Обновите страницу и повторите сохранение'});
     }
     const entry={type:body.type,version:body.version};
@@ -107,6 +108,15 @@ export async function handleChiefFinance(req,res,user){
     }
     const note=typeof body.note==='string'?body.note.trim():'';
     if((!note&&!modifies)||note.length>300)return send(res,400,{error:'Укажите назначение записи (до 300 символов)'});
+    if(body.type==='bonus'){
+      const {date,amount,employeeId}=body;
+      if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||dateKey(date)!==date||date>dateKey(new Date().toISOString()))
+        return send(res,400,{error:'Выберите дату начисления не позднее сегодняшней.'});
+      if(typeof amount!=='number'||!Number.isFinite(amount)||amount<0.01||amount>1e9||Math.round(amount*100)/100!==amount)
+        return send(res,400,{error:'Введите положительную сумму до 1 млрд ₽ с точностью до копеек.'});
+      await addManualAccrual({entryId:id,employeeId,date,amount,note},user.subjectId);
+      return send(res,200,{ok:true});
+    }
     Object.assign(entry,{date:body.date,amount:body.amount,note});
     if(body.type!=='payout'&&body.type!=='edit-payout')Object.assign(entry,{category:body.category,quantity:body.quantity,unitPrice:body.unitPrice});
     else{
