@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
+import {requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const action=source.slice(source.indexOf('function requireRestorationMaterials(){'),source.indexOf('function repeatOrder('));
 const draftUploads=source.slice(source.indexOf('function draftFileStatus('),source.indexOf('function extraStep('));
 const loading=source.slice(source.indexOf('function showOrderCreationLoading(){'),source.indexOf('function requireOrderShade(){'));
 function harness(options={}){
  const events=[],orders=[],files=options.files||[],context={
-  allVariants:()=>options.variants||[],variantIsComplete:()=>true,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
+  allVariants:()=>options.variants||[],variantIsComplete:()=>true,requiresRestorationShade,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
   orderCreationInFlight:false,state:{form:{doctorId:'doctor',shade:options.shade??'A2'},cart:[],page:'new',uploaded:files},orders,
   activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},
   currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',draftUploadIds:files.map(file=>file.uploadId)})),
@@ -25,15 +25,29 @@ test('creation displays loading immediately, blocks a duplicate submit and clear
  await context.createOrder();assert.equal(calls,1);resolve();await first;
  assert.equal(context.orderCreationInFlight,false);assert.equal(events.at(-1),'hide');assert.equal(orders.length,1);assert.equal(context.state.page,'detail');
 });
-test('clinic order creation requires an explicit shade choice',async()=>{
- const blocked=harness({shade:'',savePortal:()=>assert.fail('no shade selected')});
+test('clinic order creation requires a shade choice only when a restoration is included',async()=>{
+ const cap={work:'Каппы',workOption:'Каппа ретенционная'},restoration={work:'Реставрации',workOption:'Композитная коронка CAD/CAM'};
+ const capsOnly=harness({shade:'',variants:[cap]});
+ await capsOnly.context.createOrder();assert.equal(capsOnly.orders.length,1);
+ const blocked=harness({shade:'',variants:[cap,restoration],savePortal:()=>assert.fail('no shade selected')});
  await blocked.context.createOrder();
  assert.equal(blocked.context.state.step,2);
  assert.match(blocked.events[0],/Выберите цвет/);
  assert(!blocked.events.includes('show'));
- const chosen=harness({shade:'Не требуется'});
+ const chosen=harness({shade:'Не требуется',variants:[restoration]});
  await chosen.context.createOrder();
  assert.equal(chosen.orders.length,1);
+});
+test('the shade picker follows service changes even if the draft already has a shade',()=>{
+ const variants=[{work:'Каппы',workOption:'Каппа ретенционная'}];
+ const {context}=harness({variants,shade:'A2'});
+ Object.assign(context,{field:(label,content)=>content,datePickerControl:()=>'',icon:()=>'',escapeHtml:String,urgentWorkDialog:()=>'',attachmentTiles:()=>'',shadeSelectInput:()=>'<button data-shade-select>A2</button>'});
+ vm.runInContext(source.slice(source.indexOf('function extraStep(){'),source.indexOf('function urgentWorkDialog(){')),context);
+ assert.doesNotMatch(context.extraStep(),/data-shade-select/);
+ variants.push({work:'Реставрации',workOption:'Композитная коронка CAD\/CAM'});
+ assert.match(context.extraStep(),/data-shade-select/);
+ variants.pop();
+ assert.doesNotMatch(context.extraStep(),/data-shade-select/);
 });
 test('creation submits confirmed IDs, waits for attachments to be linked and excludes private draft IDs from the saved order',async()=>{
  let resolve;

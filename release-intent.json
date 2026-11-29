@@ -1,13 +1,15 @@
 {
-  "task": "Дать посмотреть и согласовать демонстрационный CAD в Telegram",
-  "baseCommit": "7f4d2c6371b0cb00b513961caed974786a4fd1c1",
-  "baseRelease": "20261128T180125Z-7f4d2c6371b0",
+  "task": "Запрашивать оттенок при оформлении заказа клиникой только для реставраций",
+  "baseCommit": "5d43f50673409bb34624dcff5db9917ddd992ac7",
+  "baseRelease": "20261128T213530Z-5d43f5067340",
   "files": [
-    "public/assets/cad-example.html",
-    "public/assets/cad-example.js",
+    "app.js",
+    "index.html",
     "release-intent.json",
-    "telegram-bot.js",
-    "tools/telegram-cad.test.mjs"
+    "server.js",
+    "tools/clinic-draft-upload.test.mjs",
+    "tools/order-creation-loading.test.mjs",
+    "work-catalog.js"
   ],
   "removals": []
 }

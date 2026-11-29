@@ -227,6 +227,11 @@ export function catalogForPrompt(){
 
 const catalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/gi,' ').trim();
 
+export function requiresRestorationShade(variant){
+  const {category}=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption||variant.material);
+  return [category?.name,...(category?.aliases||[])].some(name=>catalogText(name)==='реставрации');
+}
+
 export const restorationMaterials=Object.freeze(['Дисиликат лития','Диоксид циркония (ZrO2)']);
 function restorationOptions(variant){
   const work=variant.workId||variant.work, option=variant.serviceId||variant.workOption||variant.material;

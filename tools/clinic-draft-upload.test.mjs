@@ -67,11 +67,11 @@ test('clinic uploads are private and durable until placed in a single order, wit
   const expectStatus=(result,status)=>{assert.equal(result.status,status,JSON.stringify(result));return result.data};
   const init=async(name,user='own')=>api('/api/uploads/init',user,'POST',{target:'clinic-order-draft',name,size:123});
   const complete=(id,user='own')=>api('/api/uploads/'+id+'/complete',user,'POST',{});
-  const category=workCatalog[0],service=category.options[0];
+  const category=workCatalog.find(item=>item.name==='Каппы'),service=category.options[0];
   const due=new Date(Date.now()+30*86400000).toLocaleDateString('ru-RU');
   const draftOrder=(id,clinicId,draftUploadIds)=>({
     id,clinicId,clinic:'Клиника',patient:'Тестовый пациент',work:category.name,material:service.name,
-    status:'Новый',date:due,shade:'Не требуется',urgent:true,createdAt:'2026-11-25T12:00:00Z',sum:'2 000 ₽',
+    status:'Новый',date:due,urgent:true,createdAt:'2026-11-25T12:00:00Z',sum:'2 000 ₽',
     variants:[{work:category.name,workOption:service.name,selectedTeeth:[11],toothMode:'Одиночка'}],draftUploadIds
   });
   const diskCalls=()=>fs.readFileSync(log,'utf8').trim().split('\n').map(line=>JSON.parse(line));
@@ -99,8 +99,10 @@ test('clinic uploads are private and durable until placed in a single order, wit
   expectStatus(await api('/api/portal/orders','own','PUT',[draftOrder('CD-DUPLICATE','own',[ids[0],ids[0]])]),400);
   fs.writeFileSync(fail,'1');
   const order=draftOrder('CD-FILES','own',ids);
+  const restoration=workCatalog.find(item=>item.name==='Реставрации');
+  const variants=[...order.variants,{workId:restoration.id,serviceId:restoration.options[0].id,selectedTeeth:[12]}];
   for(const shade of [undefined,'','   ']){
-    const rejected=expectStatus(await api('/api/portal/orders','own','PUT',[{...order,shade}]),400);
+    const rejected=expectStatus(await api('/api/portal/orders','own','PUT',[{...order,variants,shade}]),400);
     assert.match(rejected.error,/Выберите цвет/);
   }
   assert(!diskCalls().some(call=>call.pathname==='/resources/copy'));
@@ -117,7 +119,7 @@ test('clinic uploads are private and durable until placed in a single order, wit
   }
   const saved=expectStatus(result,200).saved;
   assert.equal(saved.length,1);
-  assert.equal(saved[0].shade,'Не требуется');
+  assert.equal(saved[0].shade,'');
   assert(!Object.hasOwn(saved[0],'draftUploadIds'));
   expectStatus(await api('/api/portal/orders','own','PUT',[draftOrder('CD-REUSE','own',ids),saved[0]]),409);
   expectStatus(await api('/api/orders/CD-FILES/files','other'),404);
