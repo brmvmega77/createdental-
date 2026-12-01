@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {reconcileLabOrders,projectLabSnapshot,workProgress,serviceGroups,afterProductionStep,commercialOrdersForLab} from './lab-orders.js';
 import {requiresDoctorCadApproval,productionFlowForOrder,cadReadyForProduction} from './production-routes.js';
-import {workCatalog,isWorkingDay,isoDateLocal} from './work-catalog.js';
+import {workCatalog,isWorkingDay} from './work-catalog.js';
 import {qualityApprovalChange} from './technician.js';
 import {collectPayrollAccruals} from './payroll.js';
 const variant=(work,workOption,selectedTeeth=[11],unitPrice=1000)=>({work,workOption,selectedTeeth,unitPrice,toothMode:'Одиночка'});
@@ -98,7 +98,7 @@ test('HTTP grouping protects scopes, shared CAD waiting and decision, independen
  let chief=await get('chief');assert.equal(chief.orders.length,3);let clinic=await get('clinic-a');assert.equal(clinic.orders.length,1);assert.equal(clinic.orderOverrides.GROUP.serviceWorks.length,3);assert.equal((await get('clinic-b')).orders.length,0);
  const futureDeadline=new Date();futureDeadline.setDate(futureDeadline.getDate()+30);
  while(!isWorkingDay(futureDeadline))futureDeadline.setDate(futureDeadline.getDate()+1);
- const failedCreation=await api('/api/portal/orders','clinic-a',[...clinic.orders,{...baseOrder,id:'NEW-GROUP',date:isoDateLocal(futureDeadline),shade:'BL2',_revision:undefined}], 'PUT');assert.equal(failedCreation.status,502);assert.equal((await get('chief')).orders.length,3);assert.equal((await get('clinic-a')).orders.length,1);
+ const failedCreation=await api('/api/portal/orders','clinic-a',[...clinic.orders,{...baseOrder,id:'NEW-GROUP',date:futureDeadline.toLocaleDateString('ru-RU'),shade:'BL2',_revision:undefined}], 'PUT');assert.equal(failedCreation.status,502,JSON.stringify(failedCreation.body));assert.equal((await get('chief')).orders.length,3);assert.equal((await get('clinic-a')).orders.length,1);
  const restoration=chief.orders.find(o=>o.work==='Реставрации'),prosthetic=chief.orders.find(o=>o.work==='Протетика');
  assert.equal((await api(`/api/orders/${restoration.id}/cad-review`,'clinic-b',{action:'approve'},'POST')).status,403);
  assert.equal((await api(`/api/orders/GROUP/delivery`,'chief',{},'POST')).status,409);
