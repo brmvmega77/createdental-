@@ -5,10 +5,10 @@ const {appendUploadQueue,removeUploadQueueItem,uploadSummary,bindOrderFileDrop,d
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
 import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
 import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
-import {createPayrollUI} from './payroll-ui.js?v=payroll-bonus-1';
+import {createPayrollUI} from './payroll-ui.js?v=payroll-order-context-1';
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=instant-order-files-1';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=payroll-order-context-1';
 import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=disk-verification-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';

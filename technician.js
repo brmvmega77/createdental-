@@ -12,7 +12,7 @@ const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
 import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,stageSkipReason,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=stage-skip-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
-import {createPayrollUI} from './payroll-ui.js?v=payroll-bonus-1';
+import {createPayrollUI} from './payroll-ui.js?v=payroll-order-context-1';
 const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=payroll-bonus-1');
 const {createClinicMobileUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/clinic-mobile-ui.js':'/assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1');
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';

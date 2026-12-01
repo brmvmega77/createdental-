@@ -10,7 +10,7 @@ import {payrollServiceKey} from './payroll.js';
 test('payroll API isolates staff, validates ranks, locks rates, and keeps accrued money across edits and restart',async()=>{
  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'cd-payroll-api-')),root=process.cwd(),data=path.join(directory,'.data');await fs.mkdir(data);
  const at='2026-10-22T10:00:00Z',employees=[{id:'pay-cam',name:'CAM сотрудник',originalName:'CAM сотрудник',specialty:'Каркасист',rank:3,status:'active'},{id:'pay-cad',name:'CAD сотрудник',originalName:'CAD сотрудник',specialty:'CAD оператор',rank:2,status:'active'}];
- const order={id:'CD-SALARY',patient:'Тест',work:'Реставрации',material:'Тестовая коронка',sum:'10000 ₽',status:'В работе',clinicId:'pay-clinic',clinic:'Тестовая клиника',quantity:2,createdAt:at,variants:[{work:'Реставрации',workOption:'Тестовая коронка',selectedTeeth:[16,17]}]};
+ const order={id:'CD-SALARY',patient:'Иванов Иван',doctor:'Петрова Анна',work:'Реставрации',material:'Тестовая коронка',sum:'10000 ₽',status:'В работе',clinicId:'pay-clinic',clinic:'Тестовая клиника',quantity:2,createdAt:at,variants:[{work:'Реставрации',workOption:'Тестовая коронка',selectedTeeth:[16,17]}]};
  const detail={stage:'Контроль качества',frameTechnician:'CAM сотрудник',frameTechnicianStatus:'ОТК',manufacturingStatus:'В работе у Каркасиста',qualityRequest:{kind:'cam',employeeId:'pay-cam'},cadOperator:'CAD сотрудник',cadReview:{status:'approved',fileId:'file-1',fileName:'test.stl',revision:1,sentAt:at,reviewedAt:at}};
  await fs.writeFile(path.join(data,'portal.json'),JSON.stringify({orders:[order],orderOverrides:{[order.id]:detail},employees,clients:[{id:'pay-clinic',name:'Тестовая клиника',originalName:'Тестовая клиника',approved:true}],tasks:[],orderHistory:[]}));
  await fs.writeFile(path.join(data,'sessions.json'),JSON.stringify(['chief','cam','cad','clinic'].map(role=>['sha256:'+createHash('sha256').update(role+'-pay-token').digest('hex'),{role:role==='chief'?'technician':role==='clinic'?'clinic':'worker',subjectId:role==='chief'?'chief':role==='clinic'?'pay-clinic':'pay-'+role,expires:Date.now()+3600000}])));
@@ -33,6 +33,7 @@ test('payroll API isolates staff, validates ranks, locks rates, and keeps accrue
   const next={...detail,stage:'Изготовление',frameTechnicianStatus:'Работа сдана',qualityApprovedAt:at,qualityRequest:null,manufacturingStatus:'В работе у Красильщика'};
   assert.equal((await request('/api/portal/orderOverrides','chief',{[order.id]:next})).status,200);
   let view=(await request('/api/payroll','cam')).data;assert.equal(view.accruals.length,1);assert.equal(view.accruals[0].amount,600);assert.equal(view.accruals[0].rank,3);assert.equal('settings' in view,false);assert.equal('employees' in view,false);
+  assert.equal(view.accruals[0].patientSurname,'Иванов');assert.equal(view.accruals[0].doctorName,'Петрова Анна');assert.equal(view.accruals[0].lines[0].service,'Тестовая коронка');
   const changed=structuredClone(employees);changed[0].rank=5;assert.equal((await request('/api/portal/employees','chief',changed)).status,200);
   assert.equal((await request('/api/portal/orderOverrides','chief',{[order.id]:next})).status,200);
   view=(await request('/api/payroll','cam')).data;assert.equal(view.employee.rank,5);assert.equal(view.accruals[0].rank,3);assert.equal(view.accruals[0].amount,600);assert.equal(view.accruals.length,1);
@@ -46,7 +47,7 @@ test('payroll view lists all sibling cards in order, independently of payable li
  const {payrollView}=await import('./payroll-api.js');
  const row={orderId:'ORDER_W2',payrollOrderId:'ORDER',billingUnit:'order',role:'gypsum',amount:450,lines:[{units:1,rate:450,amount:450}]};
  const single={orderId:'SINGLE',role:'gypsum',amount:450};
- const orders=[{id:'ORDER',labWorkIds:['ORDER_W1','ORDER_W2']},{id:'ORDER_W2',parentOrderId:'ORDER',material:'Wax up'},{id:'ORDER_W1',parentOrderId:'ORDER',material:'Реставрация'},{id:'SINGLE'}];
+ const orders=[{id:'ORDER',patient:'Смирнова Елена',doctorName:'Козлов Илья',labWorkIds:['ORDER_W1','ORDER_W2']},{id:'ORDER_W2',parentOrderId:'ORDER',material:'Wax up'},{id:'ORDER_W1',parentOrderId:'ORDER',material:'Реставрация'},{id:'SINGLE'}];
  const {accruals}=payrollView({role:'technician'},{orders,salaryAccruals:[row,single]});
- assert.deepEqual(accruals,[{...row,suborders:[{id:'ORDER_W1',service:'Реставрация'},{id:'ORDER_W2',service:'Wax up'}]},single]);
+ assert.deepEqual(accruals,[{...row,patientSurname:'Смирнова',doctorName:'Козлов Илья',orderService:'Wax up',suborders:[{id:'ORDER_W1',service:'Реставрация'},{id:'ORDER_W2',service:'Wax up'}]},single]);
 });

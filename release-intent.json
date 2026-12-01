@@ -1,12 +1,16 @@
 {
-  "task": "Вернуть исходную компоновку выбора зубов и работ, улучшить только цвета",
-  "baseCommit": "a12113ced164cf433dd3d5fc72f2e4b726ce06da",
-  "baseRelease": "20261201T151307Z-a12113ced164",
+  "task": "Фамилия пациента, врач и услуга в начислениях техников",
+  "baseCommit": "24369d10b875e0a2afff4ed5106b711a3de84889",
+  "baseRelease": "20261201T152213Z-24369d10b875",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json"
+    "payroll-api.js",
+    "payroll-api.test.js",
+    "payroll-ui.js",
+    "release-intent.json",
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }

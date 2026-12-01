@@ -8,14 +8,28 @@ export function payrollView(user,snapshot){
   const accruals=(snapshot.salaryAccruals||[])
     .filter(item=>user.role==='technician'||item.employeeId===employee.id)
     .map(item=>{
+      if(item.role==='bonus')return item;
       const order=orders.get(item.orderId);
       const parent=orders.get(item.payrollOrderId||order?.parentOrderId||item.orderId);
-      if(!parent?.labWorkIds?.length)return item;
+      const patient=order?.patient||parent?.patient||'';
+      const doctorId=order?.doctorId||parent?.doctorId;
+      const doctorName=order?.doctor||order?.doctorName||parent?.doctor||parent?.doctorName||
+        (doctorId&&snapshot.clients?.find(clinic=>clinic.id===(order?.clinicId||parent?.clinicId))?.doctors?.find(doctor=>doctor.id===doctorId)?.name);
+      const entry={...item};
+      if(patient.trim())entry.patientSurname=patient.trim().split(/\s+/)[0];
+      if(doctorName)entry.doctorName=doctorName;
+      if(!item.lines?.length||item.lines.some(line=>!line.service||line.service==='Работа')){
+        const source=order||parent;
+        const services=(source?.variants||[]).map(variant=>variant.workOption||variant.material||variant.work).filter(Boolean);
+        const service=[...new Set(services)].join(', ')||source?.material||source?.work;
+        if(service)entry.orderService=service;
+      }
+      if(!parent?.labWorkIds?.length)return entry;
       const suborders=parent.labWorkIds.map(id=>{
         const child=orders.get(id);
         return {id,service:child?.material||child?.work||''};
       });
-      return {...item,suborders};
+      return {...entry,suborders};
     });
   if(user.role==='technician')return {settings:snapshot.payrollSettings||{revision:0,rates:{}},accruals,employees:(snapshot.employees||[]).map(({id,name,specialty,rank,status})=>({id,name,specialty,rank:employeeRank({rank}),status})),catalog:snapshot.workCatalog||[],roles:payrollRoles};
   const role=payrollRole(employee),rank=employeeRank(employee);
