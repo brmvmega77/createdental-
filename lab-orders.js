@@ -1,3 +1,4 @@
+import {clinicStatusPhase} from './production-stages.js';
 import {withUrgencyPrice} from './urgent-work.js';
 import {OrderRevisionError,reconcilePayment} from './order-revision.js';
 import {samePortalValue} from './collection-concurrency.js';
@@ -36,6 +37,21 @@ export function productionStep(order,detail={}){
  if(stage==='На доработке')return ({esthetic:'esthetic',cam:'cam',preprod:'preprod',cad:'cad',category1:'category1'})[detail.reworkKind]||'cad';
  if(stage==='Изготовление')return detail.manufacturingStatus==='В работе у Красильщика'?'esthetic':'cam';
  return 'intake';
+}
+// A technician can finish their part several stages before the clinic accepts the order.
+export function workerHandoffStatus(order,role){
+ const phase=clinicStatusPhase(order.stage||order.status);
+ if(phase==='Принято'||order.doctorAcceptedAt&&phase!=='На доработке')return 'Архив';
+ if(phase==='Приняты'||phase==='В пути к вам')return 'Передал дальше';
+ const step=productionStep(order,order);
+ if(step===role||role==='cad'&&step==='doctor')return '';
+ if(order.stage==='Контроль качества'&&!order.qualityRequest?.kind)return '';
+ if(step==='quality')return 'Передал дальше';
+ const status=role==='esthetic'?(order.painterStatus||order.ceramicistStatus):order[roleFields[role]?.at(-1)];
+ if(['Работа сдана','Передал дальше'].includes(status))return 'Передал дальше';
+ if(role==='cad'&&['cam','category1','esthetic'].includes(step)&&(order.cadReview?.status==='approved'||order.cadQualityApprovedAt))return 'Передал дальше';
+ const {flow}=productionFlowForOrder(order),index=flow.indexOf(role);
+ return index>=0&&flow.indexOf(step)>index?'Передал дальше':'';
 }
 export function workProgress(order,detail={}){
  if(order.parentOrderId&&detail.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(detail.stage)){const steps=['new',...productionFlowForOrder(order).flow.filter(id=>!['delivery','done'].includes(id))];return {step:'quality',label:'Финальная ОТК пройдена',steps,completed:steps.length,total:steps.length,progress:100};}

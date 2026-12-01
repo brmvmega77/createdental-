@@ -1,15 +1,13 @@
 {
-  "task": "Фамилия пациента, врач и услуга в начислениях техников",
-  "baseCommit": "24369d10b875e0a2afff4ed5106b711a3de84889",
-  "baseRelease": "20261201T152213Z-24369d10b875",
+  "task": "Показывать переданные работы техникам до приёмки врачом и принятые заказы в архиве",
+  "baseCommit": "07ea9681add8106aa055ca2bb1da5d168bdaf26a",
+  "baseRelease": "20261201T154257Z-07ea9681add8",
   "files": [
     "app.js",
     "index.html",
-    "payroll-api.js",
-    "payroll-api.test.js",
-    "payroll-ui.js",
+    "lab-orders.js",
+    "lab-orders.test.js",
     "release-intent.json",
-    "technician.js",
     "worker.js"
   ],
   "removals": []

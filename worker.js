@@ -1,9 +1,10 @@
 const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
+import {workerHandoffStatus} from './lab-orders.js?v=worker-archive-1';
 import {productionAssignmentAllowed} from './production-routes.js?v=stage-skip-1';
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-create-1');
 const {appendUploadQueue,removeUploadQueueItem,uploadSummary,bindOrderFileDrop,drainOrderUploads}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=instant-order-files-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
-import {isCategory1Employee,category1WorkerStatus,category1OrderVisible,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
+import {isCategory1Employee,category1WorkerStatus,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
 import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
 import {createPayrollUI} from './payroll-ui.js?v=payroll-order-context-1';
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
@@ -68,7 +69,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
       const all=myOrders(),options=key=>[...new Set(all.map(key).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
       return {
         filters:{status:state.orderStatusFilter,work:state.orderWorkFilter,clinic:state.orderClinicFilter,month:state.orderMonthFilter},
-        statuses:workerOrderStatusLabels().map(value=>({label:value==='Все'?'Все заказы':value,value,count:value==='Все'?all.length:all.filter(order=>workerOrderStatus(order)===value).length})),
+        statuses:workerOrderStatusLabels().map(value=>({label:value==='Все'?'Все заказы':value,value,count:value==='Все'?all.filter(order=>order.handoffStatus!=='Архив').length:all.filter(order=>workerOrderStatus(order)===value).length})),
         works:[{label:'Все типы работ',value:''},...options(order=>order.work).map(value=>({label:value,value}))],
         clinics:[{label:'Все клиники',value:''},...options(order=>order.clinic).map(value=>({label:value,value}))],
         months:[{label:'За всё время',value:''},...options(orderMonthKey).reverse().map(value=>({label:orderMonthLabel(value),value}))],
@@ -137,14 +138,25 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     }
   }
   function toast(message){state.toast=message;render();clearTimeout(toast.timer);toast.timer=setTimeout(()=>{state.toast='';root().querySelector('.toast')?.classList.remove('visible')},3200)}
-  function workerOrderData(order,overrides){return {...order,stage:'Ожидает распределения',assignee:'',cadOperator:'',preprodTechnician:'',technician:'',frameTechnician:'',painter:'',ceramicist:'',manufacturingStatus:'',productionType:order.productionType||'digital',priority:'Обычный',teeth:order.teeth||[],clinic:order.clinic||'Dental Clinic',...seedDetails[order.id],...overrides[order.id],painter:overrides[order.id]?.painter||overrides[order.id]?.ceramicist||seedDetails[order.id]?.painter||seedDetails[order.id]?.ceramicist||''}}
+  function workerOrderData(order,overrides){return {...order,stage:order.stage||order.status||'Ожидает распределения',assignee:'',cadOperator:'',preprodTechnician:'',technician:'',frameTechnician:'',painter:'',ceramicist:'',manufacturingStatus:'',productionType:order.productionType||'digital',priority:'Обычный',teeth:order.teeth||[],clinic:order.clinic||'Dental Clinic',...seedDetails[order.id],...overrides[order.id],painter:overrides[order.id]?.painter||overrides[order.id]?.ceramicist||seedDetails[order.id]?.painter||seedDetails[order.id]?.ceramicist||''}}
   const orderIdKey=value=>String(value??'').trim().replace(/^CD-/i,'').replace(/_W(?=\d+$)/i,'_').toUpperCase();
   const orderMatches=(order,id)=>Boolean(order&&id)&&(order.id===id||orderIdKey(order.id)===orderIdKey(id));
   const matchesWorkerOrder=(order,id)=>orderMatches(order,id)||isCadOperator()&&order.cadGroupIds?.some(key=>orderMatches({id:key},id));
-  const findMyOrder=id=>myOrders().find(order=>matchesWorkerOrder(order,id))||(isPreprod()?orders.map(order=>workerOrderData(order,readOrders())).find(order=>orderMatches(order,id)&&order.preprodTechnician===current()?.originalName):isCadOperator()?groupCadOrders(orders.map(order=>workerOrderData(order,readOrders())).filter(order=>(order.cadOperator||(!order.preprodTechnician&&!order.frameTechnician&&!order.painter?order.assignee:''))===current()?.originalName)).find(order=>matchesWorkerOrder(order,id)):undefined);
-  function productionAssignmentVisible(order,employee){if(isFrameEmployee(employee)&&(order.frameTechnician||order.technician)!==employee.originalName)return false;if(order.stage==='Контроль качества'&&order.qualityRequest)return order.qualityRequest.employeeId===employee.id||order.qualityRequest.requestedBy===employee.originalName;if(order.stage==='На доработке'&&order.reworkKind)return order.reworkKind==='preprod'?isPreprodEmployee(employee):order.reworkKind==='esthetic'?isPainterEmployee(employee):isFrameEmployee(employee);if(isCadOperatorEmployee(employee))return true;
+  const findMyOrder=id=>myOrders().find(order=>matchesWorkerOrder(order,id)||order.cadGroupId&&orderIdKey(order.cadGroupId)===orderIdKey(id));
+  function productionAssignmentVisible(order,employee){if(isFrameEmployee(employee)&&(order.frameTechnician||order.technician)!==employee.originalName)return false;if(order.stage==='Контроль качества'&&order.qualityRequest)return order.qualityRequest.kind===workerRole(employee)||order.qualityRequest.employeeId===employee.id||order.qualityRequest.requestedBy===employee.originalName;if(order.stage==='На доработке'&&order.reworkKind)return order.reworkKind===workerRole(employee);if(isCadOperatorEmployee(employee))return true;
     if(isPreprodEmployee(employee))return order.productionType==='analog'&&['Подготовка','Препрод','Контроль качества','На доработке'].includes(order.stage);if(order.stage!=='Изготовление')return true;if(isPainterEmployee(employee))return order.manufacturingStatus===manufacturingStatuses[1];return order.manufacturingStatus===manufacturingStatuses[0]||order.frameTechnicianStatus==='Работа сдана'}
-  function assignedToEmployee(order,employee){if(isCategory1Employee(employee))return category1OrderVisible(order,employee);return [order.assignee,order.cadOperator,order.preprodTechnician,order.technician,order.frameTechnician,order.painter,order.ceramicist].filter(Boolean).includes(employee.originalName)&&productionAssignmentVisible(order,employee)}
+  function workerRole(employee){
+    if(isCadOperatorEmployee(employee))return 'cad';
+    if(isCategory1Employee(employee))return 'category1';
+    if(isPreprodEmployee(employee))return 'preprod';
+    return isPainterEmployee(employee)?'esthetic':'cam';
+  }
+  function assignedToEmployee(order,employee){
+    const fields={cad:order.cadOperator,category1:order.category1Technician,preprod:order.preprodTechnician,
+      cam:order.frameTechnician||order.technician,esthetic:order.painter||order.ceramicist};
+    const assigned=fields[workerRole(employee)]||order.assignee;
+    return Boolean(assigned)&&assigned===employee.originalName;
+  }
   function cadGroupKey(order){return order?.parentOrderId||String(order?.id||'').replace(/_(?:W)?\d+$/i,'')||order?.id||''}
   function groupCadOrders(list){
     const groups=new Map();
@@ -153,13 +165,13 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
       group.items.push(order);groups.set(key,group);
     }
     return [...groups.values()].map(group=>{
-      const first=group.items[0];
+      const first=group.items.find(item=>!item.handoffStatus&&productionAssignmentVisible(item,current()))||group.items.find(item=>!item.handoffStatus)||group.items.find(item=>item.handoffStatus!=='Архив')||group.items[0];
       return group.items.length>1||first.parentOrderId?{...first,cadGroupId:group.key,cadGroupIds:group.items.map(item=>item.id),cadGroupOrders:group.items,cadGroupCount:group.items.length}:first;
     });
   }
   function workerOrderWorkLabel(order){return isCadOperator()&&order?.cadGroupCount>0?'CAD оператор':orderWorkLabel(order)}
   function workerListOrderId(order){return isCadOperator()&&order?.cadGroupId?displayWorkerOrderId(order.cadGroupId):displayWorkerOrderId(order?.id)}
-  function workerOrderTargets(order){return isCadOperator()&&Array.isArray(order?.cadGroupOrders)&&order.cadGroupOrders.length?order.cadGroupOrders:[order]}
+  function workerOrderTargets(order){return isCadOperator()&&Array.isArray(order?.cadGroupOrders)&&order.cadGroupOrders.length?order.cadGroupOrders.filter(item=>!item.handoffStatus&&item.stage===order.stage&&productionAssignmentVisible(item,current())):[order]}
   let savingWorkerTransition=false;
   async function persistWorkerOrderChange(order,change){
     if(savingWorkerTransition)return;
@@ -178,9 +190,17 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     }catch(error){toast('Не удалось сохранить статус на сервере: '+error.message)}
     finally{savingWorkerTransition=false}
   }
-  function myOrders(){const employee=current();if(!employee)return [];const overrides=readOrders();const assigned=orders.map(order=>workerOrderData(order,overrides)).filter(order=>assignedToEmployee(order,employee)).filter(order=>isCadOperatorEmployee(employee)?['Ожидает распределения','Подготовка','Моделирование','Контроль качества','Согласование CAD','Изготовление'].includes(order.stage):isPreprodEmployee(employee)?['Подготовка','Препрод','Контроль качества','На доработке'].includes(order.stage):!['Моделирование','Согласование CAD','Препрод'].includes(order.stage));return isCadOperatorEmployee(employee)?groupCadOrders(assigned):assigned}
-  function assignedOrders(){const employee=current();if(!employee)return [];const overrides=readOrders();return orders.map(order=>workerOrderData(order,overrides)).filter(order=>assignedToEmployee(order,employee))}
-  function technicianStatus(order){if(isCategory1Employee(current()))return category1WorkerStatus(order);if(isFrameEmployee(current()))return camWorkflowStatus(order);if(isCadOperator())return workerStageLabel(order);if(isPreprodEmployee(current())){if(order.stage==='Контроль качества')return 'ОТК';if(['Изготовление','Работа принята','В доставке','Принято доктором'].includes(order.stage))return 'Работа сдана';if(order.preprodTechnicianStatus)return order.preprodTechnicianStatus;return 'Ожидает принятия';} if(order.stage==='Контроль качества')return 'ОТК';if(['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage))return 'Работа сдана';const status=isPainterEmployee(current())?(order.painterStatus||order.ceramicistStatus):order.frameTechnicianStatus;if(status)return status;if(order.technicianStatus)return order.technicianStatus;return 'Ожидает принятия'}
+  function myOrders(){
+    const assigned=assignedOrders();
+    return isCadOperator()?groupCadOrders(assigned):assigned;
+  }
+  function assignedOrders(){
+    const employee=current();if(!employee)return [];
+    const overrides=readOrders(),role=workerRole(employee);
+    return orders.map(order=>workerOrderData(order,overrides)).filter(order=>assignedToEmployee(order,employee))
+      .map(order=>({...order,handoffStatus:workerHandoffStatus(order,role)}));
+  }
+  function technicianStatus(order){if(order.handoffStatus)return 'Передал дальше';if(isCategory1Employee(current()))return category1WorkerStatus(order);if(isFrameEmployee(current()))return camWorkflowStatus(order);if(isCadOperator())return workerStageLabel(order);if(isPreprodEmployee(current())){if(order.stage==='Контроль качества')return 'ОТК';if(['Изготовление','Работа принята','В доставке','Принято доктором'].includes(order.stage))return 'Работа сдана';if(order.preprodTechnicianStatus)return order.preprodTechnicianStatus;return 'Ожидает принятия';} if(order.stage==='Контроль качества')return 'ОТК';if(['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage))return 'Работа сдана';const status=isPainterEmployee(current())?(order.painterStatus||order.ceramicistStatus):order.frameTechnicianStatus;if(status)return status;if(order.technicianStatus)return order.technicianStatus;return 'Ожидает принятия'}
   function salaryItems(){return (payrollUI.summary()?.accruals||[]).map(item=>({...item,date:new Date(item.at),units:item.lines.reduce((sum,line)=>sum+line.units,0)}))}
   function salaryMonthKey(date){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(date).slice(0,7)}
   function salaryMonthLabel(key){const [year,month]=key.split('-').map(Number),name=new Intl.DateTimeFormat('ru-RU',{month:'long'}).format(new Date(year,month-1,1));return `${name.charAt(0).toUpperCase()+name.slice(1)} ${year}`}
@@ -202,7 +222,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
   function filteredWorkerOrders(list=myOrders()){
     return list.filter(order=>{
       const status=state.orderStatusFilter;
-      if(status!=='Все'&&workerOrderStatus(order)!==status)return false;
+      if(status==='Все'?order.handoffStatus==='Архив':workerOrderStatus(order)!==status)return false;
       if(state.orderWorkFilter&&order.work!==state.orderWorkFilter)return false;
       if(state.orderClinicFilter&&order.clinic!==state.orderClinicFilter)return false;
       if(state.orderMonthFilter&&orderMonthKey(order)!==state.orderMonthFilter)return false;
@@ -219,9 +239,11 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     return `${button}<div class="tech-order-filter-panel"><div><strong>Клиника</strong><select data-worker-order-clinic-filter><option value="">Все клиники</option>${clinics.map(clinic=>`<option value="${safe(clinic)}" ${state.orderClinicFilter===clinic?'selected':''}>${safe(clinic)}</option>`).join('')}</select></div><div><strong>Месяц заказа</strong><select data-worker-order-month-filter><option value="">Все месяцы</option>${months.map(month=>`<option value="${month}" ${state.orderMonthFilter===month?'selected':''}>${orderMonthLabel(month)}</option>`).join('')}</select></div><div class="tech-order-filter-actions"><button type="button" class="btn outline" data-worker-filter-panel="reset">Сбросить</button><button type="button" class="btn primary" data-worker-filter-panel="close">Готово</button></div></div>`;
   }
   function workerOrderStatusLabels(){
-    return ['Все','Ожидает принятия','В работе','ОТК',...(isCadOperator()?['Согласование с врачом']:[]),returnedForRework,'Передал дальше'];
+    return ['Все','Ожидает принятия','В работе','ОТК',...(isCadOperator()?['Согласование с врачом']:[]),returnedForRework,'Передал дальше','Архив'];
   }
   function workerOrderStatus(order){
+    if(order.handoffStatus)return order.handoffStatus;
+    if(!productionAssignmentVisible(order,current()))return 'Ожидает принятия';
     const status=workerDisplayStatus(workerStageLabel(order));
     if(!order.reworkKind||order.reworkNeedsAssignment)return status;
     const employee=current();
@@ -242,6 +264,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     return `<th aria-sort="${active?(state.sortDirection==='asc'?'ascending':'descending'):'none'}"><button class="order-sort" data-worker-sort="${key}">${label}<span aria-hidden="true">${arrow}</span></button></th>`;
   }
   function workerStageLabel(order){
+    if(order.handoffStatus)return 'Передал дальше';
     if(!isCadOperatorEmployee(current()))return technicianStatus(order);
     if(order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad'))return 'Ожидает завершения препрода и ОТК';
     if(order.stage==='Моделирование'&&order.cadReview?.status==='returned')return returnedForRework;
@@ -274,14 +297,14 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
       const teeth=orderTeethLabel(order),status=workerOrderStatus(order);
       return `<a class="worker-mobile-order-card" data-worker-order="${safe(order.id)}" href="${safe(pathFor('worker','detail',order.id))}" aria-label="Открыть заказ ${safe(workerListOrderId(order))}"><div class="worker-mobile-order-top"><strong>${safe(workerListOrderId(order))}</strong><span class="tech-stage">${safe(status)}</span></div><h3>${safe(order.patient||'Пациент не указан')}</h3><p class="worker-mobile-order-work">${safe(workerOrderWorkLabel(order)||'Работа не указана')}</p><div class="worker-mobile-order-meta"><span>${safe(order.clinic||'Клиника не указана')}</span>${teeth?`<span>Зубы: ${safe(teeth)}</span>`:''}</div><div class="worker-mobile-order-footer"><span>Срок</span><strong>${orderDeadline(order.date,'Не указан')}</strong><span class="worker-mobile-order-arrow" aria-hidden="true">→</span></div></a>`;
     }).join('');
-    const emptyText=state.page==='orders'&&state.orderStatusFilter===returnedForRework?'Нет заказов на доработку по выбранным фильтрам':'Назначенных заказов пока нет';
+    const emptyText=state.orderStatusFilter==='Архив'?'Принятых врачом заказов по выбранным фильтрам нет':state.page==='orders'&&state.orderStatusFilter===returnedForRework?'Нет заказов на доработку по выбранным фильтрам':'Назначенных заказов пока нет';
     const mobileEmpty=`<div class="tech-empty">${emptyText}</div>`;
     const desktop=`<div class="worker-desktop-order-table"><table class="tech-table worker-table"><thead><tr><th>Заказ / клиника</th>${sortHeading('createdAt','Создан')}${sortHeading('work','Работа / пациент')}${sortHeading('date','Срок')}${sortHeading('stage','Этап')}<th></th></tr></thead><tbody>${rows.map(order=>`<tr data-worker-order="${safe(order.id)}" tabindex="0" class="tech-order-row"><td><strong>${safe(workerListOrderId(order))}</strong><small>${safe(order.clinic)}</small></td><td>${shortDate(order.createdAt)}</td><td>${safe(workerOrderWorkLabel(order))}<small>${safe(order.patient)}</small></td><td>${orderDeadline(order.date)}</td><td><span class="tech-stage">${safe(workerOrderStatus(order))}</span></td><td><button class="tech-link" data-worker-order="${safe(order.id)}">Открыть →</button></td></tr>`).join('')||`<tr><td colspan="6" class="tech-empty">${emptyText}</td></tr>`}</tbody></table></div>`;
     return `<div class="tech-table-wrap worker-orders-wrap" data-order-deadlines><div class="worker-mobile-order-list">${mobileRows||mobileEmpty}</div>${desktop}</div>`;
   }
   function overview(){
     const employee=current();
-    const list=myOrders();
+    const list=myOrders().filter(order=>order.handoffStatus!=='Архив');
     const working=list.filter(order=>['Принял работу','В работе'].includes(isCadOperator()?workerStageLabel(order):technicianStatus(order)));
     const checking=list.filter(order=>(isCadOperator()?workerStageLabel(order):technicianStatus(order))==='ОТК');
     const done=list.filter(order=>['Работа сдана','Передал дальше'].includes(isCadOperator()?workerStageLabel(order):technicianStatus(order)));
@@ -415,7 +438,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const next=nextByStage[order.stage]||'',canAdvance=Boolean(next)&&!(cadWorker&&order.stage==='Подготовка'),canRollback=Boolean(previousByStage[order.stage]);
     const preprodActionAllowed=preprodWorker&&order.stage==='Препрод';
     const productionActionAllowed=category1Worker?order.stage==='Техник первой категории':!cadWorker&&!preprodWorker&&order.stage==='Изготовление'&&((frameWorker&&order.manufacturingStatus===manufacturingStatuses[0])||(painterWorker&&order.manufacturingStatus===manufacturingStatuses[1]));
-    const canAccept=techStatus==='Ожидает принятия'&&(!frameWorker||camCanAccept(order))&&(cadWorker?order.stage==='Подготовка'&&productionAssignmentAllowed(order,'cad'):preprodWorker?order.stage==='Подготовка'||order.stage==='На доработке':productionActionAllowed||order.stage==='На доработке');
+    const canAccept=productionAssignmentVisible(order,employee)&&techStatus==='Ожидает принятия'&&(!frameWorker||camCanAccept(order))&&(cadWorker?order.stage==='Подготовка'&&productionAssignmentAllowed(order,'cad'):preprodWorker?order.stage==='Подготовка'||order.stage==='На доработке':productionActionAllowed||order.stage==='На доработке');
     const millingBusy=Boolean(state.millingAction);
     const millingReceipt=order.sharedMilling||order.milling||{};
     const millingActions=frameWorker&&productionActionAllowed&&!canAccept&&camCanSendMilling(order)
@@ -438,7 +461,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const removingFile=state.orderFiles.find(file=>file.id===state.cadRemovalConfirm?.fileId);
     const cadRemovalDialog=removingFile&&state.cadRemovalConfirm.orderId===order.id?`<div class="tech-dialog-backdrop" data-worker-modal="cad-remove"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-remove-cad-title" ${state.cadRemoving?'aria-busy="true"':''}><h2 id="worker-remove-cad-title">Удалить HTML-файл?</h2><p><strong>${safe(removingFile.name)}</strong></p><p>Проверка этого CAD будет отменена во всём заказе. После удаления можно загрузить правильный файл.</p><div class="order-folder-actions"><button type="button" class="btn outline" data-worker-action="cancel-remove-cad" ${state.cadRemoving?'disabled':''}>Отмена</button><button type="button" class="btn primary" data-worker-action="confirm-remove-cad" ${state.cadRemoving?'disabled':''}>${state.cadRemoving?'Удаляем…':'Удалить HTML'}</button></div></section></div>`:'';
 
-    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerOrderStatus(order))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div><ol class="tech-timeline production-timeline" aria-label="Ход выполнения">${stepRows}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p>${qualityPhotosMarkup(order.qualityDecision?.at===order.reworkAt?order.qualityDecision?.photos:[])}<button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${order.stage!=='На доработке'&&!(order.stage==='Моделирование'&&cadReturned&&cadReturnFromChief)&&order.qualityDecision?.photos?.length?`<section class="tech-panel"><h3>Комментарий ОТК</h3><p>${safe(order.qualityDecision.reason)}</p>${qualityPhotosMarkup(order.qualityDecision.photos)}</section>`:''}${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
+    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerOrderStatus(order))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div><ol class="tech-timeline production-timeline" aria-label="Ход выполнения">${stepRows}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p>${qualityPhotosMarkup(order.qualityDecision?.at===order.reworkAt?order.qualityDecision?.photos:[])}<button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':order.handoffStatus==='Архив'?'<p>Заказ принят врачом.</p>':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${order.stage!=='На доработке'&&!(order.stage==='Моделирование'&&cadReturned&&cadReturnFromChief)&&order.qualityDecision?.photos?.length?`<section class="tech-panel"><h3>Комментарий ОТК</h3><p>${safe(order.qualityDecision.reason)}</p>${qualityPhotosMarkup(order.qualityDecision.photos)}</section>`:''}${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
   }
   function profile(){
     const profile=workerProfile();
@@ -618,7 +641,8 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
         const employee=current();
         const order=findMyOrder(action.dataset.orderId);
         const index=order&&stages.indexOf(order.stage);
-        if(!employee||!order)return;
+        if(!employee||!order||order.handoffStatus)return;
+        if(action.dataset.workerAction!=='rollback'&&!productionAssignmentVisible(order,employee))return;
         const cadWorker=isCadOperator(),preprodWorker=!cadWorker&&isPreprod(employee),frameWorker=!cadWorker&&!preprodWorker&&isFrameEmployee(employee),painterWorker=!cadWorker&&!preprodWorker&&isPainterEmployee(employee),category1Worker=isCategory1Employee(employee),statusField=cadWorker?'cadOperatorStatus':preprodWorker?'preprodTechnicianStatus':frameWorker?'frameTechnicianStatus':'painterStatus';
         const preprodActionAllowed=preprodWorker&&order.stage==='Препрод';
         if(category1Worker){

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {reconcileLabOrders,projectLabSnapshot,workProgress,serviceGroups,afterProductionStep,commercialOrdersForLab} from './lab-orders.js';
+import {reconcileLabOrders,projectLabSnapshot,workProgress,workerHandoffStatus,serviceGroups,afterProductionStep,commercialOrdersForLab} from './lab-orders.js';
 import {requiresDoctorCadApproval,productionFlowForOrder,cadReadyForProduction} from './production-routes.js';
 import {workCatalog,isWorkingDay} from './work-catalog.js';
 import {qualityApprovalChange} from './technician.js';
@@ -165,4 +165,20 @@ test('changed finishing specialty starts after CAM without restarting CAD or reo
  assert.equal(reconcileLabOrders(standalone).orderOverrides.SINGLE.stage,'Техник первой категории');
  standalone.orderOverrides.SINGLE={stage:'Работа принята',finalQualityApprovedAt:'2026-11-14'};
  assert.deepEqual(reconcileLabOrders(standalone).orderOverrides.SINGLE,standalone.orderOverrides.SINGLE);
+});
+
+test('worker handoff stays visible until clinic acceptance and respects the reviewing role',()=>{
+ const work={work:'Реставрации',productionType:'analog',cadOperatorStatus:'Передал дальше',preprodTechnicianStatus:'Работа сдана'};
+ for(const stage of ['Изготовление','Техник первой категории','Работа принята','В доставке']){
+  for(const role of ['cad','preprod'])assert.equal(workerHandoffStatus({...work,stage},role),'Передал дальше');
+ }
+ const review={...work,stage:'Контроль качества',qualityRequest:{kind:'cam'}};
+ assert.equal(workerHandoffStatus(review,'cad'),'Передал дальше');
+ assert.equal(workerHandoffStatus(review,'cam'),'');
+ assert.equal(workerHandoffStatus({...work,stage:'Согласование CAD'},'cad'),'');
+ assert.equal(workerHandoffStatus({...work,stage:'На доработке',reworkKind:'cad'},'cad'),'');
+ for(const role of ['preprod','cad','cam','category1','esthetic']){
+  assert.equal(workerHandoffStatus({...work,stage:'Контроль качества',qualityRequest:{kind:'final'}},role),'Передал дальше');
+  assert.equal(workerHandoffStatus({...work,stage:'Принято доктором'},role),'Архив');
+ }
 });
