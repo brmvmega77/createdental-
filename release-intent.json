@@ -1,12 +1,15 @@
 {
-  "task": "Убрать загрузку папки при создании заказа клиникой",
-  "baseCommit": "a202472ebd44a15cc311e9890664c3c7796bf39b",
-  "baseRelease": "20261201T124654Z-a202472ebd44",
+  "task": "Полные палитры VITA и Bleach при создании и редактировании заказа главным техником",
+  "baseCommit": "4dfd3746b83f6fbc3c0d9d960e6aed62a02e3a37",
+  "baseRelease": "20261201T141658Z-4dfd3746b83f",
   "files": [
     "app.js",
     "index.html",
     "release-intent.json",
-    "tools/order-creation-loading.test.mjs"
+    "technician.js",
+    "telegram-bot.js",
+    "tools/urgent-work-api.test.mjs",
+    "work-catalog.js"
   ],
   "removals": []
 }

@@ -2,6 +2,10 @@ const jawPricedNames=new Set(['Каппы','Ложки прикуса','Спли
 // Clinic-specific promo prices apply to newly priced services.
 export const promoPricingEnabled=true;
 export const bleachShades=['BL1','BL2','BL3','BL4'];
+export const restorationShadeGroups=[
+  ['VITA classical', ['A1','A2','A3','A3.5','A4','B1','B2','B3','B4','C1','C2','C3','C4','D2','D3','D4']],
+  ['Bleach (Блич)', bleachShades]
+];
 // Keep the planning add-ons available even when an older persisted catalogue
 // has an empty "Дополнительные работы" section.
 const builtInAdditionalWorkOptions=[

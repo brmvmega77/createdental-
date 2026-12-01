@@ -22,7 +22,7 @@ import {availableClinicDoctors} from './clinic-doctors.js';
 import {createChiefOrder,loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-create-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {bleachShades,restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {restorationShadeGroups,restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {openPricePrint} from './price-print.js?v=restoration-terms-1';
 import {openOrderPrint} from './order-print.js?v=restoration-material-1';
@@ -997,7 +997,6 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const variants=creating?newOrderForm().variants:state.editOrderVariants?.length?state.editOrderVariants:[...(Array.isArray(order.variants)&&order.variants.length?order.variants:[fallback])];
     if(!creating)state.editOrderVariants=variants;
     const draft=creating?order:editOrderFields||order;
-    const shadeOptions=['A1','A2','A3','B1','B2',...bleachShades,'Другой','Не требуется'];
     const serviceOptionsFor=variant=>{const known=workCatalog.some(category=>category.name===variant.work&&category.options.some(option=>(typeof option==='string'?option:option.name)===variant.workOption)),current=!known&&variant.work&&variant.workOption?`<option value="${safe(variant.work+'|'+variant.workOption)}" selected>${safe(variant.workOption)}</option>`:'';return current+workCatalog.map(category=>`<optgroup label="${safe(category.name)}">${category.options.map(option=>{const name=typeof option==='string'?option:option.name;return `<option value="${safe(category.name+'|'+name)}" ${variant.work===category.name&&variant.workOption===name?'selected':''}>${safe(name)}</option>`}).join('')}</optgroup>`).join('')};
     const cards=variants.map((variant,index)=>{
       const modeLocked=editUsesQuantity(variant)||variantUsesJawSplit(variant);
@@ -1020,7 +1019,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       </article>`;
     }).join('');
 
-    const shades=shadeOptions.includes(draft.shade||'')?shadeOptions:[draft.shade||'',...shadeOptions];
+    const currentShade=draft.shade||'';
+    const extraShades=['Другой','Не требуется'];
+    const knownShade=extraShades.includes(currentShade)||restorationShadeGroups.some(([,shades])=>shades.includes(currentShade));
+    const shadeOption=shade=>`<option value="${safe(shade)}"${shade===currentShade?' selected':''}>${safe(shade)}</option>`;
+    const shadeGroups=restorationShadeGroups.map(([name,shades])=>
+      `<optgroup label="${safe(name)}">${shades.map(shadeOption).join('')}</optgroup>`
+    ).join('');
     const today=isoDateLocal(new Date());
     const opening=creating?`<div class="tech-heading"><div><h1>Новый заказ</h1></div></div>
       <section class="tech-dialog tech-order-edit-modal tech-new-order" aria-label="Оформление заказа">`:`<div class="tech-dialog-backdrop" data-tech-modal="order-edit">
@@ -1036,7 +1041,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
             <div class="tech-edit-patient-grid">
               <label>ФИО пациента<input name="patient" value="${safe(draft.patient)}" required></label>
               ${dateField('birth','Дата рождения',draft.birth||'',{today,max:today,clearable:true,idPrefix:'order-edit'})}
-              <label>Цвет<select name="shade"${creating?' required':''}>${shades.map(shade=>`<option value="${safe(shade)}"${shade===(draft.shade||'')?' selected':''}>${shade?safe(shade):creating?'Выберите цвет':'Не указан'}</option>`).join('')}</select></label>
+              <label>Цвет<select name="shade"${creating?' required':''}>${currentShade?(knownShade?'':shadeOption(currentShade)):`<option value="" selected>${creating?'Выберите цвет':'Не указан'}</option>`}${shadeGroups}${extraShades.map(shadeOption).join('')}</select></label>
               ${creating?dateField('due','Срок сдачи',draft.due,{today,max:'9999-12-31',idPrefix:'order-create'}):`<label>Срок<input name="date" value="${safe(draft.date)}" required placeholder="дд.мм.гггг"></label>`}
             </div>${creating?'</section>':''}
 

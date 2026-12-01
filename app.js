@@ -11,7 +11,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=clinic-cad-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {bleachShades,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
@@ -965,15 +965,11 @@ function positionDatePicker(){
 function textInput(value='',placeholder='',key=''){return `<input ${key?`data-field="${key}"`:''} value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}">`}
 function selectInput(options,key=''){const choices=key&&state.form[key]&&!options.includes(state.form[key])?[state.form[key],...options]:options;return `<select ${key?`data-field="${key}"`:''}>${choices.map(o=>`<option ${state.form[key]===o?'selected':''}>${o}</option>`).join('')}</select>`}
 function shadeSelectInput(){
-  const groups=[
-    ['VITA classical', ['A1','A2','A3','A3.5','A4','B1','B2','B3','B4','C1','C2','C3','C4','D2','D3','D4']],
-    ['Bleach (Блич)', bleachShades]
-  ];
   const value=state.form.shade;
   const label=value||'Выберите цвет / оттенок';
   const choice=o=>`<button type="button" class="vita-picker-option${value===o?' selected':''}" data-action="shade-option" data-value="${escapeHtml(o)}" aria-pressed="${value===o}">${escapeHtml(o)}</button>`;
-  const customValue=value&&value!=='Не требуется'&&!groups.some(([,shades])=>shades.includes(value));
-  return `<div class="shade-select" data-shade-select data-field="shade"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="${escapeHtml(value?`Цвет реставрации: ${value}`:label)}"><span>${escapeHtml(label)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${groups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${customValue?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}<div class="vita-picker-none">${choice('Не требуется')}</div></div></dialog></div>`;
+  const customValue=value&&value!=='Не требуется'&&!restorationShadeGroups.some(([,shades])=>shades.includes(value));
+  return `<div class="shade-select" data-shade-select data-field="shade"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="${escapeHtml(value?`Цвет реставрации: ${value}`:label)}"><span>${escapeHtml(label)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${restorationShadeGroups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${customValue?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}<div class="vita-picker-none">${choice('Не требуется')}</div></div></dialog></div>`;
 }
 const activeClinicDoctors=()=> (clinicRecord()?.doctors||[]).filter(item=>item.active!==false);
 function doctorChoice(){
@@ -1628,7 +1624,7 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=restoration-bleach-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=full-order-shades-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){

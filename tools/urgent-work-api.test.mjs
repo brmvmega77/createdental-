@@ -69,7 +69,7 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  assert.equal((await api('chief','/api/portal/orders','PUT',chief.orders.map(o=>o.id==='NORMAL'?{...o,date:'31.02.2026'}:o))).status,400);
  await stop();await start();
  const restored=ok(await api('clinic-a'));assert.equal(restored.orders.find(o=>o.id==='NORMAL').date,'02.01.2000');assert.equal(restored.orders.find(o=>o.id==='GROUP').date,shortDue);assert.equal(restored.orderOverrides.URGENT.urgencyDecision.status,'approved');assert.equal(restored.deliverySettings.urgency.defaultPercent,40);inspect(ok(await api('worker')).orders);
- const createdId='CD-TEST-A1234567',draft={id:createdId,clinicId:'clinic-b',doctorId:'dr-b',patient:'Тест создания',productionType:'analog',shade:'A2',date:'31.12.2099',variants:[{...variant,unitPrice:3250}]};
+ const createdId='CD-TEST-A1234567',draft={id:createdId,clinicId:'clinic-b',doctorId:'dr-b',patient:'Тест создания',productionType:'analog',shade:'A3.5',date:'31.12.2099',variants:[{...variant,unitPrice:3250}]};
  for(const role of ['worker','clinic-a'])assert.equal((await api(role,'/api/portal/orders','POST',draft)).status,403);
  for(const invalid of [{clinicId:'missing'},{doctorId:'foreign'},{date:'31.02.2099'}]){
    assert.equal((await api('chief','/api/portal/orders','POST',{...draft,...invalid})).status,400);
@@ -77,6 +77,10 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  ok(await api('chief','/api/portal/orders','POST',draft));
  assert.equal((await api('chief','/api/portal/orders','POST',draft)).status,409);
  const chiefCreated=ok(await api('clinic-b')).orders.find(order=>order.id===createdId);
+ assert.equal(chiefCreated.shade,'A3.5');
+ const chiefOrders=ok(await api('chief')).orders;
+ ok(await api('chief','/api/portal/orders','PUT',chiefOrders.map(order=>order.id===createdId?{...order,shade:'BL4'}:order)));
+ assert.equal(ok(await api('clinic-b')).orders.find(order=>order.id===createdId).shade,'BL4');
  assert.ok(Math.abs(Date.now()-Date.parse(chiefCreated.createdAt))<60000);
  const historical={...draft,id:'CD-PAST-A1234567',orderDay:'2024-02-29',date:'03.03.2024',variants:[draft.variants[0],{...draft.variants[0],workOption:category.options[1].name,selectedTeeth:[21]}]};
  for(const override of [{orderDay:'2025-02-29'},{orderDay:null},{orderDay:''},{date:'28.02.2024'}]){
