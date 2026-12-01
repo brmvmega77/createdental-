@@ -1,18 +1,12 @@
 {
-  "task": "Автозагрузка файлов заказа при выборе и перетаскивании, уведомление по завершении",
-  "baseCommit": "8b73b535462cb0e4bc01758195c75bb908b6cba1",
-  "baseRelease": "20261201T143440Z-8b73b535462c",
+  "task": "Оформление шага «Зубы и работа» в кабинете клиники",
+  "baseCommit": "4680091b890e838eefa1384014f5bc7be75652dc",
+  "baseRelease": "20261201T145221Z-4680091b890e",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/order-upload-queue.js",
-    "release-intent.json",
-    "styles.css",
-    "technician.js",
-    "tools/order-creation-loading.test.mjs",
-    "tools/order-upload-queue.test.mjs",
-    "worker-upload.test.js",
-    "worker.js"
+    "public/assets/clinic-work-picker.css",
+    "release-intent.json"
   ],
   "removals": []
 }
