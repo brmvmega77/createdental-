@@ -1,16 +1,12 @@
 {
-  "task": "Папки и подборки сканов при создании заказа клиникой",
-  "baseCommit": "84d8446fcf77e101e88c3d7fabb0854a5c64b70a",
-  "baseRelease": "20261201T123426Z-84d8446fcf77",
+  "task": "Исправить тему и адаптивную вёрстку окна срочного заказа",
+  "baseCommit": "54578b031819236af8754941c60b7bac38af96d3",
+  "baseRelease": "20261201T123946Z-54578b031819",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/order-upload-queue.js",
     "release-intent.json",
-    "server.js",
-    "styles.css",
-    "tools/clinic-draft-upload.test.mjs",
-    "tools/order-creation-loading.test.mjs"
+    "styles.css"
   ],
   "removals": []
 }
