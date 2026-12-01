@@ -1,21 +1,18 @@
 {
-  "task": "Файлы заказов на Яндекс Диске без лимита кабинета, с проверкой содержимого и восстановлением подтверждения",
-  "baseCommit": "f8d281bb29a7670aa6fffa1109c11fb4dd1ae4cf",
-  "baseRelease": "20261201T142036Z-f8d281bb29a7",
+  "task": "Автозагрузка файлов заказа при выборе и перетаскивании, уведомление по завершении",
+  "baseCommit": "8b73b535462cb0e4bc01758195c75bb908b6cba1",
+  "baseRelease": "20261201T143440Z-8b73b535462c",
   "files": [
     "app.js",
     "index.html",
-    "portal-client.js",
-    "public/assets/order-file-digest.js",
     "public/assets/order-upload-queue.js",
     "release-intent.json",
-    "server.js",
+    "styles.css",
     "technician.js",
-    "tools/dentalcad-upload.test.mjs",
-    "tools/disk-confirmation.test.mjs",
+    "tools/order-creation-loading.test.mjs",
     "tools/order-upload-queue.test.mjs",
-    "worker.js",
-    "yandex-disk-storage.js"
+    "worker-upload.test.js",
+    "worker.js"
   ],
   "removals": []
 }

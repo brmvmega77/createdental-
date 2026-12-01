@@ -6,7 +6,7 @@ import {orderVariants} from './order-revision.js?v=chief-order-price-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {chatReadingPosition,restoreChatPosition}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-scroll.js':'/assets/chat-scroll.js?v=chat-latest-1');
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-create-1');
-const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,uploadSummary}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=disk-verification-1');
+const {appendUploadQueue,removeUploadQueueItem,uploadSummary,bindOrderFileDrop,drainOrderUploads}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=instant-order-files-1');
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=ui-controls-20261114-1':'/assets/interface-controls.js?v=ui-controls-20261114-1');
@@ -1224,7 +1224,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(!dialog||dialog.orderId!==state.orderId)return '';
     const total=dialog.files.length?Math.floor(dialog.files.reduce((sum,item)=>sum+item.progress,0)/dialog.files.length):0;
     const finished=dialog.files.length&&dialog.files.every(item=>['success','error'].includes(item.status));
-    return `<div class="tech-dialog-backdrop order-upload-backdrop" data-tech-modal="order-upload"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true"><button class="tech-dialog-close" data-tech-order-action="close-upload" aria-label="Закрыть" ${dialog.uploading?'disabled':''}>×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2>Загрузка файлов заказа</h2><p>Добавьте файлы в список и нажмите «Загрузить».</p><label class="upload-dialog-picker ${dialog.uploading?'disabled':''}">${icon('upload',22)}<span>${dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="tech-order-upload-dialog-input" accept="*/*" multiple hidden ${dialog.uploading?'disabled':''}></label>${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-tech-upload-total>${total}%</strong><div class="upload-progress-track"><i data-tech-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-tech-upload-row="${index}"><div><strong>${safe(item.file.name)}</strong><small data-tech-upload-label>${item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?safe(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-tech-order-action="remove-upload" data-index="${index}" aria-label="Убрать файл ${safe(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-tech-upload-bar style="width:${item.progress}%"></i></div></article>`).join('')}</div>`:''}${canUploadQueue(dialog)?'<button type="button" class="btn primary upload-dialog-done" data-tech-order-action="start-upload">Загрузить</button>':dialog.uploading?'<button class="btn primary upload-dialog-done" disabled>Загрузка…</button>':finished?'<button class="btn primary upload-dialog-done" data-tech-order-action="close-upload">Готово</button>':''}</section></div>`;
+    return `<div class="tech-dialog-backdrop order-upload-backdrop" data-tech-modal="order-upload"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true"><button class="tech-dialog-close" data-tech-order-action="close-upload" aria-label="Закрыть">×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2>Загрузка файлов заказа</h2><p>Перетащите файлы сюда или выберите их. Загрузка начнётся сразу.</p><label class="upload-dialog-picker ">${icon('upload',22)}<span>${dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="tech-order-upload-dialog-input" accept="*/*" multiple hidden ></label>${dialog.message&&!dialog.uploading?`<p class="order-upload-result" role="status">${safe(dialog.message)}</p>`:''}${!dialog.uploading&&dialog.files.some(item=>item.status==='error')?`<button type="button" class="btn outline" data-tech-order-action="start-upload">Повторить файлы с ошибкой</button>`:''}${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-tech-upload-total>${total}%</strong><div class="upload-progress-track"><i data-tech-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-tech-upload-row="${index}"><div><strong>${safe(item.file.name)}</strong><small data-tech-upload-label>${item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?safe(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-tech-order-action="remove-upload" data-index="${index}" aria-label="Убрать файл ${safe(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-tech-upload-bar style="width:${item.progress}%"></i></div></article>`).join('')}</div>`:''}${finished&&!dialog.uploading?'<button type="button" class="btn outline upload-dialog-done" data-tech-order-action="close-upload">Готово</button>':''}</section></div>`;
   }
   function syncOrderUploadProgress(index){
     const dialog=state.orderUpload,row=root().querySelector(`[data-tech-upload-row="${index}"]`);if(!dialog||!row)return;
@@ -1233,24 +1233,26 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const total=Math.floor(dialog.files.reduce((sum,file)=>sum+file.progress,0)/dialog.files.length),totalLabel=root().querySelector('[data-tech-upload-total]'),totalBar=root().querySelector('[data-tech-upload-total-bar]');if(totalLabel)totalLabel.textContent=`${total}%`;if(totalBar)totalBar.style.width=`${total}%`;
   }
   function queueOrderUpload(selected){
-    if(state.orderUpload?.uploading)return;
-    state.orderUpload??={orderId:state.orderId,uploading:false,files:[]};
-    if(appendUploadQueue(state.orderUpload,selected))toast('Проверьте формат файлов. Пустые файлы загрузить нельзя.');
+    const dialog=state.orderUpload??={orderId:state.orderId,files:[]};
+    if(appendUploadQueue(dialog,selected))toast('Проверьте формат файлов. Пустые файлы загрузить нельзя.');
     render();
+    return startOrderUpload(false);
   }
-  async function startOrderUpload(){
-    const dialog=state.orderUpload;if(!canUploadQueue(dialog))return;
-    dialog.uploading=true;render();
-    for(let index=0;index<dialog.files.length;index++){
-      const item=dialog.files[index];if(item.status==='success')continue;
-      item.status='uploading';item.progress=0;item.error='';syncOrderUploadProgress(index);
-      try{const purpose=/\.html$/i.test(item.file.name)?'cad-review':'order-file';const uploaded=await uploadOrderFile(dialog.orderId,item.file,{purpose,onProgress:progress=>{item.progress=progress;syncOrderUploadProgress(index)}});item.alreadyRecorded=Boolean(uploaded.alreadyRecorded);item.progress=100;item.status='success'}catch(error){item.status='error';item.error=error.message}
-      syncOrderUploadProgress(index);
-    }
-    const result=await loadOrderFiles(dialog.orderId).catch(()=>null);
-    if(result&&state.orderId===dialog.orderId){orderFilesState.files=result.files||[];orderFilesState.folderUrl=result.folderUrl||''}
-    dialog.uploading=false;
-    toast(uploadSummary(dialog.files));render();
+  async function startOrderUpload(retry=true){
+    const dialog=state.orderUpload;if(!dialog)return;
+
+    const row=index=>{if(state.orderUpload===dialog)syncOrderUploadProgress(index)};
+    const processed=await drainOrderUploads(dialog,{retry,render,row,
+      transfer:(item,index)=>uploadOrderFile(dialog.orderId,item.file,{purpose:/\.html$/i.test(item.file.name)?'cad-review':'order-file',onProgress:progress=>{item.progress=progress;row(index)}}),
+      refresh:async()=>{
+        const result=await loadOrderFiles(dialog.orderId).catch(()=>null);
+        if(result&&state.orderId===dialog.orderId){orderFilesState.files=result.files||[];orderFilesState.folderUrl=result.folderUrl||''}
+      }
+    });
+    if(!processed)return;
+    dialog.message=uploadSummary(dialog.files);
+
+    toast(dialog.message);
   }
   function orderServiceCards(order){
     const variants=Array.isArray(order.variants)&&order.variants.length?order.variants:[{toothMode:order.toothMode||'Одиночка',bridgeRanges:order.bridgeRanges||[],selectedTeeth:order.teeth||[],work:order.work,workOption:order.material,units:order.quantity}];
@@ -2140,6 +2142,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     void moveTaskToStatus(id,status);
   });
   document.addEventListener('dragend',()=>{if(taskDragId)clearTaskDrag()});
+  bindOrderFileDrop('[data-tech-modal="order-upload"] .order-upload-dialog',queueOrderUpload,toast);
   document.addEventListener('click',async event=>{
     if(currentUser()?.role!=='technician')return;
     if(event.target.matches?.('#chief-mobile-menu[open],.chief-order-actions-sheet[open]')){event.target.close();return}
@@ -2389,7 +2392,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(toothControl){if(!editOrderSaving)changeEditTeeth(toothControl);return;}
     const modal=event.target.closest('[data-tech-modal]');
     if(event.target===modal&&modal?.dataset.techModal==='quality-rework'){closeQualityRework();return}
-    if(modal&&event.target===modal){if(state.orderUpload?.uploading||editOrderSaving)return;if(modal.dataset.techModal==='cad-preview'){cadPreviewRequest++;if(state.cadPreview?.url)URL.revokeObjectURL(state.cadPreview.url)}state.editOrderId=null;state.editOrderVariants=null;state.confirmOrderDeleteId=null;state.orderUpload=null;state.cadPreview=null;render();return}
+    if(modal&&event.target===modal){if(editOrderSaving)return;if(modal.dataset.techModal==='cad-preview'){cadPreviewRequest++;if(state.cadPreview?.url)URL.revokeObjectURL(state.cadPreview.url)}state.editOrderId=null;state.editOrderVariants=null;state.confirmOrderDeleteId=null;state.orderUpload=null;state.cadPreview=null;render();return}
       const orderAction=event.target.closest('[data-tech-order-action]');
     if(orderAction){
       orderAction.closest('.chief-order-actions-sheet[open]')?.close();
@@ -2490,7 +2493,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       if(action==='open-upload'){state.orderUpload={orderId:id||state.orderId,uploading:false,files:[]};render();return}
       if(action==='start-upload'){startOrderUpload();return}
       if(action==='remove-upload'){removeUploadQueueItem(state.orderUpload,Number(orderAction.dataset.index));render();return}
-      if(action==='close-upload'){if(!state.orderUpload?.uploading){state.orderUpload=null;render()}return}
+      if(action==='close-upload'){state.orderUpload=null;render();return}
       if(action==='close-modal'){if(editOrderSaving)return;state.editOrderId=null;state.editOrderVariants=null;state.confirmOrderDeleteId=null;render();return}
       if(action==='confirm-delete'){deleteOrderRecord(id);state.confirmOrderDeleteId=null;return}
     }

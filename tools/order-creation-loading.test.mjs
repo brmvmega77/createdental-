@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {bindOrderFileDrop,uploadSummary} from '../public/assets/order-upload-queue.js';
 import {requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const action=source.slice(source.indexOf('function requireRestorationMaterials(){'),source.indexOf('function repeatOrder('));
@@ -74,26 +75,31 @@ test('a clinic can add individual files in batches without replacing earlier sca
  context.queueClinicDraftFiles([upper,{name:'photos.zip',size:150,lastModified:2}]);
  assert.deepEqual(context.state.uploaded.map(item=>item.file),[upper,lower,{name:'photos.zip',size:150,lastModified:2}]);
 });
-test('folder selection is unavailable and a mixed drop queues only the individual files',()=>{
+test('all order drop zones read desktop file items and FileList, including a mixed folder drop',async t=>{
  const picker=source.slice(source.indexOf('function extraStep(){'),source.indexOf('function urgentWorkDialog(){'));
  assert.doesNotMatch(picker,/webkitdirectory|upload-folder-input/);
  assert.match(picker,/id="upload-input"[^>]*multiple/);
- let drop;
- const queued=[],messages=[],file={name:'upper.stl'},directory={name:'models.zip'};
- const context={document:{addEventListener:(name,handler)=>{drop=handler}},queueClinicDraftFiles:files=>queued.push(...files),notify:text=>messages.push(text)};
- vm.runInNewContext(source.slice(source.indexOf("document.addEventListener('drop',event=>{"),source.indexOf('async function saveClinicProfile')),context);
- const send=items=>drop({target:{closest:()=>({classList:{remove(){}}})},preventDefault(){},dataTransfer:{items,files:items.map(item=>item.getAsFile())}});
- const folderItem={kind:'file',webkitGetAsEntry:()=>({isDirectory:true}),getAsFile:()=>directory};
- const fileItem={kind:'file',getAsFile:()=>file};
- send([folderItem]);assert.deepEqual(queued,[]);
- send([folderItem,fileItem]);assert.deepEqual(queued,[file]);assert.equal(messages.length,2);
- send([fileItem]);assert.deepEqual(queued,[file,file]);
+ assert.match(source,/bindOrderFileDrop\('\.clinic-scan-picker',queueClinicDraftFiles/);
+ const handlers={},queued=[],messages=[],file={name:'upper.stl',size:10},folder={name:'models'};
+ globalThis.document={addEventListener:(name,fn)=>{handlers[name]=fn}};
+ t.after(()=>delete globalThis.document);
+ bindOrderFileDrop('.clinic-scan-picker',files=>queued.push(...files),msg=>messages.push(msg));
+ const zone={querySelector:()=>null,isConnected:true,classList:{remove(){},add(){}}};
+ const event=(items,files)=>({target:{closest:()=>zone},preventDefault(){this.prevented=true},dataTransfer:{items,files}});
+ const directory={kind:'file',webkitGetAsEntry:()=>({isDirectory:true}),getAsFile:()=>folder};
+ const item={kind:'file',getAsFile:()=>file};
+ const over=event([],[]);handlers.dragover(over);assert(over.prevented);assert.equal(over.dataTransfer.dropEffect,'copy');
+ await handlers.drop(event([directory],[folder]));assert.deepEqual(queued,[]);
+ await handlers.drop(event([directory,item],[folder,file]));assert.deepEqual(queued,[file]);
+ await handlers.drop(event([item],[]));await handlers.drop(event([],[file]));
+ await handlers.drop(event([{kind:'file',getAsFile:()=>null,webkitGetAsEntry:()=>({isFile:true,file:resolve=>resolve(file)})}],[]));
+ assert.deepEqual(queued,[file,file,file,file]);assert.equal(messages.length,2);
 });
 test('each selected file starts uploading before order creation and reports its own status',async()=>{
  const input=[{name:'scan.stl'},{name:'photo.NEF'},{name:'photo.CR3'},{name:'scan.ply'}];
- const done=new Map(),progress=new Map();
+ const done=new Map(),progress=new Map(),messages=[];
  const context={
-  state:{uploaded:input.map((file,id)=>({id,file,status:'waiting',progress:0}))},AbortController,
+  uploadSummary,notify:msg=>messages.push(msg),state:{uploaded:input.map((file,id)=>({id,file,status:'waiting',progress:0}))},AbortController,
   document:{querySelector:()=>null,querySelectorAll:()=>[]},
   uploadClinicDraftFile:(file,options)=>new Promise(resolve=>{done.set(file.name,resolve);progress.set(file.name,options.onProgress)})
  };
@@ -107,7 +113,9 @@ test('each selected file starts uploading before order creation and reports its 
  await new Promise(setImmediate);
  assert.equal(context.state.uploaded[1].status,'success');
  assert.equal(context.state.uploaded[1].uploadId,'ready');
- assert(done.has('scan.ply'));
+ assert(done.has('scan.ply'));assert.equal(messages.length,0);
+ for(const name of ['scan.stl','photo.CR3','scan.ply'])done.get(name)({file:{id:name},expiresAt:'2030-01-01'});
+ await new Promise(setImmediate);assert.deepEqual(messages,['Все файлы загружены на Яндекс Диск']);
 });
 test('a lost response is recovered using the same order number',async()=>{
  const {context,orders}=harness({savePortal:async()=>{throw Error('connection lost')},loadPortalSection:async()=>({orders:[{id:'TEST',sum:'9 000 ₽'}]})});
