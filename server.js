@@ -1081,8 +1081,9 @@ function cleanUploadName(value){
 function safeDiskSegment(value){
   return String(value||'unknown').replace(/[^\p{L}\p{N}._-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,80)||'unknown';
 }
+const scanFileTypes={'.dcm':'application/dicom','.dicom':'application/dicom','.obj':'application/octet-stream'};
 function validateUploadDescription({name,size,type,purpose='order-file'}){
-  const safeName=cleanUploadName(name),ext=path.extname(safeName).toLowerCase(),storedType=sharedAttachmentTypes[ext],bytes=Number(size);
+  const safeName=cleanUploadName(name),ext=path.extname(safeName).toLowerCase(),storedType=sharedAttachmentTypes[ext]||(purpose==='order-file'&&scanFileTypes[ext]),bytes=Number(size);
   if(!safeName||!storedType)throw new Error('Формат файла не поддерживается');
   if(!Number.isSafeInteger(bytes)||bytes<1)throw new Error('Файл пустой');
   if(bytes>maximumAttachmentSize)throw new Error('Файл больше 200 МБ');

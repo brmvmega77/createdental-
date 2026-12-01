@@ -93,7 +93,14 @@ test('clinic uploads are private and durable until placed in a single order, wit
   assert(!diskCalls().some(call=>call.pathname==='/resources/publish'));
   await stop();await start();
 
-  const ids=[first.uploadId,second.uploadId];
+  const extraNames=['lower.ply','bite.obj','slice.dcm','models.zip','photos.zip',...Array.from({length:7},(_,i)=>'scan-'+i+'.stl')];
+  const extraIds=[];
+  for(const name of extraNames){
+    const upload=expectStatus(await init(name),200);
+    expectStatus(await complete(upload.uploadId),201);
+    extraIds.push(upload.uploadId);
+  }
+  const ids=[first.uploadId,second.uploadId,...extraIds];
   expectStatus(await complete(first.uploadId),200);
   expectStatus(await api('/api/portal/orders','other','PUT',[draftOrder('CD-OTHER','other',ids)]),409);
   expectStatus(await api('/api/portal/orders','own','PUT',[draftOrder('CD-DUPLICATE','own',[ids[0],ids[0]])]),400);
@@ -123,10 +130,10 @@ test('clinic uploads are private and durable until placed in a single order, wit
   assert(!Object.hasOwn(saved[0],'draftUploadIds'));
   expectStatus(await api('/api/portal/orders','own','PUT',[draftOrder('CD-REUSE','own',ids),saved[0]]),409);
   expectStatus(await api('/api/orders/CD-FILES/files','other'),404);
-  assert.deepEqual(expectStatus(await api('/api/orders/CD-FILES/files'),200).files.map(file=>file.name),['photo.NEF','scan.stl']);
+  assert.deepEqual(expectStatus(await api('/api/orders/CD-FILES/files'),200).files.map(file=>file.name),['photo.NEF','scan.stl',...extraNames]);
   const calls=diskCalls();
-  assert.equal(calls.filter(call=>call.pathname==='/resources/upload').length,3);
+  assert.equal(calls.filter(call=>call.pathname==='/resources/upload').length,3+extraNames.length);
   assert(calls.filter(call=>call.pathname==='/resources/copy').every(call=>call.from.includes('/Черновики заказов/own/')&&call.diskPath.startsWith('/clients/2026/11/FILES/')));
   await stop();await start();
-  assert.equal(expectStatus(await api('/api/orders/CD-FILES/files'),200).files.length,2);
+  assert.equal(expectStatus(await api('/api/orders/CD-FILES/files'),200).files.length,ids.length);
 });

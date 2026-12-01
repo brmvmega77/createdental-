@@ -3595,7 +3595,11 @@ html[data-theme="dark"] .clinic-suborder-progress{background:#343a41}
 .order-extra-layout .upload-zone input[type=file] {
   position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;
 }
-.order-extra-layout .upload-zone:focus-within {outline:2px solid currentColor;outline-offset:2px}
+.order-extra-layout .clinic-scan-picker {height:auto;min-height:112px;padding:14px;cursor:default}
+.clinic-scan-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.clinic-scan-actions label.btn {position:relative;cursor:pointer}
+.clinic-scan-actions label:focus-within {outline:2px solid currentColor;outline-offset:2px}
+.order-extra-layout .upload-zone:not(.clinic-scan-picker):focus-within {outline:2px solid currentColor;outline-offset:2px}
 .order-extra-layout textarea {min-height:96px;resize:vertical}
 #app .order-extra-layout .hint {color:var(--night-muted,#666)}
 html[data-theme="dark"] #app .order-extra-layout .field > span:first-child {color:var(--night-muted)!important}

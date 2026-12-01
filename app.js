@@ -3,7 +3,7 @@ const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('
 import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
-const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=clinic-draft-upload-1');
+const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=clinic-scan-batches-1');
 import {chatReadingPosition,restoreChatPosition} from '/assets/chat-scroll.js?v=chat-latest-1';
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
 import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1';
@@ -246,6 +246,10 @@ const clinicTranslations={
 'Добавить':['Ավելացնել','Qo‘shish','Қосу','إضافة'],
 'Дополнительная информация':['Լրացուցիչ տեղեկություններ','Qo‘shimcha ma’lumot','Қосымша ақпарат','معلومات إضافية'],
 'Файлы заказа — сканы, КТ и фото':['Պատվերի ֆայլեր՝ սկաներ, ԿՏ և լուսանկարներ','Buyurtma fayllari — skanerlar, KT va rasmlar','Тапсырыс файлдары — скан, КТ және фотосуреттер','ملفات الطلب — المسح والأشعة المقطعية والصور'],
+'Добавить ещё файлы':['Ավելացնել այլ ֆայլեր','Yana fayl qo‘shish','Тағы файл қосу','إضافة ملفات أخرى'],
+'Выбрать папку':['Ընտրել պանակ','Jild tanlash','Қалтаны таңдау','اختيار مجلد'],
+'Или перетащите сюда несколько файлов':['Կամ մի քանի ֆայլ քաշեք այստեղ','Yoki bir nechta faylni shu yerga torting','Немесе бірнеше файлды осында сүйреңіз','أو اسحب عدة ملفات إلى هنا'],
+'Сканы, фотографии и архивы можно добавлять в несколько приёмов. До 200 МБ на файл.':['Սկաները, լուսանկարները և արխիվները կարող եք ավելացնել մի քանի փուլով։ Յուրաքանչյուր ֆայլ՝ մինչև 200 ՄԲ։','Skanlar, rasmlar va arxivlarni bir necha marta qo‘shish mumkin. Har bir fayl 200 MB gacha.','Скандарды, фотосуреттер мен архивтерді бірнеше рет қосуға болады. Әр файл 200 МБ дейін.','يمكن إضافة المسوحات والصور والأرشيفات على دفعات. حتى 200 ميغابايت لكل ملف.'],
 'Перетащите файлы сюда':['Քաշեք ֆայլերն այստեղ','Fayllarni shu yerga torting','Файлдарды осында сүйреңіз','اسحب الملفات إلى هنا'],
 'или нажмите, чтобы выбрать':['կամ սեղմեք՝ ընտրելու համար','yoki tanlash uchun bosing','немесе таңдау үшін басыңыз','أو انقر للاختيار'],
 'Изображения, PDF, 3D-файлы, архивы и документы — до 200 МБ на файл. Файлы прикрепятся к заказу.':['Պատկերներ, PDF, 3D ֆայլեր, արխիվներ և փաստաթղթեր՝ մինչև 200 ՄԲ յուրաքանչյուր ֆայլի համար։ Ֆայլերը կկցվեն պատվերին։','Rasm, PDF, 3D fayl, arxiv va hujjatlar — har bir fayl 200 MB gacha. Fayllar buyurtmaga biriktiriladi.','Суреттер, PDF, 3D файлдар, архивтер мен құжаттар — әр файл 200 МБ дейін. Файлдар тапсырысқа тіркеледі.','صور وPDF وملفات ثلاثية الأبعاد وأرشيفات ومستندات — حتى 200 ميغابايت للملف. ستُرفق الملفات بالطلب.'],
@@ -1074,13 +1078,17 @@ function syncClinicDraftFile(item,progressOnly=false){
 }
 function queueClinicDraftFiles(files){
   const rejected=[];
+  const fileKey=file=>JSON.stringify([file.webkitRelativePath||file.name,file.size,file.lastModified]);
+  const known=new Set(state.uploaded.map(item=>fileKey(item.file)));
   for(const file of files){
     if(!isClinicDraftFileAllowed(file)){rejected.push(file.name);continue}
-    if(state.uploaded.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified))continue;
+    const key=fileKey(file);
+    if(known.has(key))continue;
+    known.add(key);
     state.uploaded.push({id:crypto.randomUUID(),file,progress:0,status:'waiting',error:''});
   }
   render();
-  if(rejected.length)notify(`Не добавлено: ${rejected.join(', ')}. Выберите файлы поддерживаемых форматов до 200 МБ.`);
+  if(rejected.length)notify(`Пропущено файлов: ${rejected.length} (${rejected.slice(0,3).join(', ')}${rejected.length>3?'…':''}). Проверьте формат и размер: до 200 МБ на файл.`);
   pumpClinicDraftUploads();
 }
 let activeClinicDraftUploads=0;
@@ -1132,10 +1140,15 @@ function extraStep(){
       <div class="order-extra-column">
         ${deadline}
         <div class="field"><span>Файлы заказа — сканы, КТ и фото</span>
-          <label class="upload-zone">${icon('upload',26)}<span>Перетащите файлы сюда<br>или нажмите, чтобы выбрать</span>
-            <input type="file" id="upload-input" aria-label="Выбрать файлы заказа" aria-describedby="order-file-limit" accept="*/*" multiple>
-          </label>
-          <small class="hint" id="order-file-limit">До 200 МБ на файл. Загрузка начинается сразу после выбора.</small>${attachmentTiles({includeAdd:false})}
+          <div class="upload-zone clinic-scan-picker">
+            ${icon('upload',24)}
+            <div class="clinic-scan-actions">
+              <label class="btn outline"><span>${state.uploaded?.length?'Добавить ещё файлы':'Выбрать файлы'}</span><input type="file" id="upload-input" aria-describedby="order-file-limit" multiple></label>
+              ${typeof HTMLInputElement!=='undefined'&&'webkitdirectory' in HTMLInputElement.prototype?'<label class="btn outline"><span>Выбрать папку</span><input type="file" id="upload-folder-input" aria-describedby="order-file-limit" webkitdirectory multiple></label>':''}
+            </div>
+            <small>Или перетащите сюда несколько файлов</small>
+          </div>
+          <small class="hint" id="order-file-limit">Сканы, фотографии и архивы можно добавлять в несколько приёмов. До 200 МБ на файл.</small>${attachmentTiles({includeAdd:false})}
         </div>
         ${comment}
       </div>
@@ -2189,7 +2202,7 @@ document.addEventListener('change',async event=>{
     }catch(error){notify(error.message||'Не удалось загрузить логотип')}
     return;
   }
-  if(event.target.id==='upload-input'){
+  if(event.target.id==='upload-input'||event.target.id==='upload-folder-input'){
     const files=Array.from(event.target.files||[]);
     event.target.value='';queueClinicDraftFiles(files);
   }

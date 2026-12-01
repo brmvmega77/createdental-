@@ -1,15 +1,16 @@
 {
-  "task": "Добавить оттенки Bleach при заказе реставраций",
-  "baseCommit": "54a0b4227035999942ce3dc297f259bbf1bb8a26",
-  "baseRelease": "20261129T124723Z-54a0b4227035",
+  "task": "Папки и подборки сканов при создании заказа клиникой",
+  "baseCommit": "84d8446fcf77e101e88c3d7fabb0854a5c64b70a",
+  "baseRelease": "20261201T123426Z-84d8446fcf77",
   "files": [
     "app.js",
     "index.html",
-    "lab-orders.test.js",
+    "public/assets/order-upload-queue.js",
     "release-intent.json",
-    "technician.js",
-    "telegram-bot.js",
-    "work-catalog.js"
+    "server.js",
+    "styles.css",
+    "tools/clinic-draft-upload.test.mjs",
+    "tools/order-creation-loading.test.mjs"
   ],
   "removals": []
 }

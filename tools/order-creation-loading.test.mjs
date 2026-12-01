@@ -64,6 +64,16 @@ test('creation submits confirmed IDs, waits for attachments to be linked and exc
   await blocked.context.createOrder();assert(!blocked.events.includes('show'));assert.equal(blocked.orders.length,0);
  }
 });
+test('a clinic can add files and folders in batches without replacing earlier scans',()=>{
+ const context={state:{uploaded:[]},crypto,render:()=>{},notify:()=>{},isClinicDraftFileAllowed:()=>true};
+ vm.createContext(context);vm.runInContext(draftUploads,context);
+ context.pumpClinicDraftUploads=()=>{};
+ const upper={name:'scan.stl',size:123,lastModified:1,webkitRelativePath:'patient/upper/scan.stl'};
+ const lower={...upper,webkitRelativePath:'patient/lower/scan.stl'};
+ context.queueClinicDraftFiles([upper,lower]);
+ context.queueClinicDraftFiles([upper,{name:'photos.zip',size:150,lastModified:2}]);
+ assert.deepEqual(context.state.uploaded.map(item=>item.file),[upper,lower,{name:'photos.zip',size:150,lastModified:2}]);
+});
 test('each selected file starts uploading before order creation and reports its own status',async()=>{
  const input=[{name:'scan.stl'},{name:'photo.NEF'},{name:'photo.CR3'},{name:'scan.ply'}];
  const done=new Map(),progress=new Map();
