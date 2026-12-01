@@ -1,15 +1,21 @@
 {
-  "task": "Полные палитры VITA и Bleach при создании и редактировании заказа главным техником",
-  "baseCommit": "4dfd3746b83f6fbc3c0d9d960e6aed62a02e3a37",
-  "baseRelease": "20261201T141658Z-4dfd3746b83f",
+  "task": "Файлы заказов на Яндекс Диске без лимита кабинета, с проверкой содержимого и восстановлением подтверждения",
+  "baseCommit": "f8d281bb29a7670aa6fffa1109c11fb4dd1ae4cf",
+  "baseRelease": "20261201T142036Z-f8d281bb29a7",
   "files": [
     "app.js",
     "index.html",
+    "portal-client.js",
+    "public/assets/order-file-digest.js",
+    "public/assets/order-upload-queue.js",
     "release-intent.json",
+    "server.js",
     "technician.js",
-    "telegram-bot.js",
-    "tools/urgent-work-api.test.mjs",
-    "work-catalog.js"
+    "tools/dentalcad-upload.test.mjs",
+    "tools/disk-confirmation.test.mjs",
+    "tools/order-upload-queue.test.mjs",
+    "worker.js",
+    "yandex-disk-storage.js"
   ],
   "removals": []
 }

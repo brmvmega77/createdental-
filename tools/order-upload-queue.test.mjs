@@ -2,19 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {appendUploadQueue,canUploadQueue,removeUploadQueueItem} from '../public/assets/order-upload-queue.js';
+import {appendUploadQueue,canUploadQueue,removeUploadQueueItem,uploadSummary} from '../public/assets/order-upload-queue.js';
 const source=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const file=(name,size=100)=>({name,size,lastModified:1});
 function harness(name,options={}){
  const text=source(name),worker=name==='worker.js',queue=worker?'queueWorkerOrderUpload':'queueOrderUpload',start=worker?'startWorkerOrderUpload':'startOrderUpload';
  const from=text.indexOf(`function ${queue}(`),to=text.indexOf(worker||name==='technician.js'?'  function orderServiceCards':'function createdOrderHistoryMarkup',from);
- const calls=[],messages=[],context={state:{orderId:'ORDER',orderUpload:{orderId:'ORDER',files:[],uploading:false,mode:options.mode||'files'}},appendUploadQueue,canUploadQueue,removeUploadQueueItem,render:()=>{},syncOrderUploadProgress:()=>{},syncWorkerOrderUploadProgress:()=>{},notify:message=>messages.push(message),toast:message=>messages.push(message),uploadOrderFile:async(id,file,settings)=>{calls.push([id,file.name,settings.purpose]);settings.onProgress(50);return options.upload?options.upload(file):{id:file.name}},loadOrderFiles:async()=>({files:[],folderUrl:'folder'}),orderFilesState:{},findMyOrder:id=>({id}),submitCadReview:async(...args)=>{calls.push(['review',...args]);if(options.review)return options.review();return {}},readOrders:()=>({}),localStorage:{setItem:()=>{}}};
+ const calls=[],messages=[],context={state:{orderId:'ORDER',orderUpload:{orderId:'ORDER',files:[],uploading:false,mode:options.mode||'files'}},appendUploadQueue,canUploadQueue,removeUploadQueueItem,uploadSummary,render:()=>{},syncOrderUploadProgress:()=>{},syncWorkerOrderUploadProgress:()=>{},notify:message=>messages.push(message),toast:message=>messages.push(message),uploadOrderFile:async(id,file,settings)=>{calls.push([id,file.name,settings.purpose]);settings.onProgress(50);return options.upload?options.upload(file):{id:file.name}},loadOrderFiles:async()=>({files:[],folderUrl:'folder'}),orderFilesState:{},findMyOrder:id=>({id}),submitCadReview:async(...args)=>{calls.push(['review',...args]);if(options.review)return options.review();return {}},readOrders:()=>({}),localStorage:{setItem:()=>{}}};
  vm.createContext(context);vm.runInContext(text.slice(from,to),context);
  return {context,calls,messages,queue:files=>context[queue](files),start:()=>context[start]()};
 }
-test('queue preserves successive selections, deduplicates and enforces a total limit of ten',()=>{
+test('queue preserves successive selections, deduplicates and accepts larger files and batches of more than ten',()=>{
  const dialog={files:[],uploading:false};appendUploadQueue(dialog,[file('first.stl')]);appendUploadQueue(dialog,[file('second.pdf'),file('first.stl')]);
- assert.deepEqual(dialog.files.map(item=>item.file.name),['first.stl','second.pdf']);assert.equal(appendUploadQueue(dialog,[...Array.from({length:10},(_,i)=>file(i+'.stl')),file('bad.exe'),file('huge.stl',201*1024*1024)]),4);assert.equal(dialog.files.length,10);
+ assert.deepEqual(dialog.files.map(item=>item.file.name),['first.stl','second.pdf']);assert.equal(appendUploadQueue(dialog,[...Array.from({length:10},(_,i)=>file(i+'.stl')),file('bad.exe'),file('huge.stl',201*1024*1024)]),1);assert.equal(dialog.files.length,13);
  assert(removeUploadQueueItem(dialog,0));assert.equal(dialog.files[0].file.name,'second.pdf');assert(!removeUploadQueueItem(dialog,-1));
  const before=dialog.files.length;dialog.uploading=true;appendUploadQueue(dialog,[file('later.stl')]);assert(!removeUploadQueueItem(dialog,0));assert.equal(dialog.files.length,before);assert(!canUploadQueue(dialog));
 });
@@ -24,6 +24,11 @@ for(const name of ['app.js','technician.js','worker.js']){
   assert.equal(h.calls.length,0);assert.equal(h.context.state.orderUpload.files.length,2);await h.start();
   assert.deepEqual(h.calls.map(call=>call.slice(0,2)),[['ORDER','one.stl'],['ORDER','two.pdf']]);assert(h.context.state.orderUpload.files.every(item=>item.status==='success'));
   h.queue([file('three.stl')]);assert.equal(h.calls.length,2);await h.start();assert.equal(h.calls.length,3);assert.equal(h.calls.at(-1)[1],'three.stl');
+ });
+ test(name+': confirmed existing files show the no-reupload notice',async()=>{
+  const h=harness(name,{upload:async()=>({id:'existing',alreadyRecorded:true})});
+  h.queue([file('existing.stl')]);await h.start();
+  assert.equal(h.context.state.orderUpload.files[0].status,'success');assert(h.messages.some(message=>message.includes('Повторная загрузка не нужна')));
  });
  test(name+': double clicks are blocked and retry sends only failed files',async()=>{
   let resolve,fail=true;const pending=new Promise(done=>resolve=done),h=harness(name,{upload:async f=>{if(f.name==='bad.stl'&&fail)throw Error('network');await pending;return {id:f.name}}});

@@ -31,7 +31,7 @@ import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
-import {createDiskUpload,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
+import {createDiskUpload,diskFolderFiles,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
 import {requiresRestorationShade,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
@@ -1086,7 +1086,7 @@ function validateUploadDescription({name,size,type,purpose='order-file'}){
   const safeName=cleanUploadName(name),ext=path.extname(safeName).toLowerCase(),storedType=sharedAttachmentTypes[ext]||(purpose==='order-file'&&scanFileTypes[ext]),bytes=Number(size);
   if(!safeName||!storedType)throw new Error('Формат файла не поддерживается');
   if(!Number.isSafeInteger(bytes)||bytes<1)throw new Error('Файл пустой');
-  if(bytes>maximumAttachmentSize)throw new Error('Файл больше 200 МБ');
+  if(purpose!=='order-file'&&bytes>maximumAttachmentSize)throw new Error('Файл больше 200 МБ');
   if(!['order-file','result-photo','source-photo','message-file','cad-review','cad-review-attachment','quality-photo'].includes(purpose))throw new Error('Неизвестный тип файла');
   if(ext==='.html'&&!['cad-review','cad-review-attachment'].includes(purpose))throw new Error('HTML можно загрузить только для согласования CAD');
   if(purpose==='cad-review'&&ext!=='.html')throw new Error('Для согласования CAD нужен HTML-файл');
@@ -1223,6 +1223,25 @@ function duplicateOrderFile(orderId,description,metadata={}){
     return Boolean(hash&&file.md5&&String(file.md5)===hash);
   })||null;
 }
+async function existingDiskUpload(item,sha256,uploadedBy){
+  const token=readIntegrationSecret('yandexDiskToken'),folder=orderDiskFolder(item.orderId);
+  const knownPaths=new Map();
+  for(const [orderId,files] of Object.entries(orderFiles)){
+    for(const file of files)if(file.diskPath?.startsWith(folder+'/'))knownPaths.set(file.diskPath,{orderId,file});
+  }
+  for await(const entry of diskFolderFiles(token,folder)){
+    if(Number(entry.size)!==item.size||!entry.sha256)continue;
+    const diskPath=folder+'/'+entry.name,known=knownPaths.get(diskPath);
+    if(known&&(known.orderId!==item.orderId||(known.file.purpose||'order-file')!=='order-file'))continue;
+    const originalName=known?.file.name||entry.name.replace(/^\d{4}-\d{2}-\d{2}-[a-f0-9]{16}-/,'');
+    if(originalName!==item.name)continue;
+    if(!sha256)return {mode:'verify'};
+    if(entry.sha256.toLowerCase()!==sha256)continue;
+    const result=await confirmStoredOrderFile({...item,diskPath,sha256},uploadedBy);
+    return {...result,mode:'existing',alreadyRecorded:true};
+  }
+  return null;
+}
 async function signedDiskRecordUrl(record){
   if(record?.storage!=='yandex-disk'||!record.diskPath)return '';
   return diskDownloadUrl(readIntegrationSecret('yandexDiskToken'),record.diskPath);
@@ -1234,11 +1253,20 @@ async function streamDiskRecord(res,record){
   const length=response.headers.get('content-length');if(length)headers['Content-Length']=length;
   res.writeHead(200,headers);for await(const chunk of response.body)res.write(chunk);res.end();
 }
+const orderConfirmationJobs=new Map();
+async function confirmStoredOrderFile(item,uploadedBy){
+  const previous=orderConfirmationJobs.get(item.orderId)||Promise.resolve();
+  const job=previous.catch(()=>{}).then(()=>completeDiskUpload(item,uploadedBy));
+  orderConfirmationJobs.set(item.orderId,job);
+  try{return await job}
+  finally{if(orderConfirmationJobs.get(item.orderId)===job)orderConfirmationJobs.delete(item.orderId)}
+}
 async function completeDiskUpload(item,uploadedBy){
   const token=readIntegrationSecret('yandexDiskToken');
   if(!token)throw new Error('Яндекс Диск не подключён');
   const metadata=await diskMetadata(token,item.diskPath);
   if(Number(metadata.size)!==item.size)throw new Error('Размер загруженного файла не совпадает');
+  if(item.sha256&&metadata.sha256?.toLowerCase()!==item.sha256)throw new Error('Содержимое файла на Диске изменилось. Повторите проверку');
   if(item.target==='message'||item.target==='telegram-draft'){
     const existing=Object.values(clinicMessageFiles).find(file=>file?.storage==='yandex-disk'&&file.diskPath===item.diskPath);
     if(existing)return {target:'message',attachment:publicUploadRecord(existing),alreadyRecorded:true};
@@ -1251,8 +1279,24 @@ async function completeDiskUpload(item,uploadedBy){
   }
   const order=portalSnapshot().orders.find(order=>order.id===item.orderId&&order.clinicId===item.clinicId);
   if(!order)throw new Error('Заказ не найден');
-  const duplicate=duplicateOrderFile(item.orderId,item,metadata);
+  if(item.purpose!=='quality-photo')await ensurePublicOrderFolder(item.orderId);
+  const ordinary=item.purpose==='order-file';
+  // Registration of an existing path is idempotent even across parallel confirmations.
+  const duplicate=ordinary?(orderFiles[item.orderId]||[]).find(file=>file.diskPath===item.diskPath):duplicateOrderFile(item.orderId,item,metadata);
+  if(ordinary&&!duplicate&&metadata.sha256){
+    const same=(orderFiles[item.orderId]||[]).find(file=>file.name===item.name&&file.sha256===metadata.sha256&&file.size===item.size&&(file.purpose||'order-file')==='order-file');
+    if(same){
+      let current;
+      try{current=await diskMetadata(token,same.diskPath)}catch(error){if(error.status!==404)throw error}
+      if(current?.sha256===metadata.sha256&&Number(current.size)===item.size){
+        // Only a new session owns a disposable copy. Reconciliation never removes pre-existing files.
+        if(item.id)await deleteDiskResource(token,item.diskPath).catch(()=>{});
+        return {target:'order',file:publicUploadRecord(same),alreadyRecorded:true};
+      }
+    }
+  }
   if(duplicate){
+    if(ordinary)await persistOrderFiles();
     if(duplicate.diskPath===item.diskPath)return {target:'order',file:publicUploadRecord(duplicate),alreadyRecorded:true};
     await deleteDiskResource(token,item.diskPath).catch(()=>{});
     if(item.purpose==='quality-photo')return {target:'order',file:publicUploadRecord(duplicate),alreadyRecorded:true};
@@ -1262,8 +1306,8 @@ async function completeDiskUpload(item,uploadedBy){
     const workerId=String(item.owner||'').startsWith('worker:')?String(item.owner).slice(7):'',employee=portalEmployee(workerId),details=portalSnapshot().orderOverrides[order.id]||{};
     if(!employee||!isCadOperatorEmployee(employee)||(details.cadOperator||details.assignee)!==employee.originalName||details.stage!=='Моделирование')throw new Error('CAD-файл можно отправить только CAD оператору на этапе «Моделирование»');
   }
-  if(item.purpose!=='quality-photo')await ensurePublicOrderFolder(item.orderId);
-  const record={id,name:item.name,size:item.size,type:item.type,md5:metadata.md5||'',uploadedAt,uploadedBy,uploadedById:item.owner||'',purpose:item.purpose,storage:'yandex-disk',diskPath:item.diskPath};
+  if(ordinary&&item.sha256&&Object.entries(orderFiles).some(([id,files])=>id!==item.orderId&&files.some(file=>file.diskPath===item.diskPath)))throw new Error('Файл уже привязан к другому подзаказу. Повторите выбор файла.');
+  const record={id,name:item.name,size:item.size,type:item.type,md5:metadata.md5||'',sha256:metadata.sha256||'',uploadedAt,uploadedBy,uploadedById:item.owner||'',purpose:item.purpose,storage:'yandex-disk',diskPath:item.diskPath};
   orderFiles[item.orderId]=[...(orderFiles[item.orderId]||[]),record];await persistOrderFiles();
   if(item.purpose!=='quality-photo')await recordPortalEvent(item.orderId,{role:item.actorRole,name:uploadedBy},'file_uploaded',{summary:item.purpose==='result-photo'?'Добавлено фото готовой работы':item.purpose==='source-photo'?'Добавлены исходные фото от клиники':'Добавлен файл к заказу',fileName:item.name,purpose:item.purpose,clinicId:item.clinicId}).catch(()=>{});
   return {target:'order',file:publicUploadRecord(record)};
@@ -1387,7 +1431,9 @@ async function handleClinicDraftUpload(req,res,user,item){
     }
     if(item.expiresAt<Date.now())return json(res,404,{error:'Ссылка загрузки истекла'});
     if(item.status==='ready')return json(res,200,completeClinicDraftResult(item));
-    const metadata=await diskMetadata(readIntegrationSecret('yandexDiskToken'),item.diskPath);
+    let metadata;
+    try{metadata=await diskMetadata(readIntegrationSecret('yandexDiskToken'),item.diskPath)}
+    catch(error){if(error.status===404)return json(res,404,{error:'Файл ещё не появился на Диске'});throw error}
     if(Number(metadata.size)!==item.size)return json(res,400,{error:'Размер загруженного файла не совпадает'});
     const ready={...item,status:'ready',md5:metadata.md5||'',uploadedAt:new Date().toISOString(),uploadedBy:actorName(user),expiresAt:Date.now()+clinicDraftUploadLifetime};
     clinicDraftUploads.set(item.id,ready);
@@ -1409,6 +1455,7 @@ async function handleUploads(req,res,url){
     let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные файла'})}
     let description;try{description=validateUploadDescription({name:body.name,size:body.size,type:body.type,purpose:body.purpose||(body.target==='message'?'message-file':'order-file')})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
     if(description.purpose==='quality-photo'&&(body.target!=='order'||user.role!=='technician'))return json(res,403,{error:'Фото ОТК добавляет главный техник'});
+    if(body.target==='message'&&description.purpose!=='message-file')return json(res,400,{error:'Неверное назначение файла'});
     if(body.target==='clinic-order-draft'){
       if(user.role!=='clinic'||description.purpose!=='order-file'||!portalClient(user.subjectId))return json(res,403,{error:'Доступ запрещён'});
       try{return json(res,200,await beginClinicDraftUpload(user,description))}
@@ -1425,8 +1472,17 @@ async function handleUploads(req,res,url){
       if(description.purpose==='result-photo'&&user.role==='worker'&&portalSnapshot().orderOverrides[order.id]?.stage!=='Контроль качества')return json(res,409,{error:'Фото результата можно добавить на этапе контроля качества'});
       if(description.purpose==='cad-review'&&user.role!=='technician'&&(user.role!=='worker'||!isCadOperatorEmployee(portalEmployee(user.subjectId))||(portalSnapshot().orderOverrides[order.id]?.cadOperator||portalSnapshot().orderOverrides[order.id]?.assignee)!==portalEmployee(user.subjectId)?.originalName||portalSnapshot().orderOverrides[order.id]?.stage!=='Моделирование'))return json(res,409,{error:'CAD-файл можно отправить только CAD оператору на этапе «Моделирование»'});
       if(description.purpose==='quality-photo'&&portalSnapshot().orderOverrides[order.id]?.stage!=='Контроль качества')return json(res,409,{error:'Заказ больше не находится на ОТК'});
-      if(duplicateOrderFile(order.id,description))return json(res,409,{error:`Файл «${description.name}» уже загружен в этот заказ`});
-      try{return json(res,200,await beginDiskUpload({...description,target,orderId:order.id,clinicId:order.clinicId,owner:uploadOwner(user),actorRole:user.role}))}catch(error){console.error('Yandex Disk upload init failed:',error.message);return json(res,502,{error:'Не удалось подготовить загрузку на Яндекс Диск'})}
+      if(description.purpose!=='order-file'&&duplicateOrderFile(order.id,description))return json(res,409,{error:`Файл «${description.name}» уже загружен в этот заказ`});
+      const item={...description,target,orderId:order.id,clinicId:order.clinicId,owner:uploadOwner(user),actorRole:user.role};
+      try{
+        if(item.purpose==='order-file'){
+          const hash=body.sha256;
+          if(hash!==undefined&&!/^[a-f0-9]{64}$/.test(hash))return json(res,400,{error:'Неверная контрольная сумма'});
+          const existing=await existingDiskUpload(item,hash,actorName(user));
+          if(existing)return json(res,200,existing);
+        }
+        return json(res,200,await beginDiskUpload(item));
+      }catch(error){console.error('Yandex Disk upload init failed:',error.message);return json(res,502,{error:'Не удалось подготовить загрузку на Яндекс Диск'})}
     }
     const clinicId=user.role==='clinic'?user.subjectId:String(body.clinicId||'');
     if(!['clinic','technician'].includes(user.role)||!portalClient(clinicId))return json(res,404,{error:'Клиника не найдена'});
@@ -1441,8 +1497,14 @@ async function handleUploads(req,res,url){
     const item=diskUploadSessions.get(match[1]);
     if(!item||item.expiresAt<Date.now()||item.owner!==uploadOwner(user))return json(res,404,{error:'Ссылка загрузки истекла'});
     if(item.target==='order'&&!canAccessOrder(user,portalSnapshot().orders.find(order=>order.id===item.orderId)))return json(res,404,{error:'Заказ не найден'});
+    if(item.confirmed)return json(res,200,item.confirmed);
     if(item.completing)return json(res,409,{error:'Загрузка уже обрабатывается'});item.completing=true;
-    try{const result=await completeDiskUpload(item,actorName(user));diskUploadSessions.delete(item.id);return json(res,201,result)}
+    try{
+      const ordinary=item.target==='order'&&item.purpose==='order-file';
+      const result=ordinary?await confirmStoredOrderFile(item,actorName(user)):await completeDiskUpload(item,actorName(user));
+      if(ordinary)item.confirmed=result;else diskUploadSessions.delete(item.id);
+      return json(res,201,result);
+    }
     catch(error){item.completing=false;console.error('Yandex Disk upload completion failed:',error.message);return json(res,error.status===409?409:400,{error:error.message||'Не удалось подтвердить загрузку'})}
   }
   return json(res,404,{error:'Не найдено'});
@@ -2485,7 +2547,7 @@ server.listen(port,host,()=>{
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
   const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if(message.from==='support'&&message.deliveryStatus==='error'&&(Number(message.deliveryAttempts)||0)<5)void deliverSupportMessage(clinicId,message)},60*1000);deliveryTimer.unref();
   void cleanupOrphanMessageFiles();const cleanupTimer=setInterval(()=>void cleanupOrphanMessageFiles(),6*60*60*1000);cleanupTimer.unref();
-  const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(item.target!=='staff-message'||!item.completed)void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
+  const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(!(item.target==='order'&&item.purpose==='order-file')&&(item.target!=='staff-message'||!item.completed))void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
   void (async()=>{
     for(const order of portalSnapshot().orders){
       await ensureOrderFilesOnDisk(order.id).catch(error=>console.error('Legacy order file migration failed:',error.message));

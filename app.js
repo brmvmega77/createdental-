@@ -3,12 +3,12 @@ const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('
 import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
-const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=clinic-scan-batches-1');
+const {appendUploadQueue,canUploadQueue,removeUploadQueueItem,uploadSummary,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=disk-verification-1');
 import {chatReadingPosition,restoreChatPosition} from '/assets/chat-scroll.js?v=chat-latest-1';
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
 import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=chief-mobile-20261120-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
-import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=clinic-cad-1';
+import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=disk-verification-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
@@ -249,7 +249,7 @@ const clinicTranslations={
 'Выберите файлы внутри папки.':['Ընտրեք պանակի ներսում գտնվող ֆայլերը։','Jild ichidagi fayllarni tanlang.','Қалта ішіндегі файлдарды таңдаңыз.','اختر الملفات الموجودة داخل المجلد.'],
 'Добавить ещё файлы':['Ավելացնել այլ ֆայլեր','Yana fayl qo‘shish','Тағы файл қосу','إضافة ملفات أخرى'],
 'Или перетащите сюда несколько файлов':['Կամ մի քանի ֆայլ քաշեք այստեղ','Yoki bir nechta faylni shu yerga torting','Немесе бірнеше файлды осында сүйреңіз','أو اسحب عدة ملفات إلى هنا'],
-'Сканы, фотографии и архивы можно добавлять в несколько приёмов. До 200 МБ на файл.':['Սկաները, լուսանկարները և արխիվները կարող եք ավելացնել մի քանի փուլով։ Յուրաքանչյուր ֆայլ՝ մինչև 200 ՄԲ։','Skanlar, rasmlar va arxivlarni bir necha marta qo‘shish mumkin. Har bir fayl 200 MB gacha.','Скандарды, фотосуреттер мен архивтерді бірнеше рет қосуға болады. Әр файл 200 МБ дейін.','يمكن إضافة المسوحات والصور والأرشيفات على دفعات. حتى 200 ميغابايت لكل ملف.'],
+'Сканы, фотографии и архивы можно добавлять в несколько приёмов.':['Սկաները, լուսանկարները և արխիվները կարող եք ավելացնել մի քանի փուլով։', 'Skanlar, rasmlar va arxivlarni bir necha marta qo‘shish mumkin.', 'Скандарды, фотосуреттер мен архивтерді бірнеше рет қосуға болады.', 'يمكن إضافة المسوحات والصور والأرشيفات على دفعات.'],
 'Перетащите файлы сюда':['Քաշեք ֆայլերն այստեղ','Fayllarni shu yerga torting','Файлдарды осында сүйреңіз','اسحب الملفات إلى هنا'],
 'или нажмите, чтобы выбрать':['կամ սեղմեք՝ ընտրելու համար','yoki tanlash uchun bosing','немесе таңдау үшін басыңыз','أو انقر للاختيار'],
 'Изображения, PDF, 3D-файлы, архивы и документы — до 200 МБ на файл. Файлы прикрепятся к заказу.':['Պատկերներ, PDF, 3D ֆայլեր, արխիվներ և փաստաթղթեր՝ մինչև 200 ՄԲ յուրաքանչյուր ֆայլի համար։ Ֆայլերը կկցվեն պատվերին։','Rasm, PDF, 3D fayl, arxiv va hujjatlar — har bir fayl 200 MB gacha. Fayllar buyurtmaga biriktiriladi.','Суреттер, PDF, 3D файлдар, архивтер мен құжаттар — әр файл 200 МБ дейін. Файлдар тапсырысқа тіркеледі.','صور وPDF وملفات ثلاثية الأبعاد وأرشيفات ومستندات — حتى 200 ميغابايت للملف. ستُرفق الملفات بالطلب.'],
@@ -288,7 +288,7 @@ const clinicTranslations={
 'Папка создаётся…':['Պանակը ստեղծվում է…','Papka yaratilmoqda…','Қалта жасалуда…','جارٍ إنشاء المجلد…'],
 'Файлы заказа':['Պատվերի ֆայլերը','Buyurtma fayllari','Тапсырыс файлдары','ملفات الطلب'],
 'Загрузить файлы':['Վերբեռնել ֆայլեր','Fayllarni yuklash','Файлдарды жүктеу','رفع الملفات'],
-'Добавьте до 10 файлов в папку заказа на Яндекс Диске':['Ավելացրեք մինչև 10 ֆայլ պատվերի Yandex Disk պանակում','Buyurtma Yandex Disk papkasiga 10 tagacha fayl qo‘shing','Тапсырыстың Yandex Disk қалтасына 10 файлға дейін қосыңыз','أضف حتى 10 ملفات إلى مجلد الطلب على Yandex Disk'],
+'Добавьте файлы в папку заказа на Яндекс Диске':['Ավելացրեք ֆայլերը պատվերի պանակում Յանդեքս Դիսկում', 'Fayllarni Yandex Diskdagi buyurtma jildiga qo‘shing', 'Файлдарды Яндекс Дискідегі тапсырыс қалтасына қосыңыз', 'أضف الملفات إلى مجلد الطلب على ياندكس ديسك'],
 'Выбрать файлы':['Ընտրել ֆայլեր','Fayllarni tanlash','Файлдарды таңдау','اختيار الملفات'],
 'Согласование CAD':['CAD-ի հաստատում','CAD tasdig‘i','CAD келісімі','موافقة CAD'],
 'Открыть CAD':['Բացել CAD-ը','CAD’ni ochish','CAD ашу','فتح CAD'],
@@ -398,7 +398,7 @@ const clinicTranslations={
 'Запрос отмены отправлен':['Չեղարկման հարցումն ուղարկվել է','Bekor qilish so‘rovi yuborildi','Бас тарту сұрауы жіберілді','تم إرسال طلب الإلغاء'],
 'Запрос на доработку отправлен':['Վերամշակման հարցումն ուղարկվել է','Qayta ishlash so‘rovi yuborildi','Қайта өңдеу сұрауы жіберілді','تم إرسال طلب إعادة العمل'],
 'Загрузка файлов заказа':['Պատվերի ֆայլերի վերբեռնում','Buyurtma fayllari yuklanmoqda','Тапсырыс файлдары жүктелуде','رفع ملفات الطلب'],
-'Выберите до 10 файлов. Добавьте файлы в список и нажмите «Загрузить».':['Ընտրեք մինչև 10 ֆայլ։ Ավելացրեք ֆայլերը ցանկում և սեղմեք «Վերբեռնել»։','10 tagacha fayl tanlang. Fayllarni ro‘yxatga qo‘shing va «Yuklash» tugmasini bosing.','10 файлға дейін таңдаңыз. Файлдарды тізімге қосып, «Жүктеу» түймесін басыңыз.','اختر حتى 10 ملفات. أضف الملفات إلى القائمة ثم اضغط «رفع».'],
+'Добавьте файлы в список и нажмите «Загрузить».':['Ավելացրեք ֆայլերը ցանկում և սեղմեք «Վերբեռնել»։', 'Fayllarni ro‘yxatga qo‘shing va «Yuklash» tugmasini bosing.', 'Файлдарды тізімге қосып, «Жүктеу» батырмасын басыңыз.', 'أضف الملفات إلى القائمة واضغط على «رفع».'],
 'Общий прогресс':['Ընդհանուր առաջընթաց','Umumiy jarayon','Жалпы барысы','التقدم الإجمالي'],
 'Отправить на согласование':['Ուղարկել հաստատման','Tasdiqlash uchun yuborish','Келісуге жіберу','إرسال للموافقة'],
 'Новая клиника':['Նոր կլինիկա','Yangi klinika','Жаңа клиника','عيادة جديدة'],
@@ -1084,7 +1084,7 @@ function queueClinicDraftFiles(files){
     state.uploaded.push({id:crypto.randomUUID(),file,progress:0,status:'waiting',error:''});
   }
   render();
-  if(rejected.length)notify(`Пропущено файлов: ${rejected.length} (${rejected.slice(0,3).join(', ')}${rejected.length>3?'…':''}). Проверьте формат и размер: до 200 МБ на файл.`);
+  if(rejected.length)notify(`Пропущено файлов: ${rejected.length} (${rejected.slice(0,3).join(', ')}${rejected.length>3?'…':''}). Проверьте формат файлов. Пустые файлы загрузить нельзя.`);
   pumpClinicDraftUploads();
 }
 let activeClinicDraftUploads=0;
@@ -1096,12 +1096,13 @@ async function startClinicDraftUpload(item){
   item.controller=controller;item.status='uploading';item.progress=0;activeClinicDraftUploads++;
   syncClinicDraftFile(item);
   try{
-    const {file,expiresAt}=await uploadClinicDraftFile(item.file,{signal:controller.signal,onProgress:progress=>{
+    const {file,expiresAt,alreadyRecorded}=await uploadClinicDraftFile(item.file,{signal:controller.signal,pendingId:item.pendingId,onPrepared:id=>{item.pendingId=id},onProgress:progress=>{
       if(controller.signal.aborted||item.progress===progress)return;
       item.progress=progress;syncClinicDraftFile(item,true);
     }});
     if(controller.signal.aborted){void discardClinicDraftFile(file.id).catch(()=>{});return}
-    item.uploadId=file.id;item.expiresAt=Date.parse(expiresAt);item.status='success';item.progress=100;
+    if(alreadyRecorded)notify('Файл уже на Яндекс Диске. Повторная загрузка не нужна.');
+    delete item.pendingId;item.uploadId=file.id;item.expiresAt=Date.parse(expiresAt);item.status='success';item.progress=100;
   }catch(error){
     if(!controller.signal.aborted){item.status='error';item.error=error.message||'Не удалось загрузить файл'}
   }finally{
@@ -1112,7 +1113,8 @@ async function startClinicDraftUpload(item){
 }
 function releaseClinicDraftFile(item,{attached=false}={}){
   item.controller?.abort();
-  if(item.uploadId&&!attached)void discardClinicDraftFile(item.uploadId).catch(()=>{});
+  const discardId=item.uploadId||item.pendingId;
+  if(discardId&&!attached)void discardClinicDraftFile(discardId).catch(()=>{});
   releaseUploadPreview(item.file);
 }
 function draftNeedsShade(){
@@ -1143,7 +1145,7 @@ function extraStep(){
             </div>
             <small>Или перетащите сюда несколько файлов</small>
           </div>
-          <small class="hint" id="order-file-limit">Сканы, фотографии и архивы можно добавлять в несколько приёмов. До 200 МБ на файл.</small>${attachmentTiles({includeAdd:false})}
+          <small class="hint" id="order-file-limit">Сканы, фотографии и архивы можно добавлять в несколько приёмов.</small>${attachmentTiles({includeAdd:false})}
         </div>
         ${comment}
       </div>
@@ -1211,19 +1213,19 @@ const orderUploadAccept='*/*';
 function orderUploadDialog(){
   const dialog=state.orderUpload;
   if(!dialog||dialog.orderId!==state.orderId)return '';
-  const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-upload-row="${index}"><div><strong>${escapeHtml(item.file.name)}</strong><small data-upload-label>${item.status==='success'?'Загружен на Яндекс Диск':item.status==='error'?escapeHtml(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-action="order-upload-remove" data-index="${index}" aria-label="Убрать файл ${escapeHtml(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-upload-bar style="width:${item.progress}%"></i></div></article>`).join('');
-  const total=dialog.files.length?Math.round(dialog.files.reduce((sum,item)=>sum+item.progress,0)/dialog.files.length):0;
+  const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-upload-row="${index}"><div><strong>${escapeHtml(item.file.name)}</strong><small data-upload-label>${item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?escapeHtml(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-action="order-upload-remove" data-index="${index}" aria-label="Убрать файл ${escapeHtml(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-upload-bar style="width:${item.progress}%"></i></div></article>`).join('');
+  const total=dialog.files.length?Math.floor(dialog.files.reduce((sum,item)=>sum+item.progress,0)/dialog.files.length):0;
   const finished=dialog.files.length&&dialog.files.every(item=>['success','error'].includes(item.status));
-  return `<div class="tech-dialog-backdrop order-upload-backdrop"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true" aria-labelledby="order-upload-title"><button class="tech-dialog-close" data-action="order-upload-close" aria-label="Закрыть" ${dialog.uploading?'disabled':''}>×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2 id="order-upload-title">Загрузка файлов заказа</h2><p>Выберите до 10 файлов. Добавьте файлы в список и нажмите «Загрузить».</p><label class="upload-dialog-picker ${dialog.uploading?'disabled':''}">${icon('upload',22)}<span>${dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="order-upload-dialog-input" accept="${orderUploadAccept}" multiple hidden ${dialog.uploading?'disabled':''}></label>${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-upload-total>${total}%</strong><div class="upload-progress-track"><i data-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${rows}</div>`:''}${canUploadQueue(dialog)?'<button type="button" class="btn primary upload-dialog-done" data-action="order-upload-start">Загрузить</button>':dialog.uploading?'<button class="btn primary upload-dialog-done" disabled>Загрузка…</button>':finished?'<button class="btn primary upload-dialog-done" data-action="order-upload-close">Готово</button>':''}</section></div>`;
+  return `<div class="tech-dialog-backdrop order-upload-backdrop"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true" aria-labelledby="order-upload-title"><button class="tech-dialog-close" data-action="order-upload-close" aria-label="Закрыть" ${dialog.uploading?'disabled':''}>×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2 id="order-upload-title">Загрузка файлов заказа</h2><p>Добавьте файлы в список и нажмите «Загрузить».</p><label class="upload-dialog-picker ${dialog.uploading?'disabled':''}">${icon('upload',22)}<span>${dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="order-upload-dialog-input" accept="${orderUploadAccept}" multiple hidden ${dialog.uploading?'disabled':''}></label>${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-upload-total>${total}%</strong><div class="upload-progress-track"><i data-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${rows}</div>`:''}${canUploadQueue(dialog)?'<button type="button" class="btn primary upload-dialog-done" data-action="order-upload-start">Загрузить</button>':dialog.uploading?'<button class="btn primary upload-dialog-done" disabled>Загрузка…</button>':finished?'<button class="btn primary upload-dialog-done" data-action="order-upload-close">Готово</button>':''}</section></div>`;
 }
 function syncOrderUploadProgress(index){
   const dialog=state.orderUpload,row=document.querySelector(`[data-upload-row="${index}"]`);
   if(!dialog||!row)return;
   const item=dialog.files[index],label=row.querySelector('[data-upload-label]'),bar=row.querySelector('[data-upload-bar]');
   row.className=`upload-progress-file ${item.status}`;
-  if(label)label.textContent=item.status==='success'?'Загружен на Яндекс Диск':item.status==='error'?(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки';
+  if(label)label.textContent=item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки';
   if(bar)bar.style.width=`${item.progress}%`;
-  const total=Math.round(dialog.files.reduce((sum,file)=>sum+file.progress,0)/dialog.files.length);
+  const total=Math.floor(dialog.files.reduce((sum,file)=>sum+file.progress,0)/dialog.files.length);
   const totalLabel=document.querySelector('[data-upload-total]'),totalBar=document.querySelector('[data-upload-total-bar]');
   if(totalLabel)totalLabel.textContent=`${total}%`;
   if(totalBar)totalBar.style.width=`${total}%`;
@@ -1231,7 +1233,7 @@ function syncOrderUploadProgress(index){
 function queueOrderUpload(selected){
   if(state.orderUpload?.uploading)return;
   state.orderUpload??={orderId:state.orderId,uploading:false,files:[]};
-  if(appendUploadQueue(state.orderUpload,selected))notify('Можно выбрать до 10 поддерживаемых файлов, каждый до 200 МБ');
+  if(appendUploadQueue(state.orderUpload,selected))notify('Проверьте формат файлов. Пустые файлы загрузить нельзя.');
   render();
 }
 async function startOrderUpload(){
@@ -1240,15 +1242,14 @@ async function startOrderUpload(){
   for(let index=0;index<dialog.files.length;index++){
     const item=dialog.files[index];if(item.status==='success')continue;
     item.status='uploading';item.progress=0;item.error='';syncOrderUploadProgress(index);
-    try{await uploadOrderFile(dialog.orderId,item.file,{onProgress:progress=>{item.progress=progress;syncOrderUploadProgress(index)}});item.progress=100;item.status='success'}
+    try{const uploaded=await uploadOrderFile(dialog.orderId,item.file,{onProgress:progress=>{item.progress=progress;syncOrderUploadProgress(index)}});item.alreadyRecorded=Boolean(uploaded.alreadyRecorded);item.progress=100;item.status='success'}
     catch(error){item.status='error';item.error=error.message}
     syncOrderUploadProgress(index);
   }
   const result=await loadOrderFiles(dialog.orderId).catch(()=>null);
   if(result&&state.orderId===dialog.orderId){state.orderFiles=result.files||[];state.orderFolderUrl=result.folderUrl||''}
   dialog.uploading=false;
-  const failed=dialog.files.filter(item=>item.status==='error').length;
-  notify(failed?`Не удалось загрузить файлов: ${failed}`:'Все файлы загружены на Яндекс Диск');
+  notify(uploadSummary(dialog.files));
   render();
 }
 function createdOrderHistoryMarkup(order,event){
@@ -1278,7 +1279,7 @@ function detail(){
   const created=o.createdAt?new Date(o.createdAt).toLocaleDateString(clinicIntlLocale()):'—';
   const history=portalHistory.filter(isVisibleOrderHistoryEvent).filter(event=>event.orderId===o.id).slice().reverse();
   const folderCard=`<div class="order-folder-link"><div><strong>Папка заказа на Яндекс Диске</strong><small>Все файлы хранятся только на Яндекс Диске</small></div><div class="order-folder-actions">${state.orderFolderUrl?`<a class="btn outline" href="${escapeHtml(state.orderFolderUrl)}" target="_blank" rel="noopener noreferrer">Открыть папку</a>`:'<span class="muted">Папка создаётся…</span>'}</div></div>`;
-  const fileMarkup=`<section class="order-files-panel"><div class="order-file-toolbar"><h3>Файлы заказа</h3></div><div class="order-files-layout"><div class="order-upload-card"><strong>Загрузить файлы</strong><small>Добавьте до 10 файлов в папку заказа на Яндекс Диске</small><button class="btn primary" data-action="add-order-file">Выбрать файлы</button></div>${folderCard}</div></section>`;
+  const fileMarkup=`<section class="order-files-panel"><div class="order-file-toolbar"><h3>Файлы заказа</h3></div><div class="order-files-layout"><div class="order-upload-card"><strong>Загрузить файлы</strong><small>Добавьте файлы в папку заказа на Яндекс Диске</small><button class="btn primary" data-action="add-order-file">Выбрать файлы</button></div>${folderCard}</div></section>`;
 
   const cad=details.cadReview||{},cadReviewTargetId=details.cadReviewOrderId||o.id;
   const cadReviewMarkup=cad.status?`<div class="cad-review-card compact ${escapeHtml(cad.status)}"><div><span class="cad-review-label">Согласование CAD · версия ${Number(cad.revision)||1}</span><h3>${cad.status==='pending'?'CAD ожидает вашего решения':cad.status==='approved'?'CAD подтверждён':'CAD возвращён моделировщику'}</h3><p>${cad.status==='pending'?(cad.sentAt?`Отправлено ${new Date(cad.sentAt).toLocaleString(clinicIntlLocale())}`:'Отправлено на согласование'):cad.status==='approved'?`Подтвердил ${escapeHtml(cad.reviewedBy||'врач')}`:`Комментарий: ${escapeHtml(cad.comment||'Нужно внести изменения')}`}</p></div><div class="cad-review-actions"><button class="btn outline" data-action="cad-open-page" data-value="${escapeHtml(cad.fileId||'')}">Открыть CAD</button>${cad.status==='pending'?`<button class="btn outline" data-action="cad-return" data-file-id="${escapeHtml(cad.fileId)}" data-revision="${Number(cad.revision)}" data-value="${escapeHtml(o.id)}" data-cad-target="${escapeHtml(cadReviewTargetId)}">Вернуть</button><button class="btn primary" data-action="cad-approve" data-file-id="${escapeHtml(cad.fileId)}" data-revision="${Number(cad.revision)}" data-value="${escapeHtml(cadReviewTargetId)}">Подтвердить</button>`:''}</div></div>`:'';
@@ -1624,11 +1625,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=full-order-shades-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=disk-verification-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=payroll-bonus-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=disk-verification-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

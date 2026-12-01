@@ -20,7 +20,7 @@ test('dentalCAD passes every general file picker and queue, while CAD review sti
  }
  for(const name of names)assert(isClinicDraftFileAllowed({name,size:123}));
  const dialog={files:[],uploading:false};assert.equal(appendUploadQueue(dialog,names.map(name=>({name,size:123}))),0);assert.equal(dialog.files.length,3);
- assert.equal(appendUploadQueue(dialog,[{name:'fake.dentalCAD.exe',size:123},{name:'huge.dentalCAD',size:201*1024*1024}]),2);
+ assert.equal(appendUploadQueue(dialog,[{name:'fake.dentalCAD.exe',size:123},{name:'huge.dentalCAD',size:201*1024*1024}]),1);
  const cad={mode:'cad',files:[],uploading:false};assert.equal(appendUploadQueue(cad,[{name:names[0],size:123}]),1);assert.equal(cad.files.length,0);
 });
 test('camera RAW passes all file pickers, source photos and queues without attempting browser image decoding',async()=>{
@@ -46,7 +46,8 @@ test('server validates dentalCAD as binary data and preserves file purpose and s
  for(const name of [...names,...rawNames]){const item=validate({name,size:123,type:'unknown/vendor'});assert.equal(item.name,name);assert.equal(item.ext,path.extname(name).toLowerCase());assert.equal(item.type,'application/octet-stream');}
  assert(valid('.dentalcad',Buffer.from([0,1,255,42])));assert(!valid('.dentalcad',Buffer.alloc(0)));
  for(const ext of rawExtensions){assert(valid('.'+ext,Buffer.from([0,1,255,42])));assert(!valid('.'+ext,Buffer.alloc(0)));assert.equal(validate({name:'photo.'+ext,size:123,purpose:'source-photo'}).purpose,'source-photo');assert.throws(()=>validate({name:'photo.'+ext,size:123,purpose:'cad-review'}));}
- for(const input of [{name:'bad.dentalCAD.exe',size:123},{name:names[0],size:0},{name:names[0],size:201*1024*1024},{name:names[0],size:123,purpose:'cad-review'},{name:names[0],size:123,purpose:'source-photo'}])assert.throws(()=>validate(input));
+ assert.equal(validate({name:names[0],size:3*1024**3}).size,3*1024**3);
+ for(const input of [{name:'bad.dentalCAD.exe',size:123},{name:names[0],size:0},{name:names[0],size:201*1024*1024,purpose:'message-file'},{name:names[0],size:123,purpose:'cad-review'},{name:names[0],size:123,purpose:'source-photo'}])assert.throws(()=>validate(input));
 });
 test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and camera RAW on Disk while retired Telegram links are rejected',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-dentalcad-')),data=path.join(dir,'.data');fs.mkdirSync(data);
@@ -58,13 +59,23 @@ test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and
  const extensions=['dentalCAD',...rawExtensions],linkToken=ext=>'dentalcad-fixture-upload-link-token-'+ext;
  fs.writeFileSync(path.join(data,'large-upload-links.json'),JSON.stringify(Object.fromEntries(extensions.map(ext=>{const key=createHash('sha256').update(linkToken(ext)).digest('hex');return [key,{key,clinicId:'clinic',orderId:order.id,expiresAt:Date.now()+3600000,requestedBy:'Тест',startedCount:0,completedCount:0}]}))));
  const binary=Buffer.alloc(123,42),bootstrap=path.join(dir,'start.mjs');
- fs.writeFileSync(bootstrap,`const native=fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(String(input));if(url.origin==='https://cloud-api.yandex.net'){if(url.pathname.endsWith('/resources/upload'))return Response.json({href:'https://fixture.invalid/upload',method:'PUT'});if(url.pathname.endsWith('/resources/download'))return Response.json({href:'https://fixture.invalid/download'});return Response.json({public_url:'https://fixture.invalid/folder',size:123,md5:url.searchParams.get('path')});}if(url.origin==='https://fixture.invalid')return new Response(Buffer.alloc(123,42));return native(input,options)};await import(${JSON.stringify(pathToFileURL(path.join(root,'server.js')).href)});`);
+ fs.writeFileSync(bootstrap,`const native=fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(String(input));if(url.origin==='https://cloud-api.yandex.net'){if(url.searchParams.get('fields')?.startsWith('_embedded.')){
+ const items=Number(url.searchParams.get('offset'))===0?[{type:'dir',name:'other'}]:[{type:'file',name:'2026-11-30-0123456789abcdef-orphan.stl',size:123,sha256:'a'.repeat(64)}];
+ return Response.json({_embedded:{items,total:2}});
+ }if(url.pathname.endsWith('/resources/upload'))return Response.json({href:'https://fixture.invalid/upload',method:'PUT'});if(url.pathname.endsWith('/resources/download'))return Response.json({href:'https://fixture.invalid/download'});return Response.json({public_url:'https://fixture.invalid/folder',size:123,sha256:url.searchParams.get('path')?.endsWith('-orphan.stl')?'a'.repeat(64):'',md5:url.searchParams.get('path')});}if(url.origin==='https://fixture.invalid')return new Response(Buffer.alloc(123,42));return native(input,options)};await import(${JSON.stringify(pathToFileURL(path.join(root,'server.js')).href)});`);
  const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
  const child=spawn(process.execPath,[bootstrap],{cwd:dir,env:{...process.env,PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,PORTAL_DATABASE_URL:'',DATABASE_URL:'',YANDEX_DISK_TOKEN:'fixture',TELEGRAM_BOT_TOKEN:'',EMPLOYEE_TELEGRAM_BOT_TOKEN:''},stdio:['ignore','pipe','pipe']});
  t.after(async()=>{if(child.exitCode===null){const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill();await stopped}fs.rmSync(dir,{recursive:true,force:true})});
  await new Promise((resolve,reject)=>{let errors='';const timer=setTimeout(()=>reject(Error(errors||'startup timeout')),7000);child.stderr.on('data',v=>errors+=v);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',v=>{if(String(v).includes('Create Dental:')){clearTimeout(timer);resolve()}})});
  const api=async(route,user='chief',body)=>{const response=await fetch(`http://127.0.0.1:${port}${route}`,{method:body?'POST':'GET',headers:{'X-Portal-Token':user?'dentalcad-'+user:'','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}};
  const ok=(result,status=200)=>{assert.equal(result.status,status,JSON.stringify(result));return result.data};
+ const orphan={target:'order',orderId:order.id,name:'orphan.stl',size:123};
+ assert.equal(ok(await api('/api/uploads/init','chief',orphan)).mode,'verify');
+ const verified=ok(await api('/api/uploads/init','chief',{...orphan,sha256:'a'.repeat(64)}));
+ assert.equal(verified.mode,'existing');assert.equal(verified.alreadyRecorded,true);
+ assert.equal(ok(await api('/api/uploads/init','chief',{...orphan,sha256:'a'.repeat(64)})).file.id,verified.file.id);
+ assert.equal(ok(await api('/api/uploads/init','chief',{...orphan,sha256:'b'.repeat(64)})).mode,'direct');
+ assert.equal(ok(await api('/api/orders/'+order.id+'/files','chief')).files.filter(file=>file.name===orphan.name).length,1);
  const descriptor={target:'order',orderId:'QUALITY',name:'review.png',size:123,type:'image/png',purpose:'quality-photo'};
  for(const user of ['clinic','w1'])assert.equal((await api('/api/uploads/init',user,descriptor)).status,403);
  const prepared=ok(await api('/api/uploads/init','chief',descriptor));
@@ -98,5 +109,5 @@ test('HTTP: clinic, chief, employee, messages, photo uploads store dentalCAD and
  assert.equal((await api('/api/uploads/init','chief',{target:'order',orderId:order.id,name:'wrong.dentalCAD',size:123,purpose:'cad-review'})).status,400);
  assert.equal((await api('/api/uploads/init','clinic',{target:'order',orderId:'OTHER',name:'private.dentalCAD',size:123})).status,404);
  assert.equal((await api('/api/uploads/init','',{target:'order',orderId:order.id,name:'no-auth.dentalCAD',size:123})).status,401);
- const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,extensions.length*3+rawExtensions.length*2);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
+ const records=JSON.parse(fs.readFileSync(path.join(data,'order-files.json'),'utf8'))[order.id];assert.equal(records.length,1+extensions.length*3+rawExtensions.length*2);assert(records.every(file=>file.storage==='yandex-disk'&&file.diskPath.endsWith(file.name)));
 });

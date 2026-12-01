@@ -134,35 +134,79 @@ function sendToDisk(file,prepared,onProgress,signal){
     xhr.send(file);
   });
 }
+async function confirmOrderUpload(prepared,signal){
+  let error;
+  for(const delay of [0,500,1500]){
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+    signal?.throwIfAborted();
+    try{
+      return await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST',signal:AbortSignal.timeout(45000)});
+    }catch(cause){
+      error=cause;
+      if([401,403].includes(error.status))throw error;
+    }
+  }
+  throw error;
+}
 async function uploadDirect(file,details,{onProgress=()=>{}}={}){
-  const prepared=await request('/api/uploads/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,name:file.name,size:file.size,type:file.type||'application/octet-stream'})});
+  const init=sha256=>request('/api/uploads/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,sha256,name:file.name,size:file.size,type:file.type||'application/octet-stream'})});
+  let prepared=await init();
+  if(prepared.mode==='verify'){
+    const {orderFileDigest}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-file-digest.js':'/assets/order-file-digest.js?v=1');
+    prepared=await init(await orderFileDigest(file));
+  }
+  if(prepared.mode==='existing'){onProgress(100);return prepared}
   if(prepared.mode!=='direct'||!prepared.href)throw new Error('Загрузка доступна только через Яндекс Диск');
   onProgress(0);
-  await sendToDisk(file,prepared,onProgress);
-  onProgress(99);
-  const result=await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST'});
+  const ordinary=details.target==='order'&&details.purpose==='order-file';
+  let transferError;
+  try{await sendToDisk(file,prepared,onProgress)}catch(error){
+    if(!ordinary)throw error;
+    transferError=error;
+  }
+  if(!transferError)onProgress(99);
+  let result;
+  if(ordinary){
+    try{result=await confirmOrderUpload(prepared)}catch(error){
+      if(transferError)throw new Error('Не удалось подтвердить загрузку. При повторе проверим файл на Диске.');
+      throw error;
+    }
+    if(transferError)result.alreadyRecorded=true;
+  }else result=await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST'});
   onProgress(100);
   return result;
 }
 export const uploadOrderFile=async(orderId,file,{purpose='order-file',onProgress=()=>{}}={})=>{
   const result=await uploadDirect(file,{target:'order',orderId,purpose},{onProgress});
-  return result.file;
+  return result.alreadyRecorded?{...result.file,alreadyRecorded:true}:result.file;
 };
 export const discardClinicDraftFile=id=>request(`/api/uploads/${encodeURIComponent(id)}`,{method:'DELETE'});
-export async function uploadClinicDraftFile(file,{onProgress,signal}){
+export async function uploadClinicDraftFile(file,{onProgress,signal,pendingId,onPrepared=()=>{}}){
+  if(pendingId){
+    try{
+      const result=await confirmOrderUpload({uploadId:pendingId},signal);
+      return {...result,alreadyRecorded:true};
+    }catch(error){
+      if(signal.aborted||error.status!==404)throw error;
+      await discardClinicDraftFile(pendingId).catch(()=>{});
+    }
+  }
   // Let initialization return its ID even after cancellation, so the private
   // temporary file can be removed instead of waiting for scheduled cleanup.
   const prepared=await request('/api/uploads/init',{method:'POST',signal:AbortSignal.timeout(45000),headers:{'Content-Type':'application/json'},body:JSON.stringify({target:'clinic-order-draft',name:file.name,size:file.size,type:file.type||'application/octet-stream'})});
+  onPrepared(prepared.uploadId);
   try{
     if(prepared.mode!=='direct'||!prepared.href)throw new Error('Загрузка доступна только через Яндекс Диск');
     signal.throwIfAborted();
-    await sendToDisk(file,prepared,onProgress,signal);
+    let interrupted=false;
+    try{await sendToDisk(file,prepared,onProgress,signal)}catch(error){if(signal.aborted)throw error;interrupted=true}
     signal.throwIfAborted();
     onProgress(99);
     // Keep this request alive so a concurrent removal can delete a confirmed upload.
-    return await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST',signal:AbortSignal.timeout(45000)});
+    const result=await confirmOrderUpload(prepared,signal);
+    return {...result,alreadyRecorded:interrupted};
   }catch(error){
-    void discardClinicDraftFile(prepared.uploadId).catch(()=>{});
+    if(signal.aborted)void discardClinicDraftFile(prepared.uploadId).catch(()=>{});
     throw error;
   }
 }

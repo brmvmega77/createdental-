@@ -105,8 +105,24 @@ export async function copyDiskResource(token,fromPath,toPath,{overwrite=false,fo
   return true;
 }
 
+// A parent order and its suborders can share a directory. The caller checks ownership.
+export async function* diskFolderFiles(token,folder){
+  const limit=200;
+  for(let offset=0;;){
+    let page;
+    try{
+      page=await diskRequest(token,query('/resources',{path:folder,limit,offset,sort:'name',
+        fields:'_embedded.total,_embedded.items.name,_embedded.items.size,_embedded.items.type,_embedded.items.sha256'}));
+    }catch(error){if(error.status===404)return;throw error}
+    const items=page._embedded?.items||[];
+    for(const entry of items)if(entry.type==='file')yield entry;
+    offset+=items.length;
+    if(!items.length||offset>=page._embedded.total)return;
+  }
+}
+
 export function diskMetadata(token,diskPath){
-  return diskRequest(token,query('/resources',{path:diskPath,fields:'name,size,mime_type,path,md5,antivirus_status,created'}));
+  return diskRequest(token,query('/resources',{path:diskPath,fields:'name,size,mime_type,path,md5,sha256,antivirus_status,created'}));
 }
 
 export async function diskDownloadUrl(token,diskPath){
