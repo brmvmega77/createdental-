@@ -11,7 +11,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
 import {portalSnapshot,portalClient,replacePortalCollection,recordPortalEvent} from './portal-data.js';
-import {catalogForPrompt,resolveWorkSelection,estimateWork,isSiliconeKeySelection,siliconeKeySelectionError,orderDeadlineError,rubles,earliestDueDateForOrder,productionDaysForOrder,isWorkingDay,isoDateLocal} from './work-catalog.js';
+import {bleachShades,catalogForPrompt,resolveWorkSelection,estimateWork,isSiliconeKeySelection,siliconeKeySelectionError,orderDeadlineError,rubles,earliestDueDateForOrder,productionDaysForOrder,isWorkingDay,isoDateLocal} from './work-catalog.js';
 import {orderWorkLabel,orderExecutionLabel,orderConstructionLabel} from './order-list-utils.js';
 
 const require=createRequire(import.meta.url);
@@ -20,7 +20,7 @@ const execFileAsync=promisify(execFile);
 const telegramCodePattern=/\bCD-CL-\d{8}\b/i;
 const upperTeeth=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
 const lowerTeeth=[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
-const vitaShadeOptions=['A1','A2','A3','A3.5','A4','B1','B2','B3','B4','C1','C2','C3','C4','D2','D3','D4'];
+const orderShadeOptions=['A1','A2','A3','A3.5','A4','B1','B2','B3','B4','C1','C2','C3','C4','D2','D3','D4',...bleachShades];
 const validTeeth=new Set([...upperTeeth,...lowerTeeth]);
 // These rules mirror the clinic order builder: jaw-specific templates default to
 // the upper jaw, while the two prosthetic base options do not require tooth input.
@@ -535,7 +535,7 @@ function createOrderMissingPrompt(analysis){
     options.push(`• Услуга из раздела «${selection.category.name}»:`,...selection.category.options.map(option=>`  — ${option.name} — ${rubles(option.price)}`));
   }
   if(missing.includes('желаемый срок готовности'))options.push(`• Срок текущей услуги: конкретная дата или «стандартный срок» — ${displayDate(currentServiceDueDate(analysis))}. Суббота и воскресенье не считаются.`);
-  if(missing.includes('цвет/оттенок или «не требуется»'))options.push('• Цвет: A1 / A2 / A3 / B1 / B2 / другой оттенок / «не требуется».');
+  if(missing.includes('цвет/оттенок или «не требуется»'))options.push('• Цвет: A1 / A2 / A3 / B1 / B2 / BL1–BL4 / другой оттенок / «не требуется».');
   if(!fields.productionType)options.push('• Тип работы: «Цифровой» — нужны STL/сканы; «Аналоговый» — нужен гипсовый слепок.');
   const recognized=[];
   if(hasFullPatientName(fields.patient))recognized.push(`пациент — ${fields.patient}`);
@@ -602,7 +602,7 @@ function createOrderChoiceMarkup(analysis,wizardStep=''){
     {text:`Стандартный · ${displayDate(currentServiceDueDate(analysis))}`,callback_data:'tgnew:due:standard'},
     {text:'Ввести дату',callback_data:'tgnew:due:custom'}
   ],...guidedNavigationMarkup().inline_keyboard]};
-  if(missing.includes('цвет/оттенок или «не требуется»')){const shadeRows=[];for(let index=0;index<vitaShadeOptions.length;index+=4)shadeRows.push(vitaShadeOptions.slice(index,index+4).map(shade=>({text:shade,callback_data:`tgnew:shade:${shade}`})));return {inline_keyboard:[...shadeRows,[{text:'Другой оттенок',callback_data:'tgnew:shade:custom'},{text:'Не требуется',callback_data:'tgnew:shade:none'}],...guidedNavigationMarkup().inline_keyboard]};}
+  if(missing.includes('цвет/оттенок или «не требуется»')){const shadeRows=[];for(let index=0;index<orderShadeOptions.length;index+=4)shadeRows.push(orderShadeOptions.slice(index,index+4).map(shade=>({text:shade,callback_data:`tgnew:shade:${shade}`})));return {inline_keyboard:[...shadeRows,[{text:'Другой оттенок',callback_data:'tgnew:shade:custom'},{text:'Не требуется',callback_data:'tgnew:shade:none'}],...guidedNavigationMarkup().inline_keyboard]};}
   if(!fields.productionType)return {inline_keyboard:[[
     {text:'Цифровой · нужны STL/сканы',callback_data:'tgnew:type:digital'},
     {text:'Аналоговый · нужен гипсовый слепок',callback_data:'tgnew:type:analog'}
@@ -627,7 +627,7 @@ function editJawMarkup(orderId){return {inline_keyboard:[
   [{text:'Обе челюсти',callback_data:`tgoldchoice:${orderId}:jaw|both`}],
   editChoiceBack(orderId)
 ]};}
-function editShadeMarkup(orderId){const rows=[];for(let index=0;index<vitaShadeOptions.length;index+=4)rows.push(vitaShadeOptions.slice(index,index+4).map(shade=>({text:shade,callback_data:`tgoldchoice:${orderId}:shade|${shade}`})));return {inline_keyboard:[...rows,[{text:'Другой оттенок',callback_data:`tgoldchoice:${orderId}:shade|custom`},{text:'Не требуется',callback_data:`tgoldchoice:${orderId}:shade|none`}],editChoiceBack(orderId)]};}
+function editShadeMarkup(orderId){const rows=[];for(let index=0;index<orderShadeOptions.length;index+=4)rows.push(orderShadeOptions.slice(index,index+4).map(shade=>({text:shade,callback_data:`tgoldchoice:${orderId}:shade|${shade}`})));return {inline_keyboard:[...rows,[{text:'Другой оттенок',callback_data:`tgoldchoice:${orderId}:shade|custom`},{text:'Не требуется',callback_data:`tgoldchoice:${orderId}:shade|none`}],editChoiceBack(orderId)]};}
 function editTeethMarkup(orderId,selected=[]){
   const chosen=new Set(safeTeeth(selected)),rows=[];
   for(const arch of [upperTeeth.slice(0,8),upperTeeth.slice(8),lowerTeeth.slice(0,8),lowerTeeth.slice(8)]){

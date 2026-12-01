@@ -1,6 +1,7 @@
 const jawPricedNames=new Set(['Каппы','Ложки прикуса','Сплинты','Хирургические шаблоны']);
 // Clinic-specific promo prices apply to newly priced services.
 export const promoPricingEnabled=true;
+export const bleachShades=['BL1','BL2','BL3','BL4'];
 // Keep the planning add-ons available even when an older persisted catalogue
 // has an empty "Дополнительные работы" section.
 const builtInAdditionalWorkOptions=[

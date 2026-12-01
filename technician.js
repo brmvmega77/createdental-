@@ -22,7 +22,7 @@ import {availableClinicDoctors} from './clinic-doctors.js';
 import {createChiefOrder,loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=chief-create-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {bleachShades,restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {openPricePrint} from './price-print.js?v=restoration-terms-1';
 import {openOrderPrint} from './order-print.js?v=restoration-material-1';
@@ -997,7 +997,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const variants=creating?newOrderForm().variants:state.editOrderVariants?.length?state.editOrderVariants:[...(Array.isArray(order.variants)&&order.variants.length?order.variants:[fallback])];
     if(!creating)state.editOrderVariants=variants;
     const draft=creating?order:editOrderFields||order;
-    const shadeOptions=['A1','A2','A3','B1','B2','Другой','Не требуется'];
+    const shadeOptions=['A1','A2','A3','B1','B2',...bleachShades,'Другой','Не требуется'];
     const serviceOptionsFor=variant=>{const known=workCatalog.some(category=>category.name===variant.work&&category.options.some(option=>(typeof option==='string'?option:option.name)===variant.workOption)),current=!known&&variant.work&&variant.workOption?`<option value="${safe(variant.work+'|'+variant.workOption)}" selected>${safe(variant.workOption)}</option>`:'';return current+workCatalog.map(category=>`<optgroup label="${safe(category.name)}">${category.options.map(option=>{const name=typeof option==='string'?option:option.name;return `<option value="${safe(category.name+'|'+name)}" ${variant.work===category.name&&variant.workOption===name?'selected':''}>${safe(name)}</option>`}).join('')}</optgroup>`).join('')};
     const cards=variants.map((variant,index)=>{
       const modeLocked=editUsesQuantity(variant)||variantUsesJawSplit(variant);

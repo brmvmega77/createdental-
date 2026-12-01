@@ -1,23 +1,14 @@
 {
-  "task": "Ручные доначисления сотрудникам сверх сдельной оплаты",
-  "baseCommit": "27a348953dce14ed854ddab7b50398e54ad544f7",
-  "baseRelease": "20261129T003331Z-27a348953dce",
+  "task": "Добавить оттенки Bleach при заказе реставраций",
+  "baseCommit": "54a0b4227035999942ce3dc297f259bbf1bb8a26",
+  "baseRelease": "20261129T124723Z-54a0b4227035",
   "files": [
     "app.js",
-    "employee-telegram-bot.js",
-    "employee-telegram-updates.js",
-    "finance-accounting.js",
     "index.html",
-    "owner-api.js",
-    "owner-api.test.js",
-    "payroll-telegram.js",
-    "payroll-ui.js",
-    "portal-data.js",
-    "public/assets/chief-accounting.js",
-    "public/assets/chief-finance.js",
     "release-intent.json",
     "technician.js",
-    "worker.js"
+    "telegram-bot.js",
+    "work-catalog.js"
   ],
   "removals": []
 }
