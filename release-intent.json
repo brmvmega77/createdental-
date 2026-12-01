@@ -5,6 +5,7 @@
   "files": [
     "app.js",
     "index.html",
+    "lab-orders.test.js",
     "release-intent.json",
     "technician.js",
     "telegram-bot.js",
