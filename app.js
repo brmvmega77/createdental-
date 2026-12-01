@@ -246,8 +246,8 @@ const clinicTranslations={
 'Добавить':['Ավելացնել','Qo‘shish','Қосу','إضافة'],
 'Дополнительная информация':['Լրացուցիչ տեղեկություններ','Qo‘shimcha ma’lumot','Қосымша ақпарат','معلومات إضافية'],
 'Файлы заказа — сканы, КТ и фото':['Պատվերի ֆայլեր՝ սկաներ, ԿՏ և լուսանկարներ','Buyurtma fayllari — skanerlar, KT va rasmlar','Тапсырыс файлдары — скан, КТ және фотосуреттер','ملفات الطلب — المسح والأشعة المقطعية والصور'],
+'Выберите файлы внутри папки.':['Ընտրեք պանակի ներսում գտնվող ֆայլերը։','Jild ichidagi fayllarni tanlang.','Қалта ішіндегі файлдарды таңдаңыз.','اختر الملفات الموجودة داخل المجلد.'],
 'Добавить ещё файлы':['Ավելացնել այլ ֆայլեր','Yana fayl qo‘shish','Тағы файл қосу','إضافة ملفات أخرى'],
-'Выбрать папку':['Ընտրել պանակ','Jild tanlash','Қалтаны таңдау','اختيار مجلد'],
 'Или перетащите сюда несколько файлов':['Կամ մի քանի ֆայլ քաշեք այստեղ','Yoki bir nechta faylni shu yerga torting','Немесе бірнеше файлды осында сүйреңіз','أو اسحب عدة ملفات إلى هنا'],
 'Сканы, фотографии и архивы можно добавлять в несколько приёмов. До 200 МБ на файл.':['Սկաները, լուսանկարները և արխիվները կարող եք ավելացնել մի քանի փուլով։ Յուրաքանչյուր ֆայլ՝ մինչև 200 ՄԲ։','Skanlar, rasmlar va arxivlarni bir necha marta qo‘shish mumkin. Har bir fayl 200 MB gacha.','Скандарды, фотосуреттер мен архивтерді бірнеше рет қосуға болады. Әр файл 200 МБ дейін.','يمكن إضافة المسوحات والصور والأرشيفات على دفعات. حتى 200 ميغابايت لكل ملف.'],
 'Перетащите файлы сюда':['Քաշեք ֆայլերն այստեղ','Fayllarni shu yerga torting','Файлдарды осында сүйреңіз','اسحب الملفات إلى هنا'],
@@ -1078,7 +1078,7 @@ function syncClinicDraftFile(item,progressOnly=false){
 }
 function queueClinicDraftFiles(files){
   const rejected=[];
-  const fileKey=file=>JSON.stringify([file.webkitRelativePath||file.name,file.size,file.lastModified]);
+  const fileKey=file=>JSON.stringify([file.name,file.size,file.lastModified]);
   const known=new Set(state.uploaded.map(item=>fileKey(item.file)));
   for(const file of files){
     if(!isClinicDraftFileAllowed(file)){rejected.push(file.name);continue}
@@ -1144,7 +1144,6 @@ function extraStep(){
             ${icon('upload',24)}
             <div class="clinic-scan-actions">
               <label class="btn outline"><span>${state.uploaded?.length?'Добавить ещё файлы':'Выбрать файлы'}</span><input type="file" id="upload-input" aria-describedby="order-file-limit" multiple></label>
-              ${typeof HTMLInputElement!=='undefined'&&'webkitdirectory' in HTMLInputElement.prototype?'<label class="btn outline"><span>Выбрать папку</span><input type="file" id="upload-folder-input" aria-describedby="order-file-limit" webkitdirectory multiple></label>':''}
             </div>
             <small>Или перетащите сюда несколько файлов</small>
           </div>
@@ -2204,7 +2203,7 @@ document.addEventListener('change',async event=>{
     }catch(error){notify(error.message||'Не удалось загрузить логотип')}
     return;
   }
-  if(event.target.id==='upload-input'||event.target.id==='upload-folder-input'){
+  if(event.target.id==='upload-input'){
     const files=Array.from(event.target.files||[]);
     event.target.value='';queueClinicDraftFiles(files);
   }
@@ -2215,7 +2214,15 @@ document.addEventListener('drop',event=>{
   const zone=event.target.closest('.upload-zone');
   if(!zone)return;
   event.preventDefault();zone.classList.remove('dragging');
-  queueClinicDraftFiles(Array.from(event.dataTransfer?.files||[]));
+  const items=Array.from(event.dataTransfer?.items||[]).filter(item=>item.kind==='file');
+  const directories=items.filter(item=>item.webkitGetAsEntry?.()?.isDirectory);
+  if(!directories.length){
+    queueClinicDraftFiles(Array.from(event.dataTransfer?.files||[]));
+    return;
+  }
+  const files=items.filter(item=>!directories.includes(item)).map(item=>item.getAsFile()).filter(Boolean);
+  if(files.length)queueClinicDraftFiles(files);
+  notify('Выберите файлы внутри папки.');
 });
 async function saveClinicProfile(form){
   if(clinicProfileSaving)return;

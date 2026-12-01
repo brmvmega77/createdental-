@@ -64,15 +64,30 @@ test('creation submits confirmed IDs, waits for attachments to be linked and exc
   await blocked.context.createOrder();assert(!blocked.events.includes('show'));assert.equal(blocked.orders.length,0);
  }
 });
-test('a clinic can add files and folders in batches without replacing earlier scans',()=>{
+test('a clinic can add individual files in batches without replacing earlier scans',()=>{
  const context={state:{uploaded:[]},crypto,render:()=>{},notify:()=>{},isClinicDraftFileAllowed:()=>true};
  vm.createContext(context);vm.runInContext(draftUploads,context);
  context.pumpClinicDraftUploads=()=>{};
- const upper={name:'scan.stl',size:123,lastModified:1,webkitRelativePath:'patient/upper/scan.stl'};
- const lower={...upper,webkitRelativePath:'patient/lower/scan.stl'};
+ const upper={name:'upper.stl',size:123,lastModified:1};
+ const lower={...upper,name:'lower.stl'};
  context.queueClinicDraftFiles([upper,lower]);
  context.queueClinicDraftFiles([upper,{name:'photos.zip',size:150,lastModified:2}]);
  assert.deepEqual(context.state.uploaded.map(item=>item.file),[upper,lower,{name:'photos.zip',size:150,lastModified:2}]);
+});
+test('folder selection is unavailable and a mixed drop queues only the individual files',()=>{
+ const picker=source.slice(source.indexOf('function extraStep(){'),source.indexOf('function urgentWorkDialog(){'));
+ assert.doesNotMatch(picker,/webkitdirectory|upload-folder-input/);
+ assert.match(picker,/id="upload-input"[^>]*multiple/);
+ let drop;
+ const queued=[],messages=[],file={name:'upper.stl'},directory={name:'models.zip'};
+ const context={document:{addEventListener:(name,handler)=>{drop=handler}},queueClinicDraftFiles:files=>queued.push(...files),notify:text=>messages.push(text)};
+ vm.runInNewContext(source.slice(source.indexOf("document.addEventListener('drop',event=>{"),source.indexOf('async function saveClinicProfile')),context);
+ const send=items=>drop({target:{closest:()=>({classList:{remove(){}}})},preventDefault(){},dataTransfer:{items,files:items.map(item=>item.getAsFile())}});
+ const folderItem={kind:'file',webkitGetAsEntry:()=>({isDirectory:true}),getAsFile:()=>directory};
+ const fileItem={kind:'file',getAsFile:()=>file};
+ send([folderItem]);assert.deepEqual(queued,[]);
+ send([folderItem,fileItem]);assert.deepEqual(queued,[file]);assert.equal(messages.length,2);
+ send([fileItem]);assert.deepEqual(queued,[file,file]);
 });
 test('each selected file starts uploading before order creation and reports its own status',async()=>{
  const input=[{name:'scan.stl'},{name:'photo.NEF'},{name:'photo.CR3'},{name:'scan.ply'}];

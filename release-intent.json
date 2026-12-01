@@ -1,12 +1,12 @@
 {
-  "task": "Исправить тему и адаптивную вёрстку окна срочного заказа",
-  "baseCommit": "54578b031819236af8754941c60b7bac38af96d3",
-  "baseRelease": "20261201T123946Z-54578b031819",
+  "task": "Убрать загрузку папки при создании заказа клиникой",
+  "baseCommit": "a202472ebd44a15cc311e9890664c3c7796bf39b",
+  "baseRelease": "20261201T124654Z-a202472ebd44",
   "files": [
     "app.js",
     "index.html",
     "release-intent.json",
-    "styles.css"
+    "tools/order-creation-loading.test.mjs"
   ],
   "removals": []
 }
