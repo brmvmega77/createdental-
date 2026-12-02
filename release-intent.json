@@ -10,7 +10,8 @@
     "server.js",
     "styles.css",
     "technician.js",
-    "tools/clinic-cabinet-access.test.mjs"
+    "tools/clinic-cabinet-access.test.mjs",
+    "tools/clinic-profile-promo.test.mjs"
   ],
   "removals": []
 }
