@@ -1,10 +1,11 @@
 {
-  "task": "Вернуть ссылку восстановления пароля в нижнюю строку обычного входа",
-  "baseCommit": "42066482f5288b8f353db32642906815a5bdff57",
-  "baseRelease": "20261202T202620Z-42066482f528",
+  "task": "Оформление формы восстановления пароля",
+  "baseRelease": "20261202T203512Z-f883010d6e57",
+  "baseCommit": "f883010d6e57d3b46c1c38652a444383ddcc42a8",
   "files": [
-    "app.js",
     "index.html",
+    "public/assets/password-change.css",
+    "public/assets/password-change.js",
     "release-intent.json"
   ],
   "removals": []

@@ -98,7 +98,7 @@ class PasswordRecovery extends HTMLElement{
   }
   draw(){
     const min=management?12:8;
-    this.innerHTML='<form class="password-recovery-form">'+(management?'':'<fieldset class="password-audience"><legend>Кабинет</legend><label><input type="radio" name="audience" value="harry" checked> Клиника</label><label><input type="radio" name="audience" value="felix"> Сотрудник</label></fieldset>')+
+    this.innerHTML='<form class="password-recovery-form">'+(management?'':'<fieldset class="password-audience"><legend>Кабинет</legend><div class="password-audience-options"><label><input type="radio" name="audience" value="harry" checked> Клиника</label><label><input type="radio" name="audience" value="felix"> Сотрудник</label></div></fieldset>')+
       '<label>Почта или логин<input name="login" required maxlength="200" autocomplete="username" autocapitalize="none"></label>'+
       '<label>Новый пароль<input name="password" type="password" autocomplete="new-password" required maxlength="200"></label>'+
       '<p role="alert"></p><button class="btn primary" type="submit">Получить код</button></form>'+
