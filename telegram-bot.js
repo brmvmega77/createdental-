@@ -1027,11 +1027,11 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     const message=callback.message,clinic=boundClinicForMessage(message||{});
     if(!clinic)return answerCallback(callback.id,'Чат не подключён');
     const data=String(callback.data||''),chatId=message.chat.id;
-    const decision=/^pw:([yn]):(p[a-f0-9]{32})$/.exec(data);
-    if(decision){
-      const ok=!callback.from?.is_bot&&['group','supergroup'].includes(message.chat.type)&&await passwordRequests?.decide('harry',String(chatId),decision[2],decision[1]==='y');
+    const passwordDecision=/^pw:([yn]):(p[a-f0-9]{32})$/.exec(data);
+    if(passwordDecision){
+      const ok=!callback.from?.is_bot&&['group','supergroup'].includes(message.chat.type)&&await passwordRequests?.decide('harry',String(chatId),passwordDecision[2],passwordDecision[1]==='y');
       await answerCallback(callback.id,ok?'Готово':'Запрос завершён или устарел.');
-      if(ok)await api('editMessageText',{chat_id:chatId,message_id:message.message_id,text:decision[1]==='y'?'Пароль изменён.':'Восстановление отменено.',reply_markup:{inline_keyboard:[]}});
+      if(ok)await api('editMessageText',{chat_id:chatId,message_id:message.message_id,text:passwordDecision[1]==='y'?'Пароль изменён.':'Восстановление отменено.',reply_markup:{inline_keyboard:[]}});
       return;
     }
     const demo=data.match(/^cad-demo:approve:([a-z0-9_]{1,32})$/);
