@@ -2176,14 +2176,32 @@ async function loadTelegramAttachment(id){
 }
 
 async function deliverSupportMessage(clinicId,message){
-  if(!message||message.from!=='support')return message;
-  message.deliveryStatus='sending';message.deliveryError='';message.deliveryAttempts=(Number(message.deliveryAttempts)||0)+1;await saveClinicChats();
+  if(message?.from==='support')return deliverPortalChatMessage(clinicId,message);
+}
+
+const activeChatDeliveries=new Set();
+async function deliverPortalChatMessage(clinicId,message){
+  const clinicCopy=message.from==='client'&&message.source==='platform';
+  if(message.source==='telegram'||(!clinicCopy&&message.from!=='support')||
+    ['delivered','portal'].includes(message.deliveryStatus)||activeChatDeliveries.has(message.id))return message;
+  activeChatDeliveries.add(message.id);
   try{
-    const text=message.orderId?`Заказ ${message.orderLabel||displayOrderId(message.orderId)}\n\n${message.text||''}`:message.text;
-    const delivered=await telegramBridge?.sendClinicMessage(clinicId,text,message.attachment);
-    message.deliveryStatus=delivered?'delivered':'portal';message.deliveredAt=new Date().toISOString();message.deliveryError='';
-  }catch(error){message.deliveryStatus='error';message.deliveryError=String(error.message||'Ошибка Telegram').slice(0,300)}
-  await saveClinicChats();return message;
+    message.deliveryStatus='sending';message.deliveryError='';message.deliveryAttempts=(Number(message.deliveryAttempts)||0)+1;
+    await saveClinicChats();
+    const parts=[];
+    if(clinicCopy)parts.push((portalClient(clinicId)?.name||'Клиника')+' · сообщение с платформы');
+    if(message.orderId)parts.push('Заказ '+(message.orderLabel||displayOrderId(message.orderId)));
+    if(message.text)parts.push(message.text);
+    try{
+      const delivered=await telegramBridge.sendClinicMessage(clinicId,parts.join('\n\n'),message.attachment);
+      message.deliveryStatus=delivered?'delivered':'portal';message.deliveredAt=new Date().toISOString();
+    }catch(error){
+      // A network timeout can occur after Telegram has accepted the message.
+      message.deliveryStatus=clinicCopy&&!error.retryable?'unconfirmed':'error';
+      message.deliveryError=String(error.message||'Ошибка Telegram').slice(0,300);
+    }
+    await saveClinicChats();return message;
+  }finally{activeChatDeliveries.delete(message.id)}
 }
 
 async function saveClinicMessageFiles(){
@@ -2325,12 +2343,13 @@ async function addClinicMessage(req,res,id,from){
   if(!message&&!stored||message.length>2000)return json(res,400,{error:'Добавьте текст или файл'});
   const preview=stored&&typeof requested.preview==='string'&&requested.preview.length<=180000&&/^data:image\/(?:jpeg|png|webp);base64,/i.test(requested.preview)?requested.preview:'';
   const attachment=stored?{id:stored.id,name:stored.name,size:stored.size,type:stored.type,preview}:null;
-  const entry={id:randomBytes(12).toString('hex'),from,text:attachment?.type?.startsWith('image/')?'Послано изображение':message,time:new Date().toISOString(),...(order?{orderId:order.id,orderLabel:displayOrderId(order),orderParentId:order.parentOrderId||order.id}:{}),...(attachment?{attachment}:{}),...(from==='support'?{deliveryStatus:'sending',deliveryError:''}:{})};
+  const entry={id:randomBytes(12).toString('hex'),from,text:from==='support'&&attachment?.type?.startsWith('image/')?'Послано изображение':message,time:new Date().toISOString(),...(order?{orderId:order.id,orderLabel:displayOrderId(order),orderParentId:order.parentOrderId||order.id}:{}),...(attachment?{attachment}:{}),source:'platform',deliveryStatus:'pending',deliveryError:''};
   const chat=clinicChats[id]||={messages:[],updatedAt:''};
   chat.messages.push(entry);chat.updatedAt=entry.time;
   try{await saveClinicChats()}catch{return json(res,500,{error:'Не удалось сохранить сообщение'})}
   await recordPortalEvent(order?.id||'',{role:from==='client'?'clinic':'technician',name:from==='client'?(portalClient(id)?.name||'Клиника'):'Главный техник'},from==='client'?'message_received':'message_replied',{clinicId:id,summary:(order?`Заказ ${displayOrderId(order)} · `:'')+(from==='client'?'Новое сообщение от клиники':'Лаборатория ответила на сообщение')}).catch(()=>{});
   if(from==='support')await deliverSupportMessage(id,entry);
+  else void deliverPortalChatMessage(id,entry).catch(error=>console.error('Clinic Telegram delivery:',error.message));
   return json(res,from==='support'&&entry.deliveryStatus==='error'?202:201,{message:entry});
 }
 
@@ -2545,7 +2564,7 @@ server.listen(port,host,()=>{
   const backup=async()=>{try{const saved=await createDataBackup();console.log(`Data backup created: ${path.basename(saved)}`)}catch(error){console.error('Data backup failed:',error.message)}};
   void backup();
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
-  const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if(message.from==='support'&&message.deliveryStatus==='error'&&(Number(message.deliveryAttempts)||0)<5)void deliverSupportMessage(clinicId,message)},60*1000);deliveryTimer.unref();
+  const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if((message.deliveryStatus==='pending'||message.deliveryStatus==='error')&&(Number(message.deliveryAttempts)||0)<5)void deliverPortalChatMessage(clinicId,message).catch(error=>console.error('Chat delivery retry:',error.message))},60*1000);deliveryTimer.unref();
   void cleanupOrphanMessageFiles();const cleanupTimer=setInterval(()=>void cleanupOrphanMessageFiles(),6*60*60*1000);cleanupTimer.unref();
   const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(!(item.target==='order'&&item.purpose==='order-file')&&(item.target!=='staff-message'||!item.completed))void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
   void (async()=>{

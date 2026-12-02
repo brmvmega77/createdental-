@@ -871,7 +871,7 @@ export function createTelegramBridge({saveCadDecision,publicUrl='https://created
   async function api(method,body={}){
     const response=await telegramFetch(`https://api.telegram.org/bot${token}/${method}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(method==='getUpdates'?45000:15000)});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok||!data.ok)throw new Error(`Telegram ${method}: ${data.description||response.status}`);
+    if(!response.ok||!data.ok)throw Object.assign(new Error(`Telegram ${method}: ${data.description||response.status}`),{retryable:response.status===429||data.error_code===429});
     health.lastTelegramSuccessAt=new Date().toISOString();
     return data.result;
   }
@@ -1137,12 +1137,20 @@ export function createTelegramBridge({saveCadDecision,publicUrl='https://created
     const binding=state.bindings[clinicId],chatId=typeof binding==='object'?binding?.chatId:binding;if(!chatId||!token)return false;
     if(attachment){
       const loaded=await loadClinicAttachment(attachment.id);
-      if(loaded?.data){
-        const form=new FormData();form.set('chat_id',chatId);if(text)form.set('caption',cleanText(text,900));form.set('document',new Blob([loaded.data],{type:attachment.type||'application/octet-stream'}),attachment.name||'file');
-        const response=await telegramFetch(`https://api.telegram.org/bot${token}/sendDocument`,{method:'POST',body:form,signal:AbortSignal.timeout(30000)});
-        if(!response.ok)throw new Error('Telegram не принял файл');return true;
+      if(loaded?.url&&(!loaded.data||text?.length>1024)){
+        await send(chatId,text||attachment.name||'Файл',{reply_markup:{inline_keyboard:[[{text:'Скачать файл',url:loaded.url}]]}},false);
+        return true;
       }
-      if(loaded?.url){await send(chatId,`${text?`${text}\n\n`:''}📎 ${attachment.name||'Файл'}\nСкачать: ${loaded.url}`,{},false);return true}
+      if(loaded?.data){
+        const caption=text?.length>1024?text.slice(0,1000):text;
+        const form=new FormData();form.set('chat_id',chatId);if(caption)form.set('caption',caption);form.set('document',new Blob([loaded.data],{type:attachment.type||'application/octet-stream'}),attachment.name||'file');
+        const response=await telegramFetch(`https://api.telegram.org/bot${token}/sendDocument`,{method:'POST',body:form,signal:AbortSignal.timeout(30000)});
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw Object.assign(new Error('Telegram не принял файл'),{retryable:response.status===429});
+        if(text&&caption!==text)await send(chatId,text.slice(caption.length),{},false).catch(error=>{error.retryable=false;throw error});
+        return true;
+      }
+      throw Object.assign(new Error('Вложение пока недоступно'),{retryable:true});
     }
     if(text)await send(chatId,text,{},false);return true;
   }

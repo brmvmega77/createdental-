@@ -1,14 +1,12 @@
 {
-  "task": "Показывать переданные работы техникам до приёмки врачом и принятые заказы в архиве",
-  "baseCommit": "07ea9681add8106aa055ca2bb1da5d168bdaf26a",
-  "baseRelease": "20261201T154257Z-07ea9681add8",
+  "task": "Дублировать сообщения из кабинета клиники в её Telegram-чат с пометкой об источнике",
+  "baseCommit": "9d0ff6b464421c8321f82e4f1ade0fc341a6226b",
+  "baseRelease": "20261201T160040Z-9d0ff6b46442",
   "files": [
-    "app.js",
-    "index.html",
-    "lab-orders.js",
-    "lab-orders.test.js",
     "release-intent.json",
-    "worker.js"
+    "server.js",
+    "telegram-bot.js",
+    "tools/clinic-platform-echo.test.mjs"
   ],
   "removals": []
 }
