@@ -787,15 +787,16 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 
 /* The client directory fits inside the page without its own scrollbar. */
 .tech-client-layout>.tech-panel>.tech-table-wrap{overflow:visible}
-.tech-client-table{min-width:0;table-layout:auto}
-.tech-client-table th:last-child{width:1%}
+.tech-table.tech-client-table{min-width:0;table-layout:auto}
+.tech-table.tech-client-table :is(th,td):last-child{width:1%;max-width:none}
+.tech-client-table .tech-client-actions{min-width:max-content}
 .tech-client-table td{white-space:normal;overflow-wrap:anywhere}
 .tech-client-table td:last-child{white-space:nowrap}
 .tech-shell[data-chief-page] .tech-client-table .tech-client-actions{flex-wrap:nowrap;align-items:stretch;justify-content:flex-start}
 .tech-client-table .tech-client-actions button{flex:0 0 auto}
 @media (max-width:400px){
-  .tech-shell[data-chief-page] .tech-client-table .tech-client-actions{gap:4px;overflow-x:auto}
-  .tech-client-table .tech-client-actions button{padding-inline:6px}
+  .tech-shell[data-chief-page] .tech-client-table .tech-client-actions{gap:4px;min-width:0;overflow-x:auto}
+  .tech-client-table .tech-client-actions button{padding-inline:clamp(2px,calc(5vw - 14px),6px)}
 }
 @media ((max-width: 760px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 760px))){.chat-compose-files{grid-template-columns:auto minmax(0,1fr) auto;padding:9px}.chat-compose-files>input{min-height:40px}.chat-attachment{width:100%}.tech-client-table{table-layout:auto}}
 
