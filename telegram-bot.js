@@ -1171,13 +1171,13 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
       botIdentity=await api('getMe');
       await api('setMyCommands',{commands:botCommands}).catch(error=>console.error('Telegram commands setup failed:',error.message));
       await api('setChatMenuButton',{menu_button:{type:'commands'}}).catch(error=>console.error('Telegram menu button setup failed:',error.message));
-      if(!polling&&!stopped)void poll();
       if(!deliveryTimer&&!stopped){
         if(!state.deliveryStartedAt){state.deliveryStartedAt=Date.now();await saveState()}
         deliveryTimer=setInterval(flushShipmentNotices,60000);
         deliveryTimer.unref();
         void flushShipmentNotices();
       }
+      if(!polling&&!stopped)void poll();
     }
     return {...configured,ready,enabled:ready&&!stopped};
   }
