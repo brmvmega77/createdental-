@@ -1,24 +1,14 @@
 {
-  "task": "Смена пароля с подтверждением через Гарри и Феликса",
-  "baseCommit": "41afcbb088af80edb56ff9982a48f6ea8a893c73",
-  "baseRelease": "20261202T132132Z-41afcbb088af",
+  "task": "Вкладки приёмки, производства и доставки в журнале главного техника",
+  "baseCommit": "529120d3c7e1601db575920ccb363e485c65a6b1",
+  "baseRelease": "20261202T144042Z-529120d3c7e1",
   "files": [
     "app.js",
-    "auth-data.js",
-    "employee-telegram-bot.js",
     "index.html",
-    "password-confirmation.js",
-    "password-telegram.js",
-    "public/assets/clinic-mobile-ui.js",
-    "public/assets/password-change.css",
-    "public/assets/password-change.js",
+    "public/assets/chief-restore.css",
     "release-intent.json",
-    "server.js",
     "technician.js",
-    "telegram-bot.js",
-    "tools/password-confirmation.test.mjs",
-    "tools/telegram-cad.test.mjs",
-    "worker.js"
+    "tools/chief-order-tabs.test.mjs"
   ],
   "removals": []
 }

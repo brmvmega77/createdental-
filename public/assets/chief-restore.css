@@ -1470,9 +1470,9 @@ html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table td:nt
     grid-template-columns:minmax(0,1fr) minmax(280px,411.2px)!important;
   }
 #app[data-tech-orders-restored] .tech-order-viewbar+.tech-panel>.tech-order-tools>.tech-segment{
-    flex-wrap:nowrap!important;
-    overflow-x:auto!important;
-    overflow-y:hidden!important;
+    height:auto!important;
+    flex-wrap:wrap!important;
+    overflow:visible!important;
     white-space:nowrap!important;
   }
 #app[data-tech-orders-restored] .tech-order-viewbar+.tech-panel>.tech-order-tools>.tech-order-searchbar{

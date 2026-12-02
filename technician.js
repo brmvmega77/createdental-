@@ -31,7 +31,7 @@ const surgicalTemplateUtilities = await import(import.meta.url.startsWith('file:
   : '/assets/surgical-template-utils.js?v=surgical-sockets-4');
 const {isSurgicalSocket,isSurgicalTemplate,surgicalVariantUnits}=surgicalTemplateUtilities;
 import {calculateCompanyPulse} from './company-pulse.js?v=current-works-1';
-import {commercialOrdersForLab} from './lab-orders.js';
+import {commercialOrdersForLab,isAwaitingConfirmation,productionStep} from './lab-orders.js';
 import {taskStatuses,taskPriorities,taskStatusLabel,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
 import {productionStages,productionStageIndex,compactStageLabel,productionStageLabel} from './production-stages.js?v=order-intake-20261117-1';
 import {qualityReturnChange} from './flow-rules.js?v=cad-return-source-20261117-1';
@@ -59,6 +59,51 @@ export function loadEmployees(){
 export const seedClients = [];
 export const stages = ['Черновик из Telegram','Ожидает распределения', 'Подготовка', 'Моделирование', 'Согласование CAD', 'Препрод', 'Изготовление', 'Контроль качества', 'Работа принята', 'В доставке', 'На доработке', 'Принято доктором'];
 export const manufacturingStatuses = ['В работе у Каркасиста','В работе у Красильщика'];
+const dayMs=24*60*60*1000;
+
+export function doctorAcceptanceInfo(order,now=Date.now()){
+  if(order?.stage!=='В доставке'||order.doctorAcceptedAt)return null;
+  const sent=order.clinicOrder?.groupDeliveryAt||order.groupDeliveryAt||order.deliveryEventAt||
+    (!order.parentOrderId&&(order.finalQualityApprovedAt||order.completedAt));
+  const deliveredAt=Date.parse(sent);
+  if(!Number.isFinite(deliveredAt))return null;
+  const dueAt=deliveredAt+2*dayMs;
+  return {deliveredAt,dueAt,ready:laboratoryDate(now)>laboratoryDate(deliveredAt),
+    overdue:now>=dueAt,daysLate:Math.max(1,Math.ceil((now-dueAt)/dayMs))};
+}
+
+const journalRoleFields={
+  preprod:'preprodTechnicianKey',cad:'cadOperatorKey',cam:'frameTechnicianKey',
+  category1:'category1TechnicianKey',esthetic:'painterKey'
+};
+export function chiefOrderInTab(order,tab,now=Date.now()){
+  if(tab==='Все')return true;
+  if(['Отменён','Отменен','Удалён'].includes(order.stage))return false;
+  if(isAwaitingConfirmation(order))return tab==='Новые';
+  if(order.stage==='Принято доктором'||order.stage==='Принято')return tab==='Принято доктором';
+  if(order.stage==='В доставке'){
+    if(order.doctorAcceptedAt)return tab==='Принято доктором';
+    const delivery=doctorAcceptanceInfo(order,now);
+    if(tab==='Врач не принял 2 дня')return Boolean(delivery?.overdue);
+    return tab===(delivery?.ready?'Готово':'В доставке');
+  }
+  if(order.stage==='Контроль качества')return tab==='На проверке'||tab==='В работе';
+  if(['Работа принята','Готово к выдаче'].includes(order.stage))return tab==='Приняты'||tab==='В работе';
+  if(['Согласование CAD','На доработке'].includes(order.stage))return tab==='В работе';
+  const preprodDone=Boolean(order.preprodQualityApprovedAt)||['Работа сдана','Передал дальше'].includes(order.preprodTechnicianStatus);
+  const reviewed=Boolean(preprodDone||order.qualityApprovedAt||order.cadQualityApprovedAt||
+    order.camQualityApprovedAt||order.category1QualityApprovedAt||order.estheticQualityApprovedAt||
+    order.cadReview?.status==='approved'||order.qualityDecision?.result==='approved');
+  const step=productionStep(order,order);
+  if(!reviewed&&!order.assigneeKey&&!Object.values(journalRoleFields).some(field=>order[field])&&
+    !['Препрод','Моделирование'].includes(order.stage))return tab==='Приём заказа';
+  if(tab==='В работе')return true;
+  if(tab!=='Приняты'||!reviewed)return false;
+  // Preparation is used both at intake and when preproduction hands a job to CAD.
+  const role=step==='intake'?routeForOrder(order).roles.find(role=>
+    !order.skippedProductionStages?.[role]&&!(role==='preprod'&&preprodDone)&&!order[role+'QualityApprovedAt']):step;
+  return Boolean(journalRoleFields[role]&&!order[journalRoleFields[role]]);
+}
 function nextQualityStage(order,role,at){
   const flow=routeForOrder(order).flow,index=flow.indexOf(role),next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id));
   const common={qualityRequest:null,technicianStatus:''};
@@ -133,7 +178,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=timeline-parity-1';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=order-journal-2';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -142,7 +187,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     document.head.append(link);
   }
   const mobileLayout=matchMedia('(max-width:900px), ((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px))');
-  let updateOrderResults;
+  let updateOrderResults,journalDay;
+  let lastJournalRefresh=0;
   mobileLayout.addEventListener('change',()=>{
     if(!mobileLayout.matches)root().querySelectorAll('.chief-mobile-menu[open],.chief-order-actions-sheet[open]').forEach(dialog=>dialog.close());
     if(isActive())updateOrderResults?.();
@@ -354,8 +400,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const legacy=team.find(employee=>employee.originalName===details.assignee),preprodTechnicianKey=details.preprodTechnician||details.preprod||'',cadOperatorKey=details.cadOperator||(legacy&&isCadOperatorEmployee(legacy)?details.assignee:''),frameTechnicianKey=details.frameTechnician||details.technician||(legacy&&isFrameEmployee(legacy)?details.assignee:''),category1TechnicianKey=details.category1Technician||'',painterKey=details.painter||details.ceramicist||(legacy&&isPainterEmployee(legacy)?details.assignee:'');
       const assigneeKey=details.assignee||frameTechnicianKey||painterKey||cadOperatorKey||preprodTechnicianKey;
       const frameTechnicianName=employeeName(frameTechnicianKey),painterName=employeeName(painterKey),assignmentLabel=[frameTechnicianName,painterName].filter(Boolean).join(' · ')||employeeName(assigneeKey);
-      const participants=orderParticipants({...order,...details},team,historyByOrder.get(order.id)||[]);
-      return {...order,...details,participants,participantLabel:participants.map(person=>person.name).join(' · '),workTypes:orderWorkTypes(order),clinic:clientName(details.clinic,order.clinicId),assigneeKey,cadOperatorKey,frameTechnicianKey,category1TechnicianKey,category1TechnicianName:employeeName(category1TechnicianKey),painterKey,ceramicistKey:painterKey,technicianKey:frameTechnicianKey,assignee:employeeName(assigneeKey),assignmentLabel,preprodTechnicianKey,preprodTechnicianName:employeeName(preprodTechnicianKey),frameTechnicianName,painterName,ceramicistName:painterName,cadOperatorName:employeeName(cadOperatorKey),technicianName:frameTechnicianName};
+      const history=historyByOrder.get(order.id)||[];
+      const participants=orderParticipants({...order,...details},team,history);
+      const deliveryEventAt=details.stage==='В доставке'?history.filter(event=>event.action==='stage_changed'&&event.to==='В доставке').reduce((latest,event)=>event.at>latest?event.at:latest,''):'';
+      return {...order,...details,deliveryEventAt,participants,participantLabel:participants.map(person=>person.name).join(' · '),workTypes:orderWorkTypes(order),clinic:clientName(details.clinic,order.clinicId),assigneeKey,cadOperatorKey,frameTechnicianKey,category1TechnicianKey,category1TechnicianName:employeeName(category1TechnicianKey),painterKey,ceramicistKey:painterKey,technicianKey:frameTechnicianKey,assignee:employeeName(assigneeKey),assignmentLabel,preprodTechnicianKey,preprodTechnicianName:employeeName(preprodTechnicianKey),frameTechnicianName,painterName,ceramicistName:painterName,cadOperatorName:employeeName(cadOperatorKey),technicianName:frameTechnicianName};
     });
   }
   function orderById(id){
@@ -373,18 +421,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function chiefStageLabel(order){return order?.stage==='Изготовление'&&manufacturingStatuses.includes(order.manufacturingStatus)?order.manufacturingStatus:order?.stage||''}
   const qualityStageTitle=kind=>({cad:'ОТК CAD',preprod:'ОТК препрода',cam:'ОТК CAM',esthetic:'ОТК эстетики',final:'Финал ОТК'}[kind]||'ОТК');
   const displayChiefStage=(stage,order)=>stage==='Контроль качества'&&order?.qualityRequest?.kind?qualityStageTitle(order.qualityRequest.kind):compactStageLabel(stage);
-  function chiefDisplayStageLabel(order){if(order?.stage==='Подготовка'&&order.skippedProductionStages?.preprod&&productionAssignmentAllowed(order,'cad'))return 'CAD';if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
+  function chiefDisplayStageLabel(order){if(doctorAcceptanceInfo(order)?.ready)return 'Готово';if(order?.stage==='Подготовка'&&order.skippedProductionStages?.preprod&&productionAssignmentAllowed(order,'cad'))return 'CAD';if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
   const displayChiefTimelineStage=(stage,order)=>displayChiefStage(stage,order);
   function chiefTimelineIndex(order){const label=chiefStageLabel(order);return Math.max(0,chiefStages.indexOf(label))}
-  const doctorAcceptanceWindow=2*24*60*60*1000;
-  function doctorAcceptanceInfo(order,now=Date.now()){
-    if(!order||order.stage!=='В доставке'||order.doctorAcceptedAt)return null;
-    const deliveryEvent=orderHistory().filter(event=>event.orderId===order.id&&event.action==='stage_changed'&&event.to==='В доставке').sort((a,b)=>(Date.parse(a.at)||0)-(Date.parse(b.at)||0)).at(-1);
-    const deliveredAt=Date.parse(deliveryEvent?.at||order.createdAt);
-    if(!deliveredAt)return null;
-    const dueAt=deliveredAt+doctorAcceptanceWindow;
-    return {deliveredAt,dueAt,overdue:now>=dueAt,daysLate:Math.max(1,Math.ceil((now-dueAt)/(24*60*60*1000)))};
-  }
   function doctorAcceptanceOverdueOrders(){return allOrders().filter(order=>doctorAcceptanceInfo(order)?.overdue).sort((a,b)=>(doctorAcceptanceInfo(a)?.dueAt||0)-(doctorAcceptanceInfo(b)?.dueAt||0))}
   function saveOrder(id,change){
     const current=orderById(id);
@@ -397,14 +436,21 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
 
   function productionSignature(){
     return allOrders().map(order=>[
-      order.id,order.stage,order.manufacturingStatus,order.qualityRequest?.kind||'',
+      order.id,order.stage,order.manufacturingStatus,order.category1TechnicianKey,order.doctorAcceptedAt,order.clinicOrder?.groupDeliveryAt,order.deliveryEventAt,order.qualityApprovedAt,order.finalQualityApprovedAt,order.preprodQualityApprovedAt,order.cadQualityApprovedAt,order.qualityRequest?.kind||'',
       order.cadOperatorKey,order.preprodTechnicianKey,order.frameTechnicianKey,order.painterKey,order.cadOperatorStatus,order.preprodTechnicianStatus,order.frameTechnicianStatus,order.painterStatus,order.category1TechnicianStatus,JSON.stringify(order.milling||null),JSON.stringify(order.clinicOrder?.sharedMilling||null)
     ].join('~')).sort().join('|');
   }
   async function refreshProduction(){
-    if(!isActive()||!(state.page==='production'||state.page==='detail'&&orderById(state.orderId)?.serviceWorks?.length)||productionRefreshInFlight||state.editOrderId||state.orderUpload||state.cadPreview)return;
+    if(!isActive())return;
+    if(state.page==='orders'){
+      const today=laboratoryDate();
+      if(today!==journalDay){journalDay=today;updateOrderResults?.()}
+      if(Date.now()-lastJournalRefresh<30000)return;
+    }
+    if(!(state.page==='orders'||state.page==='production'||state.page==='detail'&&orderById(state.orderId)?.serviceWorks?.length)||productionRefreshInFlight||state.editOrderId||state.orderUpload||state.cadPreview)return;
     if(hasCabinetEditor(root()))return;
     const page=state.page,orderId=state.orderId;
+    if(page==='orders')lastJournalRefresh=Date.now();
     productionRefreshInFlight=true;
     try{
       const before=productionSignature(),data=await loadPortal('compact');
@@ -418,7 +464,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         team=data.employees.filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string');
         localStorage.setItem('create-dental-employees',JSON.stringify(team));
       }
-      if(Array.isArray(data.orderHistory)){const history=orderHistory();history.splice(0,history.length,...data.orderHistory)}
+      if(Array.isArray(data.orderHistory)){
+        const history=orderHistory(),known=new Set(history.map(event=>event.id));
+        history.push(...data.orderHistory.filter(event=>!known.has(event.id)));
+      }
       if(before!==productionSignature())render();
     }catch{/* Keep the last visible board if a background refresh fails. */}
     finally{productionRefreshInFlight=false}
@@ -765,7 +814,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   const orderDoctorLabel=order=>String(order?.doctor||order?.doctorName||'').trim()||'Не указан';
   const orderDoctorMatches=(order,filter)=>!filter||(filter===noDoctorFilter?!String(order?.doctor||order?.doctorName||'').trim():orderDoctorLabel(order)===filter);
   const activeOrderFilters=()=>state.page==='requests'?state.requestSearchFilters:state.page==='production'?state.productionFilters:['intake','quality'].includes(state.page)?state.qualitySearchFilters:state;
-  const orderStatuses=[['Все','Все'],['Новые','Новые'],['В работе','В работе'],['Контроль качества','На проверке'],['Приняты','Приняты'],['Доставка в клинику','В доставке'],['Принято врачом','Принято доктором'],['Врач не принял 2 дня','Врач не принял 2 дня']];
+  const orderStatuses=[['Все','Все'],['Новые','Новые'],['Приём заказа','Приём заказа'],['В работе','В работе'],['Контроль качества','На проверке'],['Приняты','Приняты'],['Доставка в клинику','В доставке'],['Готово','Готово'],['Приняты врачом','Принято доктором'],['Врач не принял 2 дня','Врач не принял 2 дня']];
   const mobileOrderStatuses=orderStatuses.map(([label,value])=>({value,label:value==='Все'?'Все статусы':label}));
   const mobileFilterKeys={clinic:'orderClinicFilter',doctor:'orderDoctorFilter',month:'orderMonthFilter',employee:'orderEmployeeFilter',work:'orderWorkFilter'};
   const mobileOrderFilters=()=>{
@@ -1069,14 +1118,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function ordersPage(){
     const all=allOrders();
-    const list=all.filter(order=>{
-      if(state.filter==='Новые'&&!['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(order.stage))return false;
-      if(state.filter==='В работе'&&['Черновик из Telegram','Ожидает распределения','Контроль качества','Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage))return false;
-      if(state.filter==='На проверке'&&order.stage!=='Контроль качества')return false;
-      if(state.filter==='Приняты'&&!['Работа принята','Готово к выдаче'].includes(order.stage))return false;
-      if(state.filter==='В доставке'&&order.stage!=='В доставке')return false;
-      if(state.filter==='Принято доктором'&&order.stage!=='Принято доктором')return false;
-      if(state.filter==='Врач не принял 2 дня'&&!doctorAcceptanceInfo(order)?.overdue)return false;
+    journalDay=laboratoryDate();
+    const filteredOrders=()=>all.filter(order=>{
+      if(!chiefOrderInTab(order,state.filter))return false;
       if(!matchesParticipantAndWork(order,state.orderEmployeeFilter,state.orderWorkFilter))return false;
       if(state.orderClinicFilter&&state.orderClinicFilter!==order.clinic)return false;
       if(state.orderMonthFilter&&orderMonthKey(order)!==state.orderMonthFilter)return false;
@@ -1085,7 +1129,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       return !state.search||[order.id,order.work,order.patient,order.clinic,order.doctor,orderDoctorLabel(order),order.assignee,order.participantLabel,...order.workTypes,order.date].some(value=>String(value).toLowerCase().includes(state.search.toLowerCase()));
     });
     const groupedView=state.orderDisplayMode==='grouped',tableHead=groupedView?`<thead><tr><th></th><th>Заказ</th><th>Сумма заказа</th>${orderSortHeading('productionType','Тип заказа')}${orderSortHeading('work','Услуги')}${orderSortHeading('clinic','Клиника')}${orderSortHeading('date','Срок')}${orderSortHeading('stage','Этап')}${orderSortHeading('assignee','Сотрудники')}<th></th></tr></thead>`:`<thead><tr><th>Заказ</th>${orderSortHeading('clinic','Заказчик')}${orderSortHeading('createdAt','Создан')}${orderSortHeading('productionType','Тип заказа')}${orderSortHeading('work','Тип работы')}${orderSortHeading('patient','Пациент')}${orderSortHeading('date','Срок')}${orderSortHeading('stage','Этап')}${orderSortHeading('assignee','Сотрудники')}<th></th></tr></thead>`,columnCount=10,colgroup=`<colgroup>${'<col>'.repeat(columnCount)}</colgroup>`;
-    const orderMarkup=()=>mobileLayout.matches?mobileOrderResults(list,groupedView):`<div class="tech-table-wrap tech-orders-table-wrap"><table class="tech-table tech-orders-table ${groupedView?'tech-orders-table-grouped':'tech-orders-table-list'}">${colgroup}${tableHead}<tbody>${orderRows(list)}</tbody></table></div>`;
+    const orderMarkup=()=>{const list=filteredOrders();return mobileLayout.matches?mobileOrderResults(list,groupedView):`<div class="tech-table-wrap tech-orders-table-wrap"><table class="tech-table tech-orders-table ${groupedView?'tech-orders-table-grouped':'tech-orders-table-list'}">${colgroup}${tableHead}<tbody>${orderRows(list)}</tbody></table></div>`};
     updateOrderResults=()=>{
       const host=root().querySelector('[data-chief-order-results]');
       if(host)host.innerHTML=orderMarkup();
