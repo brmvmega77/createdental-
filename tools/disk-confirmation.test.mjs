@@ -38,5 +38,5 @@ test('selecting an existing scan verifies the local bytes and sends no file',asy
   },()=>assert.fail('duplicate was transferred'));
   const saved=await uploadOrderFile('order',new File(['scan'],'scan.stl'));
   assert.equal(saved.id,'old');assert.equal(saved.alreadyRecorded,true);
-  assert.deepEqual(hashes,[undefined,createHash('sha256').update('scan').digest('hex')]);
+  assert.deepEqual(hashes,[createHash('sha256').update('scan').digest('hex')]);
 });

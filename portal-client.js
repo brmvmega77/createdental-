@@ -150,15 +150,16 @@ async function confirmOrderUpload(prepared,signal){
 }
 async function uploadDirect(file,details,{onProgress=()=>{}}={}){
   const init=sha256=>request('/api/uploads/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...details,sha256,name:file.name,size:file.size,type:file.type||'application/octet-stream'})});
-  let prepared=await init();
-  if(prepared.mode==='verify'){
+  const ordinary=details.target==='order'&&details.purpose==='order-file';
+  let sha256;
+  if(ordinary){
     const {orderFileDigest}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-file-digest.js':'/assets/order-file-digest.js?v=1');
-    prepared=await init(await orderFileDigest(file));
+    sha256=await orderFileDigest(file);
   }
+  const prepared=await init(sha256);
   if(prepared.mode==='existing'){onProgress(100);return prepared}
   if(prepared.mode!=='direct'||!prepared.href)throw new Error('Загрузка доступна только через Яндекс Диск');
   onProgress(0);
-  const ordinary=details.target==='order'&&details.purpose==='order-file';
   let transferError;
   try{await sendToDisk(file,prepared,onProgress)}catch(error){
     if(!ordinary)throw error;
@@ -171,14 +172,14 @@ async function uploadDirect(file,details,{onProgress=()=>{}}={}){
       if(transferError)throw new Error('Не удалось подтвердить загрузку. При повторе проверим файл на Диске.');
       throw error;
     }
-    if(transferError)result.alreadyRecorded=true;
+    if(transferError&&!result.updated)result.alreadyRecorded=true;
   }else result=await request(`/api/uploads/${encodeURIComponent(prepared.uploadId)}/complete`,{method:'POST'});
   onProgress(100);
   return result;
 }
 export const uploadOrderFile=async(orderId,file,{purpose='order-file',onProgress=()=>{}}={})=>{
   const result=await uploadDirect(file,{target:'order',orderId,purpose},{onProgress});
-  return result.alreadyRecorded?{...result.file,alreadyRecorded:true}:result.file;
+  return {...result.file,alreadyRecorded:Boolean(result.alreadyRecorded),updated:Boolean(result.updated)};
 };
 export const discardClinicDraftFile=id=>request(`/api/uploads/${encodeURIComponent(id)}`,{method:'DELETE'});
 export async function uploadClinicDraftFile(file,{onProgress,signal,pendingId,onPrepared=()=>{}}){

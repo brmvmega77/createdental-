@@ -4,11 +4,12 @@ const fileKey=file=>JSON.stringify([file.name,file.size,file.lastModified]);
 export const canUploadQueue=dialog=>Boolean(dialog&&!dialog.uploading&&dialog.files.some(item=>item.status==='waiting'||item.status==='error'));
 export function appendUploadQueue(dialog,selected){
   if(!dialog||(dialog.mode==='cad'&&dialog.uploading))return 0;
-  const cad=dialog.mode==='cad',known=new Map(dialog.files.map(item=>[fileKey(item.file),item]));
+  const cad=dialog.mode==='cad',keyFor=cad?fileKey:file=>file;
+  const known=new Map(dialog.files.map(item=>[keyFor(item.file),item]));
   let rejected=0;
   for(const file of Array.from(selected||[])){
     if(!(cad?/\.html$/i.test(file.name):allowedFiles.test(file.name)||isClinicDraftFileAllowed(file))||file.size<=0||(/\.html$/i.test(file.name)&&file.size>200*1024*1024)){rejected++;continue}
-    const key=fileKey(file),existing=known.get(key);
+    const key=keyFor(file),existing=known.get(key);
     if(existing){
       if(!cad&&['success','error'].includes(existing.status)){
         Object.assign(existing,{file,status:'waiting',progress:0,uploaded:null,alreadyRecorded:false});
@@ -26,11 +27,17 @@ export function removeUploadQueueItem(dialog,index){
   dialog.files.splice(index,1);return true;
 }
 
+export function uploadedFileLabel(item){
+  if(item.alreadyRecorded)return 'Такой файл уже есть на Яндекс Диске';
+  return item.uploaded?.updated?'Файл обновлён на Яндекс Диске':'Загружен на Яндекс Диск';
+}
 export function uploadSummary(files){
   const failed=files.filter(item=>item.status==='error').length;
   const existing=files.filter(item=>item.alreadyRecorded).length;
+  const updated=files.filter(item=>item.uploaded?.updated).length;
   const messages=[];
-  if(existing)messages.push(existing===1?'Файл уже на Яндекс Диске. Повторная загрузка не нужна.':`Файлов уже на Яндекс Диске: ${existing}. Повторная загрузка не нужна.`);
+  if(updated)messages.push(updated===1?'Файл обновлён на Яндекс Диске.':`Обновлено файлов: ${updated}.`);
+  if(existing)messages.push(existing===1?'Такой файл уже есть на Яндекс Диске. Повторная загрузка не нужна.':`Файлов уже на Яндекс Диске: ${existing}. Повторная загрузка не нужна.`);
   if(failed)messages.push(`Не удалось подтвердить загрузку файлов: ${failed}`);
   return messages.join(' ')||'Все файлы загружены на Яндекс Диск';
 }
@@ -70,10 +77,10 @@ export function bindOrderFileDrop(selector,enqueue,notice){
       return listed.length===items.length?listed[index]:null;
     });
     let files=(await Promise.all(pending)).filter(Boolean);
-    if(!directories&&listed.length){
-      const combined=new Map(listed.map(file=>[fileKey(file),file]));
-      for(const file of files)combined.set(fileKey(file),file);
-      files=Array.from(combined.values());
+    if(!directories&&listed.length>=items.length)files=listed;
+    else if(!directories&&listed.length){
+      const seen=new Set(files);
+      for(const file of listed)if(!seen.has(file))files.push(file);
     }
     if(!zone.isConnected)return;
     if(files.length)enqueue(files);

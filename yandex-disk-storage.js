@@ -81,10 +81,10 @@ export async function unpublishDiskResource(token,diskPath){
   throw diskError(data,response.status);
 }
 
-export async function moveDiskResource(token,fromPath,toPath){
+export async function moveDiskResource(token,fromPath,toPath,{overwrite=false}={}){
   const slash=String(toPath).lastIndexOf('/');
   await ensureDiskFolder(token,slash>0?toPath.slice(0,slash):'/clients');
-  const response=await fetch(`${apiRoot}${query('/resources/move',{from:fromPath,path:toPath,overwrite:'false'})}`,{
+  const response=await fetch(`${apiRoot}${query('/resources/move',{from:fromPath,path:toPath,overwrite:String(overwrite)})}`,{
     method:'POST',headers:{Authorization:`OAuth ${token}`},signal:AbortSignal.timeout(30000)
   });
   const data=await response.json().catch(()=>({}));

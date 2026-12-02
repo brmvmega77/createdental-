@@ -3,12 +3,12 @@ const {isPreviewImage,photoAttributes}=await import(import.meta.url.startsWith('
 import {hasCabinetEditor} from '/assets/cabinet-editing.js?v=1';
 import {openPricePrint,buildClinicPriceCatalog} from './price-print.js?v=restoration-terms-1';
 import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1';
-const {appendUploadQueue,removeUploadQueueItem,uploadSummary,bindOrderFileDrop,drainOrderUploads,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=instant-order-files-1');
+const {appendUploadQueue,removeUploadQueueItem,uploadSummary,uploadedFileLabel,bindOrderFileDrop,drainOrderUploads,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=order-file-sha-1');
 import {chatReadingPosition,restoreChatPosition} from '/assets/chat-scroll.js?v=chat-latest-1';
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
 import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=password-telegram-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
-import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=disk-verification-1';
+import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=order-file-sha-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
 import {restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
@@ -1219,7 +1219,7 @@ const orderUploadAccept='*/*';
 function orderUploadDialog(){
   const dialog=state.orderUpload;
   if(!dialog||dialog.orderId!==state.orderId)return '';
-  const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-upload-row="${index}"><div><strong>${escapeHtml(item.file.name)}</strong><small data-upload-label>${item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?escapeHtml(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-action="order-upload-remove" data-index="${index}" aria-label="Убрать файл ${escapeHtml(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-upload-bar style="width:${item.progress}%"></i></div></article>`).join('');
+  const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${item.status}" data-upload-row="${index}"><div><strong>${escapeHtml(item.file.name)}</strong><small data-upload-label>${item.status==='success'?uploadedFileLabel(item):item.status==='error'?escapeHtml(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-action="order-upload-remove" data-index="${index}" aria-label="Убрать файл ${escapeHtml(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-upload-bar style="width:${item.progress}%"></i></div></article>`).join('');
   const total=dialog.files.length?Math.floor(dialog.files.reduce((sum,item)=>sum+item.progress,0)/dialog.files.length):0;
   const finished=dialog.files.length&&dialog.files.every(item=>['success','error'].includes(item.status));
   return `<div class="tech-dialog-backdrop order-upload-backdrop"><section class="tech-dialog order-upload-dialog" role="dialog" aria-modal="true" aria-labelledby="order-upload-title"><button class="tech-dialog-close" data-action="order-upload-close" aria-label="Закрыть">×</button><span class="upload-dialog-eyebrow">ЯНДЕКС ДИСК</span><h2 id="order-upload-title">Загрузка файлов заказа</h2><p>Перетащите файлы сюда или выберите их. Загрузка начнётся сразу.</p><label class="upload-dialog-picker ">${icon('upload',22)}<span>${dialog.files.length?'Добавить другие файлы':'Выбрать файлы'}</span><input type="file" id="order-upload-dialog-input" accept="${orderUploadAccept}" multiple hidden ></label>${dialog.message&&!dialog.uploading?`<p class="order-upload-result" role="status">${escapeHtml(dialog.message)}</p>`:''}${!dialog.uploading&&dialog.files.some(item=>item.status==='error')?`<button type="button" class="btn outline" data-action="order-upload-start">Повторить файлы с ошибкой</button>`:''}${dialog.files.length?`<div class="upload-overall"><span>Общий прогресс</span><strong data-upload-total>${total}%</strong><div class="upload-progress-track"><i data-upload-total-bar style="width:${total}%"></i></div></div><div class="upload-progress-list">${rows}</div>`:''}${finished&&!dialog.uploading?'<button type="button" class="btn outline upload-dialog-done" data-action="order-upload-close">Готово</button>':''}</section></div>`;
@@ -1229,7 +1229,7 @@ function syncOrderUploadProgress(index){
   if(!dialog||!row)return;
   const item=dialog.files[index],label=row.querySelector('[data-upload-label]'),bar=row.querySelector('[data-upload-bar]');
   row.className=`upload-progress-file ${item.status}`;
-  if(label)label.textContent=item.status==='success'?(item.alreadyRecorded?'Уже на Яндекс Диске · повторная загрузка не нужна':'Загружен на Яндекс Диск'):item.status==='error'?(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки';
+  if(label)label.textContent=item.status==='success'?uploadedFileLabel(item):item.status==='error'?(item.error||'Не удалось загрузить'):item.status==='uploading'?`Загрузка · ${item.progress}%`:'Ожидает загрузки';
   if(bar)bar.style.width=`${item.progress}%`;
   const total=Math.floor(dialog.files.reduce((sum,file)=>sum+file.progress,0)/dialog.files.length);
   const totalLabel=document.querySelector('[data-upload-total]'),totalBar=document.querySelector('[data-upload-total-bar]');
@@ -1639,11 +1639,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=chief-clinic-access-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=order-file-sha-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=password-telegram-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=order-file-sha-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

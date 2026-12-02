@@ -13,7 +13,7 @@ function harness(name,options={}){
  return {context,calls,messages,queue:files=>context[queue](files),start:()=>context[start](),send:()=>context.sendUploadedCad()};
 }
 test('queue preserves successive selections, deduplicates and accepts larger files and batches of more than ten',()=>{
- const dialog={files:[],uploading:false};appendUploadQueue(dialog,[file('first.stl')]);appendUploadQueue(dialog,[file('second.pdf'),file('first.stl')]);
+ const dialog={files:[],uploading:false},first=file('first.stl');appendUploadQueue(dialog,[first]);appendUploadQueue(dialog,[file('second.pdf'),first]);
  assert.deepEqual(dialog.files.map(item=>item.file.name),['first.stl','second.pdf']);assert.equal(appendUploadQueue(dialog,[...Array.from({length:10},(_,i)=>file(i+'.stl')),file('bad.exe'),file('huge.stl',201*1024*1024)]),1);assert.equal(dialog.files.length,13);
  assert(removeUploadQueueItem(dialog,0));assert.equal(dialog.files[0].file.name,'second.pdf');assert(!removeUploadQueueItem(dialog,-1));
  const before=dialog.files.length;dialog.uploading=true;appendUploadQueue(dialog,[file('later.stl')]);assert(!removeUploadQueueItem(dialog,0));assert.equal(dialog.files.length,before+1);assert(!canUploadQueue(dialog));
@@ -32,7 +32,7 @@ for(const name of ['app.js','technician.js','worker.js']){
  });
  test(name+': double clicks are blocked and retry sends only failed files',async()=>{
   let resolve,fail=true;const pending=new Promise(done=>resolve=done),h=harness(name,{upload:async f=>{if(f.name==='bad.stl'&&fail)throw Error('network');await pending;return {id:f.name}}});
-  const running=h.queue([file('good.stl'),file('bad.stl')]);await h.start();h.queue([file('good.stl')]);assert.equal(h.calls.length,1);assert.equal(h.context.state.orderUpload.files.length,2);
+  const good=file('good.stl'),running=h.queue([good,file('bad.stl')]);await h.start();h.queue([good]);assert.equal(h.calls.length,1);assert.equal(h.context.state.orderUpload.files.length,2);
   resolve();await running;assert.equal(h.context.state.orderUpload.files[0].status,'success');assert.equal(h.context.state.orderUpload.files[1].status,'error');fail=false;await h.start();assert.deepEqual(h.calls.map(call=>call[1]),['good.stl','bad.stl','bad.stl']);
  });
  test(name+': picker starts its queue and failures have a retry action',()=>{
@@ -48,4 +48,8 @@ test('CAD uploads on selection, then waits for a separate QC send; retry only re
  assert.equal(h.calls.length,1);assert.equal(h.context.state.orderUpload.files.length,1);
  await h.send();assert.deepEqual(h.calls.map(call=>call[0]),['ORDER','review']);assert(!h.context.state.orderUpload.sent);
  reject=false;await h.send();await h.send();assert.deepEqual(h.calls.map(call=>call[0]),['ORDER','review','review']);assert(h.context.state.orderUpload.sent);
+});
+
+test('different selections with the same name, size and timestamp reach SHA verification',()=>{
+ const dialog={files:[]};appendUploadQueue(dialog,[file('11.stl'),file('11.stl')]);assert.equal(dialog.files.length,2);
 });
