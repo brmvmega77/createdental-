@@ -1,11 +1,9 @@
 {
-  "task": "Открывать фирменный список по нажатию на подпись поля",
-  "baseRelease": "20261202T232847Z-770f446f2849",
-  "baseCommit": "770f446f28495145a071878d779e7148967a5fef",
+  "task": "Переключатель вида заказов слева, поиск и фильтр справа",
+  "baseRelease": "20261202T234017Z-6f99bf77aefb",
+  "baseCommit": "6f99bf77aefb80a143bcfa5f892288fd1e63dffb",
   "files": [
-    "index.html",
-    "owner.html",
-    "public/assets/interface-controls.js",
+    "public/assets/chief-restore.css",
     "release-intent.json",
     "technician.js"
   ],

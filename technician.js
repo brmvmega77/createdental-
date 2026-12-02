@@ -178,7 +178,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=journal-toolbar-3';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=journal-toolbar-4';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -1181,8 +1181,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     };
     return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Заказы лаборатории</h1></div></div>${state.orderDueFilter?`<div class="active-date-filter"><span>Срок сдачи: <strong>${safe(state.orderDueFilter)}</strong></span><button data-tech-date-filter-clear aria-label="Сбросить фильтр по дате">×</button></div>`:''}<div class="tech-panel">
       <div class="tech-order-tools chief-journal-tools">
-        <div class="tech-order-searchbar"><input id="tech-search" type="search" aria-label="Поиск заказов" placeholder="Поиск по заказам" value="${safe(state.search)}">${orderFilterPanel(all)}</div>
         <div class="tech-order-viewbar"><div class="tech-order-view-toggle tech-segment" role="group" aria-label="Вид списка заказов"><button type="button" data-tech-order-view="grouped" class="${state.orderDisplayMode==='grouped'?'active':''}">Группировка</button><button type="button" data-tech-order-view="list" class="${state.orderDisplayMode==='list'?'active':''}">Все заказы</button></div></div>
+        <div class="tech-order-searchbar"><input id="tech-search" type="search" aria-label="Поиск заказов" placeholder="Поиск по заказам" value="${safe(state.search)}">${orderFilterPanel(all)}</div>
         ${mobileOrders.controlsMarkup({filters:mobileOrderFilters(),statuses:mobileOrderStatuses})}
         <div class="chief-status-space"><div class="tech-segment chief-status-strip" role="group" aria-label="Статус заказа">
           ${orderStatuses.map(([label,key])=>`<button type="button" data-tech-filter="${key}" aria-pressed="${state.filter===key}" class="${state.filter===key?'active':''}">${label}</button>`).join('')}
