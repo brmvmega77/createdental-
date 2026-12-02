@@ -1,12 +1,14 @@
 {
-  "task": "Дублировать сообщения из кабинета клиники в её Telegram-чат с пометкой об источнике",
-  "baseCommit": "9d0ff6b464421c8321f82e4f1ade0fc341a6226b",
-  "baseRelease": "20261201T160040Z-9d0ff6b46442",
+  "task": "Порог согласования CAD врачом по числу единиц в новом заказе",
+  "baseCommit": "182b32728e0eaf20e3dfb9da2252e984ee3e11f7",
+  "baseRelease": "20261202T121126Z-182b32728e0e",
   "files": [
+    "app.js",
+    "clinic-doctors.test.js",
+    "index.html",
+    "portal-data.js",
     "release-intent.json",
-    "server.js",
-    "telegram-bot.js",
-    "tools/clinic-platform-echo.test.mjs"
+    "server.js"
   ],
   "removals": []
 }

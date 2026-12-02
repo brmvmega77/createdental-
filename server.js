@@ -593,7 +593,7 @@ async function handlePortal(req,res,url){
     if(user.role==='clinic'||chiefCreate){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
-        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','promoCode','_revision']);
+        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','cadApprovalMinUnits','promoCode','_revision']);
         const changes=Object.fromEntries(Object.entries(value[0]).filter(([key])=>allowed.has(key)));
         if(Object.hasOwn(changes,'promoCode')){
           const code=normalizePromoCode(changes.promoCode),previous=snapshot.clients.find(item=>item.id===user.subjectId);

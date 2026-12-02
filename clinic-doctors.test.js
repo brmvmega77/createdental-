@@ -60,6 +60,24 @@ test('Clinic doctor changes are versioned; orders bind only their clinic doctor 
  assert.equal((printed.match(/order-print-sheet/g)||[]).length,1);
  await remove('NO-DOCTOR',actor);assert.equal(snapshot().orders.length,1);assert.equal(snapshot().orders[0].doctor,'Врач a');
  assert.equal(snapshot().orders[0].doctorCadApproval,true);
+ // The threshold is inclusive and belongs to the whole order, including split services.
+ const setRule=async(min,doctorRule='clinic')=>save('clients',snapshot().clients.map(c=>c.id==='a'?{...c,doctorCadApproval:true,cadApprovalMinUnits:min,doctors:c.doctors.map(d=>d.id==='replacement'?{...d,cadApproval:doctorRule}:d)}:c),actor);
+ const line=(service,teeth)=>({work:'Реставрации',workOption:service,selectedTeeth:teeth});
+ const add=async(id,variants)=>{
+   await save('orders',[...snapshot().orders,{...order,id,doctorId:'replacement',variants}],actor);
+   return snapshot().orders.filter(o=>o.id===id||o.parentOrderId===id);
+ };
+ await setRule(3);
+ const crown='Композитная коронка CAD/CAM',pmma='PMMA коронка CAD/CAM';
+ assert.equal((await add('TWO',[line(crown,[11,12])]))[0].doctorCadApproval,false);
+ const split=await add('THREE',[line(crown,[11,12]),line(pmma,[13])]);
+ assert.ok(split.length>1);
+ assert.ok(split.every(o=>o.doctorCadApproval===true));
+ await setRule(6,'2');
+ assert.equal((await add('OVERRIDE',[line(crown,[11,12])]))[0].doctorCadApproval,true);
+ await setRule(1,'skip');
+ assert.equal((await add('SKIP',[line(crown,[11,12])]))[0].doctorCadApproval,false);
+ assert.equal(snapshot().orders.find(o=>o.id==='TWO').doctorCadApproval,false);
  console.log('doctor checks passed');
  `;
  try{

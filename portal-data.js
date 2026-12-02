@@ -15,7 +15,7 @@ import pg from 'pg';
 import {seedOrders} from './seed-orders.js';
 import {seedClients,seedEmployees} from './technician.js';
 import {orderWorkLabel} from './order-list-utils.js';
-import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,isValidIsoDate,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,restoreBuiltInAdditionalWorkOptions,resolveWorkSelection,priceUnitsForSelection,isValidIsoDate,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 
 const file=process.env.PORTAL_DATA_FILE||path.join(process.cwd(),'.data','portal.json');
 const {Pool}=pg;
@@ -492,6 +492,7 @@ export function portalEmployee(id){return state.employees.find(employee=>employe
 
 function validClinicDoctors(clinic){
   if(clinic.doctorCadApproval!==undefined&&typeof clinic.doctorCadApproval!=='boolean')return false;
+  if(clinic.cadApprovalMinUnits!==undefined&&(!Number.isInteger(clinic.cadApprovalMinUnits)||clinic.cadApprovalMinUnits<1||clinic.cadApprovalMinUnits>6))return false;
   if(clinic.clinicHiddenDoctorIds!==undefined&&(!Array.isArray(clinic.clinicHiddenDoctorIds)||clinic.clinicHiddenDoctorIds.length>200||!clinic.clinicHiddenDoctorIds.every(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(id))))return false;
   if(clinic.doctorsRevision!==undefined&&(!Number.isSafeInteger(clinic.doctorsRevision)||clinic.doctorsRevision<0))return false;
   if(clinic.doctors===undefined)return true;
@@ -499,7 +500,7 @@ function validClinicDoctors(clinic){
   const ids=new Set(),names=new Set();
   return clinic.doctors.every(item=>{
     if(!item||typeof item.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(item.id)||ids.has(item.id)||typeof item.name!=='string'||item.name.trim().length<2||item.name.length>120||/[<>\r\n]/.test(item.name)||typeof item.active!=='boolean')return false;
-    if(item.cadApproval!==undefined&&!['clinic','required','skip'].includes(item.cadApproval))return false;
+    if(item.cadApproval!==undefined&&!['clinic','required','skip','2','3','4','5','6'].includes(item.cadApproval))return false;
     if(item.specialty!==undefined&&(typeof item.specialty!=='string'||item.specialty.length>80||/[<>\r\n]/.test(item.specialty)))return false;
     ids.add(item.id);const name=item.name.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru');
     const visible=item.active&&!(clinic.clinicHiddenDoctorIds||[]).includes(item.id);
@@ -592,7 +593,6 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       }
       const clinic=state.clients.find(item=>item.id===order.clinicId);
       const doctorPreference=availableClinicDoctors(clinic).find(item=>item.id===order.doctorId)?.cadApproval;
-      order.doctorCadApproval=doctorPreference==='required'||(doctorPreference!=='skip'&&clinic?.doctorCadApproval!==false);
       if(order.variants?.length)order={...order,variants:order.variants.map(variant=>{
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
@@ -600,6 +600,13 @@ export async function replacePortalCollection(key,value,actor={},options={}){
         const unitPrice=actor.role==='technician'&&options.keepChiefOrderPrices?variant.unitPrice:promo??Number(selection.option.price);
         return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice};
       })};
+
+      const clinicThreshold=clinic?.doctorCadApproval===false?0:(clinic?.cadApprovalMinUnits??1);
+      const threshold=!doctorPreference||doctorPreference==='clinic'?clinicThreshold:
+        doctorPreference==='skip'?0:doctorPreference==='required'?1:Number(doctorPreference);
+      const lines=order.variants?.length?order.variants:[{...order,units:order.units??order.quantity}];
+      const units=lines.reduce((total,line)=>total+priceUnitsForSelection(line.workId||line.work,line.selectedTeeth||line.teeth||[],line.units,line.pricingUnit,line.serviceId||line.workOption||line.material),0);
+      order.doctorCadApproval=threshold>0&&units>=threshold;
 
       if((previous||[]).some(item=>item.id===order.id)||!Object.hasOwn(order,'doctorId'))return order;
       const active=availableClinicDoctors(clinic);
