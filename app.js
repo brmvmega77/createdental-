@@ -1481,7 +1481,6 @@ let workerCabinet=null;
 let portalReady=false;
 let portalUser=null;
 let authMode=initialRoute.mode||'login';
-let recoveryLogin='';
 let portalError='';
 let authNotice='';
 let authDraft={name:'',phone:'',email:'',country:'RU',city:'',address:'',password:'',promoCode:String(oldLink.get('promo')||oldLink.get('promoCode')||'').trim().toUpperCase()};
@@ -1519,7 +1518,7 @@ function loginView(){
   const countryIndex=['RU','BY','AM','KZ','UZ','AE'].indexOf(meta.country);
   const countryCodes=['RU','BY','AM','KZ','UZ','AE'];
   const fixedCountry=`<label><span>${labels.country}</span><select name="country" required>${countryCodes.map((code,index)=>`<option value="${code}" ${authDraft.country===code?'selected':''}>${escapeHtml(labels.countries[index])}</option>`).join('')}</select></label>`;
-  const loginEmail=$('#portal-login-form[data-mode="login"] input[name="email"]')?.value||recoveryLogin;
+  const loginEmail=$('#portal-login-form[data-mode="login"] input[name="email"]')?.value||authDraft.recoveryLogin||'';
   const form=authMode==='register'
     ?`${field(labels.clinic,'name','text','',authDraft.name)}${field(labels.phone,'phone','tel','',authDraft.phone)}${field(labels.email,'email','email','',authDraft.email)}${fixedCountry}${field(labels.city,'city','text','',authDraft.city)}${field(labels.address,'address','text','',authDraft.address)}${field(labels.password,'password','password',8,authDraft.password)}<label class="auth-consent"><input type="checkbox" name="personalDataConsentVersion" value="1.0" required><span>Даю отдельное согласие на обработку персональных данных для регистрации и работы в кабинете клиники. <a href="/assets/legal/consent-data.html" target="_blank" rel="noopener">Текст согласия</a></span></label><button class="btn primary">${labels.registerButton}</button>`
     :`${field(labels.emailLogin,'email','text','',loginEmail)}<div class="login-password-field"><label for="portal-login-password">Пароль</label><button class="password-forgot" type="button" data-auth-mode="recover">Забыли пароль?</button><input id="portal-login-password" name="password" autocomplete="current-password" type="password" required></div><button class="btn primary">${labels.loginButton}</button>`;
@@ -2011,11 +2010,11 @@ async function updateClinicStage(orderId,stage){
 function notify(message){state.toast=message;render();clearTimeout(notify.timer);notify.timer=setTimeout(()=>{state.toast='';$('.toast')?.classList.remove('visible')},3000)}
 document.addEventListener('recovery-back',event=>{
   if(authMode!=='recover')return;
-  recoveryLogin=event.detail;authMode='login';portalError='';authNotice='';
+  authDraft.recoveryLogin=event.detail;authMode='login';portalError='';authNotice='';
   navigate(pathFor(null,'login',null,currentAuthLocale()));loginView();
   $('#portal-login-password')?.focus();
 });
-document.addEventListener('click',event=>{const button=event.target.closest('[data-auth-mode]');if(!button)return;if(button.dataset.authMode==='recover')recoveryLogin=$('#portal-login-form input[name=email]')?.value||'';authMode=button.dataset.authMode;portalError='';authNotice='';navigate(pathFor(null,authMode,null,currentAuthLocale()));loginView();if(authMode==='register')import('./location-assist.js?v=country-cities-1').catch(()=>{})});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-auth-mode]');if(!button)return;if(button.dataset.authMode==='recover')authDraft.recoveryLogin=$('#portal-login-form input[name=email]')?.value||'';authMode=button.dataset.authMode;portalError='';authNotice='';navigate(pathFor(null,authMode,null,currentAuthLocale()));loginView();if(authMode==='register')import('./location-assist.js?v=country-cities-1').catch(()=>{})});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-return-to-chief]');
   if(!button||!portalUser?.chiefVisit)return;
