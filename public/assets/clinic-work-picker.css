@@ -108,15 +108,16 @@ html[data-theme="dark"] .order-builder {
   width: 36px;
   min-height: 36px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 1px solid var(--cd-night-edge, #bfc2c4);
+  border-radius: 8px;
   color: var(--cd-night-ink, #444);
-  background: transparent;
+  background: var(--cd-night-hover, #fff);
 }
 
 .order-builder .work-cart-button:enabled:hover,
 .order-builder .work-cart-button:focus-visible {
-  background: var(--cd-night-hover, #e8e8e8);
+  border-color: var(--cd-night-secondary, #777);
+  background: var(--cd-night-edge, #e8e8e8);
   box-shadow: none;
 }
 .order-builder .work-cart-button:disabled { color: var(--cd-night-secondary, #60666a); }

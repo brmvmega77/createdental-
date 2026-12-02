@@ -63,15 +63,82 @@ html[data-theme="dark"] .surgical-socket-order-addon{background:#1d2831;border-c
 html[data-theme="dark"] .surgical-socket-order-heading>span,html[data-theme="dark"] .surgical-socket-order-price,html[data-theme="dark"] .surgical-socket-order-price strong{color:#d6e1e9}
 @media ((max-width: 600px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 600px))){.surgical-socket-quantity{gap:5px}.surgical-socket-quantity button{width:25px;height:25px;min-height:25px}}
 
-.prosthetic-tooth-actions .implant-system-select,
-.prosthetic-tooth-actions .down-select {
-  width: 10.5rem;
-  max-width: 100%;
+/* Keep configuration and its actions directly under the open component. */
+.prosthetic-addon-list > button[aria-expanded="true"] {
+  border-radius: 9px 9px 0 0;
+  background: var(--cd-night-paper, #fff);
 }
-.prosthetic-addon-list .prosthetic-tooth-actions .down-select-trigger {
+.prosthetic-addon-list .prosthetic-tooth-editor {
+  container-type: inline-size;
+  min-width: 0;
+  margin-top: -8px;
+  padding: 14px;
+  gap: 14px;
+  border: 1px solid var(--cd-night-edge, #dedede);
+  border-radius: 0 0 9px 9px;
+  background: var(--cd-night-paper, #fff);
+}
+.prosthetic-fields, .prosthetic-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 7px;
+}
+.prosthetic-fields { gap: 14px; }
+.prosthetic-label {
+  color: var(--cd-night-secondary, #555);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.prosthetic-field small { color: var(--cd-night-secondary, #62666a); }
+.prosthetic-field .implant-system-select,
+.prosthetic-field .down-select-trigger {
   width: 100%;
+  min-width: 0;
+  height: 40px;
+  font: inherit;
+  font-size: 13px;
+}
+.prosthetic-addon-list .prosthetic-field .down-select-trigger {
   justify-content: space-between;
   align-items: center;
+}
+.prosthetic-addon-list .prosthetic-tooth-options button[aria-pressed="true"]:enabled,
+.prosthetic-addon-list .prosthetic-tooth-actions [data-action="prosthetic-addon-confirm"]:enabled {
+  background: var(--cd-night-ink, #383b3d);
+  border-color: var(--cd-night-ink, #383b3d);
+  color: var(--cd-night-paper, #fff);
+}
+.prosthetic-tooth-editor .prosthetic-tooth-actions {
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--cd-night-edge, #e3e3e3);
+  padding-top: 12px;
+}
+.prosthetic-addon-list .prosthetic-tooth-actions button {
+  min-height: 40px;
+  align-items: center;
+  font-size: 13px;
+  transform: none;
+}
+.prosthetic-addon-list .prosthetic-tooth-actions [data-action="prosthetic-addon-cancel"] {
+  color: var(--cd-night-secondary, #5c6063);
+  background: transparent;
+  border-color: transparent;
+}
+.prosthetic-addon-list .prosthetic-tooth-actions [data-action="prosthetic-addon-confirm"]:disabled {
+  color: var(--cd-night-secondary, #666);
+  background: var(--cd-night-soft, #eee);
+  border-color: var(--cd-night-edge, #ddd);
+  opacity: .8;
+}
+@container (min-width: 420px) {
+  .prosthetic-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
+}
+@media (pointer: coarse) {
+  .prosthetic-addon-list .prosthetic-tooth-actions button,
+  .prosthetic-addon-list .prosthetic-field .down-select-trigger { min-height: 44px; }
 }
 .down-select-menu[aria-label="Система имплантатов"] .down-select-option { gap: .55rem; }
 .down-select-menu[aria-label="Система имплантатов"] .down-select-option::before {

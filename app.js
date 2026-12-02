@@ -1776,7 +1776,16 @@ function prostheticAddonEditor(optionName,index){
   const draft=activeProstheticAddon();
   if(!draft||draft.optionName!==optionName)return '';
   const occupied=prostheticOccupiedTeeth(),teeth=[...currentVariant().selectedTeeth].sort((a,b)=>a-b);
-  return `<div class="prosthetic-tooth-editor" id="prosthetic-addon-editor-${index}"><p>Выберите зубы для комплектующей</p><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${draft.selectedTeeth.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${draft.selectedTeeth.includes(tooth)}" ${occupied.has(tooth)?'disabled title="Для этого зуба уже добавлена комплектующая"':''}>${tooth}</button>`).join('')}</div>${teeth.some(tooth=>occupied.has(tooth))?'<small>Зачёркнутые зубы уже имеют комплектующую.</small>':''}<div class="prosthetic-tooth-actions"><button type="button" data-action="prosthetic-addon-cancel">Отмена</button><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Система</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select><button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&implantSystems.includes(draft.implantSystem)?'':'disabled'}>Добавить в заказ</button></div></div>`;
+  return `<div class="prosthetic-tooth-editor" id="prosthetic-addon-editor-${index}">
+    <div class="prosthetic-fields">
+      <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${draft.selectedTeeth.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${draft.selectedTeeth.includes(tooth)}" ${occupied.has(tooth)?'disabled title="Для этого зуба уже добавлена комплектующая"':''}>${tooth}</button>`).join('')}</div>${teeth.some(tooth=>occupied.has(tooth))?'<small>Зачёркнутые зубы уже имеют комплектующую.</small>':''}</div>
+      <label class="prosthetic-field"><span class="prosthetic-label">Система имплантатов</span><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>
+    </div>
+    <div class="prosthetic-tooth-actions">
+      <button type="button" data-action="prosthetic-addon-cancel">Отмена</button>
+      <button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&implantSystems.includes(draft.implantSystem)?'':'disabled'}>Добавить в заказ</button>
+    </div>
+  </div>`;
 }
 function addPlanningAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Дополнительные работы'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
@@ -2219,7 +2228,7 @@ document.addEventListener('change',async event=>{
     const draft=activeProstheticAddon();
     if(!draft)return;
     draft.implantSystem=implantSystems.includes(event.target.value)?event.target.value:'';
-    const confirm=event.target.closest('.prosthetic-tooth-actions').querySelector('[data-action="prosthetic-addon-confirm"]');
+    const confirm=event.target.closest('.prosthetic-tooth-editor').querySelector('[data-action="prosthetic-addon-confirm"]');
     confirm.disabled=!draft.selectedTeeth.length||!draft.implantSystem;
     return;
   }

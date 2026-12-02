@@ -1,19 +1,13 @@
 {
-  "task": "Выбор имплантационной системы для комплектующих реставрации",
-  "baseRelease": "20261202T211907Z-5b6c3f6f7468",
-  "baseCommit": "5b6c3f6f7468c780f3f239ed50a4441b71b5134c",
+  "task": "Оформление кнопок корзины и выбора комплектующей в прайсе клиники",
+  "baseRelease": "20261202T224359Z-5c876c6a4484",
+  "baseCommit": "5c876c6a44843409875a123581f6a177781af9ff",
   "files": [
     "app.js",
-    "catalog-order.test.js",
     "index.html",
-    "lab-orders.test.js",
-    "order-print.js",
+    "public/assets/clinic-work-picker.css",
     "public/assets/order-prosthetic-addons.css",
-    "release-intent.json",
-    "server.js",
-    "technician.js",
-    "work-catalog.js",
-    "worker.js"
+    "release-intent.json"
   ],
   "removals": []
 }
