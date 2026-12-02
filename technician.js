@@ -436,7 +436,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
 
   function productionSignature(){
     return allOrders().map(order=>[
-      order.id,order.stage,order.manufacturingStatus,order.category1TechnicianKey,order.doctorAcceptedAt,order.clinicOrder?.groupDeliveryAt,order.deliveryEventAt,order.qualityApprovedAt,order.finalQualityApprovedAt,order.preprodQualityApprovedAt,order.cadQualityApprovedAt,order.qualityRequest?.kind||'',
+      order.id,order.date,order.stage,order.manufacturingStatus,order.category1TechnicianKey,order.doctorAcceptedAt,order.clinicOrder?.groupDeliveryAt,order.deliveryEventAt,order.qualityApprovedAt,order.finalQualityApprovedAt,order.preprodQualityApprovedAt,order.cadQualityApprovedAt,order.qualityRequest?.kind||'',
       order.cadOperatorKey,order.preprodTechnicianKey,order.frameTechnicianKey,order.painterKey,order.cadOperatorStatus,order.preprodTechnicianStatus,order.frameTechnicianStatus,order.painterStatus,order.category1TechnicianStatus,JSON.stringify(order.milling||null),JSON.stringify(order.clinicOrder?.sharedMilling||null)
     ].join('~')).sort().join('|');
   }
@@ -468,7 +468,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         const history=orderHistory(),known=new Set(history.map(event=>event.id));
         history.push(...data.orderHistory.filter(event=>!known.has(event.id)));
       }
-      if(before!==productionSignature())render();
+      const board=root().querySelector('.production-board[data-lab-day]');
+      if(before!==productionSignature()||board&&board.dataset.labDay!==laboratoryDate())render();
     }catch{/* Keep the last visible board if a background refresh fails. */}
     finally{productionRefreshInFlight=false}
   }
@@ -1216,7 +1217,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       order.stage==='Контроль качества'?qualityStageTitle(order.qualityRequest?.kind):chiefDisplayStageLabel(order);
     const teamNames=order.participants.slice(0,2).map(person=>person.name).join(', ');
     const extraCount=Math.max(0,order.participants.length-2);
-    return `<button type="button" class="production-card" data-tech-order="${safe(order.id)}" aria-label="Открыть заказ ${safe(order.id)}"><span class="production-card-id">${safe(order.id)}</span><strong>${safe(orderWorkLabel(order))}</strong><span class="production-card-clinic">${safe(order.clinic)}</span><span class="production-card-patient">${safe(order.patient)}</span><span class="production-card-status">${safe(status)}</span><span class="production-card-footer"><span>Срок ${safe(order.date||'—')}</span><span>${safe(teamNames||'Не назначен')}${extraCount?` +${extraCount}`:''}</span></span></button>`;
+    return `<button type="button" class="production-card" data-tech-order="${safe(order.id)}" aria-label="Открыть заказ ${safe(order.id)}"><span class="production-card-id">${safe(order.id)}</span><strong>${safe(orderWorkLabel(order))}</strong><span class="production-card-clinic">${safe(order.clinic)}</span><span class="production-card-patient">${safe(order.patient)}</span><span class="production-card-status">${safe(status)}</span><span class="production-card-footer"><span>Срок ${orderDeadline(order.date)}</span><span>${safe(teamNames||'Не назначен')}${extraCount?` +${extraCount}`:''}</span></span></button>`;
   }
   function productionFilterPanel(all){
     const selected=state.productionFilters;
@@ -1247,7 +1248,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const mobileStage=state.productionMobileStage||productionColumns.find(([id])=>byStage.get(id).length)?.[0]||productionColumns[0][0];
     const stagePicker=`<label class="chief-production-stage">Этап производства<select data-chief-production-stage>${productionColumns.map(([id,label])=>`<option value="${id}" ${id===mobileStage?'selected':''}>${label} · ${byStage.get(id).length}</option>`).join('')}</select></label>`;
     const columns=productionColumns.map(([id,label])=>{const items=byStage.get(id);return `<section class="production-column" data-chief-stage-current="${id===mobileStage}" aria-label="${label}: ${items.length}"><header><span>${label}</span><b>${items.length}</b></header><div class="production-column-cards">${items.map(productionCard).join('')||'<p class="production-column-empty">Нет заказов</p>'}</div></section>`}).join('');
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Доска производства</h1></div></div><section class="tech-panel production-panel"><div class="production-toolbar"><div class="tech-segment" aria-label="Какие заказы показать"><button type="button" data-production-scope="all" class="${state.productionScope==='all'?'active':''}" aria-pressed="${state.productionScope==='all'}">Все</button><button type="button" data-production-scope="active" class="${state.productionScope==='active'?'active':''}" aria-pressed="${state.productionScope==='active'}">Незавершённые</button></div><input id="production-search" type="search" aria-label="Поиск заказов на доске" placeholder="Поиск по доске" value="${safe(state.productionSearch)}"><div class="production-filter-wrap">${productionFilterPanel(all)}</div><span class="production-total">${list.length} заказов</span></div>${stagePicker}<div class="production-board" role="region" aria-label="Канбан-доска производства" tabindex="0">${columns}</div></section>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Доска производства</h1></div></div><section class="tech-panel production-panel"><div class="production-toolbar"><div class="tech-segment" aria-label="Какие заказы показать"><button type="button" data-production-scope="all" class="${state.productionScope==='all'?'active':''}" aria-pressed="${state.productionScope==='all'}">Все</button><button type="button" data-production-scope="active" class="${state.productionScope==='active'?'active':''}" aria-pressed="${state.productionScope==='active'}">Незавершённые</button></div><input id="production-search" type="search" aria-label="Поиск заказов на доске" placeholder="Поиск по доске" value="${safe(state.productionSearch)}"><div class="production-filter-wrap">${productionFilterPanel(all)}</div><span class="production-total">${list.length} заказов</span></div>${stagePicker}<div class="production-board" data-order-deadlines data-lab-day="${laboratoryDate()}" role="region" aria-label="Канбан-доска производства" tabindex="0">${columns}</div></section>`;
   }
   function pulsePage(){
     const orders=allOrders(),commercialOrders=commercialOrdersForLab(orders),pulse=calculateCompanyPulse(orders,activeTeam(),new Date(),orderHistory(),clientRequests(),commercialOrders);
