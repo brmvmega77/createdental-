@@ -2232,7 +2232,8 @@ async function deliverPortalChatMessage(clinicId,message){
     const parts=[];
     if(clinicCopy)parts.push((portalClient(clinicId)?.name||'Клиника')+' · сообщение с платформы');
     if(message.orderId)parts.push('Заказ '+(message.orderLabel||displayOrderId(message.orderId)));
-    if(message.text)parts.push(message.text);
+    if(message.from==='support')parts.push('Главный техник: '+(message.text||message.attachment?.name||'Файл'));
+    else if(message.text)parts.push(message.text);
     try{
       const delivered=await telegramBridge.sendClinicMessage(clinicId,parts.join('\n\n'),message.attachment);
       message.deliveryStatus=delivered?'delivered':'portal';message.deliveredAt=new Date().toISOString();

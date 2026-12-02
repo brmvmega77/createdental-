@@ -1,13 +1,11 @@
 {
-  "task": "Цвета сроков из журнала заказов на производственной доске",
-  "baseCommit": "6d8cb56d25792cd591850246ae35739037d35dc8",
-  "baseRelease": "20261202T153736Z-6d8cb56d2579",
+  "task": "Подпись главного техника в Telegram-чате клиники",
+  "baseCommit": "d6d8e73440ef509a39f51acfdec9dfe53f208ede",
+  "baseRelease": "20261202T154523Z-d6d8e73440ef",
   "files": [
-    "app.js",
-    "index.html",
-    "orders-overrides.css",
     "release-intent.json",
-    "technician.js"
+    "server.js",
+    "tools/clinic-platform-echo.test.mjs"
   ],
   "removals": []
 }
