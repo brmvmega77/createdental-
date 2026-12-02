@@ -21,6 +21,9 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
     files[order.id]=[{id,purpose:'cad-review',type:'text/html',name:'cad.html',size:html.length}];
     await fs.writeFile(path.join(data,'order-files',id),html);
   }
+  const revisedId='4'.repeat(36);
+  files.RETURN.push({...files.RETURN[0],id:revisedId});
+  await fs.writeFile(path.join(data,'order-files',revisedId),'Revised model');
   await write('order-files.json',files);
   await write('accounts.json',[{id:'ac',role:'clinic',subjectId:'c',email:'clinic@example.test',passwordHash:'inactive-fixture-hash'}]);
   await write('portal.json',{orders,orderOverrides:Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
@@ -81,8 +84,8 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   const saved=await act('handle',{handle:' https://t.me/DOCTOR_test '});
   assert.deepEqual(saved.data,{state:'saved',handle:'doctor_test'});
   assert.equal((await api('/api/clinic/doctors/d2/telegram','c','POST',{action:'handle',handle:'@Doctor_Test'})).status,409);
-  async function toReview(id){
-    const submit=await api('/api/orders/'+id+'/cad-review','w','POST',{action:'submit',fileId:files[id][0].id});
+  async function toReview(id,fileId=files[id][0].id){
+    const submit=await api('/api/orders/'+id+'/cad-review','w','POST',{action:'submit',fileId});
     assert.equal(submit.status,201,JSON.stringify(submit));
     const s=(await api('/api/portal')).data,detail=s.orderOverrides[id];
     const change=qualityApprovalChange({...s.orders.find(o=>o.id===id),...detail},'cad',new Date().toISOString());
@@ -140,5 +143,23 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.equal(final.orderOverrides.RETURN.cadReview.comment,'Исправить контакт у 11 зуба');
   assert(final.orderHistory.some(e=>e.action==='cad_review_returned'&&e.comment==='Исправить контакт у 11 зуба'));
   assert.equal(cards().length,2);
+  async function receiptLink(card,revision){
+    const receipt=await until(()=>calls.find(call=>call.method==='editMessageText'&&call.body.message_id===card.messageId));
+    assert.match(receipt.body.text,new RegExp('версия '+revision));
+    const buttons=receipt.body.reply_markup.inline_keyboard.flat();
+    assert.deepEqual(buttons.map(b=>b.text),['Открыть КАД']);
+    assert.equal(buttons[0].callback_data,undefined);
+    const token=new URL(buttons[0].url).searchParams.get('token');
+    return 'http://127.0.0.1:'+port+'/api/cad-preview/'+token;
+  }
+  assert.equal(await (await fetch(await receiptLink(first,1))).text(),html);
+  const oldPreview=await receiptLink(second,1);
+  await toReview('RETURN',revisedId);
+  const revised=await until(()=>cards()[2]);
+  const decision=await api('/api/orders/RETURN/cad-review','c','POST',{action:'approve',fileId:revisedId,revision:2});
+  assert.equal(decision.status,200);
+  assert.equal(await (await fetch(await receiptLink(revised,2))).text(),'Revised model');
+  assert.equal(await (await fetch(oldPreview)).text(),html);
+  assert.match((await press(second,10,chat,'ok')).body.text,/закрыта/);
   assert.equal((await act('unlink')).data.state,'none');
 });

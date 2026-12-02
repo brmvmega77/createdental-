@@ -1,12 +1,12 @@
 {
-  "task": "Уведомления Гарри о доставке и напоминания клиникам",
-  "baseCommit": "29e08c5732534827d96d125eacf05c64d84d38e9",
-  "baseRelease": "20261202T155335Z-29e08c573253",
+  "task": "Просмотр рассмотренной версии CAD из решения врача в Telegram",
+  "baseCommit": "dfbe68b7f8c944c79221e124fcbda85003ebfe22",
+  "baseRelease": "20261202T163756Z-dfbe68b7f8c9",
   "files": [
-    "portal-data.js",
     "release-intent.json",
     "telegram-bot.js",
-    "tools/clinic-delivery-reminders.test.mjs"
+    "telegram-cad.js",
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }

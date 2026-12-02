@@ -83,6 +83,15 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     }
   }
   function resolveCadPreview(key){
+    const archived=state().cadReceiptPreviews?.[digest(key)];
+    if(archived&&String(chatOf(state().bindings[archived.clinicId]))===String(archived.chatId)){
+      const data=snapshot();
+      if(data.clients.some(clinic=>clinic.id===archived.clinicId&&!clinic.deleted)&&
+        data.orders.some(order=>order.id===archived.orderId&&order.clinicId===archived.clinicId&&order.status!=='Отменён')){
+        return {clinicId:archived.clinicId,orderId:archived.orderId,fileId:archived.fileId};
+      }
+      return;
+    }
     const ticket=find(key);
     if(ticket)return {clinicId:ticket.order.clinicId,orderId:ticket.order.id,fileId:ticket.review.fileId};
   }
@@ -125,8 +134,42 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     const doctor=activeDoctor(clinic,ticket.order.doctorId);
     await decide(clinic.id,ticket.order.id,{action,comment,fileId:ticket.review.fileId,revision:ticket.review.revision},doctor.name);
   }
-  async function receipt(ticket,originalId,text){
-    try{await edit(ticket.chatId,originalId,text)}catch{await send(ticket.chatId,text,{},false)}
+  const writingReceipts=new Map();
+  function receipt(ticket,originalId,review){
+    const {key,chatId,order}=ticket;
+    if(writingReceipts.has(key))return writingReceipts.get(key);
+    const work=(async()=>{
+      if(String(chatOf(state().bindings[order.clinicId]))!==String(chatId))return;
+      const token=createHmac('sha256',secret()).update('cad-receipt:'+key).digest('base64url');
+      const previews=state().cadReceiptPreviews??={};
+      const entry=previews[digest(token)]??={clinicId:order.clinicId,orderId:order.id,fileId:ticket.review.fileId,chatId};
+      if(entry.messageId===originalId)return;
+      await persist();
+      const result=review.status==='approved'?'CAD согласован':'CAD отправлен на доработку';
+      const text=result+' · заказ '+label(order.parentOrderId||order.id)+' · версия '+ticket.review.revision+'\n'+review.reviewedBy+(review.comment?'\n\n'+review.comment:'');
+      const extra={reply_markup:{inline_keyboard:[[{text:'Открыть КАД',url:baseUrl+'/cad-preview.html?token='+token}]]}};
+      try{await edit(chatId,originalId,text,extra)}
+      catch(error){if(!/message is not modified/i.test(error.message))await send(chatId,text,extra,false)}
+      entry.messageId=originalId;
+      if(state().cadMessages)delete state().cadMessages[key];
+      await persist();
+    })().finally(()=>writingReceipts.delete(key));
+    writingReceipts.set(key,work);
+    return work;
+  }
+  async function syncDecision(ticket,detail){
+    const messageId=state().cadMessages?.[ticket.key],review=detail?.cadReview;
+    if(messageId&&review?.fileId===ticket.review.fileId&&review.revision===ticket.review.revision&&
+      review.reviewedByRole==='clinic'&&['approved','returned'].includes(review.status)){
+      await receipt(ticket,messageId,review);
+    }
+  }
+  async function rememberCard(ticket,messageId){
+    if(!messageId)return;
+    const messages=state().cadMessages??={};
+    messages[ticket.key]=messageId;
+    await persist();
+    await syncDecision(ticket,snapshot().orderOverrides[ticket.order.id]);
   }
   async function callback(query,clinic,action,key){
     const ticket=find(key,clinic.id);
@@ -138,7 +181,7 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     }
     try{await apply(ticket,'approve',clinic)}catch(error){return answer(query.id,error.status?error.message:'Не удалось сохранить решение. Повторите попытку.')}
     await answer(query.id,'CAD согласован').catch(()=>{});
-    await receipt(ticket,query.message.message_id,'CAD согласован · заказ '+label(ticket.order.parentOrderId||ticket.order.id)+'\n'+activeDoctor(clinic,ticket.order.doctorId).name);
+    await receipt(ticket,query.message.message_id,{status:'approved',reviewedBy:activeDoctor(clinic,ticket.order.doctorId).name});
   }
   async function handleReply(message,clinic){
     const chatId=message.chat.id,id=promptKey(chatId,message.reply_to_message?.message_id),entry=prompts()[id];
@@ -157,8 +200,8 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     delete prompts()[id];await persist();
     const orderLabel=label(ticket.order.parentOrderId||ticket.order.id),doctor=activeDoctor(clinic,ticket.order.doctorId).name;
     await mirror(clinic.id,{text:'CAD на доработку · заказ '+orderLabel+'\n'+comment,sender:doctor,telegramChatId:String(chatId),telegramMessageId:message.message_id,messageRole:'client'}).catch(error=>console.error('CAD rework chat copy failed:',error.message));
-    await receipt(ticket,entry.originalId,'CAD отправлен на доработку · заказ '+orderLabel+'\n'+doctor+'\n\n'+comment);
+    await receipt(ticket,entry.originalId,{status:'returned',reviewedBy:doctor,comment});
     return true;
   }
-  return {doctorConnection,claim,ticketFor,find,resolveCadPreview,card,callback,handleReply};
+  return {doctorConnection,claim,ticketFor,find,resolveCadPreview,card,callback,handleReply,rememberCard,syncDecision};
 }

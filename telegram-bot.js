@@ -909,7 +909,7 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
   const cad=createCadTelegram({
     state:()=>state,snapshot:portalSnapshot,secret:()=>token,username:()=>botIdentity.username,baseUrl:publicUrl,
     persist:saveState,send,answer:answerCallback,decide:saveCadDecision,mirror:onClinicMessage,
-    edit:(chatId,messageId,text)=>api('editMessageText',{chat_id:chatId,message_id:messageId,text,reply_markup:{inline_keyboard:[]}})
+    edit:(chatId,messageId,text,extra)=>api('editMessageText',{chat_id:chatId,message_id:messageId,text,...extra})
   });
   async function answerCallback(id,text){return api('answerCallbackQuery',{callback_query_id:id,text,show_alert:false})}
   function quickMenuMarkup(){
@@ -1268,7 +1268,8 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     const ticket=record&&cad.ticketFor(current,record);
     if(!ticket)return false;
     const {text,extra}=cad.card(ticket);
-    await send(ticket.chatId,text,extra,false);
+    const message=await send(ticket.chatId,text,extra,false);
+    await cad.rememberCard(ticket,message?.message_id);
     return true;
   }
   let stageDelivery=Promise.resolve(),cadRetryTimer;
@@ -1307,8 +1308,15 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     let added=false;
     for(const order of after.orders){
       const ticket=cad.ticketFor(after,order);
-      if(!ticket)continue;
       const old=previous.get(order.id);
+      if(!ticket){
+        const review=after.orderOverrides?.[order.id]?.cadReview;
+        if(old&&review?.reviewedByRole==='clinic'&&before.orderOverrides?.[old.id]?.cadReview?.status==='pending'){
+          const prior=cad.ticketFor(before,old);
+          if(prior)void cad.syncDecision(prior,after.orderOverrides[order.id]).catch(error=>console.error('Telegram CAD receipt:',error.message));
+        }
+        continue;
+      }
       if(old&&cad.ticketFor(before,old)?.key===ticket.key)continue;
       state.cadOutbox??={};
       state.cadOutbox[ticket.key]??={clinicId:order.clinicId};
