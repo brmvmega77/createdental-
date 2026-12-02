@@ -1,15 +1,11 @@
 {
-  "task": "Выбор системы имплантатов только для титанового основания Geo",
-  "baseRelease": "20261202T230345Z-3b08ddc5c82c",
-  "baseCommit": "3b08ddc5c82c01b22358d3ba29d89a05e49e667d",
+  "task": "Прежняя цена под действующей в комплектующих прайса клиники",
+  "baseRelease": "20261202T231104Z-243bc641cda3",
+  "baseCommit": "243bc641cda332a64088318b1f92ca3866606986",
   "files": [
-    "app.js",
-    "catalog-order.test.js",
     "index.html",
-    "lab-orders.test.js",
-    "release-intent.json",
-    "server.js",
-    "work-catalog.js"
+    "public/assets/clinic-work-picker.css",
+    "release-intent.json"
   ],
   "removals": []
 }

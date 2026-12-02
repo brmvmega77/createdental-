@@ -93,7 +93,8 @@ html[data-theme="dark"] .order-builder {
 
 .order-builder .work-price-option > span { overflow-wrap: anywhere; }
 .order-builder .work-price-option > b { color: inherit; text-align: end; font-variant-numeric: tabular-nums; }
-.order-builder .work-price-option .promo-price {
+.order-builder .work-price-option .promo-price,
+.order-builder .prosthetic-addon-cta .promo-price {
   display: inline-flex;
   flex-direction: column-reverse;
   align-items: flex-end;
