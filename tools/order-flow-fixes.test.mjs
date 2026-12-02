@@ -12,8 +12,10 @@ test('adding sockets repeatedly preserves the selected guide, both jaws and the 
  const current={work:surgical.SURGICAL_TEMPLATE_CATEGORY,workOption:surgical.SURGICAL_TEMPLATE_OPTION,selectedTeeth:[...upperTeeth,...lowerTeeth],toothMode:'Челюсть',bridgeRanges:[]};
  const state={...structuredClone(current),page:'new',step:1,orderVariants:[]},before=structuredClone(state);
  const code=app.slice(app.indexOf('function addSurgicalSocket('),app.indexOf('function changeCartQuantity('));
- const args={...surgical,state,upperTeeth,lowerTeeth,currentVariant:()=>structuredClone(current),workCatalog:[{name:surgical.SURGICAL_TEMPLATE_CATEGORY,options:[{name:surgical.SURGICAL_SOCKET_OPTION}]}],workOptionName:o=>o.name,variantIsComplete:()=>true,orderServiceCount:list=>surgical.groupSurgicalSockets(list).length,notify:()=>{},render:()=>{}};
+ const args={...surgical,state,currentVariantSaved:()=>Boolean(state.orderVariants.length),currentSurgicalGuideIncluded:()=>false,upperTeeth,lowerTeeth,currentVariant:()=>structuredClone(current),workCatalog:[{name:surgical.SURGICAL_TEMPLATE_CATEGORY,options:[{name:surgical.SURGICAL_SOCKET_OPTION}]}],workOptionName:o=>o.name,variantIsComplete:()=>true,orderServiceCount:list=>surgical.groupSurgicalSockets(list).length,notify:()=>{},render:()=>{}};
  const actions=Function(...Object.keys(args),code+';return {addSurgicalSocket,changeSurgicalSocketQuantity};')(...Object.values(args));
+ actions.addSurgicalSocket('upper');assert.deepEqual(state.orderVariants,[]);
+ state.orderVariants.push(structuredClone(current));
  actions.addSurgicalSocket('upper');actions.addSurgicalSocket('upper');actions.addSurgicalSocket('lower');
  assert.equal(state.orderVariants.filter(surgical.isSurgicalTemplate).length,1);
  const sockets=state.orderVariants.filter(surgical.isSurgicalSocket);assert.equal(sockets.length,2);assert.deepEqual(sockets.map(v=>v.units),[2,1]);

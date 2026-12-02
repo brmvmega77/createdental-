@@ -1,12 +1,15 @@
 {
-  "task": "Оформление формы восстановления пароля",
-  "baseRelease": "20261202T203512Z-f883010d6e57",
-  "baseCommit": "f883010d6e57d3b46c1c38652a444383ddcc42a8",
+  "task": "Отдельная корзинка и сворачивание дополнений в прайсе клиники",
+  "baseRelease": "20261202T204010Z-fd29c5d2ed0e",
+  "baseCommit": "fd29c5d2ed0e8b0bc1c5a46b6363d213396953f4",
   "files": [
+    "app.js",
+    "catalog-order.test.js",
     "index.html",
-    "public/assets/password-change.css",
-    "public/assets/password-change.js",
-    "release-intent.json"
+    "public/assets/clinic-work-picker.css",
+    "release-intent.json",
+    "tools/clinic-work-options.test.mjs",
+    "tools/order-flow-fixes.test.mjs"
   ],
   "removals": []
 }
