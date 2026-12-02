@@ -1,20 +1,20 @@
 {
-  "task": "Проверка файлов заказа по имени и SHA-256 и замена изменённой версии",
-  "baseCommit": "2745c091ba15106f2abc0844a0e35e92287d6eae",
-  "baseRelease": "20261202T182522Z-2745c091ba15",
+  "task": "Восстановление пароля через привязанный Telegram и единая форма подтверждения",
+  "baseCommit": "8a15cea63cfab30d8cb8ef4eaf7868fd1419ab6a",
+  "baseRelease": "20261202T195410Z-8a15cea63cfa",
   "files": [
     "app.js",
+    "auth-data.js",
+    "employee-telegram-bot.js",
     "index.html",
-    "portal-client.js",
-    "public/assets/order-upload-queue.js",
+    "password-confirmation.js",
+    "password-telegram.js",
+    "public/assets/password-change.css",
+    "public/assets/password-change.js",
     "release-intent.json",
     "server.js",
-    "technician.js",
-    "tools/dentalcad-upload.test.mjs",
-    "tools/disk-confirmation.test.mjs",
-    "tools/order-upload-queue.test.mjs",
-    "worker.js",
-    "yandex-disk-storage.js"
+    "telegram-bot.js",
+    "tools/password-confirmation.test.mjs"
   ],
   "removals": []
 }

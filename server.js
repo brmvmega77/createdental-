@@ -1,6 +1,6 @@
-import {createPasswordConfirmations,passwordError} from './password-confirmation.js';
-import {felixPasswordMessage} from './password-telegram.js';
-import {preparePasswordChange} from './auth-data.js';
+import {createPasswordConfirmations,passwordError,recoveryLimit} from './password-confirmation.js';
+import {felixPasswordMessage,felixPasswordDecision} from './password-telegram.js';
+import {preparePasswordChange,prepareRecovery} from './auth-data.js';
 import {cadNotifications} from './cad-notifications.js';
 import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
@@ -275,6 +275,7 @@ let notificationReads={};
 let notificationReadQueue=Promise.resolve();
 let telegramBridge=null;
 const passwordRequests=createPasswordConfirmations();
+const limitPasswordRecovery=recoveryLimit();
 let employeeTelegramBridge=null;
 let financeTelegramBridge=null;
 try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const item of orderFiles[clinicDraftMetaKey]||[])clinicDraftUploads.set(item.id,item);delete orderFiles[clinicDraftMetaKey];for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
@@ -2116,14 +2117,14 @@ async function passwordChange(req,res,url){
     const clinic=user.role==='clinic',worker=user.role==='worker';
     const target=()=>clinic?telegramBridge.passwordChat(user.subjectId):worker?employeeTelegramBridge.passwordChat(user.subjectId):'';
     const bound=target();
-    if(clinic&&!bound)throw passwordError('Сначала привяжите чат клиники с Гарри через лабораторию.');
-    if(!clinic&&!bot?.employeeTelegramUsername)throw passwordError('Феликс временно недоступен. Попробуйте позже.',503);
-    if(worker&&!bound)throw passwordError('Сначала нажмите «Подключить Telegram» в своём профиле и откройте Феликса.');
+    if(clinic&&!bound)throw passwordError('Для подключения чата клиники обратитесь в лабораторию.');
+    if(!clinic&&!bot?.employeeTelegramUsername)throw passwordError('Telegram-бот для сотрудников временно недоступен. Попробуйте позже.',503);
+    if(worker&&!bound)throw passwordError('Сначала нажмите «Подключить Telegram» в своём профиле и откройте Telegram-бот для сотрудников.');
     const key='password-change:'+subject;
     if(loginIsBlocked(req,key))throw passwordError('Слишком много попыток. Попробуйте через 15 минут.',429);
     const prepared=preparePasswordChange(user,body.password);
     const chatId=bound||prepared.privateChat;
-    if(!chatId&&!body.currentPassword)return json(res,409,{needsCurrent:true,error:'Для первого подключения Феликса введите текущий пароль.'});
+    if(!chatId&&!body.currentPassword)return json(res,409,{needsCurrent:true,error:'Для первого подключения Telegram введите текущий пароль.'});
     if(!chatId&&!prepared.checkCurrent(body.currentPassword)){
       noteLoginFailure(req,key);throw passwordError('Текущий пароль неверен.');
     }
@@ -2137,6 +2138,33 @@ async function passwordChange(req,res,url){
   }catch(error){return json(res,error.status||400,{error:error.message});}
 }
 async function handleAuth(req,res,url){
+  if(url.pathname==='/api/auth/password-recovery'){
+    res.setHeader('Cache-Control','no-store');
+    if(req.method==='GET')return json(res,200,{state:passwordRequests.recoveryStatus(url.searchParams.get('id'))});
+    if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+    try{
+      const body=await readBody(req,2000),login=String(body.login||'').trim().toLowerCase(),route=body.route;
+      if(!login||login.length>200||!validPassword(body.password)||!['harry','felix'].includes(route))return json(res,400,{error:'Проверьте логин и новый пароль.'});
+      limitPasswordRecovery(req.socket.remoteAddress,login);
+      const user=prepareRecovery(login,body.password,route);
+      const bound=()=>{
+        if(!user)return '';
+        if(user.role==='clinic'){
+          const clinic=portalClient(user.subjectId);
+          return clinic&&clinic.approved!==false?telegramBridge.passwordChat(user.subjectId):'';
+        }
+        if(user.role==='worker')return portalEmployee(user.subjectId)?.status==='active'?employeeTelegramBridge.passwordChat(user.subjectId):'';
+        return user.privateChat;
+      };
+      const ticket=passwordRequests.recovery({route,chatId:bound(),
+        prompt:'Изменить пароль для входа '+login+'? Подтвердите, только если вы запросили восстановление.',
+        apply:async chatId=>{
+          if(!user||bound()!==chatId)throw passwordError('Привязка Telegram изменилась.');
+          await user.commit('','');
+        }});
+      return json(res,200,{...ticket,username:route==='harry'?telegramBridge.passwordUsername():employeeTelegramBridge.status().employeeTelegramUsername});
+    }catch(error){return json(res,error.status||400,{error:error.message});}
+  }
   if(['/api/auth/password-change','/api/auth/password-bot'].includes(url.pathname))return passwordChange(req,res,url);
 
   if(req.method==='POST'&&url.pathname==='/api/auth/logout'){try{revokeSession(req.headers['x-portal-token']);return json(res,200,{ok:true})}catch{return json(res,500,{error:'Не удалось завершить сеанс. Закройте браузер и повторите попытку'})}}
@@ -2650,6 +2678,7 @@ onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,
   passwordMessage:message=>felixPasswordMessage(message,passwordRequests),
+  passwordDecision:query=>felixPasswordDecision(query,passwordRequests),
   uploadCadFile:uploadEmployeeCadFile,
 });
 financeTelegramBridge=createFinanceTelegramBridge({

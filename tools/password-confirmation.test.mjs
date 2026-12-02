@@ -43,3 +43,41 @@ test('only the requesting account changes in a clinic with multiple accounts',as
   await change.commit('',keep);assert.ok(auth.login(a.email,'after-confirmation'));assert.equal(auth.login(a.email,'before-a'),null);
   assert.ok(auth.login('b@example.org','before-b'));assert.ok(auth.sessionFor(keep));assert.equal(auth.sessionFor(old),null);
 });
+
+test('public recovery needs a code and a separate decision in the bound Telegram chat',async()=>{
+  let now=1000000,applied=0;
+  const store=createPasswordConfirmations({clock:()=>now});
+  const issue=()=>store.recovery({route:'harry',chatId:'-555',prompt:'Смена пароля клиники',apply:()=>{applied++}});
+  const t=issue();
+  assert.equal(t.link,undefined);assert.equal(t.decision,undefined);
+  assert.equal(await store.confirm('harry','-777',t.code),false);
+  assert.equal(await store.decide('harry','-555',t.id,true),false);
+  const proof=await store.confirm('harry','-555',t.code);
+  assert.equal(store.recoveryStatus(t.id),'pending');assert.equal(applied,0);
+  assert.equal(await store.decide('harry','-777',proof.decision,true),false);
+  assert.equal(await store.decide('felix','-555',proof.decision,true),false);
+  assert.deepEqual(await Promise.all([store.decide('harry','-555',proof.decision,true),store.decide('harry','-555',proof.decision,true)]),[true,false]);
+  assert.equal(store.recoveryStatus(t.id),'confirmed');assert.equal(applied,1);
+  const cancelled=issue(),second=await store.confirm('harry','-555',cancelled.code);
+  assert.ok(await store.decide('harry','-555',second.decision,false));
+  assert.equal(store.recoveryStatus(cancelled.id),'cancelled');
+  assert.equal(await store.decide('harry','-555',second.decision,true),false);
+  const expired=issue(),third=await store.confirm('harry','-555',expired.code);
+  now+=600001;assert.equal(await store.decide('harry','-555',third.decision,true),false);
+  assert.equal(store.recoveryStatus(expired.id),'expired');assert.equal(applied,1);
+});
+
+test('portal recovery applies to the selected account and invalidates its old sessions',async t=>{
+  const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pw-recovery-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  process.env.AUTH_DATA_FILE=path.join(dir,'accounts');process.env.SESSION_DATA_FILE=path.join(dir,'sessions');
+  const auth=await import('../auth-data.js?recovery-test');
+  const a=await auth.createAccount({email:'one@example.org',password:'before-one',role:'clinic',subjectId:'clinic'});
+  const b=await auth.createAccount({email:'two@example.org',password:'before-two',role:'clinic',subjectId:'clinic'});
+  const first=auth.issueSession('clinic','clinic','',a.id),second=auth.issueSession('clinic','clinic','',b.id);
+  assert.equal(auth.prepareRecovery(a.email,'new-secret','felix'),null);
+  const pending=auth.prepareRecovery(a.email,'new-secret','harry');
+  assert.equal(auth.login(a.email,'new-secret'),null);await pending.commit('','');
+  assert.ok(auth.login(a.email,'new-secret'));assert.equal(auth.sessionFor(first),null);
+  assert.ok(auth.sessionFor(second));assert.ok(auth.login(b.email,'before-two'));
+});

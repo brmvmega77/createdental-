@@ -1481,6 +1481,7 @@ let workerCabinet=null;
 let portalReady=false;
 let portalUser=null;
 let authMode=initialRoute.mode||'login';
+let recoveryLogin='';
 let portalError='';
 let authNotice='';
 let authDraft={name:'',phone:'',email:'',country:'RU',city:'',address:'',password:'',promoCode:String(oldLink.get('promo')||oldLink.get('promoCode')||'').trim().toUpperCase()};
@@ -1496,10 +1497,10 @@ function localizeAuth(){
   const route=routeFromPath(location.pathname);let locale=route.locale||document.documentElement.dataset.locale||'ru';try{if(!route.locale)locale=localStorage.getItem('create-dental-locale')||locale}catch{}
   if(locale==='hy')locale='am';const t=authTranslations[locale]||authTranslations.ru;page.dir=locale==='ar'?'rtl':'ltr';page.lang=locale==='am'?'hy':locale==='kk'?'kk':locale;
   const title=page.querySelector('h1');if(title)title.textContent=authMode==='register'?t.register:authMode==='recover'?t.recover:t.login;
-  const subtitle=page.querySelector('section>p');if(subtitle)subtitle.textContent=authMode==='recover'?t.recoverText:t.subtitle;
+  const subtitle=page.querySelector(':scope > section > p:not([class])');if(subtitle)subtitle.textContent=authMode==='recover'?t.recoverText:t.subtitle;
   const labels=[t.clinic,t.phone,t.email,t.city,t.address,t.password];
-  page.querySelectorAll('#portal-login-form label').forEach(label=>{if(label.dataset.authField==='country'){const country=label.querySelector('input[name=country]')?.value||'RU',index=['RU','BY','AM','KZ','UZ','AE'].indexOf(country);label.querySelector('[data-auth-label]').textContent=t.country;label.querySelector('[data-auth-country]').textContent=t.countries[index]||country;return}if(label.querySelector('select')){label.childNodes[0].textContent=t.country;label.querySelectorAll('option').forEach((option,i)=>{option.textContent=t.countries[i]||option.textContent});return}if(label.firstChild?.nodeType===Node.TEXT_NODE){const name=label.querySelector('input')?.name;const byName={name:t.clinic,phone:t.phone,email:t.email,city:t.city,address:t.address,password:t.password,promoCode:'Промокод'};label.firstChild.textContent=byName[name]||t.emailLogin}});
-  const recoveryCopy=page.querySelector('.auth-recovery p');if(recoveryCopy)recoveryCopy.innerHTML=`${t.recoverText} <a href="mailto:ceo@createdental.ai"><bdi dir="ltr">ceo@createdental.ai</bdi></a>`;
+  page.querySelectorAll('#portal-login-form label').forEach(label=>{if(label.dataset.authField==='country'){const country=label.querySelector('input[name=country]')?.value||'RU',index=['RU','BY','AM','KZ','UZ','AE'].indexOf(country);label.querySelector('[data-auth-label]').textContent=t.country;label.querySelector('[data-auth-country]').textContent=t.countries[index]||country;return}if(label.querySelector('select')){label.childNodes[0].textContent=t.country;label.querySelectorAll('option').forEach((option,i)=>{option.textContent=t.countries[i]||option.textContent});return}if(label.htmlFor==='portal-login-password')return;if(label.firstChild?.nodeType===Node.TEXT_NODE){const name=label.querySelector('input')?.name;const byName={name:t.clinic,phone:t.phone,email:t.email,city:t.city,address:t.address,password:t.password,promoCode:'Промокод'};label.firstChild.textContent=byName[name]||t.emailLogin}});
+  const forgot=page.querySelector('.password-forgot');if(forgot)forgot.textContent=t.forgot;
   const submit=page.querySelector('#portal-login-form .btn.primary');if(submit)submit.textContent=authMode==='register'?t.registerButton:t.loginButton;
   const links=page.querySelectorAll('.auth-links button');links.forEach(button=>{if(button.dataset.authMode==='register')button.textContent=t.registerLink;else if(button.dataset.authMode==='recover')button.textContent=t.forgot;else button.textContent=t.back});
   const recovery=page.querySelector('.auth-recovery h2');if(recovery)recovery.textContent=t.recover;
@@ -1518,17 +1519,17 @@ function loginView(){
   const countryIndex=['RU','BY','AM','KZ','UZ','AE'].indexOf(meta.country);
   const countryCodes=['RU','BY','AM','KZ','UZ','AE'];
   const fixedCountry=`<label><span>${labels.country}</span><select name="country" required>${countryCodes.map((code,index)=>`<option value="${code}" ${authDraft.country===code?'selected':''}>${escapeHtml(labels.countries[index])}</option>`).join('')}</select></label>`;
-  const loginEmail=$('#portal-login-form[data-mode="login"] input[name="email"]')?.value||'';
+  const loginEmail=$('#portal-login-form[data-mode="login"] input[name="email"]')?.value||recoveryLogin;
   const form=authMode==='register'
     ?`${field(labels.clinic,'name','text','',authDraft.name)}${field(labels.phone,'phone','tel','',authDraft.phone)}${field(labels.email,'email','email','',authDraft.email)}${fixedCountry}${field(labels.city,'city','text','',authDraft.city)}${field(labels.address,'address','text','',authDraft.address)}${field(labels.password,'password','password',8,authDraft.password)}<label class="auth-consent"><input type="checkbox" name="personalDataConsentVersion" value="1.0" required><span>Даю отдельное согласие на обработку персональных данных для регистрации и работы в кабинете клиники. <a href="/assets/legal/consent-data.html" target="_blank" rel="noopener">Текст согласия</a></span></label><button class="btn primary">${labels.registerButton}</button>`
-    :`${field(labels.emailLogin,'email','text','',loginEmail)}${field(labels.password,'password','password')}<button class="btn primary">${labels.loginButton}</button>`;
+    :`${field(labels.emailLogin,'email','text','',loginEmail)}<div class="login-password-field"><label for="portal-login-password">Пароль</label><button class="password-forgot" type="button" data-auth-mode="recover">Забыли пароль?</button><input id="portal-login-password" name="password" autocomplete="current-password" type="password" required></div><button class="btn primary">${labels.loginButton}</button>`;
   const links=authMode==='login'
-    ?'<div class="auth-links"><button type="button" data-auth-mode="register">Регистрация</button><button type="button" data-auth-mode="recover">Забыли пароль?</button></div>'
+    ?'<div class="auth-links"><button type="button" data-auth-mode="register">Регистрация</button></div>'
     :'<div class="auth-links"><button type="button" data-auth-mode="login">← Вернуться ко входу</button></div>';
   const content=authMode==='recover'
-    ?'<div class="auth-recovery"><p></p></div>'
+    ?`<cd-password-recovery data-login="${escapeHtml(loginEmail)}"></cd-password-recovery>`
     :`<form id="portal-login-form" data-mode="${authMode}">${form}</form>`;
-  $('#app').innerHTML=`<main class="portal-login"><div class="portal-login-tools">${languageSwitcherMarkup()}${themeToggleMarkup()}</div><section><img class="portal-logo" src="${logo}" alt="Create Dental"><h1>${authMode==='register'?labels.register:authMode==='recover'?labels.recover:labels.login}</h1>${authMode==='recover'?'':`<p>${labels.subtitle}</p>`}${content}${links}${authNotice?`<p class="portal-login-success">${escapeHtml(authNotice)}</p>`:''}${portalError?`<p class="portal-login-error">${escapeHtml(portalError)}</p>`:''}</section>${portalFooter()}</main>`;
+  $('#app').innerHTML=`<main class="portal-login"><div class="portal-login-tools">${languageSwitcherMarkup()}${themeToggleMarkup()}</div><section><img class="portal-logo" src="${logo}" alt="Create Dental"><h1>${authMode==='register'?labels.register:authMode==='recover'?labels.recover:labels.login}</h1>${authMode==='recover'?'':`<p>${labels.subtitle}</p>`}${content}${authMode==='recover'?'':links}${authNotice?`<p class="portal-login-success">${escapeHtml(authNotice)}</p>`:''}${portalError?`<p class="portal-login-error">${escapeHtml(portalError)}</p>`:''}</section>${portalFooter()}</main>`;
   localizeAuth();
 }
 function render(){if(!portalReady){if(portalToken()){$('#app').innerHTML=portalError?`<div class="startup-notice"><div role="alert"><h2>Не удалось загрузить кабинет</h2><p>${escapeHtml(portalError)}</p><button type="button" class="btn primary" data-startup-retry>Повторить загрузку</button></div></div>`:'<div class="startup-notice">Загрузка кабинета...</div>';return}loginView();return}state.role=portalUser.role;if(state.role==='technician'){technicianCabinet.render();return}if(state.role==='worker'){workerCabinet.render();return}const page=state.page;({home:dashboard,new:newOrder,orders:ordersPage,detail,files:filesPage,messages:messagesPage,clinic:clinicPage,reference:referencePage}[page]||dashboard)();if(state.datePickerOpen)queueMicrotask(positionDatePicker);if(page==='messages'||page==='home')queueMicrotask(loadMessages)}
@@ -2008,7 +2009,13 @@ async function updateClinicStage(orderId,stage){
   try{await savePortal('orderOverrides',overrides);notify(stage==='Принято доктором'?'Заказ принят':'Статус обновлён');await hydratePortal()}catch(error){notify('Не удалось сохранить статус: '+error.message)}
 }
 function notify(message){state.toast=message;render();clearTimeout(notify.timer);notify.timer=setTimeout(()=>{state.toast='';$('.toast')?.classList.remove('visible')},3000)}
-document.addEventListener('click',event=>{const button=event.target.closest('[data-auth-mode]');if(!button)return;authMode=button.dataset.authMode;portalError='';authNotice='';navigate(pathFor(null,authMode,null,currentAuthLocale()));loginView();if(authMode==='register')import('./location-assist.js?v=country-cities-1').catch(()=>{})});
+document.addEventListener('recovery-back',event=>{
+  if(authMode!=='recover')return;
+  recoveryLogin=event.detail;authMode='login';portalError='';authNotice='';
+  navigate(pathFor(null,'login',null,currentAuthLocale()));loginView();
+  $('#portal-login-password')?.focus();
+});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-auth-mode]');if(!button)return;if(button.dataset.authMode==='recover')recoveryLogin=$('#portal-login-form input[name=email]')?.value||'';authMode=button.dataset.authMode;portalError='';authNotice='';navigate(pathFor(null,authMode,null,currentAuthLocale()));loginView();if(authMode==='register')import('./location-assist.js?v=country-cities-1').catch(()=>{})});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-return-to-chief]');
   if(!button||!portalUser?.chiefVisit)return;

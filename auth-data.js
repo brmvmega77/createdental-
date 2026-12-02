@@ -166,7 +166,7 @@ function matchesSessionSubject(current,role,subjectId){
 }
 export function revokeSession(token){sessions.delete(sessionKey(token));saveSessions()}
 export function revokeSubjectSessions(role,subjectId){let changed=false;for(const [token,current] of sessions)if(matchesSessionSubject(current,role,subjectId)){sessions.delete(token);changed=true}if(changed)saveSessions()}
-export function revokeOtherSubjectSessions(role,subjectId,keepToken){let changed=false;const keep=sessionKey(keepToken);for(const [token,current] of sessions)if(token!==keep&&matchesSessionSubject(current,role,subjectId)){sessions.delete(token);changed=true}if(changed)saveSessions()}
+export function revokeOtherSubjectSessions(role,subjectId,keepToken,accountId=''){let changed=false;const keep=sessionKey(keepToken);for(const [token,current] of sessions)if(token!==keep&&matchesSessionSubject(current,role,subjectId)&&(!accountId||!(current.chiefSession||current).accountId||(current.chiefSession||current).accountId===accountId)){sessions.delete(token);changed=true}if(changed)saveSessions()}
 export function emailAvailableForEmployee(email,employeeId){const normalized=normalize(email);return validEmail(normalized)&&!accounts.some(item=>item.role!=='owner'&&item.email===normalized&&item.subjectId!==employeeId)}
 
 // Owner provisioning is an administrative operation, never public registration.
@@ -194,7 +194,9 @@ export function preparePasswordChange(user,password){
   if(matches.length!==1||!validPassword(password))throw new Error('Проверьте аккаунт и пароль (от 8 до 200 символов).');
   const account=matches[0],previous=account.passwordHash;
   if(verify(password,previous))throw new Error('Укажите пароль, который отличается от текущего.');
-  const next=hash(password);
+  return preparedPassword(account,user,previous,hash(password));
+}
+function preparedPassword(account,user,previous,next){
   return {
     privateChat:account.passwordChatId||'',
     checkCurrent:value=>typeof value==='string'&&value.length<=200&&verify(value,previous),
@@ -203,8 +205,17 @@ export function preparePasswordChange(user,password){
       const oldChat=account.passwordChatId;
       account.passwordHash=next;
       if(chatId)account.passwordChatId=chatId;
-      try{revokeOtherSubjectSessions(user.role,user.subjectId,keepToken);await save();}
+      try{revokeOtherSubjectSessions(user.role,user.subjectId,keepToken,user.recoveryAccountId);await save();}
       catch(error){account.passwordHash=previous;account.passwordChatId=oldChat;throw error;}
     }
   };
+}
+
+export function prepareRecovery(login,password,route){
+  const next=hash(password),key=normalize(login);
+  const account=accounts.find(a=>!a.deleted&&!a.disabled&&
+    (route==='harry'?a.role==='clinic':['worker','technician'].includes(a.role))&&(a.email===key||a.username===key));
+  if(!account)return null;
+  return {role:account.role,subjectId:account.subjectId,login:account.email||account.username,
+    ...preparedPassword(account,{role:account.role,subjectId:account.subjectId,recoveryAccountId:account.id},account.passwordHash,next)};
 }
