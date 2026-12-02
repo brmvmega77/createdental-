@@ -6,7 +6,7 @@ import {urgencyPercent,urgencyAmount} from './urgent-work.js?v=urgent-20261116-1
 const {appendUploadQueue,removeUploadQueueItem,uploadSummary,bindOrderFileDrop,drainOrderUploads,isClinicDraftFileAllowed}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=instant-order-files-1');
 import {chatReadingPosition,restoreChatPosition} from '/assets/chat-scroll.js?v=chat-latest-1';
 import {orderMessageReference} from '/assets/chat-ui.js?v=mobile-order-links-20261115-1';
-import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=clinic-workhours-info-1';
+import {createClinicMobileUI,clinicSections} from './assets/clinic-mobile-ui.js?v=password-telegram-1';
 import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=disk-verification-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
@@ -1464,7 +1464,7 @@ function clinicPage(){
     'Основная информация':`${field('Название клиники',input('name',clinic.name))}${field('Страна',`<select name="country" required>${[['RU','Россия'],['BY','Беларусь'],['AM','Армения'],['KZ','Казахстан'],['UZ','Узбекистан'],['AE','ОАЭ']].map(([code,name])=>`<option value="${code}" ${(clinic.country||'RU')===code?'selected':''}>${name}</option>`).join('')}</select>`)}${field('ИНН',input('inn',clinic.inn))}${field('Город',input('city',clinic.city))}${field('Адрес',input('address',clinic.address))}${field('График работы',input('workHours',clinic.workHours||'','text','Пн-Пт 09:00–18:00'))}${field('Телефон',input('phone',clinic.phone,'tel','+7 (___) ___-__-__'))}${field('Email',input('email',clinic.email,'email'))}`,
     'Контактные лица':`${field('Контактное лицо',input('contact',clinic.contact||''))}${field('Должность',input('contactPosition',clinic.contactPosition||''))}${field('Телефон контакта',input('contactPhone',clinic.contactPhone||clinic.phone||'','tel','+7 (___) ___-__-__'))}${field('Email контакта',input('contactEmail',clinic.contactEmail||clinic.email||'','email'))}`,
     'Настройки':`${field(cadRuleLabel,`<select name="cadApprovalRule">${cadRuleOptions(clinic.cadApprovalRule??(clinic.doctorCadApproval===false?'skip':Number(clinic.cadApprovalMinUnits)>1?String(clinic.cadApprovalMinUnits):'required'))}</select><small>${cadRuleHelp}</small>`)}${field('Промокод',`<input name="promoCode" value="${escapeHtml(clinic.promoCode||'')}" maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Введите промокод">`)}${field('Предпочтительный способ доставки',input('deliveryPreference',clinic.deliveryPreference||''))}${field('Условия оплаты',input('paymentTerms',clinic.paymentTerms||''))}${field('Комментарий для лаборатории',area('labNotes',clinic.labNotes||''))}`,
-    'Безопасность':`${field('Email для входа',input('loginEmail',clinic.loginEmail||clinic.email||'','email'))}${field('Ответственный за доступ',input('accessManager',clinic.accessManager||clinic.contact||''))}${field('Телефон для подтверждений',input('securityPhone',clinic.securityPhone||clinic.phone||'','tel'))}${field('Заметка по доступу',area('securityNotes',clinic.securityNotes||''))}`
+    'Безопасность':`${field('Email для входа',input('loginEmail',clinic.loginEmail||clinic.email||'','email'))}${field('Ответственный за доступ',input('accessManager',clinic.accessManager||clinic.contact||''))}${field('Телефон для подтверждений',input('securityPhone',clinic.securityPhone||clinic.phone||'','tel'))}${field('Заметка по доступу',area('securityNotes',clinic.securityNotes||''))}<button type="button" class="btn outline" data-password-change>Сменить пароль</button>`
   };
   const active=state.clinicTab==='Врачи'?'Врачи':fields[state.clinicTab]?state.clinicTab:'Основная информация';
   const clinicTabs=`<div class="tech-segment clinic-page-segment">${tabsList.map(([label])=>`<button data-action="clinic-tab" data-value="${escapeHtml(label)}" class="${active===label?'active':''}">${escapeHtml(label)}</button>`).join('')}</div>`;
@@ -1635,11 +1635,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=payroll-order-context-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=password-telegram-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=worker-archive-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=password-telegram-1');
     workerCabinet=createWorkerCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

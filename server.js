@@ -1,3 +1,6 @@
+import {createPasswordConfirmations,passwordError} from './password-confirmation.js';
+import {felixPasswordMessage} from './password-telegram.js';
+import {preparePasswordChange} from './auth-data.js';
 import {cadNotifications} from './cad-notifications.js';
 import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
@@ -271,6 +274,7 @@ let orderFilesQueue=Promise.resolve();
 let notificationReads={};
 let notificationReadQueue=Promise.resolve();
 let telegramBridge=null;
+const passwordRequests=createPasswordConfirmations();
 let employeeTelegramBridge=null;
 let financeTelegramBridge=null;
 try{orderFiles=JSON.parse(fs.readFileSync(uploadMetaFile,'utf8'));for(const item of orderFiles[clinicDraftMetaKey]||[])clinicDraftUploads.set(item.id,item);delete orderFiles[clinicDraftMetaKey];for(const [id,files] of Object.entries(orderFiles)){const removed=new Set((portalSnapshot().orderOverrides[id]?.removedCadFiles||[]).map(item=>item.fileId));orderFiles[id]=files.filter(file=>!removed.has(file.id));}}catch(error){if(error.code!=='ENOENT')throw error}
@@ -2051,13 +2055,50 @@ async function handleOrderRework(req,res,url){
   catch{return json(res,500,{error:'Не удалось сохранить запрос на доработку'})}
 }
 
+async function passwordChange(req,res,url){
+  res.setHeader('Cache-Control','no-store');
+  const bot=employeeTelegramBridge?.status();
+  if(req.method==='GET'&&url.pathname==='/api/auth/password-bot')return json(res,200,{username:bot?.employeeTelegramUsername||''});
+  const user=session(req);
+  if(!user||!['clinic','worker','technician'].includes(user.role))return json(res,401,{error:'Войдите в кабинет.'});
+  const subject=user.role+':'+user.subjectId+':'+(user.accountId||'');
+  if(req.method==='GET')return json(res,200,{state:passwordRequests.status(subject,url.searchParams.get('id'))});
+  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается.'});
+  try{
+    const body=await readBody(req,1800);
+    const clinic=user.role==='clinic',worker=user.role==='worker';
+    const target=()=>clinic?telegramBridge.passwordChat(user.subjectId):worker?employeeTelegramBridge.passwordChat(user.subjectId):'';
+    const bound=target();
+    if(clinic&&!bound)throw passwordError('Сначала привяжите чат клиники с Гарри через лабораторию.');
+    if(!clinic&&!bot?.employeeTelegramUsername)throw passwordError('Феликс временно недоступен. Попробуйте позже.',503);
+    if(worker&&!bound)throw passwordError('Сначала нажмите «Подключить Telegram» в своём профиле и откройте Феликса.');
+    const key='password-change:'+subject;
+    if(loginIsBlocked(req,key))throw passwordError('Слишком много попыток. Попробуйте через 15 минут.',429);
+    const prepared=preparePasswordChange(user,body.password);
+    const chatId=bound||prepared.privateChat;
+    if(!chatId&&!body.currentPassword)return json(res,409,{needsCurrent:true,error:'Для первого подключения Феликса введите текущий пароль.'});
+    if(!chatId&&!prepared.checkCurrent(body.currentPassword)){
+      noteLoginFailure(req,key);throw passwordError('Текущий пароль неверен.');
+    }
+    const token=req.headers['x-portal-token'];
+    const ticket=passwordRequests.issue({subject,route:clinic?'harry':'felix',chatId,apply:async confirmed=>{
+      if(!sessionFor(token)||clinic&&(!portalClient(user.subjectId)||target()!==confirmed)||
+        worker&&(portalEmployee(user.subjectId)?.status!=='active'||target()!==confirmed))throw passwordError('Подключение изменилось. Создайте новый запрос.');
+      await prepared.commit(!clinic&&!worker?confirmed:'',token);
+    }});
+    return json(res,200,{...ticket,username:clinic?telegramBridge.passwordUsername():bot.employeeTelegramUsername});
+  }catch(error){return json(res,error.status||400,{error:error.message});}
+}
 async function handleAuth(req,res,url){
+  if(['/api/auth/password-change','/api/auth/password-bot'].includes(url.pathname))return passwordChange(req,res,url);
+
   if(req.method==='POST'&&url.pathname==='/api/auth/logout'){try{revokeSession(req.headers['x-portal-token']);return json(res,200,{ok:true})}catch{return json(res,500,{error:'Не удалось завершить сеанс. Закройте браузер и повторите попытку'})}}
   if(req.method==='POST'&&url.pathname==='/api/auth/chief-profile'){
     const user=session(req);
     if(user?.role!=='technician')return json(res,403,{error:'Доступ запрещён'});
     let body;try{body=await readBody(req,2000000)}catch(error){return json(res,400,{error:error.message==='too_large'?'Фото слишком большое. Загрузите изображение поменьше.':'Неверные данные'})}
-    try{const profile=await updateChiefAccount(body);if(body.password)revokeOtherSubjectSessions('technician',user.subjectId,req.headers['x-portal-token']);return json(res,200,{ok:true,profile,user:publicUser(user)})}
+    if(body.password)return json(res,400,{error:'Подтвердите новый пароль через Феликса.'});
+    try{const profile=await updateChiefAccount(body);return json(res,200,{ok:true,profile,user:publicUser(user)})}
     catch(error){
       const messages={missing_account:'Аккаунт главного техника не найден',invalid_profile:'Проверьте имя и email',duplicate_email:'Такой email уже используется',invalid_password:'Пароль должен быть от 8 символов',invalid_avatar:'Аватар должен быть изображением до 1.8 МБ'};
       return json(res,400,{error:messages[error.message]||'Не удалось сохранить профиль'});
@@ -2069,6 +2110,7 @@ async function handleAuth(req,res,url){
     let body;try{body=await readBody(req,2000000)}catch(error){return json(res,400,{error:error.message==='too_large'?'Фото слишком большое. Загрузите изображение поменьше.':'Неверные данные'})}
     const employee=portalEmployee(user.subjectId);
     if(!employee||employee.status!=='active')return json(res,403,{error:'Доступ недоступен'});
+    if(body.password)return json(res,400,{error:'Подтвердите новый пароль через Феликса.'});
     // Employee identity and contact details are managed by the chief technician.
     // Only the worker's password and avatar may be changed from this cabinet.
     const name=String(employee.name||'').trim(),specialty=String(employee.specialty||'').trim(),phone=String(employee.phone||'').trim(),email=String(employee.email||'').trim().toLowerCase();
@@ -2119,7 +2161,7 @@ async function handleAuth(req,res,url){
     }
     if(account.role==='clinic'&&portalClient(account.subjectId).approved===false){clearLoginFailures(req,body.email);return json(res,403,{error:'Кабинет ожидает подтверждения главным техником'})}
     clearLoginFailures(req,body.email);
-    try{return json(res,200,{token:issueSession(account.role,account.subjectId,account.displayName||account.email),user:publicUser({role:account.role,subjectId:account.subjectId})})}
+    try{return json(res,200,{token:issueSession(account.role,account.subjectId,account.displayName||account.email,account.id),user:publicUser({role:account.role,subjectId:account.subjectId})})}
     catch{return json(res,500,{error:'Не удалось безопасно сохранить сеанс'})}
   }
   if(req.method==='POST'&&url.pathname==='/api/auth/staff'){
@@ -2537,10 +2579,11 @@ await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(uploadDir,0o700);
 await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(clinicMessageUploadDir,0o700);
-telegramBridge=createTelegramBridge({saveCadDecision:saveClinicCadDecision,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
+telegramBridge=createTelegramBridge({passwordRequests,saveCadDecision:saveClinicCadDecision,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
 onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,
+  passwordMessage:message=>felixPasswordMessage(message,passwordRequests),
   uploadCadFile:uploadEmployeeCadFile,
 });
 financeTelegramBridge=createFinanceTelegramBridge({

@@ -6,6 +6,7 @@ const checkIcon = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="
 
 export const clinicSections = [
   {key:'Основная информация',label:'Данные клиники',description:'Реквизиты, адрес и график работы'},
+  {key:'Безопасность',label:'Безопасность',description:'Доступ в кабинет и смена пароля'},
   {key:'Врачи',label:'Врачи',description:'Врачи клиники для заказов и нарядов'},
   {key:'Рабочие настройки',label:'Рабочие настройки',description:'Промокод, доставка и инструкции лаборатории'},
 ];

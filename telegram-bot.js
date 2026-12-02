@@ -1,3 +1,4 @@
+import {passwordCommand} from './password-confirmation.js';
 import {createCadTelegram} from './telegram-cad.js';
 import {workProgress} from './lab-orders.js';
 import {hasServiceChanges,reviseOrderServices} from './order-revision.js';
@@ -841,7 +842,7 @@ async function readSecret(name){
   try{return (await fs.promises.readFile(file,'utf8')).trim()}catch(error){if(error.code==='ENOENT')return '';throw error}
 }
 
-export function createTelegramBridge({saveCadDecision,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
+export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
   let token='',speechKey='',gptKey='',folderId='';
   let botIdentity={};
   let stopped=false,polling=false,state={offset:0,bindings:{},bindingRequests:{},pending:{},completed:{},contexts:{},guided:{},carts:{},messageActions:{},inbox:{}};
@@ -1054,6 +1055,13 @@ export function createTelegramBridge({saveCadDecision,publicUrl='https://created
     const invite=text.match(/^\/start(?:@\w+)?\s+doctor_([A-Za-z0-9_-]{32})$/);
     if(invite&&!message._edited)return cad.claim(message,invite[1]);
     let clinic=boundClinicForMessage(message);
+    const code=passwordCommand(text);
+    if(code&&passwordRequests){
+      if(message._edited||!clinic||!['group','supergroup'].includes(message.chat.type))return;
+      let ok=false;
+      try{ok=await passwordRequests.confirm('harry',String(message.chat.id),code);}catch{}
+      return send(message.chat.id,ok?'Пароль изменён.':'Код не подходит для этого чата или срок запроса истёк.',{},false);
+    }
     if(!clinic){
       const requested=requestedClinicForMessage(message);
       if(requested)await requestBinding(message,requested);
@@ -1248,7 +1256,8 @@ export function createTelegramBridge({saveCadDecision,publicUrl='https://created
     }
     return added?flushCadOutbox():stageDelivery;
   }
-  return {start,stop,status,doctorConnection:cad.doctorConnection,resolveCadPreview:cad.resolveCadPreview,reloadSecrets,sendClinicMessage,sendAutomatedMessage,syncClinicChatPhoto,notifyOrderStage,notifyStageChanges,approveBinding,rejectBinding,unbindClinic};
+  function passwordChat(id){const binding=state.bindings[id];return token&&binding?String(binding.chatId||binding):'';}
+  return {passwordChat,passwordUsername:()=>botIdentity.username||'',start,stop,status,doctorConnection:cad.doctorConnection,resolveCadPreview:cad.resolveCadPreview,reloadSecrets,sendClinicMessage,sendAutomatedMessage,syncClinicChatPhoto,notifyOrderStage,notifyStageChanges,approveBinding,rejectBinding,unbindClinic};
 }
 
 export const telegramInternals={codeFromText,parseJson,normalizeVariant,normalizeAnalysis,canonicalizeCatalogSelection,analysisVariants,isNoTeethSelection,isJawSplitSelection,priceEstimate,findOrder,surnameStem,surnameMatches,patientMatchesReference,attachmentCommandAnalysis,isSupportUsername,supportLabel,telegramMedia,messageAddsBot,welcomeText,hasFullPatientName,enforcePatientNameRequirement,extractExplicitPatientName,repairPatientName,missingCreateFields,mergeCreateAnalysis,createOrderMissingPrompt,createOrderChoiceMarkup,createOrderWizardPrompt,guidedDuePrompt,weekendDateAlternatives,weekendDateChoiceMarkup,backGuidedOrder,parseGuidedTeethInput,parseGuidedPatientInput,guidedPatientPrompt,patientConfirmationMarkup,productionTypeMarkup,fileChoiceMarkup,fileUploadWaitingMarkup,fileUploadMarkup,guidedReadyMarkup,displayDate,isoDateFromDisplay,hasExplicitDueMonth,parseTelegramDate,editRequestFieldHints,orderCanReceiveFiles,orderPickerLabel,clientRequestType,telegramDueDateForAnalysis,currentServiceDueDate,latestServiceDueDate,telegramDeadlineError,summaryLines,activeClinicDoctors,selectedClinicDoctor,doctorLabel,orderDoctorText};

@@ -125,9 +125,9 @@ export function login(email,password){
   if(!account||typeof password!=='string'||!verify(password,account.passwordHash))return null;
   return account;
 }
-export function issueSession(role,subjectId,displayName=''){
+export function issueSession(role,subjectId,displayName='',accountId=''){
   const token=randomBytes(32).toString('hex');
-  sessions.set(sessionKey(token),{role,subjectId,displayName,expires:Date.now()+7*86400000});
+  sessions.set(sessionKey(token),{role,subjectId,displayName,...(accountId?{accountId}:{}),expires:Date.now()+7*86400000});
   try{saveSessions()}catch(error){sessions.delete(token);throw error}
   return token;
 }
@@ -160,3 +160,24 @@ export async function updateOwnerPassword(subjectId,currentPassword,password){
 }
 export function isOwnerOnlyEmail(email){return accounts.some(a=>a.role==='owner'&&a.email===normalize(email))&&!accounts.some(a=>a.role!=='owner'&&(a.email===normalize(email)||a.username===normalize(email)));}
 export function loginOwner(email,password){const account=accounts.find(a=>a.role==='owner'&&a.email===normalize(email));return account&&typeof password==='string'&&verify(password,account.passwordHash)?account:null;}
+
+// Resolve the account on the server and keep only a salted hash while Telegram confirms.
+export function preparePasswordChange(user,password){
+  const matches=accounts.filter(a=>a.role===user.role&&a.subjectId===user.subjectId&&(!user.accountId||a.id===user.accountId)&&!a.disabled&&!a.deleted);
+  if(matches.length!==1||!validPassword(password))throw new Error('Проверьте аккаунт и пароль (от 8 до 200 символов).');
+  const account=matches[0],previous=account.passwordHash;
+  if(verify(password,previous))throw new Error('Укажите пароль, который отличается от текущего.');
+  const next=hash(password);
+  return {
+    privateChat:account.passwordChatId||'',
+    checkCurrent:value=>typeof value==='string'&&value.length<=200&&verify(value,previous),
+    async commit(chatId,keepToken){
+      if(!accounts.includes(account)||account.disabled||account.deleted||account.passwordHash!==previous)throw new Error('Аккаунт изменился. Создайте новый запрос.');
+      const oldChat=account.passwordChatId;
+      account.passwordHash=next;
+      if(chatId)account.passwordChatId=chatId;
+      try{revokeOtherSubjectSessions(user.role,user.subjectId,keepToken);await save();}
+      catch(error){account.passwordHash=previous;account.passwordChatId=oldChat;throw error;}
+    }
+  };
+}

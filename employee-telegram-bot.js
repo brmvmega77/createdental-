@@ -30,7 +30,7 @@ const cadSpecialistStages=['Ожидает принятия','В работе','
 const taskStatusLabel={backlog:'Бэклог',in_progress:'В процессе',review:'На проверке',done:'Сделано'};
 const taskPriorityLabel={low:'Низкий',normal:'Обычный',high:'Высокий',urgent:'Срочный'};
 
-export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),'.data','employee-telegram-bot-token'),stateFile=path.join(process.cwd(),'.data','employee-telegram-bot.json'),uploadCadFile=null,notifyCadReview=null}={}){
+export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),'.data','employee-telegram-bot-token'),stateFile=path.join(process.cwd(),'.data','employee-telegram-bot.json'),uploadCadFile=null,notifyCadReview=null,passwordMessage=null}={}){
   let token='',identity={},polling=false,stopped=false,saveQueue=Promise.resolve();
   const orderLocks=new Map();
   async function withOrderLock(orderId,work){const previous=orderLocks.get(orderId)||Promise.resolve();let release;const current=new Promise(resolve=>{release=resolve});orderLocks.set(orderId,current);await previous;try{return await work()}finally{release();if(orderLocks.get(orderId)===current)orderLocks.delete(orderId)}}
@@ -270,6 +270,8 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
     if(!chatId)return;
     if(message.chat.type&&message.chat.type!=='private')return send(chatId,'Откройте личный чат с Феликсом.');
     const text=String(message.text||'').trim();
+    const confirmation=await passwordMessage?.(message);
+    if(confirmation)return send(chatId,confirmation);
     const start=text.match(/^\/start(?:@\w+)?(?:\s+(.+))?$/i);
     if(start?.[1])return handleStart(message,start[1].trim());
     const employee=portalEmployee(bindingForChat(chatId));
@@ -363,5 +365,5 @@ export function createEmployeeTelegramBridge({tokenFile=path.join(process.cwd(),
   async function createPairing(employeeId){const employee=portalEmployee(employeeId);if(!employee||employee.status!=='active')throw new Error('Сотрудник не найден или отключён');const code=randomBytes(5).toString('hex').toUpperCase();state.pairings[code]={employeeId,expiresAt:Date.now()+10*60*1000};await save();return {code,expiresAt:state.pairings[code].expiresAt,username:identity.username||'',deepLink:identity.username?`https://t.me/${identity.username}?start=${code}`:'',command:`/start ${code}`}}
   async function revokeEmployee(employeeId){if(state.bindings[employeeId]){const chatId=state.bindings[employeeId].chatId;delete state.bindings[employeeId];if(state.observations)delete state.observations[employeeId];delete state.pendingCad[String(chatId)];delete state.uploadTargets[String(chatId)];await save();if(token)await send(chatId,'Доступ к рабочему кабинету отключён.').catch(()=>{})}}
   function status(){return {employeeTelegramBot:Boolean(token),employeeTelegramEnabled:Boolean(token&&identity.id),employeeTelegramUsername:identity.username||'',employeeTelegramBindings:Object.keys(state.bindings).length,employeeTelegramPairings:Object.keys(state.pairings).length,lastError:health.lastError||''}}
-  return {start,stop:async()=>{stopped=true;clearTimeout(notificationTimer)},reloadSecrets,status,createPairing,revokeEmployee,notifyAssignment,notifyTask};
+  return {passwordChat:id=>String(state.bindings[id]?.chatId||''),start,stop:async()=>{stopped=true;clearTimeout(notificationTimer)},reloadSecrets,status,createPairing,revokeEmployee,notifyAssignment,notifyTask};
 }
