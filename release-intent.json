@@ -1,13 +1,19 @@
 {
-  "task": "Сохранение зубной формулы при навигации по прайсу и оформление списка услуг",
-  "baseRelease": "20261202T210843Z-a5cea75a8b92",
-  "baseCommit": "a5cea75a8b9268da4de1fbe09b1fbf0b45bdc8aa",
+  "task": "Выбор имплантационной системы для комплектующих реставрации",
+  "baseRelease": "20261202T211907Z-5b6c3f6f7468",
+  "baseCommit": "5b6c3f6f7468c780f3f239ed50a4441b71b5134c",
   "files": [
     "app.js",
     "catalog-order.test.js",
     "index.html",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json"
+    "lab-orders.test.js",
+    "order-print.js",
+    "public/assets/order-prosthetic-addons.css",
+    "release-intent.json",
+    "server.js",
+    "technician.js",
+    "work-catalog.js",
+    "worker.js"
   ],
   "removals": []
 }

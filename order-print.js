@@ -90,7 +90,7 @@ function variantSelectionLabel(variant){
 function servicesMarkup(order,variants){
   return `<section class="order-print-services"><h2>Услуги заказа ${escapeValue(displayOrderId(order))}</h2><table><thead><tr><th scope="col">№</th><th scope="col">Услуга</th><th scope="col">Зубы / челюсть</th><th scope="col">Кол-во</th></tr></thead><tbody>${variants.map((variant,index)=>{
     const quantity=priceUnitsForSelection(variant.workId||variant.work,variantTeeth(variant),variant.units??variant.quantity,variant.pricingUnit,variant.serviceId||variant.workOption||variant.material);
-    return `<tr><td>${index+1}</td><td><small>${escapeValue(variant.work||order.work||'')}</small><strong>${escapeValue(serviceName(order,variant)||'Услуга не указана')}</strong>${variant.restorationMaterial?`<small>Материал: ${escapeValue(variant.restorationMaterial)}</small>`:''}</td><td>${escapeValue(variantSelectionLabel(variant))}</td><td>${escapeValue(quantity)}</td></tr>`;
+    return `<tr><td>${index+1}</td><td><small>${escapeValue(variant.work||order.work||'')}</small><strong>${escapeValue(serviceName(order,variant)||'Услуга не указана')}</strong>${variant.implantSystem?`<small>Система: ${escapeValue(variant.implantSystem)}</small>`:''}${variant.restorationMaterial?`<small>Материал: ${escapeValue(variant.restorationMaterial)}</small>`:''}</td><td>${escapeValue(variantSelectionLabel(variant))}</td><td>${escapeValue(quantity)}</td></tr>`;
   }).join('')}</tbody></table></section>`;
 }
 function servicesByTooth(order,variants){

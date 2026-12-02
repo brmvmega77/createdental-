@@ -158,16 +158,32 @@ export function siliconeKeySelectionError(variants,{requireComplete=true}={}){
   return '';
 }
 
+export const implantSystems=Object.freeze([
+  'AB Dental', 'ADIN', 'Alpha-Bio Conical', 'Alpha-Bio Internal',
+  'Ankylos', 'Ankylos Multi-Unit', 'Anthogyr Axiom', 'Astra Tech EV',
+  'Astra Tech OsseoSpeed TX', 'BEGO Semados Platform Match', 'BioHorizons', 'Biomet 3i Certain',
+  'Biotech Kontact', 'BoneTrust HEX', 'CSM Implant', 'DIO SM',
+  'Dentis', 'Dentium Implantium', 'Dentium Implantium Multi-Unit', 'ICX',
+  'INNO', 'Impro', 'MIS', 'MIS C1',
+  'Medentika IPS', 'MegaGen AnyOne', 'MegaGen AnyRidge', 'MegaGen MiNi',
+  'NIKO', 'Neobiotech IS/CMI', 'Neodent Grand Morse', 'NobelActive',
+  'Nobel Multi-Unit', 'NobelParallel Conical Connection', 'NobelReplace', 'NobelReplace Conical Connection',
+  'Osstem', 'Osstem Comocta', 'Osstem Multi-Unit', 'SIC',
+  'SKY', 'Straumann Bone Level', 'Straumann SynOcta', 'Superline',
+  'Superline Multi-Unit', 'XiVE', 'Zimmer', 'КОНМЕТ',
+]);
+
 export function isProstheticVariant(variant){
   const category=resolveWorkSelection(variant?.workId||variant?.work,variant?.serviceId||variant?.workOption).category;
   return Boolean(category&&category===workCatalog.find(item=>item.name==='Протетика'||item.aliases?.includes('Протетика')));
 }
 
-export function prostheticSelectionError(variants,{requireTeeth=false}={}){
+export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false}={}){
   const occupied=new Set();
   for(const variant of variants||[]){
     if(!isProstheticVariant(variant))continue;
     const teeth=[...new Set((variant.selectedTeeth||[]).map(Number))];
+    if(requireSystem&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для каждой комплектующей.';
     if(requireTeeth&&!teeth.length)return 'Выберите зубы для каждой комплектующей.';
     for(const tooth of teeth){
       if(occupied.has(tooth))return `Для зуба ${tooth} уже выбрана комплектующая. Удалите её, чтобы выбрать другую.`;
