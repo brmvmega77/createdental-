@@ -1,11 +1,13 @@
 {
-  "task": "Кнопки действий с клиникой в одну строку",
-  "baseRelease": "20261202T231823Z-cdcf882ca6dd",
-  "baseCommit": "cdcf882ca6ddb1f07dad3555c123d16938189477",
+  "task": "Открывать фирменный список по нажатию на подпись поля",
+  "baseRelease": "20261202T232847Z-770f446f2849",
+  "baseCommit": "770f446f28495145a071878d779e7148967a5fef",
   "files": [
     "index.html",
+    "owner.html",
+    "public/assets/interface-controls.js",
     "release-intent.json",
-    "styles.css"
+    "technician.js"
   ],
   "removals": []
 }

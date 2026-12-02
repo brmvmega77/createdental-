@@ -134,7 +134,21 @@ export function installDownwardSelects(root){
     if(needsScan&&!queued){queued=true;win.queueMicrotask(scan)}
   });
   observer.observe(doc.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','label','required','hidden']});
-  doc.addEventListener('pointerdown',event=>{if(active&&!active.wrapper.contains(event.target)&&!active.panel.contains(event.target))close()},true);
+  function labeledItem(target){
+    if(target.closest?.('button,a,input,select,textarea,[contenteditable="true"]'))return null;
+    return registry.get(target.closest?.('label')?.control);
+  }
+  doc.addEventListener('click',event=>{
+    const item=labeledItem(event.target);
+    if(!item||event.defaultPrevented)return;
+    event.preventDefault();
+    if(item.button.disabled)return;
+    item.button.focus();
+    item.button.click();
+  });
+  doc.addEventListener('pointerdown',event=>{
+    if(active&&!active.wrapper.contains(event.target)&&!active.panel.contains(event.target)&&labeledItem(event.target)!==active)close();
+  },true);
   doc.addEventListener('reset',()=>win.setTimeout(()=>{for(const item of registry.values())sync(item)},0));
   win.addEventListener('scroll',position,true);win.addEventListener('resize',position);scan();
 }
