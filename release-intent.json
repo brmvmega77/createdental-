@@ -1,20 +1,11 @@
 {
-  "task": "Восстановление пароля через привязанный Telegram и единая форма подтверждения",
-  "baseCommit": "8a15cea63cfab30d8cb8ef4eaf7868fd1419ab6a",
-  "baseRelease": "20261202T195410Z-8a15cea63cfa",
+  "task": "Вернуть ссылку восстановления пароля в нижнюю строку обычного входа",
+  "baseCommit": "42066482f5288b8f353db32642906815a5bdff57",
+  "baseRelease": "20261202T202620Z-42066482f528",
   "files": [
     "app.js",
-    "auth-data.js",
-    "employee-telegram-bot.js",
     "index.html",
-    "password-confirmation.js",
-    "password-telegram.js",
-    "public/assets/password-change.css",
-    "public/assets/password-change.js",
-    "release-intent.json",
-    "server.js",
-    "telegram-bot.js",
-    "tools/password-confirmation.test.mjs"
+    "release-intent.json"
   ],
   "removals": []
 }
