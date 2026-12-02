@@ -5,9 +5,9 @@ const backIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" st
 const checkIcon = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7 12 3 3 7-7" stroke="#fff" stroke-width="1.8" fill="none"/></svg>';
 
 export const clinicSections = [
-  {key:'Основная информация',label:'Данные клиники',description:'Название, реквизиты и адрес'},
+  {key:'Основная информация',label:'Данные клиники',description:'Реквизиты, адрес и график работы'},
   {key:'Врачи',label:'Врачи',description:'Врачи клиники для заказов и нарядов'},
-  {key:'Рабочие настройки',label:'Рабочие настройки',description:'Промокод, график и инструкции лаборатории'},
+  {key:'Рабочие настройки',label:'Рабочие настройки',description:'Промокод, доставка и инструкции лаборатории'},
 ];
 
 export function createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,chooseClinicSection,enabled=()=>true,filterFields=['work','status','month'],fieldTitles={}}) {

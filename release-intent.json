@@ -1,12 +1,11 @@
 {
-  "task": "Сохранять введённый email при повторной попытке входа",
-  "baseCommit": "1c7834f06accf9161ee8f3dba70d26c3f58ea7a0",
-  "baseRelease": "20261202T123205Z-1c7834f06acc",
+  "task": "Перенести график работы в основную информацию клиники",
+  "baseCommit": "45ae7d6cde9ec2333ab0dd8ce1ba6ee74d0b9b28",
+  "baseRelease": "20261202T130923Z-45ae7d6cde9e",
   "files": [
     "app.js",
     "index.html",
-    "owner.html",
-    "owner.js",
+    "public/assets/clinic-mobile-ui.js",
     "release-intent.json"
   ],
   "removals": []
