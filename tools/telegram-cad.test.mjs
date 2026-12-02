@@ -22,6 +22,7 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
     await fs.writeFile(path.join(data,'order-files',id),html);
   }
   await write('order-files.json',files);
+  await write('accounts.json',[{id:'ac',role:'clinic',subjectId:'c',email:'clinic@example.test',passwordHash:'inactive-fixture-hash'}]);
   await write('portal.json',{orders,orderOverrides:Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
   await write('sessions.json',['tech','c','w','foreign'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role:({tech:'technician',w:'worker'})[id]||'clinic',expires:Date.now()+120000}]));
   await write('telegram-bot.json',{bindings:{c:{chatId:'-1001'},foreign:{chatId:'-1002'}}});
@@ -60,6 +61,15 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   const chat={id:-1001,type:'supergroup'};
   function message(from,where,text,reply){const id=++seq;child.send({update_id:id,message:{message_id:id,chat:where,from:tgUser(from),text,...(reply?{reply_to_message:{message_id:reply}}:{})}});return id}
   const sendAndMatch=(start,pred)=>until(()=>calls.slice(start).find(pred));
+  const endpoint='/api/auth/password-change',change=await api(endpoint,'c','POST',{password:'New-Clinic-Password'});
+  assert.equal(change.status,200);assert.match(change.data.code,/^\d{6}$/);
+  message(20,{...chat,id:-1002},'/password '+change.data.code);
+  await until(()=>calls.some(c=>c.body.text?.includes('не подходит для этого чата')));
+  assert.equal((await api(endpoint+'?id='+change.data.id,'c')).data.state,'pending');
+  message(20,chat,'/password '+change.data.code);
+  await until(()=>calls.some(c=>c.body.text==='Пароль изменён.'));
+  assert.equal((await api(endpoint+'?id='+change.data.id,'c')).data.state,'confirmed');
+  assert.equal((await api('/api/auth/login','','POST',{email:'clinic@example.test',password:'New-Clinic-Password'})).status,200);
   message(10,{id:10,type:'private'},'/start '+new URL(invite).searchParams.get('start'));
   await until(()=>calls.some(c=>c.body.text?.startsWith('Аккаунт найден')));
   const candidate=(await api(link,'c')).data;

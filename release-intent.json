@@ -17,6 +17,7 @@
     "technician.js",
     "telegram-bot.js",
     "tools/password-confirmation.test.mjs",
+    "tools/telegram-cad.test.mjs",
     "worker.js"
   ],
   "removals": []

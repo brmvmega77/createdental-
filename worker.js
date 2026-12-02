@@ -124,7 +124,7 @@ export function createWorkerCabinet({root,orders,assets,logo,icon,toothChart,isA
     const profile={...workerProfile(),...change};
     if(Object.prototype.hasOwnProperty.call(change,'avatar')){storeAvatar(profile.avatar||'');state.profile=profile;onUserUpdate({...currentUser(),avatar:profile.avatar});render()}
     try{
-      const data=await authRequest('worker-profile',{name:profile.name||profile.displayName||'Техник',specialty:profile.specialty||'',phone:profile.phone||'',email:profile.email||'',password:change.password||'',avatar:profile.avatar||''});
+      const data=await authRequest('worker-profile',{name:profile.name||profile.displayName||'Техник',specialty:profile.specialty||'',phone:profile.phone||'',email:profile.email||'',avatar:profile.avatar||''});
       if(data.employee)updateLocalEmployee(data.employee);
       state.profile={...(data.employee||{}),...(data.user||{})};
       if(data.user?.avatar)storeAvatar(data.user.avatar);

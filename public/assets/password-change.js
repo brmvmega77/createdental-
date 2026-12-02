@@ -75,7 +75,7 @@ function openPasswordDialog(trigger){
     }catch(error){err.textContent=error.message;}finally{inFlight=false;submit.disabled=false;}
   };
   dialog.showModal();
-  if(lastRequest?.key===(management?trigger.dataset.passwordUser:portalToken())&&lastRequest.ticket.expires>Date.now())show(lastRequest.ticket);
+  if(lastRequest&&lastRequest.key===(management?trigger.dataset.passwordUser:portalToken())&&lastRequest.ticket.expires>Date.now())show(lastRequest.ticket);
 }
 document.addEventListener('click',event=>{
   const trigger=event.target.closest('[data-password-change]');if(trigger)openPasswordDialog(trigger);
