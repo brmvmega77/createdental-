@@ -1,12 +1,16 @@
 {
-  "task": "Просмотр рассмотренной версии CAD из решения врача в Telegram",
-  "baseCommit": "dfbe68b7f8c944c79221e124fcbda85003ebfe22",
-  "baseRelease": "20261202T163756Z-dfbe68b7f8c9",
+  "task": "Переход главного техника в кабинет выбранной клиники",
+  "baseCommit": "cdabffebd23603a0a6ad79cf78ee111ab48351f4",
+  "baseRelease": "20261202T165422Z-cdabffebd236",
   "files": [
+    "app.js",
+    "auth-data.js",
+    "index.html",
     "release-intent.json",
-    "telegram-bot.js",
-    "telegram-cad.js",
-    "tools/telegram-cad.test.mjs"
+    "server.js",
+    "styles.css",
+    "technician.js",
+    "tools/clinic-cabinet-access.test.mjs"
   ],
   "removals": []
 }

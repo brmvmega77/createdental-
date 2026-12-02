@@ -30,7 +30,7 @@ import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
 import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
-import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
+import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
@@ -314,7 +314,10 @@ function isOperator(req) {
 function session(req){
   const current=sessionFor(req.headers['x-portal-token']);
   if(!current)return null;
-  if(current.role==='clinic'&&!portalClient(current.subjectId))return null;
+  if(current.role==='clinic'){
+    const clinic=portalClient(current.subjectId);
+    if(!clinic||current.chiefVisit&&clinic.approved===false)return null;
+  }
   if(current.role==='worker'&&portalEmployee(current.subjectId)?.status!=='active')return null;
   return current;
 }
@@ -353,6 +356,7 @@ function canAccessOrderFile(user,record,snapshot=portalSnapshot()){
  return user.role==='worker'&&isLabGroup(order)&&snapshot.orders.some(work=>work.parentOrderId===order.id&&canAccessOrder(user,work,snapshot)&&(!['cad-review','result-photo'].includes(record.file.purpose)||snapshot.orderOverrides[work.id]?.cadReview?.fileId===record.file.id));
 }
 function actorName(user){
+  if(user?.chiefVisit)return 'Главный техник';
   if(user?.role==='clinic')return portalClient(user.subjectId)?.name||user.displayName||'Клиника';
   if(user?.role==='worker')return portalEmployee(user.subjectId)?.name||user.displayName||'Техник';
   return user?.displayName||user?.email||'Главный техник';
@@ -663,6 +667,7 @@ async function handlePortal(req,res,url){
         });
         value=[...normalizedAdditions,...snapshot.orders];
       }else if(key==='orderOverrides'){
+        if(user.chiefVisit)return json(res,403,{error:'Принять работу может только клиника'});
         if(!value||typeof value!=='object'||Array.isArray(value))return json(res,400,{error:'Неверные данные'});
         const clinicView=projectLabSnapshot(snapshot,'clinic');
         const changes=Object.entries(value).filter(([id,detail])=>!samePortalValue(detail,publicClinicOverride(clinicView.orderOverrides[id]||{})));
@@ -1785,7 +1790,7 @@ async function handleCadReview(req,res,url){
       return json(res,201,{ok:true,orderOverride:portalSnapshot().orderOverrides[orderId]});
     }catch(error){console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
   }
-  if(user.role!=='clinic'||order.clinicId!==user.subjectId)return json(res,403,{error:'Решение может принять только врач этой клиники'});
+  if(user.chiefVisit||user.role!=='clinic'||order.clinicId!==user.subjectId)return json(res,403,{error:'Решение может принять только врач этой клиники'});
   try{
     const result=await saveClinicCadDecision(user.subjectId,orderId,body,user.displayName||portalClient(user.subjectId)?.contact||portalClient(user.subjectId)?.name||'Врач');
     return json(res,200,{ok:true,orderOverride:publicClinicOverride(result)});
@@ -2039,6 +2044,7 @@ async function handleFinanceTelegram(req,res){
 
 async function handleOrderRework(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(user.chiefVisit)return json(res,403,{error:'Решение по доставленной работе принимает клиника'});
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
   const id=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/rework$/)?.[1];
   if(!id)return json(res,404,{error:'Не найдено'});
@@ -2061,6 +2067,7 @@ async function passwordChange(req,res,url){
   if(req.method==='GET'&&url.pathname==='/api/auth/password-bot')return json(res,200,{username:bot?.employeeTelegramUsername||''});
   const user=session(req);
   if(!user||!['clinic','worker','technician'].includes(user.role))return json(res,401,{error:'Войдите в кабинет.'});
+  if(user.chiefVisit)return json(res,403,{error:'Изменить пароль может пользователь клиники'});
   const subject=user.role+':'+user.subjectId+':'+(user.accountId||'');
   if(req.method==='GET')return json(res,200,{state:passwordRequests.status(subject,url.searchParams.get('id'))});
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается.'});
@@ -2126,6 +2133,24 @@ async function handleAuth(req,res,url){
     }
   }
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
+  if(req.method==='POST'&&url.pathname==='/api/auth/clinic-access'){
+    const token=req.headers['x-portal-token'];
+    const cookie='; Path=/api/auth/clinic-access; HttpOnly; SameSite=Strict'+(req.socket.encrypted||req.headers['x-forwarded-proto']==='https'?'; Secure':'');
+    if(body?.action==='return'){
+      const proof=(req.headers.cookie||'').match(/(?:^|; *)cd_clinic_return=([0-9a-f]{64})(?:;|$)/)?.[1];
+      const restored=leaveClinicCabinet(token,proof);
+      if(!restored)return json(res,403,{error:'Сеанс возврата недоступен. Войдите заново.'});
+      res.setHeader('Set-Cookie','cd_clinic_return=; Max-Age=0'+cookie);
+      return json(res,200,{token:restored});
+    }
+    const user=session(req);
+    if(user?.role!=='technician'||user.subjectId!=='chief')return json(res,403,{error:'Доступ только для главного техника'});
+    const clinic=portalClient(body?.clinicId);
+    if(!clinic||clinic.approved===false)return json(res,404,{error:'Кабинет клиники недоступен'});
+    const visit=enterClinicCabinet(token,clinic.id);
+    res.setHeader('Set-Cookie','cd_clinic_return='+visit.proof+'; Max-Age='+Math.ceil((user.expires-Date.now())/1000)+cookie);
+    return json(res,200,{token:visit.token});
+  }
   if(req.method==='POST'&&url.pathname==='/api/auth/register'){
     const name=String(body.name||'').trim(),email=String(body.email||'').trim().toLowerCase();
     const phone=String(body.phone||'').trim(),country=String(body.country||'').trim(),city=String(body.city||'').trim(),address=String(body.address||'').trim();
@@ -2329,7 +2354,7 @@ async function handleClinicMessages(req,res,url){
     const chat=clinicChats[user.subjectId];
     if(req.method==='GET'&&url.pathname==='/api/clinic-messages/unread')return json(res,200,clinicMessageReadState(chat));
     if(req.method==='GET'&&url.pathname==='/api/clinic-messages')return json(res,200,{messages:chat?.messages||[],...clinicMessageReadState(chat)});
-    if(req.method==='POST'&&url.pathname==='/api/clinic-messages')return addClinicMessage(req,res,user.subjectId,'client');
+    if(req.method==='POST'&&url.pathname==='/api/clinic-messages')return addClinicMessage(req,res,user.subjectId,user.chiefVisit?'support':'client');
     if(req.method==='POST'&&url.pathname==='/api/clinic-messages/read'){
       let body;try{body=await readBody(req,2000)}catch{return json(res,400,{error:'Неверная отметка прочтения'})}
       if(!body||typeof body.messageId!=='string'||body.messageId.length>120)return json(res,400,{error:'Неверная отметка прочтения'});
@@ -2560,6 +2585,7 @@ const requestHandler=async (req,res) => {
     if(user?.role!=='clinic')return json(res,403,{error:'Войдите в кабинет клиники'});
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
     try{
+      if(user.chiefVisit&&req.method==='POST')return json(res,403,{error:'Привязку врача меняют из кабинета клиники'});
       const {action,confirmKey,handle}=req.method==='GET'?{action:'status'}:await readBody(req,1000);
       return json(res,200,await telegramBridge.doctorConnection(user.subjectId,doctorTelegramRoute[1],action,confirmKey,handle));
     }catch(error){return json(res,error.status||400,{error:error.status?error.message:'Не удалось изменить привязку Telegram'})}

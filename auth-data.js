@@ -135,11 +135,38 @@ export function sessionFor(token){
   const key=sessionKey(token),session=sessions.get(key);
   if(!session)return null;
   if(session.expires<Date.now()){sessions.delete(key);try{saveSessions()}catch(error){console.error('Unable to persist expired session cleanup:',error.message)}return null}
+  if(session.chiefSession)return {role:'clinic',subjectId:session.subjectId,displayName:'Главный техник',chiefVisit:true,expires:session.expires};
   return session;
 }
+// Rotate the active credential on each switch. The separate return proof is held
+// in an HttpOnly cookie and is never included in the public session.
+function rotatePortalSession(previousToken,next){
+  const previousKey=sessionKey(previousToken),previous=sessions.get(previousKey);
+  const token=randomBytes(32).toString('hex'),key=sessionKey(token);
+  sessions.set(key,next);
+  sessions.delete(previousKey);
+  try{saveSessions()}catch(error){sessions.delete(key);sessions.set(previousKey,previous);throw error}
+  return token;
+}
+export function enterClinicCabinet(token,clinicId){
+  const chief=sessionFor(token);
+  if(chief?.role!=='technician'||chief.subjectId!=='chief')return null;
+  const proof=randomBytes(32).toString('hex');
+  return {proof,token:rotatePortalSession(token,{role:'clinic',subjectId:clinicId,expires:chief.expires,chiefSession:chief,returnHash:sessionKey(proof)})};
+}
+export function leaveClinicCabinet(token,proof){
+  if(!sessionFor(token)?.chiefVisit)return null;
+  const visit=sessions.get(sessionKey(token));
+  if(!proof||visit.returnHash!==sessionKey(proof))return null;
+  return rotatePortalSession(token,visit.chiefSession);
+}
+function matchesSessionSubject(current,role,subjectId){
+  return current.role===role&&current.subjectId===subjectId||
+    current.chiefSession?.role===role&&current.chiefSession.subjectId===subjectId;
+}
 export function revokeSession(token){sessions.delete(sessionKey(token));saveSessions()}
-export function revokeSubjectSessions(role,subjectId){let changed=false;for(const [token,current] of sessions)if(current.role===role&&current.subjectId===subjectId){sessions.delete(token);changed=true}if(changed)saveSessions()}
-export function revokeOtherSubjectSessions(role,subjectId,keepToken){let changed=false;const keep=sessionKey(keepToken);for(const [token,current] of sessions)if(token!==keep&&current.role===role&&current.subjectId===subjectId){sessions.delete(token);changed=true}if(changed)saveSessions()}
+export function revokeSubjectSessions(role,subjectId){let changed=false;for(const [token,current] of sessions)if(matchesSessionSubject(current,role,subjectId)){sessions.delete(token);changed=true}if(changed)saveSessions()}
+export function revokeOtherSubjectSessions(role,subjectId,keepToken){let changed=false;const keep=sessionKey(keepToken);for(const [token,current] of sessions)if(token!==keep&&matchesSessionSubject(current,role,subjectId)){sessions.delete(token);changed=true}if(changed)saveSessions()}
 export function emailAvailableForEmployee(email,employeeId){const normalized=normalize(email);return validEmail(normalized)&&!accounts.some(item=>item.role!=='owner'&&item.email===normalized&&item.subjectId!==employeeId)}
 
 // Owner provisioning is an administrative operation, never public registration.

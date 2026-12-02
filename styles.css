@@ -3652,3 +3652,7 @@ html[data-theme="dark"] #app .order-extra-layout .field > span:first-child {colo
 .doctor-handle-form{display:flex;flex-wrap:wrap;align-items:end;gap:8px;width:100%}
 .doctor-handle-form .field{flex:1 1 190px}
 @media(max-width:600px){.doctor-handle-form .btn{width:100%}}
+
+.chief-visit-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px;padding:10px 14px;border:1px solid var(--cd-night-border,#ddd);border-radius:10px;color:var(--cd-night-secondary,#606060);font-size:14px}
+.chief-visit-bar span{min-width:0;overflow-wrap:anywhere}
+.chief-visit-bar .btn{min-height:40px}
