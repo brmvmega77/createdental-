@@ -11,7 +11,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=order-file-sha-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {implantSystems,prostheticSelectionError,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {requiresImplantSystem,implantSystems,prostheticSelectionError,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
@@ -1764,9 +1764,11 @@ function confirmProstheticAddon(){
   if(!draft||!currentVariantSaved())return notify('Выберите комплектующую заново');
   const occupied=prostheticOccupiedTeeth(),teeth=draft.selectedTeeth.filter(tooth=>current.selectedTeeth.includes(tooth)&&!occupied.has(tooth));
   if(!teeth.length)return notify('Выберите зубы для комплектующей');
-  if(!implantSystems.includes(draft.implantSystem))return notify('Выберите систему имплантатов');
+  const needsSystem=requiresImplantSystem(draft.optionName);
+  if(needsSystem&&!implantSystems.includes(draft.implantSystem))return notify('Выберите систему имплантатов');
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
-  const addon={work:'Протетика',workOption:draft.optionName,implantSystem:draft.implantSystem,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth:[...teeth]};
+  const addon={work:'Протетика',workOption:draft.optionName,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth:[...teeth]};
+  if(needsSystem)addon.implantSystem=draft.implantSystem;
   if(isQuantityOnlySelection(addon.work,addon.workOption))addon.units=teeth.length;
   state.orderVariants=[...(state.orderVariants||[]),addon];
   state.prostheticAddonDraft=null;
@@ -1776,14 +1778,15 @@ function prostheticAddonEditor(optionName,index){
   const draft=activeProstheticAddon();
   if(!draft||draft.optionName!==optionName)return '';
   const occupied=prostheticOccupiedTeeth(),teeth=[...currentVariant().selectedTeeth].sort((a,b)=>a-b);
+  const needsSystem=requiresImplantSystem(optionName);
   return `<div class="prosthetic-tooth-editor" id="prosthetic-addon-editor-${index}">
     <div class="prosthetic-fields">
       <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${draft.selectedTeeth.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${draft.selectedTeeth.includes(tooth)}" ${occupied.has(tooth)?'disabled title="Для этого зуба уже добавлена комплектующая"':''}>${tooth}</button>`).join('')}</div>${teeth.some(tooth=>occupied.has(tooth))?'<small>Зачёркнутые зубы уже имеют комплектующую.</small>':''}</div>
-      <label class="prosthetic-field"><span class="prosthetic-label">Система имплантатов</span><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>
+      ${needsSystem?`<label class="prosthetic-field"><span class="prosthetic-label">Система имплантатов</span><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>`:''}
     </div>
     <div class="prosthetic-tooth-actions">
       <button type="button" data-action="prosthetic-addon-cancel">Отмена</button>
-      <button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&implantSystems.includes(draft.implantSystem)?'':'disabled'}>Добавить в заказ</button>
+      <button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&(!needsSystem||implantSystems.includes(draft.implantSystem))?'':'disabled'}>Добавить в заказ</button>
     </div>
   </div>`;
 }

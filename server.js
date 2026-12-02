@@ -622,7 +622,7 @@ async function handlePortal(req,res,url){
           const issue=restorationMaterialError(variants);
           if(issue)return json(res,400,{error:issue});
         }
-        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate})).find(Boolean);
+        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate})).find(Boolean);
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});

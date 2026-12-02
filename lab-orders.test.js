@@ -100,8 +100,10 @@ test('HTTP grouping protects scopes, shared CAD waiting and decision, independen
  while(!isWorkingDay(futureDeadline))futureDeadline.setDate(futureDeadline.getDate()+1);
  const nextOrder={...structuredClone(baseOrder),id:'NEW-GROUP',date:futureDeadline.toLocaleDateString('ru-RU'),shade:'BL2',_revision:undefined};
  const submitNew=()=>api('/api/portal/orders','clinic-a',[...clinic.orders,nextOrder],'PUT');
+ const component=nextOrder.variants.find(line=>line.work==='Протетика');
+ component.workOption='Титановое основание Geo Medi';
  const missingSystem=await submitNew();assert.equal(missingSystem.status,400);assert.match(missingSystem.body.error,/систему имплантатов/);
- nextOrder.variants.find(line=>line.work==='Протетика').implantSystem='Osstem';
+ component.workOption='Титановое основание Аналог';
  const failedCreation=await submitNew();assert.equal(failedCreation.status,502,JSON.stringify(failedCreation.body));assert.equal((await get('chief')).orders.length,3);assert.equal((await get('clinic-a')).orders.length,1);
  const restoration=chief.orders.find(o=>o.work==='Реставрации'),prosthetic=chief.orders.find(o=>o.work==='Протетика');
  assert.equal((await api(`/api/orders/${restoration.id}/cad-review`,'clinic-b',{action:'approve'},'POST')).status,403);

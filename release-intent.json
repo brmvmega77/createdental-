@@ -1,13 +1,15 @@
 {
-  "task": "Оформление кнопок корзины и выбора комплектующей в прайсе клиники",
-  "baseRelease": "20261202T224359Z-5c876c6a4484",
-  "baseCommit": "5c876c6a44843409875a123581f6a177781af9ff",
+  "task": "Выбор системы имплантатов только для титанового основания Geo",
+  "baseRelease": "20261202T230345Z-3b08ddc5c82c",
+  "baseCommit": "3b08ddc5c82c01b22358d3ba29d89a05e49e667d",
   "files": [
     "app.js",
+    "catalog-order.test.js",
     "index.html",
-    "public/assets/clinic-work-picker.css",
-    "public/assets/order-prosthetic-addons.css",
-    "release-intent.json"
+    "lab-orders.test.js",
+    "release-intent.json",
+    "server.js",
+    "work-catalog.js"
   ],
   "removals": []
 }
