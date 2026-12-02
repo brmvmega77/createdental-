@@ -328,6 +328,30 @@ export function portalSnapshot(){
   const {chiefLeads,...snapshot}=state;
   return structuredClone(snapshot);
 }
+export async function clinicShipments(orderId){
+  await saveQueue.catch(()=>{});
+  return pendingClinicShipments(state,orderId);
+}
+
+export function pendingClinicShipments(snapshot,orderId){
+  const clinics=new Set(snapshot.clients.filter(client=>!client.deleted).map(client=>client.id));
+  const pending=snapshot.orders.filter(order=>{
+    if((orderId&&order.id!==orderId)||order.parentOrderId||!clinics.has(order.clinicId))return false;
+    const detail=snapshot.orderOverrides[order.id]||{};
+    return !order.deleted&&!['Отменён','Принято'].includes(order.status)&&
+      !detail.doctorAcceptedAt&&!order.doctorAcceptedAt&&['В доставке','В пути к вам'].includes(detail.stage||order.stage||order.status);
+  });
+  const needHistory=new Set(pending.filter(order=>!snapshot.orderOverrides[order.id]?.groupDeliveryAt).map(order=>order.id));
+  const latest=new Map();
+  if(needHistory.size)for(const event of snapshot.orderHistory){
+    if(needHistory.has(event.orderId)&&event.action==='stage_changed'&&event.to==='В доставке'&&event.at>(latest.get(event.orderId)||''))latest.set(event.orderId,event.at);
+  }
+  return pending.map(order=>{
+    const detail=snapshot.orderOverrides[order.id]||{};
+    const sentAt=Date.parse(detail.groupDeliveryAt||latest.get(order.id)||detail.finalQualityApprovedAt||detail.completedAt);
+    return {id:order.id,clinicId:order.clinicId,sentAt};
+  }).filter(order=>Number.isFinite(order.sentAt));
+}
 export async function readChiefLeads(){
   await saveQueue.catch(()=>{});
   return structuredClone(state.chiefLeads||{rows:[],imported:false});

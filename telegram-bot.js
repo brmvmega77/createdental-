@@ -11,9 +11,10 @@ import {createHash,randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
-import {portalSnapshot,portalClient,replacePortalCollection,recordPortalEvent} from './portal-data.js';
+import {clinicShipments,portalSnapshot,portalClient,replacePortalCollection,recordPortalEvent} from './portal-data.js';
 import {restorationShadeGroups,catalogForPrompt,resolveWorkSelection,estimateWork,isSiliconeKeySelection,siliconeKeySelectionError,orderDeadlineError,rubles,earliestDueDateForOrder,productionDaysForOrder,isWorkingDay,isoDateLocal} from './work-catalog.js';
-import {orderWorkLabel,orderExecutionLabel,orderConstructionLabel} from './order-list-utils.js';
+import {pathFor} from './routes.js';
+import {displayOrderId,orderWorkLabel,orderExecutionLabel,orderConstructionLabel} from './order-list-utils.js';
 
 const require=createRequire(import.meta.url);
 const execFileAsync=promisify(execFile);
@@ -842,6 +843,23 @@ async function readSecret(name){
   try{return (await fs.promises.readFile(file,'utf8')).trim()}catch(error){if(error.code==='ENOENT')return '';throw error}
 }
 
+const shipmentDayMs=86400000;
+export function deliveryNotice(shipment,previous,enabledAt,now,publicUrl){
+  const {id,sentAt}=shipment;
+  const day=[7,5,2,0].find(day=>sentAt+day*shipmentDayMs<=now);
+  if(day===undefined||sentAt+day*shipmentDayMs<enabledAt||
+    (previous?.sentAt===sentAt&&previous.day>=day))return null;
+  const number='Заказ №'+displayOrderId(id);
+  const text={
+    0:number+' в пути. Когда получите работу, подтвердите получение в кабинете.',
+    2:number+' отправлен 2 дня назад. Получили работу? Подтвердите в кабинете. Если ещё ждёте, напишите нам.',
+    5:number+' отправлен 5 дней назад. Если работа уже у вас, подтвердите получение. Если ещё ждёте, напишите нам.',
+    7:number+' отправлен неделю назад. Подтвердите получение или напишите нам — проверим доставку.'
+  }[day];
+  const url=new URL(pathFor('clinic','detail',id),publicUrl).href;
+  return {day,text,extra:{reply_markup:{inline_keyboard:[[{text:'Открыть заказ',url}]]}}};
+}
+
 export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
   let token='',speechKey='',gptKey='',folderId='';
   let botIdentity={};
@@ -1110,6 +1128,41 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     polling=false;
   }
 
+  let deliveryTimer,deliveryBusy=false;
+  async function flushShipmentNotices(){
+    if(deliveryBusy||stopped||!token||!state.deliveryStartedAt)return;
+    deliveryBusy=true;
+    try{
+      const ledger=state.deliveryNotices??={};
+      const shipments=await clinicShipments();
+      const active=new Set(shipments.map(order=>order.id));
+      const obsolete=Object.keys(ledger).filter(id=>!active.has(id));
+      for(const id of obsolete)delete ledger[id];
+      if(obsolete.length)await saveState();
+      for(const shipment of shipments){
+        if(stopped||!token)return;
+        const previous=ledger[shipment.id];
+        const notice=deliveryNotice(shipment,previous,state.deliveryStartedAt,Date.now(),publicUrl);
+        if(!notice||!passwordChat(shipment.clinicId)||previous?.retryAt>Date.now()&&previous.sentAt===shipment.sentAt)continue;
+        const [current]=await clinicShipments(shipment.id);
+        const chatId=passwordChat(shipment.clinicId);
+        if(!chatId||current?.sentAt!==shipment.sentAt||current.clinicId!==shipment.clinicId||stopped)continue;
+        try{
+          await send(chatId,notice.text,notice.extra,false);
+          ledger[shipment.id]={sentAt:shipment.sentAt,day:notice.day};
+        }catch(error){
+          const sameCycle=previous?.sentAt===shipment.sentAt;
+          const attempts=(sameCycle?previous.attempts||0:0)+1;
+          ledger[shipment.id]={sentAt:shipment.sentAt,day:sameCycle?previous.day:-1,attempts,
+            retryAt:Date.now()+Math.min(3600000,60000*2**Math.min(attempts-1,6))};
+          console.error('Telegram delivery notice:',error.message);
+        }
+        await saveState();
+      }
+    }catch(error){console.error('Telegram delivery checks:',error.message)}
+    finally{deliveryBusy=false}
+  }
+
   async function reloadSecrets(){
     [token,speechKey,gptKey,folderId]=await Promise.all([readSecret('TELEGRAM_BOT_TOKEN'),readSecret('YANDEX_SPEECHKIT_API_KEY'),readSecret('YANDEX_GPT_API_KEY'),readSecret('YANDEX_FOLDER_ID')]);
     const configured={telegramBot:Boolean(token),speechKit:Boolean(speechKey),yandexGpt:Boolean(gptKey),folderId:Boolean(folderId)};
@@ -1119,6 +1172,12 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
       await api('setMyCommands',{commands:botCommands}).catch(error=>console.error('Telegram commands setup failed:',error.message));
       await api('setChatMenuButton',{menu_button:{type:'commands'}}).catch(error=>console.error('Telegram menu button setup failed:',error.message));
       if(!polling&&!stopped)void poll();
+      if(!deliveryTimer&&!stopped){
+        if(!state.deliveryStartedAt){state.deliveryStartedAt=Date.now();await saveState()}
+        deliveryTimer=setInterval(flushShipmentNotices,60000);
+        deliveryTimer.unref();
+        void flushShipmentNotices();
+      }
     }
     return {...configured,ready,enabled:ready&&!stopped};
   }
@@ -1132,7 +1191,7 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     const recovered=Object.values(state.inbox||{});if(recovered.length)await Promise.all(recovered.map(queueUpdate));
     console.log('Telegram bridge enabled');return true;
   }
-  function stop(){stopped=true;clearTimeout(cadRetryTimer)}
+  function stop(){stopped=true;clearTimeout(cadRetryTimer);clearInterval(deliveryTimer);deliveryTimer=null}
   function status(){
     const configured={telegramBot:Boolean(token),speechKit:Boolean(speechKey),yandexGpt:Boolean(gptKey),folderId:Boolean(folderId)};
     const ready=configured.telegramBot;
@@ -1243,6 +1302,7 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     return stageDelivery;
   }
   function notifyStageChanges(before,after){
+    void flushShipmentNotices();
     const previous=new Map(before.orders.map(order=>[order.id,order]));
     let added=false;
     for(const order of after.orders){
