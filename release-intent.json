@@ -1,11 +1,11 @@
 {
-  "task": "Прежняя цена под действующей в комплектующих прайса клиники",
-  "baseRelease": "20261202T231104Z-243bc641cda3",
-  "baseCommit": "243bc641cda332a64088318b1f92ca3866606986",
+  "task": "Кнопки действий с клиникой в одну строку",
+  "baseRelease": "20261202T231823Z-cdcf882ca6dd",
+  "baseCommit": "cdcf882ca6ddb1f07dad3555c123d16938189477",
   "files": [
     "index.html",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json"
+    "release-intent.json",
+    "styles.css"
   ],
   "removals": []
 }

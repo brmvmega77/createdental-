@@ -787,15 +787,16 @@ html[data-theme="dark"] .tech-pricing-category{background:#1b1e22;border-color:#
 
 /* The client directory fits inside the page without its own scrollbar. */
 .tech-client-layout>.tech-panel>.tech-table-wrap{overflow:visible}
-.tech-client-table{min-width:0;table-layout:fixed}
-.tech-client-table th:nth-child(1){width:22%}
-.tech-client-table th:nth-child(2){width:14%}
-.tech-client-table th:nth-child(3){width:19%}
-.tech-client-table th:nth-child(4){width:8%}
-.tech-client-table th:nth-child(5){width:14%}
-.tech-client-table th:nth-child(6){width:23%}
+.tech-client-table{min-width:0;table-layout:auto}
+.tech-client-table th:last-child{width:1%}
 .tech-client-table td{white-space:normal;overflow-wrap:anywhere}
-.tech-client-table .tech-client-actions{flex-wrap:wrap;justify-content:flex-start}
+.tech-client-table td:last-child{white-space:nowrap}
+.tech-shell[data-chief-page] .tech-client-table .tech-client-actions{flex-wrap:nowrap;align-items:stretch;justify-content:flex-start}
+.tech-client-table .tech-client-actions button{flex:0 0 auto}
+@media (max-width:400px){
+  .tech-shell[data-chief-page] .tech-client-table .tech-client-actions{gap:4px;overflow-x:auto}
+  .tech-client-table .tech-client-actions button{padding-inline:6px}
+}
 @media ((max-width: 760px) or (((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px)) and (max-height: 760px))){.chat-compose-files{grid-template-columns:auto minmax(0,1fr) auto;padding:9px}.chat-compose-files>input{min-height:40px}.chat-attachment{width:100%}.tech-client-table{table-layout:auto}}
 
 /* Keep the laboratory order list inside its card without a horizontal scrollbar. */
