@@ -1,14 +1,13 @@
 {
-  "task": "Вкладки приёмки, производства и доставки в журнале главного техника",
-  "baseCommit": "529120d3c7e1601db575920ccb363e485c65a6b1",
-  "baseRelease": "20261202T144042Z-529120d3c7e1",
+  "task": "Адаптивная панель статусов в журнале главного техника",
+  "baseCommit": "756fb704072b5a88ca4d9850ed96a38c7a6470a5",
+  "baseRelease": "20261202T150125Z-756fb704072b",
   "files": [
     "app.js",
     "index.html",
     "public/assets/chief-restore.css",
     "release-intent.json",
-    "technician.js",
-    "tools/chief-order-tabs.test.mjs"
+    "technician.js"
   ],
   "removals": []
 }

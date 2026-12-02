@@ -1465,21 +1465,6 @@ html[data-theme="dark"] #app[data-tech-orders-restored] .tech-orders-table td:nt
 #app[data-tech-orders-restored] .tech-order-tools>.tech-order-searchbar>.tech-filter-button,#app[data-tech-orders-restored] .tech-order-tools>.tech-order-searchbar>input{height:44px!important;min-height:44px!important}
 #app[data-tech-orders-restored] .tech-order-tools>.tech-order-searchbar>.tech-order-filter-panel{max-height:65vh!important}
 }
-@media(min-width:761px){#app[data-tech-orders-restored] .tech-order-viewbar+.tech-panel>.tech-order-tools{
-    display:grid!important;
-    grid-template-columns:minmax(0,1fr) minmax(280px,411.2px)!important;
-  }
-#app[data-tech-orders-restored] .tech-order-viewbar+.tech-panel>.tech-order-tools>.tech-segment{
-    height:auto!important;
-    flex-wrap:wrap!important;
-    overflow:visible!important;
-    white-space:nowrap!important;
-  }
-#app[data-tech-orders-restored] .tech-order-viewbar+.tech-panel>.tech-order-tools>.tech-order-searchbar{
-    width:100%!important;
-    max-width:411.2px!important;
-  }
-}
 #app[data-tech-orders-restored] .tech-orders-table tbody td.tech-empty[colspan]{
   grid-column:1/-1!important;
   display:flex!important;
@@ -2230,3 +2215,49 @@ html[data-theme="dark"] .finance-category-list .danger {color:#f2a8a8}
 .finance-settings-categories .finance-category-create input {width:100%;box-sizing:border-box}
 .finance-settings-categories .finance-category-list {max-height:none;overflow:visible}
 .finance-settings-categories:disabled {opacity:.65}
+
+/* The journal keeps search and view controls above a single row of statuses. */
+#app[data-tech-orders-restored] .chief-journal-tools.tech-order-tools {
+  grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:center!important;
+  gap:12px!important;
+}
+#app[data-tech-orders-restored] .chief-journal-tools.tech-order-tools > .tech-order-viewbar {
+  grid-area:1 / 2; margin:0!important;
+}
+#app[data-tech-orders-restored] .chief-journal-tools.tech-order-tools > .tech-order-searchbar {
+  grid-area:1 / 1!important; justify-self:start!important;
+  width:min(100%,390px)!important; max-width:none!important;
+  grid-template-columns:minmax(0,1fr) max-content!important;
+}
+#app[data-tech-orders-restored] .chief-journal-tools.tech-order-tools > .tech-order-searchbar > input#tech-search {grid-column:1!important}
+#app[data-tech-orders-restored] .chief-journal-tools.tech-order-tools > .tech-order-searchbar > .tech-filter-button {grid-column:2!important}
+#app[data-tech-orders-restored] .chief-journal-tools > .chief-status-space {grid-column:1/-1; min-width:0}
+#app[data-tech-orders-restored] .chief-journal-tools .chief-status-strip {
+  display:inline-flex; width:max-content; max-width:none; align-items:center;
+  flex-wrap:nowrap; overflow:visible; white-space:nowrap;
+}
+#app[data-tech-orders-restored] .chief-status-strip button {white-space:nowrap}
+.chief-status-more[hidden] {display:none}
+.chief-more-trigger::after {
+  content:''; display:inline-block; width:6px; height:6px; margin:0 2px 3px 8px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.chief-status-more:has(:popover-open) .chief-more-trigger::after {transform:rotate(225deg);margin-bottom:0}
+#chief-extra-statuses {
+  position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:4px;
+  width:max-content; max-width:calc(100vw - 16px); max-height:50vh; overflow-y:auto;
+  border:1px solid var(--cd-night-edge,#dedede); border-radius:10px;
+  background:var(--cd-night-paper,#fff); color:var(--cd-night-ink,#333);
+  box-shadow:0 8px 24px rgba(0,0,0,.16);
+}
+#chief-extra-statuses:popover-open {display:grid;gap:2px}
+#chief-extra-statuses button {display:block;width:100%;text-align:left;padding:9px 12px}
+#chief-extra-statuses button:is(:hover,:focus-visible) {background:var(--cd-night-soft,#f1f1f1)}
+@media (max-width:900px), ((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px)) {
+  #app[data-tech-orders-restored] .tech-shell .chief-journal-tools.tech-order-tools {grid-template-columns:minmax(0,1fr)!important}
+  #app[data-tech-orders-restored] .tech-shell .chief-journal-tools > .tech-order-viewbar {grid-area:1 / 1;margin:0!important}
+  #app[data-tech-orders-restored] .chief-journal-tools > .clinic-mobile-order-controls {grid-area:2 / 1}
+  #app[data-tech-orders-restored] .tech-shell .chief-journal-tools.tech-order-tools > .tech-order-searchbar {grid-area:3 / 1!important;width:100%!important}
+  .chief-journal-tools .chief-status-space {display:none}
+}

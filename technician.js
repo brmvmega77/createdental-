@@ -178,7 +178,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const saved=JSON.parse(localStorage.getItem('create-dental-tech-clients') || 'null');
     if(Array.isArray(saved))clients=saved.filter(client=>client&&typeof client.id==='string'&&typeof client.name==='string');
   } catch { /* Keep the demo directory if local data is damaged. */ }
-  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=order-journal-2';link.dataset.chiefRestore='1';document.head.append(link)}
+  if(!document.querySelector('link[data-chief-restore]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/chief-restore.css?v=journal-toolbar-1';link.dataset.chiefRestore='1';document.head.append(link)}
   if(!document.querySelector('link[data-chief-mobile]')){
     const link=document.createElement('link');
     link.rel='stylesheet';
@@ -1116,6 +1116,50 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(!order)return '';
     return `<div class="tech-dialog-backdrop" data-tech-modal="order-delete"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="tech-order-delete-title"><button class="tech-dialog-close" data-tech-order-action="close-modal" aria-label="Закрыть">×</button><h2 id="tech-order-delete-title">Удалить заказ?</h2><p>Заказ ${safe(order.id)}, его папка на Яндекс Диске и все файлы в ней будут удалены без возможности восстановления. Данные клиники и остальные заказы не изменятся.</p><div><button class="btn outline" data-tech-order-action="close-modal">Отмена</button><button class="btn danger" data-tech-order-action="confirm-delete" data-id="${safe(order.id)}">Удалить</button></div></section></div>`;
   }
+  let statusObserver;
+  function fitJournalStatuses(){
+    const space=root().querySelector('.chief-status-space');
+    if(!space)return;
+    const strip=space.firstElementChild,more=strip.querySelector('.chief-status-more');
+    const trigger=more.querySelector('button'),label=trigger.querySelector('span'),menu=more.querySelector('[popover]');
+    const buttons=[...strip.querySelectorAll('[data-tech-filter]')];
+    function positionMenu(){
+      const box=trigger.getBoundingClientRect();
+      menu.style.left=Math.max(8,Math.min(box.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';
+      menu.style.top=(box.bottom+menu.offsetHeight+8<=innerHeight?box.bottom+4:Math.max(8,box.top-menu.offsetHeight-4))+'px';
+    }
+    menu.addEventListener('toggle',()=>{
+      if(menu.matches(':popover-open'))positionMenu();
+    });
+    function fit(){
+      if(!space.isConnected)return;
+      if(!space.clientWidth){if(menu.matches(':popover-open'))menu.hidePopover();return}
+      const focus=document.activeElement;
+      for(const button of buttons)strip.insertBefore(button,more);
+      more.hidden=true;
+      label.textContent='Ещё';
+      trigger.classList.remove('active');
+      if(strip.getBoundingClientRect().width>space.clientWidth){
+        more.hidden=false;
+        for(let i=buttons.length-1;i>=0&&strip.getBoundingClientRect().width>space.clientWidth;i--){
+          const button=buttons[i];
+          menu.prepend(button);
+          if(button.classList.contains('active')){
+            label.textContent=button.textContent;
+            trigger.classList.add('active');
+          }
+        }
+      }
+      trigger.setAttribute('aria-label',label.textContent==='Ещё'?'Ещё статусы':label.textContent+', другие статусы');
+      if(more.hidden&&menu.matches(':popover-open'))menu.hidePopover();
+      if(menu.matches(':popover-open'))positionMenu();
+      if(buttons.includes(focus))((menu.contains(focus)&&!menu.matches(':popover-open'))?trigger:focus).focus({preventScroll:true});
+    }
+    statusObserver=new ResizeObserver(fit);
+    statusObserver.observe(space);
+    document.fonts.ready.then(fit);
+    fit();
+  }
   function ordersPage(){
     const all=allOrders();
     journalDay=laboratoryDate();
@@ -1134,7 +1178,17 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const host=root().querySelector('[data-chief-order-results]');
       if(host)host.innerHTML=orderMarkup();
     };
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Заказы лаборатории</h1></div></div>${state.orderDueFilter?`<div class="active-date-filter"><span>Срок сдачи: <strong>${safe(state.orderDueFilter)}</strong></span><button data-tech-date-filter-clear aria-label="Сбросить фильтр по дате">×</button></div>`:''}<div class="tech-order-viewbar"><div class="tech-order-view-toggle tech-segment" role="group" aria-label="Вид списка заказов"><button type="button" data-tech-order-view="grouped" class="${state.orderDisplayMode==='grouped'?'active':''}">Группировка</button><button type="button" data-tech-order-view="list" class="${state.orderDisplayMode==='list'?'active':''}">Все заказы</button></div></div><div class="tech-panel"><div class="tech-order-tools">${mobileOrders.controlsMarkup({filters:mobileOrderFilters(),statuses:mobileOrderStatuses})}<div class="tech-segment">${orderStatuses.map(([label,key])=>`<button data-tech-filter="${key}" class="${state.filter===key?'active':''}">${label}</button>`).join('')}</div><div class="tech-order-searchbar">${orderFilterPanel(all)}<input id="tech-search" type="search" aria-label="Поиск заказов" placeholder="Поиск по заказам" value="${safe(state.search)}"></div></div><div data-chief-order-results data-order-deadlines>${orderMarkup()}</div></div><dialog id="chief-order-actions-sheet" class="clinic-mobile-sheet chief-order-actions-sheet" aria-labelledby="chief-order-actions-title"><header class="clinic-sheet-header"><h2 id="chief-order-actions-title">Действия с заказом</h2><button type="button" class="clinic-sheet-icon" data-chief-order-actions-close aria-label="Закрыть">${icon('x',20)}</button></header><div class="clinic-sheet-scroll chief-order-actions-list"></div></dialog>${orderDeleteModal()}`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Заказы лаборатории</h1></div></div>${state.orderDueFilter?`<div class="active-date-filter"><span>Срок сдачи: <strong>${safe(state.orderDueFilter)}</strong></span><button data-tech-date-filter-clear aria-label="Сбросить фильтр по дате">×</button></div>`:''}<div class="tech-panel">
+      <div class="tech-order-tools chief-journal-tools">
+        <div class="tech-order-searchbar"><input id="tech-search" type="search" aria-label="Поиск заказов" placeholder="Поиск по заказам" value="${safe(state.search)}">${orderFilterPanel(all)}</div>
+        <div class="tech-order-viewbar"><div class="tech-order-view-toggle tech-segment" role="group" aria-label="Вид списка заказов"><button type="button" data-tech-order-view="grouped" class="${state.orderDisplayMode==='grouped'?'active':''}">Группировка</button><button type="button" data-tech-order-view="list" class="${state.orderDisplayMode==='list'?'active':''}">Все заказы</button></div></div>
+        ${mobileOrders.controlsMarkup({filters:mobileOrderFilters(),statuses:mobileOrderStatuses})}
+        <div class="chief-status-space"><div class="tech-segment chief-status-strip" role="group" aria-label="Статус заказа">
+          ${orderStatuses.map(([label,key])=>`<button type="button" data-tech-filter="${key}" aria-pressed="${state.filter===key}" class="${state.filter===key?'active':''}">${label}</button>`).join('')}
+          <div class="chief-status-more" hidden><button type="button" class="chief-more-trigger" popovertarget="chief-extra-statuses" aria-label="Другие статусы"><span>Ещё</span></button>
+          <div id="chief-extra-statuses" popover="auto" role="group" aria-label="Другие статусы"></div></div>
+        </div></div>
+      </div><div data-chief-order-results data-order-deadlines>${orderMarkup()}</div></div><dialog id="chief-order-actions-sheet" class="clinic-mobile-sheet chief-order-actions-sheet" aria-labelledby="chief-order-actions-title"><header class="clinic-sheet-header"><h2 id="chief-order-actions-title">Действия с заказом</h2><button type="button" class="clinic-sheet-icon" data-chief-order-actions-close aria-label="Закрыть">${icon('x',20)}</button></header><div class="clinic-sheet-scroll chief-order-actions-list"></div></dialog>${orderDeleteModal()}`;
   }
   const productionColumns=[
     ['new','Новые'],['intake','Приём'],['preprod','Препрод'],['cad','CAD'],
@@ -2049,7 +2103,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const financePage=chiefFinancePages[state.page];
     const chatTop=state.page==='messages'?chiefChatPosition():null;
     const pageContent=financePage?finance.markup(financePage):(pages[state.page]||overview)();
+    statusObserver?.disconnect();
     shell(pageContent+(['orders','detail'].includes(state.page)?orderEditModal():''));
+    if(state.page==='orders')fitJournalStatuses();
     if(state.page==='overview')void showTeamPhotos();
     const editDialog=root().querySelector('.tech-order-edit-modal');
     if(editDialog&&orderEditScroll!==undefined)editDialog.scrollTop=orderEditScroll;
@@ -2645,7 +2701,11 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const sort=event.target.closest('[data-tech-sort]');
     if(sort){state.sort=sort.dataset.techSort;render();return}
     const filter=event.target.closest('[data-tech-filter]');
-    if(filter){state.filter=filter.dataset.techFilter;render();return}
+    if(filter){
+      state.filter=filter.dataset.techFilter;render();
+      const active=root().querySelector('.chief-status-strip > [aria-pressed="true"]')||root().querySelector('.chief-more-trigger');
+      active?.focus({preventScroll:true});return;
+    }
     const employeeFilter=event.target.closest('[data-tech-employee-filter]');
     if(employeeFilter){state.employeeFilter=employeeFilter.dataset.techEmployeeFilter;render();return}
     if(event.target.closest('[data-tech-date-filter-clear]')){state.orderDueFilter='';render();return}
