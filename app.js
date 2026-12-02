@@ -1514,9 +1514,10 @@ function loginView(){
   const countryIndex=['RU','BY','AM','KZ','UZ','AE'].indexOf(meta.country);
   const countryCodes=['RU','BY','AM','KZ','UZ','AE'];
   const fixedCountry=`<label><span>${labels.country}</span><select name="country" required>${countryCodes.map((code,index)=>`<option value="${code}" ${authDraft.country===code?'selected':''}>${escapeHtml(labels.countries[index])}</option>`).join('')}</select></label>`;
+  const loginEmail=$('#portal-login-form[data-mode="login"] input[name="email"]')?.value||'';
   const form=authMode==='register'
     ?`${field(labels.clinic,'name','text','',authDraft.name)}${field(labels.phone,'phone','tel','',authDraft.phone)}${field(labels.email,'email','email','',authDraft.email)}${fixedCountry}${field(labels.city,'city','text','',authDraft.city)}${field(labels.address,'address','text','',authDraft.address)}${field(labels.password,'password','password',8,authDraft.password)}<label class="auth-consent"><input type="checkbox" name="personalDataConsentVersion" value="1.0" required><span>Даю отдельное согласие на обработку персональных данных для регистрации и работы в кабинете клиники. <a href="/assets/legal/consent-data.html" target="_blank" rel="noopener">Текст согласия</a></span></label><button class="btn primary">${labels.registerButton}</button>`
-    :`${field(labels.emailLogin,'email')}${field(labels.password,'password','password')}<button class="btn primary">${labels.loginButton}</button>`;
+    :`${field(labels.emailLogin,'email','text','',loginEmail)}${field(labels.password,'password','password')}<button class="btn primary">${labels.loginButton}</button>`;
   const links=authMode==='login'
     ?'<div class="auth-links"><button type="button" data-auth-mode="register">Регистрация</button><button type="button" data-auth-mode="recover">Забыли пароль?</button></div>'
     :'<div class="auth-links"><button type="button" data-auth-mode="login">← Вернуться ко входу</button></div>';

@@ -1,15 +1,13 @@
 {
-  "task": "Порог согласования CAD врачом по числу единиц в новом заказе",
-  "baseCommit": "182b32728e0eaf20e3dfb9da2252e984ee3e11f7",
-  "baseRelease": "20261202T121126Z-182b32728e0e",
+  "task": "Сохранять введённый email при повторной попытке входа",
+  "baseCommit": "1c7834f06accf9161ee8f3dba70d26c3f58ea7a0",
+  "baseRelease": "20261202T123205Z-1c7834f06acc",
   "files": [
     "app.js",
-    "clinic-doctors.test.js",
     "index.html",
-    "portal-data.js",
-    "release-intent.json",
-    "server.js",
-    "tools/clinic-profile-promo.test.mjs"
+    "owner.html",
+    "owner.js",
+    "release-intent.json"
   ],
   "removals": []
 }
