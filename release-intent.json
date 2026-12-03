@@ -1,9 +1,8 @@
 {
-  "task": "Комплектующие и выбор материала по зубам для реставраций",
-  "baseRelease": "20261203T144542Z-2229bedaa9ba",
-  "baseCommit": "2229bedaa9ba05a64104646e3b1797beaf4f53e1",
+  "task": "Компактные карточки материалов с кнопками зубов размером с корзину",
+  "baseRelease": "20261203T181502Z-79b3d3110280",
+  "baseCommit": "79b3d31102808b1139564ae0e03ce4c7bb8270c6",
   "files": [
-    "app.js",
     "index.html",
     "public/assets/clinic-work-picker.css",
     "release-intent.json"

@@ -108,12 +108,21 @@ html[data-theme="dark"] .order-builder {
   line-height: 1.25;
 }
 
+.order-builder { --catalog-button-size: 36px; }
+@media (pointer: coarse) {
+  .order-builder { --catalog-button-size: 44px; }
+}
+.order-builder .work-cart-button,
+.order-builder .material-tooth span {
+  box-sizing: border-box;
+  width: var(--catalog-button-size);
+  height: var(--catalog-button-size);
+}
+
 .order-builder .work-cart-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  min-height: 36px;
   padding: 0;
   border: 1px solid var(--cd-night-edge, #bfc2c4);
   border-radius: 8px;
@@ -129,9 +138,6 @@ html[data-theme="dark"] .order-builder {
 }
 .order-builder .work-cart-button:disabled { color: var(--cd-night-secondary, #60666a); }
 .order-builder .work-price-row button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-@media (pointer: coarse) {
-  .order-builder .work-cart-button { width: 44px; min-height: 44px; }
-}
 
 .order-variant-head .order-variant-remove {
   display: inline-grid;
@@ -139,15 +145,25 @@ html[data-theme="dark"] .order-builder {
   padding: 0;
 }
 
+.prosthetic-addons:has(.restoration-material-card) {
+  container-type: inline-size;
+  gap: 8px;
+  padding: 12px;
+}
 .restoration-material-card {
   display: grid;
-  gap: 8px;
+  align-items: center;
+  gap: 6px 12px;
   min-width: 0;
-  padding: 12px;
+  padding: 7px 10px;
   background: var(--cd-night-paper, #fff);
   border: 1px solid var(--cd-night-edge, #e5e5e5);
   border-radius: 9px;
 }
+@container (min-width: 28rem) {
+  .restoration-material-card { grid-template-columns: 12rem minmax(0, 1fr); }
+}
+.restoration-material-card .prosthetic-tooth-options { gap: 4px; }
 .restoration-material-card strong { color: var(--cd-night-ink, #333); font-size: 13px; }
 .material-tooth {
   position: relative;
@@ -166,8 +182,6 @@ html[data-theme="dark"] .order-builder {
 .material-tooth span {
   display: grid;
   place-items: center;
-  min-width: 40px;
-  min-height: 40px;
   border: 1px solid var(--cd-night-edge, #dedede);
   border-radius: 8px;
   color: var(--cd-night-ink, #333);
@@ -182,6 +196,3 @@ html[data-theme="dark"] .order-builder {
   border-color: transparent;
 }
 .material-tooth input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; outline-color: var(--cd-night-secondary, #666); }
-@media (pointer: coarse) {
-  .material-tooth span { min-width: 44px; min-height: 44px; }
-}
