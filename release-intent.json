@@ -1,12 +1,14 @@
 {
-  "task": "Оформление формы врача в кабинете клиники",
-  "baseRelease": "20261202T235730Z-7b2f98c0c54a",
-  "baseCommit": "7b2f98c0c54a7758f3c4b38c2c5f91cbbd1ead2c",
+  "task": "Указание Telegram-ника врача главным техником до привязки аккаунта",
+  "baseRelease": "20261203T000951Z-24551496a604",
+  "baseCommit": "24551496a60408a0ece71d0f35bbb8d7fb7e1542",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/clinic-doctor-telegram.js",
     "release-intent.json",
-    "styles.css"
+    "server.js",
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }

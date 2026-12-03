@@ -27,7 +27,7 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await write('order-files.json',files);
   await write('accounts.json',[{id:'ac',role:'clinic',subjectId:'c',email:'clinic@example.test',passwordHash:'inactive-fixture-hash'}]);
   await write('portal.json',{orders,orderOverrides:Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
-  await write('sessions.json',['tech','c','w','foreign'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role:({tech:'technician',w:'worker'})[id]||'clinic',expires:Date.now()+120000}]));
+  await write('sessions.json',['tech','chief','c','w','foreign'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role:({tech:'technician',chief:'technician',w:'worker'})[id]||'clinic',expires:Date.now()+120000}]));
   await write('telegram-bot.json',{bindings:{c:{chatId:'-1001'},foreign:{chatId:'-1002'}}});
   const fixture=path.join(dir,'fixture.mjs');
   await fs.writeFile(fixture,`
@@ -57,7 +57,6 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   const link='/api/clinic/doctors/d1/telegram',act=(action,extra={})=>api(link,'c','POST',{action,...extra});
   assert.equal((await api(link,'foreign')).status,404);
   assert.equal((await api(link,'w')).status,403);
-  const invite=(await act('invite')).data.url;
   let seq=40;
   const handles={10:'Doctor_Test',20:'Another_Doctor'};
   const tgUser=id=>({id,username:handles[id],first_name:'Тест '+id});
@@ -73,12 +72,23 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await until(()=>calls.some(c=>c.body.text==='Пароль изменён.'));
   assert.equal((await api(endpoint+'?id='+change.data.id,'c')).data.state,'confirmed');
   assert.equal((await api('/api/auth/login','','POST',{email:'clinic@example.test',password:'New-Clinic-Password'})).status,200);
+  const visit=await api('/api/auth/clinic-access','chief','POST',{clinicId:'c'});
+  assert.equal(visit.status,200);
+  const chiefAct=(action,extra={})=>api(link,visit.data.token,'POST',{action,...extra});
+  assert.equal((await chiefAct('handle',{handle:'@Doctor_Test'})).status,200);
+  assert.equal((await api(link,'c')).data.handle,'doctor_test');
+  for(const action of ['invite','unlink','confirm'])assert.equal((await chiefAct(action)).status,403);
+  const invite=(await act('invite')).data.url;
   message(10,{id:10,type:'private'},'/start '+new URL(invite).searchParams.get('start'));
   await until(()=>calls.some(c=>c.body.text?.startsWith('Аккаунт найден')));
   const candidate=(await api(link,'c')).data;
   assert.equal(candidate.state,'confirm');
+  assert.equal((await chiefAct('confirm',{confirmKey:candidate.confirmKey})).status,403);
   assert.equal((await act('confirm',{confirmKey:'wrong'})).status,409);
   assert.equal((await act('confirm',{confirmKey:candidate.confirmKey})).data.state,'linked');
+  assert.equal((await chiefAct('handle',{handle:'@Different_Doctor'})).status,409);
+  assert.equal((await chiefAct('unlink')).status,403);
+  assert.equal((await api(link,visit.data.token)).data.state,'linked');
   assert.equal((await act('unlink')).data.state,'none');
   assert.equal((await act('handle',{handle:'https://t.me/example/extra'})).status,400);
   const saved=await act('handle',{handle:' https://t.me/DOCTOR_test '});

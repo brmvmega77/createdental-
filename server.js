@@ -2653,8 +2653,8 @@ const requestHandler=async (req,res) => {
     if(user?.role!=='clinic')return json(res,403,{error:'Войдите в кабинет клиники'});
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
     try{
-      if(user.chiefVisit&&req.method==='POST')return json(res,403,{error:'Привязку врача меняют из кабинета клиники'});
       const {action,confirmKey,handle}=req.method==='GET'?{action:'status'}:await readBody(req,1000);
+      if(user.chiefVisit&&req.method==='POST'&&action!=='handle')return json(res,403,{error:'При входе главного техника можно только указать ник врача до привязки Telegram.'});
       return json(res,200,await telegramBridge.doctorConnection(user.subjectId,doctorTelegramRoute[1],action,confirmKey,handle));
     }catch(error){return json(res,error.status||400,{error:error.status?error.message:'Не удалось изменить привязку Telegram'})}
   }
