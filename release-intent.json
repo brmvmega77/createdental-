@@ -1,20 +1,11 @@
 {
-  "task": "Вход главного техника в кабинет сотрудника и оформление комплектующих к коронке",
-  "baseRelease": "20261203T104106Z-abde459fb093",
-  "baseCommit": "abde459fb093d085610090f6d301275f956fed9c",
+  "task": "Повторить силуэт зуба из фирменного эскиза в корзине услуг",
+  "baseRelease": "20261203T114444Z-9d8e27d0932a",
+  "baseCommit": "9d8e27d0932a874bffa6ede3fdc173f74cbb8d02",
   "files": [
     "app.js",
-    "auth-data.js",
-    "catalog-order.test.js",
     "index.html",
-    "lab-orders.test.js",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json",
-    "server.js",
-    "technician.js",
-    "tools/clinic-cabinet-access.test.mjs",
-    "work-catalog.js",
-    "worker.js"
+    "release-intent.json"
   ],
   "removals": []
 }

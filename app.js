@@ -24,7 +24,7 @@ const icons = {
   'chevron-down':'<path d="m6 9 6 6 6-6"/>',
   x:'<path d="m6 6 12 12M18 6 6 18"/>',
   home:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
-  cart:'<path d="M1.5 4h2.4l3 11h12l3-8h-4M5 7h3.8M7.1 15c-1.7 0-2 2.5-.2 2.5h12"/><path stroke-width="1.55" d="M13.3 3.9c-1.5-1.4-4.5-1-4.5 1.5 0 2.2 1.2 6.6 2.7 6.6.8 0 .9-2.6 1.8-2.6s1 2.6 1.8 2.6c1.5 0 2.7-4.4 2.7-6.6 0-2.5-3-2.9-4.5-1.5Z"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="20.7" r="1.55"/><circle cx="17.7" cy="20.7" r="1.55"/></g>',
+  cart:'<path d="M1.5 4h2.4l3 11h12l3-8H5M7.1 15c-1.7 0-2 2.5-.2 2.5h12"/><path stroke-width="1.15" stroke-linejoin="miter" stroke-miterlimit="3" d="M8.1 6.2c0-2.4.45-4.9 1.9-4.9.55 0 .9.18 1.15.43l.55 2.1.74-2.02c.7-.43 1.74-.43 2.46.13l.12 2.65 1.03-2.34c1.65.48 2.45 2.35 2.45 4.27 0 3.03-2.14 6.57-5.06 6.57-3.22 0-5.34-2.77-5.34-6.89Z"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="20.7" r="1.55"/><circle cx="17.7" cy="20.7" r="1.55"/></g>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   minus:'<path d="M5 12h14"/>',
   orders:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M8.5 10h7M8.5 14h7M8.5 18h4"/>',
