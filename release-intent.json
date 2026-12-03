@@ -1,11 +1,12 @@
 {
-  "task": "Обновление панели заказов при обычном входе с сохранённой версией кабинета",
-  "baseRelease": "20261202T235312Z-195545418ebb",
-  "baseCommit": "195545418ebb0e365e35c04347244765644d5228",
+  "task": "Оформление формы врача в кабинете клиники",
+  "baseRelease": "20261202T235730Z-7b2f98c0c54a",
+  "baseCommit": "7b2f98c0c54a7758f3c4b38c2c5f91cbbd1ead2c",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json"
+    "release-intent.json",
+    "styles.css"
   ],
   "removals": []
 }
