@@ -51,14 +51,20 @@ html[data-theme="dark"] .order-builder {
 .order-builder .work-current.work-category-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  padding: 6px 0 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   background: transparent;
   color: var(--cd-night-ink, #333);
   border-bottom: 1px solid var(--cd-night-edge, #dedede);
   border-radius: 0;
+}
+
+.order-builder .selected-teeth > strong:only-child {
+  width: 100%;
+  text-align: center;
 }
 
 .order-builder .work-category-heading small { color: var(--cd-night-secondary, #62666a); }
