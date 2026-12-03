@@ -5,6 +5,7 @@
   "files": [
     "release-intent.json",
     "telegram-bot.js",
+    "telegram-revisions.test.js",
     "tools/telegram-cad.test.mjs"
   ],
   "removals": []

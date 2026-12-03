@@ -32,13 +32,13 @@ test('Harry serves status and human contact while rejecting retired order action
  assert.ok(sent.some(m=>m.text.includes('Файлы к заказу можно приложить в кабинете клиники')));
  for(const row of sent.flatMap(m=>m.reply_markup?.inline_keyboard.flat()||[]))assert.match(row.callback_data,/^(tgquick:(status|human)|tgorder:status:)/);
  assert.ok(sent.some(m=>m.reply_markup?.inline_keyboard.flat().map(b=>b.callback_data).join(',')==='tgquick:status,tgquick:human'));
- const list=sent.find(m=>m.text==='Выберите заказ');
+ const list=sent.find(m=>m.text==='Tester открывает список заказов.\\n\\nВыберите заказ');
  assert.ok(list);
  assert.deepEqual(list.reply_markup.inline_keyboard.map(([b])=>b.callback_data).sort(),['tgorder:status:MULTI','tgorder:status:NATURAL']);
- assert.ok(sent.some(m=>m.text.startsWith('Заказ MULTI')&&m.text.includes('Статус: Новый')&&m.text.includes('Срок: 30.11.2026')));
- assert.ok(sent.some(m=>m.text.startsWith('Заказ NATURAL')&&m.text.includes('Статус: Новый')));
- assert.ok(sent.some(m=>m.text.startsWith('Заказ с таким номером не найден')));
- const menuIndex=sent.findIndex(m=>m.text==='Что нужно сделать?');
+ assert.ok(sent.some(m=>m.text.startsWith('Tester выбирает заказ №MULTI.')&&m.text.includes('Статус: Новый')&&m.text.includes('Срок: 30.11.2026')));
+ assert.ok(sent.some(m=>m.text.startsWith('Tester выбирает заказ №NATURAL.')&&m.text.includes('Статус: Новый')));
+ assert.ok(sent.some(m=>m.text.startsWith('Tester запрашивает статус заказа.\\n\\nЗаказ с таким номером не найден')));
+ const menuIndex=sent.findIndex(m=>m.text==='Tester открывает меню.\\n\\nЧто нужно сделать?');
  assert.notEqual(menuIndex,-1);
  assert.deepEqual(sent[menuIndex].reply_markup.inline_keyboard,[[{text:'🔎 Статус заказа',callback_data:'tgquick:status'},{text:'👤 Позвать человека',callback_data:'tgquick:human'}]]);
  assert.deepEqual(repaired.find(m=>m.message_id===menuIndex+1)?.reply_markup,sent[menuIndex].reply_markup);
