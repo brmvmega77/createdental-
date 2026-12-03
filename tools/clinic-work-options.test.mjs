@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {workCatalog} from '../work-catalog.js';
+import {workCatalog,requiresRestorationMaterial,restorationMaterialError} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 function chooser(work='',workOption=''){
  const state={work,workOption,orderVariants:[]},catalog=structuredClone(workCatalog),category=catalog.find(item=>item.name===work);
  if(workOption&&category&&!category.options.some(option=>option.name===workOption))category.options.push({name:workOption,price:18000});
  const before=structuredClone(catalog);
- const context={state,icon:()=>'<svg></svg>',currentVariantSaved:()=>false,currentSurgicalGuideIncluded:()=>false,workCatalog:catalog,selectedWork:()=>catalog.find(item=>item.name===state.work),currentVariant:()=>({...state,selectedTeeth:[21]}),escapeHtml:String,workOptionName:option=>option.name,variantIsComplete:()=>true,orderServiceCount:items=>items.length,allVariants:()=>[],isSurgicalTemplate:()=>false,variantJawCount:()=>0,hasSurgicalJaw:()=>false,SURGICAL_SOCKETS_PER_JAW:16,SURGICAL_TEMPLATE_CATEGORY:'Хирургические шаблоны',SURGICAL_SOCKET_OPTION:'Гнездо',promoPriceFor:()=>null,promoPriceMarkup:(_base,price)=>String(price),activePromoCode:'',activeProstheticAddon:()=>null,prostheticAddonEditor:()=>''};
+ const context={state,requiresRestorationMaterial,restorationMaterialError,icon:()=>'<svg></svg>',currentVariantSaved:()=>false,currentSurgicalGuideIncluded:()=>false,workCatalog:catalog,selectedWork:()=>catalog.find(item=>item.name===state.work),currentVariant:()=>({...state,selectedTeeth:[21]}),escapeHtml:String,workOptionName:option=>option.name,variantIsComplete:()=>true,orderServiceCount:items=>items.length,allVariants:()=>[],isSurgicalTemplate:()=>false,variantJawCount:()=>0,hasSurgicalJaw:()=>false,SURGICAL_SOCKETS_PER_JAW:16,SURGICAL_TEMPLATE_CATEGORY:'Хирургические шаблоны',SURGICAL_SOCKET_OPTION:'Гнездо',promoPriceFor:()=>null,promoPriceMarkup:(_base,price)=>String(price),activePromoCode:'',activeProstheticAddon:()=>null,prostheticAddonEditor:()=>''};
  vm.createContext(context);
  vm.runInContext(source.slice(source.indexOf('function allowsProstheticAddons('),source.indexOf('function prostheticOccupiedTeeth('))+'\n'+source.slice(source.indexOf('function workChooser(){'),source.indexOf('function variantCard(')),context);
  const html=context.workChooser();assert.deepEqual(catalog,before);return {html,catalog};

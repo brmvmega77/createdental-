@@ -138,3 +138,24 @@ html[data-theme="dark"] .order-builder {
   place-items: center;
   padding: 0;
 }
+
+.restoration-by-tooth .restoration-tooth-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cd-night-edge, #dedede);
+}
+.restoration-tooth-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.restoration-tooth-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--cd-night-edge, #dedede);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.restoration-tooth-row label:has(input:checked) { border-color: currentColor; }
+.restoration-tooth-row input[type="radio"] { width: 15px; height: 15px; margin: 0; accent-color: var(--cd-night-secondary, #53575a); }

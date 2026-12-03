@@ -1,11 +1,23 @@
 {
-  "task": "Убрать автоматические ответы Гарри на вложения в чатах",
-  "baseRelease": "20261203T115700Z-b112c99237ec",
-  "baseCommit": "b112c99237eca3e0f3e8d87fbac836f6538b2738",
+  "task": "Выбирать материал реставрации по каждому зубу до добавления услуги в корзину",
+  "baseRelease": "20261203T135901Z-921d3b97930d",
+  "baseCommit": "921d3b97930d2df02edc864b474beb85bd004e06",
   "files": [
+    "app.js",
+    "index.html",
+    "milling-mail.js",
+    "order-print.js",
+    "public/assets/clinic-work-picker.css",
     "release-intent.json",
-    "telegram-bot.js",
-    "telegram-revisions.test.js"
+    "technician.js",
+    "tools/clinic-work-options.test.mjs",
+    "tools/milling-mail.test.mjs",
+    "tools/order-creation-loading.test.mjs",
+    "tools/order-price-display.test.mjs",
+    "tools/order-print-services.test.mjs",
+    "tools/urgent-work-ui.test.mjs",
+    "work-catalog.js",
+    "worker.js"
   ],
   "removals": []
 }

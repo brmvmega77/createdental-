@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {millingScope} from './milling-handoff.js';
+import {restorationMaterialGroups} from './work-catalog.js';
 
 const failure=(status,message,code)=>Object.assign(new Error(message),{status,code});
 const shadeLabel=value=>{
@@ -24,11 +25,14 @@ export function millingMailPreview(snapshot,id,usesMilling=()=>true){
   const selectedVariants=detail.variants??work.variants;
   const variants=selectedVariants?.length?selectedVariants:[{workOption:order.material,selectedTeeth:order.teeth}];
   for(const variant of variants){
-   const material=variant.restorationMaterial==='Дисиликат лития'?'ДИСИЛИКАТ ЛИТИЯ':materialLabel(variant.restorationMaterial||variant.workOption||variant.material||order.material),shade=material==='Воск'?'':shadeLabel(variant.shade||order.shade);
-   const teeth=teethOf(variant.selectedTeeth||variant.teeth||order.teeth),key=JSON.stringify([material,shade]);
-   inputs.push({id:work.id,material,shade,teeth});
-   if(!groups.has(key))groups.set(key,{material,shade,teeth:new Set()});
-   for(const tooth of teeth)groups.get(key).teeth.add(tooth);
+   const positions=variant.restorationMaterialsByTooth?restorationMaterialGroups(variant):[{material:variant.restorationMaterial||variant.workOption||variant.material||order.material,teeth:variant.selectedTeeth||variant.teeth||order.teeth}];
+   for(const position of positions){
+    const material=position.material==='Дисиликат лития'?'ДИСИЛИКАТ ЛИТИЯ':materialLabel(position.material),shade=material==='Воск'?'':shadeLabel(variant.shade||order.shade);
+    const teeth=teethOf(position.teeth),key=JSON.stringify([material,shade]);
+    inputs.push({id:work.id,material,shade,teeth});
+    if(!groups.has(key))groups.set(key,{material,shade,teeth:new Set()});
+    for(const tooth of teeth)groups.get(key).teeth.add(tooth);
+   }
   }
  }
  if(!inputs.length)throw failure(409,'В заказе нет работ для фрезеровки');

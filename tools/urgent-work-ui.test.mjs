@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {urgencyPercent,urgencyAmount} from '../urgent-work.js';
-import {isoDateLocal,rubles,workCatalog,camMethodLabel} from '../work-catalog.js';
+import {isoDateLocal,rubles,workCatalog,camMethodLabel,restorationMaterialLabel} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 class FixedDate extends Date{constructor(...args){super(...(args.length?args:['2026-11-16T12:00:00']))}}
 function calendar(){
@@ -35,7 +35,7 @@ test('checkout displays the same urgency percentage and amount as shared pricing
  context.deliverySettings.urgency.clinics.clinic=20;assert.equal(context.total(),12000);context.state.form.urgent=false;assert.equal(context.total(),10000);assert.equal(context.summary(),'');
 });
 test('worker service cards retain tooth and service data without rendering any order amount',()=>{
- const worker=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8'),context={isCadOperator:()=>false,safe:String,priceUnitsForSelection:(_work,teeth)=>teeth.length,toothChart:()=>'<svg></svg>'};vm.createContext(context);vm.runInContext(worker.slice(worker.indexOf('  function orderServiceCards('),worker.indexOf('  function detailPage(){')),context);
- const html=context.orderServiceCards({variants:[{work:workCatalog[0].name,workOption:workCatalog[0].options[0].name,selectedTeeth:[11],unitPrice:12345,amount:12345}]});assert.match(html,/Зубы/);assert.match(html,/Количество/);assert.doesNotMatch(html,/Сумма|12.?345|₽/);
+ const worker=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8'),context={restorationMaterialLabel,isCadOperator:()=>false,safe:String,priceUnitsForSelection:(_work,teeth)=>teeth.length,toothChart:()=>'<svg></svg>'};vm.createContext(context);vm.runInContext(worker.slice(worker.indexOf('  function orderServiceCards('),worker.indexOf('  function detailPage(){')),context);
+ const html=context.orderServiceCards({variants:[{work:workCatalog[0].name,workOption:workCatalog[0].options[0].name,selectedTeeth:[11,12],restorationMaterialsByTooth:{11:'Дисиликат лития',12:'Диоксид циркония (ZrO2)'},unitPrice:12345,amount:12345}]});assert.match(html,/Зубы/);assert.ok(html.includes('Дисиликат лития (11) · Диоксид циркония (ZrO2) (12)'));assert.match(html,/Количество/);assert.doesNotMatch(html,/Сумма|12.?345|₽/);
  assert.ok(worker.includes('<span>Цвет / оттенок</span><strong>${safe(order.shade'));
 });

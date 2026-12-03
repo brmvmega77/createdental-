@@ -266,17 +266,31 @@ function restorationOptions(variant){
   return restorationMaterials.filter((_,index)=>index===0?name.includes('дисиликат'):/zro2|циркони/.test(name));
 }
 export function requiresRestorationMaterial(variant){
-  return restorationOptions(variant).length>1;
+  if(restorationOptions(variant).length!==2)return false;
+  const option=variant.serviceId||variant.workOption||variant.material;
+  const resolved=resolveWorkSelection(variant.workId||variant.work,option).option;
+  return [resolved?.name,...(resolved?.aliases||[]),option].some(name=>
+    /^(?:реставрация из )?дисиликат(?:а)? лития zro2 (?:стандарт(?: техника окрашивания)?|мастер(?: техника облицовки)?|по славичеку)$/.test(catalogText(name)));
+}
+export function restorationMaterialGroups(variant){
+  if(!variant.restorationMaterialsByTooth)return variant.restorationMaterial?[{material:variant.restorationMaterial,teeth:variant.selectedTeeth||[]}]:[];
+  return restorationMaterials.map(material=>({material,teeth:(variant.selectedTeeth||[]).filter(tooth=>variant.restorationMaterialsByTooth[tooth]===material)})).filter(group=>group.teeth.length);
+}
+export function restorationMaterialLabel(variant){
+  if(!variant.restorationMaterialsByTooth)return variant.restorationMaterial||'';
+  return restorationMaterialGroups(variant).map(({material,teeth})=>`${material} (${teeth.join(', ')})`).join(' · ');
 }
 export function restorationMaterialError(variants,{allowMissing=false}={}){
-  const materials=new Set();
   for(const variant of variants){
     const options=restorationOptions(variant),chosen=variant.restorationMaterial;
     if(chosen&&!options.includes(chosen))return 'Проверьте материал выбранной услуги.';
-    if(options.length>1&&!chosen&&!allowMissing)return 'Выберите материал для всех реставраций заказа.';
-    if(options.length===1||chosen)materials.add(chosen||options[0]);
+    const assigned=variant.restorationMaterialsByTooth,teeth=variant.selectedTeeth||[];
+    if(assigned!==undefined){
+      if(!assigned||typeof assigned!=='object'||Array.isArray(assigned)||chosen||!requiresRestorationMaterial(variant)||
+         !Array.isArray(teeth)||!teeth.length||Object.keys(assigned).length!==new Set(teeth).size||teeth.some(tooth=>!Object.hasOwn(assigned,tooth)||!options.includes(assigned[tooth])))return 'Укажите материал для каждого выбранного зуба.';
+    }else if(!allowMissing&&!chosen&&requiresRestorationMaterial(variant))return 'Укажите материал для каждого выбранного зуба.';
   }
-  return materials.size>1?'В одном заказе все реставрации должны быть из одного материала. Для другого материала оформите отдельный заказ.':'';
+  return '';
 }
 
 export function isHighVolumeLithiumRestoration(workValue,optionValue=''){

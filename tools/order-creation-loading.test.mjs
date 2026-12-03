@@ -10,7 +10,7 @@ const draftUploads=source.slice(source.indexOf('function draftFileStatus('),sour
 const loading=source.slice(source.indexOf('function showOrderCreationLoading(){'),source.indexOf('function requireOrderShade(){'));
 function harness(options={}){
  const events=[],orders=[],files=options.files||[],context={
-  allVariants:()=>options.variants||[],variantIsComplete:()=>true,requiresRestorationShade,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
+  cloneVariant:structuredClone,allVariants:()=>options.variants||[],variantIsComplete:()=>true,requiresRestorationShade,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
   orderCreationInFlight:false,state:{form:{doctorId:'doctor',shade:options.shade??'A2'},cart:[],page:'new',uploaded:files},orders,
   activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},
   currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',draftUploadIds:files.map(file=>file.uploadId)})),
@@ -140,29 +140,24 @@ test('loading overlay locks the page, announces its status and restores focus an
  }
 });
 
-test('combined restorations share one explicit material across all positions',async()=>{
- const names=['Реставрация из дисиликата лития / ZrO2 (стандарт)','Реставрация из дисиликата лития / ZrO2  (мастер)','Реставрация из дисиликат лития / ZrO2 по Славичеку'];
- const variants=names.map((workOption,i)=>({work:'Реставрации',workOption,selectedTeeth:[11+i],toothMode:'Одиночка',bridgeRanges:[]}));
- const {context,orders}=harness({variants});
- await context.createOrder();
- assert.equal(orders.length,0);
- context.field=(label,content)=>content;
- context.escapeHtml=String;
- assert.equal((context.restorationFields().match(/<select /g)||[]).length,1);
- context.state.form.restorationMaterial='PMMA';
- await context.createOrder();
- assert.equal(orders.length,0);
- for(const material of restorationMaterials){
-  context.state.form.restorationMaterial=material;
-  assert.ok(variants.every(v=>context.withRestorationMaterial(v).restorationMaterial===material));
+test('combined restorations require a valid material for each tooth at the work step',async()=>{
+ const names=['Реставрация из дисиликата лития / ZrO2 (стандарт) - техника окрашивания','Реставрация из дисиликата лития / ZrO2 (мастер) - техника облицовки','Реставрация из дисиликат лития / ZrO2 по Славичеку'];
+ const [lithium,zirconia]=restorationMaterials;
+ for(const workOption of names){
+  const line={work:'Реставрации',workOption,selectedTeeth:[11,12],toothMode:'Одиночка',bridgeRanges:[]};
+  const {context,orders}=harness({variants:[line]});
+  await context.createOrder();
+  assert.equal(orders.length,0);assert.equal(context.state.step,1);
+  for(const assignments of [{11:lithium},{11:lithium,12:'PMMA'},{11:lithium,12:zirconia,13:lithium}]){
+   assert.ok(restorationMaterialError([{...line,restorationMaterialsByTooth:assignments}]));
+  }
+  line.restorationMaterialsByTooth={11:lithium,12:zirconia};
+  assert.equal(restorationMaterialError([line]),'');
+  await context.createOrder();assert.equal(orders.length,1);
+  const old={...line,restorationMaterial:zirconia};delete old.restorationMaterialsByTooth;
+  assert.equal(restorationMaterialError([line,old]),'');
  }
- const mixed=variants.map((v,i)=>({...v,restorationMaterial:restorationMaterials[i%2]}));
- assert.match(restorationMaterialError(mixed),/из одного материала/);
- const fixed=material=>({work:'Реставрации',workOption:`Реставрация из ${material} (стандарт)`});
- assert.match(restorationMaterialError([fixed('ZrO2'),fixed('дисиликата лития')]),/из одного материала/);
- assert.equal(restorationMaterialError([mixed[1],fixed('ZrO2'),{work:'Протетика',workOption:'Абатмент'}]),'');
- await context.createOrder();
- assert.equal(orders.length,1);
- assert.equal(requiresRestorationMaterial({work:'Реставрации',workOption:'Реставрация из ZrO2 (мастер)'}),false);
- assert.equal(requiresRestorationMaterial({work:'Вкладки',workOption:'Вкладка культевая ZrO2/Дисиликат лития'}),false);
+ for(const v of [{work:'Реставрации',workOption:'Реставрация из ZrO2 (мастер)'},{work:'Реставрации',workOption:'Реставрация из дисиликата лития / ZrO2 пробная'},{work:'Вкладки',workOption:'Вкладка культевая ZrO2/Дисиликат лития'}]){
+  assert.equal(requiresRestorationMaterial(v),false);
+ }
 });

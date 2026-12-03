@@ -48,4 +48,6 @@ test('selected restoration materials stay distinct in the milling subject',()=>{
   {workOption,restorationMaterial:'Диоксид циркония (ZrO2)',selectedTeeth:[12]}
  ];
  assert.equal(millingMailPreview(state,'ORDER').subject,'1 ед. ДИСИЛИКАТ ЛИТИЯ A2; 1 ед. ЦИРКОН A2');
+ state.orders[0].variants=[{workOption,selectedTeeth:[11,12],restorationMaterialsByTooth:{11:'Дисиликат лития',12:'Диоксид циркония (ZrO2)'}}];
+ assert.equal(millingMailPreview(state,'ORDER').subject,'1 ед. ДИСИЛИКАТ ЛИТИЯ A2; 1 ед. ЦИРКОН A2');
 });

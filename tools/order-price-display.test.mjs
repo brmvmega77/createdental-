@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {orderServicePricing,orderServicePriceMarkup} from '../order-price-display.js';
-import {workCatalog,normalizeWorkCatalog} from '../work-catalog.js';
+import {workCatalog,normalizeWorkCatalog,restorationMaterialLabel} from '../work-catalog.js';
 import {compactStageLabel,productionStageLabel,productionStageIndex} from '../production-stages.js';
 import {productionStageById} from '../production-routes.js';
 const variant={work:'Реставрации',workOption:'Стандарт',selectedTeeth:[46,47],unitPrice:9000,amount:18000};
@@ -42,7 +42,9 @@ test('catalogue and promo changes cannot reprice agreed work, and historical bas
 });
 test('the actual chief service card renders the agreed amount and leaves employee cards without financial information',()=>{
  const source=fs.readFileSync(new URL('../technician.js',import.meta.url),'utf8'),start=source.indexOf('  function orderServiceCards('),end=source.indexOf('  function qualityApproveButton(',start);
- const render=Function('orderServicePricing','orderServicePriceMarkup','safe','toothChart','isSurgicalSocket','isSurgicalTemplate',source.slice(start,end)+';return orderServiceCards;')(orderServicePricing,orderServicePriceMarkup,String,()=>'<svg></svg>',()=>false,()=>false);
+ const render=Function('restorationMaterialLabel','orderServicePricing','orderServicePriceMarkup','safe','toothChart','isSurgicalSocket','isSurgicalTemplate',source.slice(start,end)+';return orderServiceCards;')(restorationMaterialLabel,orderServicePricing,orderServicePriceMarkup,String,()=>'<svg></svg>',()=>false,()=>false);
+ const mixed={...variant,restorationMaterialsByTooth:{46:'Дисиликат лития',47:'Диоксид циркония (ZrO2)'}};
+ assert.ok(render({variants:[mixed]}).includes('Дисиликат лития (46) · Диоксид циркония (ZrO2) (47)'));
  assert.match(render({variants:[variant],servicesTotal:18000}),/<strong>18.?000 ₽<\/strong>/);
  assert.match(render({variants:[],work:variant.work,material:variant.workOption,teeth:[46,47],sum:'18 000 ₽'}),/<strong>18.?000 ₽<\/strong>/);
  const worker=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');assert.doesNotMatch(worker.slice(worker.indexOf('  function orderServiceCards('),worker.indexOf('  function detailPage(){')),/orderServicePriceMarkup|<dt>Сумма/);

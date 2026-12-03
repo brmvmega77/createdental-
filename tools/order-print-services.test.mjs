@@ -56,3 +56,8 @@ test('jaw numbers coexist with tooth services and quantity-only services add no 
  for(const tooth of upper)assert.equal(legacy.get(tooth),'№1');for(const tooth of lower)assert.equal(legacy.get(tooth),'');
  assert.equal(chartSelection.length,16);
 });
+test('a mixed restoration prints the material next to its tooth numbers in one service',()=>{
+ const line={...order.variants[1],selectedTeeth:[11,12,13],restorationMaterialsByTooth:{11:'Дисиликат лития',12:'Диоксид циркония (ZrO2)',13:'Дисиликат лития'}};
+ const sheet=print({...order,variants:[line]});
+ assert.ok(sheet.includes('Дисиликат лития (11, 13) · Диоксид циркония (ZrO2) (12)'));
+});
