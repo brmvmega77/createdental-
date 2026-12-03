@@ -1,11 +1,11 @@
 {
-  "task": "Выровнять заголовок категории с промокодом и подсказку выбора зубов",
-  "baseRelease": "20261203T115041Z-4c9e848934a6",
-  "baseCommit": "4c9e848934a66d26bec5300efe6c76a8824e06dd",
+  "task": "Убрать автоматические ответы Гарри на вложения в чатах",
+  "baseRelease": "20261203T115700Z-b112c99237ec",
+  "baseCommit": "b112c99237eca3e0f3e8d87fbac836f6538b2738",
   "files": [
-    "index.html",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json"
+    "release-intent.json",
+    "telegram-bot.js",
+    "telegram-revisions.test.js"
   ],
   "removals": []
 }

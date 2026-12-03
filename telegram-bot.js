@@ -1093,7 +1093,8 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     if(!message)return;
     if(messageAddsBot(message,botIdentity))await sendPinnedWelcome(message.chat.id);
     if(message.from?.is_bot)return;
-    const text=cleanText(message.text||message.caption,6000);
+    if(message.document||message.photo)return;
+    const text=cleanText(message.text,6000);
     const command=(text.split(/\s+/)[0]||'').toLowerCase().split('@')[0];
     const invite=text.match(/^\/start(?:@\w+)?\s+doctor_([A-Za-z0-9_-]{32})$/);
     if(invite&&!message._edited)return cad.claim(message,invite[1]);
@@ -1110,21 +1111,21 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
       return send(message.chat.id,ok?'Пароль изменён.':'Код не подходит для этого чата или срок запроса истёк.',{},false);
     }
     if(!clinic){
+      if(!text&&!message.new_chat_title&&!message.new_chat_members)return;
       const requested=requestedClinicForMessage(message);
       if(requested)await requestBinding(message,requested);
       else if(['/start','/connect','/help'].includes(command))await send(message.chat.id,'Добавьте временный код клиники вида CD-CL-12345678 в название группового чата и отправьте /connect. Главный техник подтвердит подключение в CRM.',{},false);
       return;
     }
-    if(message.reply_to_message&&await cad.handleReply(message,clinic))return;
+    if(text&&message.reply_to_message&&await cad.handleReply(message,clinic))return;
     const actor=menuActor(message.chat,message.from,message.sender_chat);
-    if(['/start','/connect','/help','/menu'].includes(command)||normalizedUsername(text)===normalizedUsername(botIdentity.username)||normalize(text)==='бот')return sendMenu(message.chat.id,actor);
+    if(text&&(['/start','/connect','/help','/menu'].includes(command)||normalizedUsername(text)===normalizedUsername(botIdentity.username)||normalize(text)==='бот'))return sendMenu(message.chat.id,actor);
     if(command==='/status')return sendOrderPicker(message.chat.id,clinic,actor,0,text.split(/\s+/).slice(1).join(' '));
     const statusPage=command.match(/^\/status_([1-9]\d{0,6})$/);
     if(statusPage)return sendOrderPicker(message.chat.id,clinic,actor,Number(statusPage[1])-1);
     if(command==='/human')return sendHumanRequest(message.chat.id,actor);
     if(['/new','/edit','/file','/due','/cancel'].includes(command))return sendMenu(message.chat.id,actor);
-    if(message.document||message.photo)return send(message.chat.id,'Файлы к заказу можно приложить в кабинете клиники.',{reply_markup:quickMenuMarkup()});
-    let chatText=text;
+    let chatText=text||cleanText(message.caption,6000);
     if(message.voice||message.audio){
       try{chatText=`Расшифровка аудио: ${await transcribeVoice(message)}`}
       catch{chatText='Голосовое сообщение в Telegram. Расшифровка недоступна.'}

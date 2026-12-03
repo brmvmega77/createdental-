@@ -13,13 +13,24 @@ test('Harry serves status and human contact while rejecting retired order action
  const callbacks=['tgquick:new','tgquick:file','tgquick:edit','tgquick:cancel','tgnew:finish','tglarge:MULTI','tgcad:approve:MULTI','tgquick:status','tgorder:status:MULTI','tgquick:human','tgoldedit:teeth:MULTI','tgoldvariant:teeth:MULTI|1','tgoldchoice:MULTI:teeth|reset','tgoldchoice:MULTI:teeth|22','tgoldchoice:MULTI:teeth|done','tgconfirm:natural','tgvariant:natural:0'];
  const updates=callbacks.map((data,index)=>({update_id:index+1,callback_query:{id:String(index+1),from,message,data}}));
  for(const text of ['/new','/edit','/file','/due','/cancel','/menu@fake_bot','/status@fake_bot','/status@fake_bot NATURAL','/status FOREIGN','/human@fake_bot'])updates.push({update_id:updates.length+1,message:{...message,from,text}});
- updates.push({update_id:updates.length+1,message:{...message,from,document:{file_id:'old'}}});
- const sent=[],repaired=[],registered=[];let polled=false,bridge,done;const completed=new Promise(resolve=>done=resolve);
+ const photo=[{file_id:'photo'}],document={file_id:'file'};
+ const mediaUpdates=[
+   {document},{photo,media_group_id:'album',caption:'Снимки'},{photo,media_group_id:'album'},{photo,media_group_id:'album'},
+   {document,caption:'/menu'},{video:{file_id:'video'},caption:'/status'},{sticker:{file_id:'sticker'}},
+   {photo,chat:{id:789,type:'supergroup',title:'CD-CL-12345678'}}
+ ].map((media,i)=>({update_id:updates.length+i+1,message:{...message,from,message_id:100+i,...media}}));
+ mediaUpdates.push({update_id:updates.length+mediaUpdates.length+1,edited_message:{...message,from,message_id:101,photo,caption:'/human'}});
+ const sent=[],repaired=[],registered=[];let poll=0,mediaStart,bridge,done;const completed=new Promise(resolve=>done=resolve);
  globalThis.fetch=async(url,options)=>{assert.ok(String(url).startsWith('https://api.telegram.org/'),'No real external calls in tests');const method=String(url).split('/').at(-1),body=JSON.parse(options.body||'{}');let result=true;
  if(method==='editMessageReplyMarkup')repaired.push(body);
  if(method==='setMyCommands')registered.push(...body.commands.map(command=>command.command));
  if(method==='getMe')result={id:1,username:'fake_bot'};
- if(method==='getUpdates'){if(!polled){polled=true;result=updates;}else{bridge.stop();done();result=[];}}
+ if(method==='getUpdates'){
+   poll++;
+   if(poll===1)result=updates;
+   else if(poll===2){mediaStart=sent.length;result=mediaUpdates;}
+   else{bridge.stop();done();result=[];}
+ }
  if(method==='sendMessage'||method==='editMessageText'){sent.push(body);result={message_id:sent.length,chat:{id:123}};}
  return new Response(JSON.stringify({ok:true,result}),{headers:{'Content-Type':'application/json'}});};
  bridge=createTelegramBridge();assert.equal(await bridge.start(),true);await completed;
@@ -29,7 +40,7 @@ test('Harry serves status and human contact while rejecting retired order action
  assert.deepEqual(snapshot.orders[0].variants.map(row=>row.selectedTeeth),[[11],[21]]);
  assert.ok(sent.some(m=>m.text.includes('Статус: Новый')));
  assert.ok(sent.some(m=>m.text.includes('@CreateDental_io')));
- assert.ok(sent.some(m=>m.text.includes('Файлы к заказу можно приложить в кабинете клиники')));
+ assert.equal(sent.length,mediaStart,'Attachments, album items and caption edits must not generate chat replies');
  for(const row of sent.flatMap(m=>m.reply_markup?.inline_keyboard.flat()||[]))assert.match(row.callback_data,/^(tgquick:(status|human)|tgorder:status:)/);
  assert.ok(sent.some(m=>m.reply_markup?.inline_keyboard.flat().map(b=>b.callback_data).join(',')==='tgquick:status,tgquick:human'));
  const list=sent.find(m=>m.text==='Tester открывает список заказов.\\n\\nВыберите заказ');
