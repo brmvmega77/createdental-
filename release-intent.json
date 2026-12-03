@@ -4,6 +4,7 @@
   "baseCommit": "921d3b97930d2df02edc864b474beb85bd004e06",
   "files": [
     "app.js",
+    "catalog-order.test.js",
     "index.html",
     "milling-mail.js",
     "order-print.js",

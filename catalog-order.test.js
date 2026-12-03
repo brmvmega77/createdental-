@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
+import {requiresRestorationMaterial,restorationMaterialError,restorationMaterialLabel,requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -107,7 +107,7 @@ test('titanium base add-ons are complete visible cart items with an initial quan
 test('titanium upsell cart displays chosen teeth with a fixed quantity; standalone items retain quantity controls',()=>{
  const source=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
  const body=source.slice(source.indexOf('function variantCard('),source.indexOf('function orderDraft(){'));
- const context={estimateWithPromo:()=>({amount:9000,baseAmount:9000}),variantNeedsNoTeeth:()=>true,variantUsesJawSplit:()=>false,variantQuantityOnly:()=>true,variantUnits:v=>v.units,escapeHtml:String,icon:()=>'',isSurgicalSocket:()=>false,isSurgicalTemplate:()=>false,promoPriceMarkup:()=> '9 000 ₽'};
+ const context={restorationMaterialLabel,estimateWithPromo:()=>({amount:9000,baseAmount:9000}),variantNeedsNoTeeth:()=>true,variantUsesJawSplit:()=>false,variantQuantityOnly:()=>true,variantUnits:v=>v.units,escapeHtml:String,icon:()=>'',isSurgicalSocket:()=>false,isSurgicalTemplate:()=>false,promoPriceMarkup:()=> '9 000 ₽'};
  vm.createContext(context);vm.runInContext(body,context);
  const html=context.variantCard({work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[21,27],units:2,toothMode:'Одиночка'},1);
  assert.match(html,/Зубы: 21, 27/);assert(!html.includes('data-cart-quantity'));assert.match(html,/<dd>2<\/dd>/);
@@ -208,7 +208,7 @@ test('different restorations keep independent teeth in either selection order',(
  const removal=source.slice(source.indexOf('function removeOrderVariant(index){'),source.indexOf('function addCurrentOrderToCart()'));
  const create=()=>{
   const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},render:()=>{},currentProductionDays:()=>7,escapeHtml:String,workCatalog:[{name:'Протетика',options:['Абатмент','Другой абатмент','Титановое основание Geo Medi','Титановое основание Аналог']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
-  context.requiresImplantSystem=requiresImplantSystem;context.implantSystems=implantSystems;context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
+  context.requiresRestorationMaterial=requiresRestorationMaterial;context.restorationMaterialError=restorationMaterialError;context.requiresImplantSystem=requiresImplantSystem;context.implantSystems=implantSystems;context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
   context.siliconeKeySelectionError=siliconeKeySelectionError;
   vm.createContext(context);vm.runInContext(constants+'\n'+source.slice(source.indexOf('const currentVariant ='),source.indexOf('const variantSignature'))+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
   context.cart=()=>JSON.parse(vm.runInContext('JSON.stringify(allVariants().filter(variantIsComplete))',context));

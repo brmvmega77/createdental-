@@ -119,6 +119,16 @@ const currentVariant = () => {
   else if(perJaw)selectedTeeth=[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>state.selectedTeeth.includes(tooth))).flat();
   return withRestorationMaterial({toothMode,bridgeRanges:toothMode==='Мост'?state.bridgeRanges.map(range=>[...range]):[],selectedTeeth,work:state.work,workOption:state.workOption,...(quantityOnly?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
 };
+function withRestorationMaterial(variant){
+  const draft=state.restorationChoices;
+  if(!draft||draft.option!==variant.workOption||variant.work!=='Реставрации')return variant;
+  const teeth=variant.selectedTeeth;
+  const assigned=Object.fromEntries(teeth.filter(tooth=>draft.byTooth[tooth]).map(tooth=>[tooth,draft.byTooth[tooth]]));
+  if(!Object.keys(assigned).length)return variant;
+  const material=assigned[teeth[0]];
+  if(material&&teeth.every(tooth=>assigned[tooth]===material))return {...variant,restorationMaterial:material};
+  return {...variant,restorationMaterialsByTooth:assigned};
+}
 const variantSignature = variant => JSON.stringify(variant);
 const currentVariantSaved = () => (state.orderVariants||[]).some(variant=>variantSignature(variant)===variantSignature(currentVariant()));
 const cloneVariant = variant => ({...variant,selectedTeeth:[...(variant.selectedTeeth||[])],bridgeRanges:(variant.bridgeRanges||[]).map(range=>[...range])});
@@ -1144,16 +1154,6 @@ function releaseClinicDraftFile(item,{attached=false}={}){
 }
 function draftNeedsShade(){
   return allVariants().filter(variantIsComplete).some(requiresRestorationShade);
-}
-function withRestorationMaterial(variant){
-  const draft=state.restorationChoices;
-  if(!draft||draft.option!==variant.workOption||variant.work!=='Реставрации')return variant;
-  const teeth=variant.selectedTeeth;
-  const assigned=Object.fromEntries(teeth.filter(tooth=>draft.byTooth[tooth]).map(tooth=>[tooth,draft.byTooth[tooth]]));
-  if(!Object.keys(assigned).length)return variant;
-  const material=assigned[teeth[0]];
-  if(material&&teeth.every(tooth=>assigned[tooth]===material))return {...variant,restorationMaterial:material};
-  return {...variant,restorationMaterialsByTooth:assigned};
 }
 function restorationFields(){
   const current=currentVariant();
