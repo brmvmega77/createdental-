@@ -115,9 +115,9 @@ html[data-theme="dark"] .order-builder {
 .order-builder .work-cart-button,
 .order-builder .material-tooth span {
   box-sizing: border-box;
-  width: var(--catalog-button-size);
-  height: var(--catalog-button-size);
-  min-height: var(--catalog-button-size);
+  width: var(--control-size, var(--catalog-button-size));
+  height: var(--control-size, var(--catalog-button-size));
+  min-height: var(--control-size, var(--catalog-button-size));
 }
 
 .order-builder .work-cart-button {
@@ -147,16 +147,17 @@ html[data-theme="dark"] .order-builder {
 }
 
 .prosthetic-addons:has(.restoration-material-card) {
+  --control-size: calc(var(--catalog-button-size) * 0.9);
   container-type: inline-size;
-  gap: 8px;
-  padding: 12px;
+  gap: 7.2px;
+  padding: 10.8px;
 }
 .restoration-material-card {
   display: grid;
   align-items: center;
-  gap: 6px 12px;
+  gap: 5.4px 10.8px;
   min-width: 0;
-  padding: 7px 10px;
+  padding: 6.3px 9px;
   background: var(--cd-night-paper, #fff);
   border: 1px solid var(--cd-night-edge, #e5e5e5);
   border-radius: 9px;
@@ -164,7 +165,7 @@ html[data-theme="dark"] .order-builder {
 @container (min-width: 28rem) {
   .restoration-material-card { grid-template-columns: 12rem minmax(0, 1fr); }
 }
-.restoration-material-card .prosthetic-tooth-options { gap: 4px; }
+.restoration-material-card .prosthetic-tooth-options { gap: 3.6px; }
 .restoration-material-card strong { color: var(--cd-night-ink, #333); font-size: 13px; }
 .material-tooth {
   position: relative;

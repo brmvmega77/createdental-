@@ -1,7 +1,7 @@
 {
-  "task": "Компактные карточки материалов с кнопками зубов размером с корзину",
-  "baseRelease": "20261203T181502Z-79b3d3110280",
-  "baseCommit": "79b3d31102808b1139564ae0e03ce4c7bb8270c6",
+  "task": "Уменьшить кнопки зубов и отступы выбора материала на 10%",
+  "baseRelease": "20261203T182604Z-dd3b694e9d87",
+  "baseCommit": "dd3b694e9d87e242744fe3f1ced4a0ac93498ee4",
   "files": [
     "index.html",
     "public/assets/clinic-work-picker.css",
