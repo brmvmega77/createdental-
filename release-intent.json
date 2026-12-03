@@ -1,14 +1,13 @@
 {
-  "task": "Указание Telegram-ника врача главным техником до привязки аккаунта",
-  "baseRelease": "20261203T000951Z-24551496a604",
-  "baseCommit": "24551496a60408a0ece71d0f35bbb8d7fb7e1542",
+  "task": "Усилить контраст выбранного режима списка заказов",
+  "baseRelease": "20261203T002908Z-5aa69b3fa840",
+  "baseCommit": "5aa69b3fa84069c8ef82333460d0451a7f527631",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/clinic-doctor-telegram.js",
+    "public/assets/chief-restore.css",
     "release-intent.json",
-    "server.js",
-    "tools/telegram-cad.test.mjs"
+    "technician.js"
   ],
   "removals": []
 }
