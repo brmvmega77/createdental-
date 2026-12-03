@@ -117,6 +117,7 @@ html[data-theme="dark"] .order-builder {
   box-sizing: border-box;
   width: var(--catalog-button-size);
   height: var(--catalog-button-size);
+  min-height: var(--catalog-button-size);
 }
 
 .order-builder .work-cart-button {
