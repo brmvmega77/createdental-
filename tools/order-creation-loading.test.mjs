@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {bindOrderFileDrop,uploadSummary} from '../public/assets/order-upload-queue.js';
-import {requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
+import {restorationToothConflict,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,restorationMaterials} from '../work-catalog.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const action=source.slice(source.indexOf('function requireRestorationMaterials(){'),source.indexOf('function repeatOrder('));
 const draftUploads=source.slice(source.indexOf('function draftFileStatus('),source.indexOf('function extraStep('));
 const loading=source.slice(source.indexOf('function showOrderCreationLoading(){'),source.indexOf('function requireOrderShade(){'));
 function harness(options={}){
  const events=[],orders=[],files=options.files||[],context={
-  cloneVariant:structuredClone,allVariants:()=>options.variants||[],variantIsComplete:()=>true,requiresRestorationShade,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
+  cloneVariant:structuredClone,allVariants:()=>options.variants||[],variantIsComplete:()=>true,restorationToothConflict,requiresRestorationShade,restorationMaterials,requiresRestorationMaterial,restorationMaterialError,
   orderCreationInFlight:false,state:{form:{doctorId:'doctor',shade:options.shade??'A2'},cart:[],page:'new',uploaded:files},orders,
   activeClinicDoctors:()=>options.doctors||[],showOrderCreationLoading:()=>{events.push('show');return ()=>events.push('hide')},
   currentOrderDraft:()=>({}),orderFromDraft:options.orderFromDraft||(()=>({id:'TEST',draftUploadIds:files.map(file=>file.uploadId)})),

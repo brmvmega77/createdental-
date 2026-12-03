@@ -11,7 +11,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=order-file-sha-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {implantSystems,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {implantSystems,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationToothConflict,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
@@ -115,10 +115,19 @@ const currentVariant = () => {
   const perJaw=currentUsesJawSplit();
   const toothMode=quantityOnly?'Одиночка':perJaw?'Челюсть':state.toothMode;
   let selectedTeeth=[...state.selectedTeeth];
+  let bridgeRanges=toothMode==='Мост'?state.bridgeRanges.map(range=>[...range]):[];
   if(quantityOnly)selectedTeeth=[];
   else if(perJaw)selectedTeeth=[upperTeeth,lowerTeeth].filter(arch=>arch.some(tooth=>state.selectedTeeth.includes(tooth))).flat();
-  return withRestorationMaterial({toothMode,bridgeRanges:toothMode==='Мост'?state.bridgeRanges.map(range=>[...range]):[],selectedTeeth,work:state.work,workOption:state.workOption,...(quantityOnly?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
+  else if(state.workOption&&state.orderVariants?.length&&requiresRestorationShade({work:state.work,workOption:state.workOption})){
+    const occupied=occupiedRestorationTeeth(currentVariantBaseIndex());
+    selectedTeeth=selectedTeeth.filter(tooth=>!occupied.has(tooth));
+    bridgeRanges=bridgeRanges.filter(range=>range.every(tooth=>!occupied.has(tooth)));
+  }
+  return withRestorationMaterial({toothMode,bridgeRanges,selectedTeeth,work:state.work,workOption:state.workOption,...(quantityOnly?{units:Math.max(1,Number(state.form?.quantity)||1)}:{})});
 };
+function occupiedRestorationTeeth(exceptIndex=-1){
+  return new Set((state.orderVariants||[]).flatMap((line,index)=>index!==exceptIndex&&requiresRestorationShade(line)?line.selectedTeeth||[]:[]));
+}
 function withRestorationMaterial(variant){
   const draft=state.restorationChoices;
   if(!draft||draft.option!==variant.workOption||variant.work!=='Реставрации')return variant;
@@ -1158,7 +1167,8 @@ function draftNeedsShade(){
 function restorationFields(){
   const current=currentVariant();
   const materials=current.restorationMaterialsByTooth||{};
-  return `<section class="prosthetic-addons restoration-by-tooth"><div class="prosthetic-addons-heading"><h3>Материал реставрации</h3><p>${current.selectedTeeth.length?'Выберите материал для каждого зуба.':'Выберите зубы на зубной формуле.'}</p></div>
+  const hint=current.selectedTeeth.length?'Выберите материал для каждого зуба.':state.selectedTeeth.length?'Для выбранных зубов уже указана реставрация. Выберите свободные зубы.':'Выберите зубы на зубной формуле.';
+  return `<section class="prosthetic-addons restoration-by-tooth"><div class="prosthetic-addons-heading"><h3>Материал реставрации</h3><p>${hint}</p></div>
     ${current.selectedTeeth.map(tooth=>`<div class="restoration-tooth-row" role="group" aria-label="Материал для зуба ${tooth}"><strong>Зуб ${tooth}</strong><div>${restorationMaterials.map(name=>`<label><input type="radio" name="material-tooth-${tooth}" data-restoration-tooth="${tooth}" value="${escapeHtml(name)}" ${(materials[tooth]||current.restorationMaterial)===name?'checked':''}><span>${escapeHtml(name)}</span></label>`).join('')}</div></div>`).join('')}
   </section>`;
 }
@@ -1717,11 +1727,17 @@ function addOrderVariant(){
 function selectWorkOption(option){
   if(option===state.workOption)return true;
   state.restorationChoices=null;
-  if(requiresRestorationMaterial({work:state.work,workOption:option})){
-    const saved=(state.orderVariants||[]).find(line=>line.work===state.work&&line.workOption===option&&line.toothMode===state.toothMode&&JSON.stringify(line.selectedTeeth)===JSON.stringify(state.selectedTeeth));
-    if(saved)state.restorationChoices={option,byTooth:Object.fromEntries(saved.selectedTeeth.map(tooth=>[tooth,saved.restorationMaterialsByTooth?.[tooth]||saved.restorationMaterial||'']))};
-    state.currentVariantBase=saved?cloneVariant(saved):null;
-  }else state.currentVariantBase=null;
+  state.currentVariantBase=null;
+  if(state.orderVariants?.length&&requiresRestorationShade({work:state.work,workOption:option})){
+    const occupied=occupiedRestorationTeeth();
+    if(state.selectedTeeth.every(tooth=>occupied.has(tooth))){
+      const saved=state.orderVariants.find(line=>line.work===state.work&&line.workOption===option&&line.toothMode===state.toothMode&&line.selectedTeeth?.length&&line.selectedTeeth.every(tooth=>state.selectedTeeth.includes(tooth)));
+      if(saved){
+        state.currentVariantBase=cloneVariant(saved);
+        if(requiresRestorationMaterial(saved))state.restorationChoices={option,byTooth:Object.fromEntries(saved.selectedTeeth.map(tooth=>[tooth,saved.restorationMaterialsByTooth?.[tooth]||saved.restorationMaterial||'']))};
+      }
+    }
+  }
   state.prostheticAddonDraft=null;
   state.workOptionCollapsed=false;
   state.workOption=option;state.form.construction=state.work;state.form.material=option;state.form.quantity='1';
@@ -1747,9 +1763,12 @@ function chooseOrderWorkOption(option){
 function addPriceOptionToCart(option){
   selectWorkOption(option);
   state.workOptionCollapsed=false;
-  if(currentVariant().toothMode==='Мост'&&state.bridgeStart)return notify('Выберите последний зуб моста');
-  if(!variantIsComplete(currentVariant()))return notify('Выберите зубы или челюсть, затем нажмите корзинку');
-  const materialIssue=restorationMaterialError([currentVariant()]);
+  const variant=currentVariant();
+  if(variant.toothMode==='Мост'&&state.bridgeStart)return notify('Выберите последний зуб моста');
+  if(state.selectedTeeth.length&&!variant.selectedTeeth.length&&requiresRestorationShade(variant))return notify('На выбранные зубы уже добавлена реставрация. Выберите свободные зубы.');
+  if(!variantIsComplete(variant))return notify('Выберите зубы или челюсть, затем нажмите корзинку');
+  if(variant.toothMode==='Мост'&&requiresRestorationShade(variant)&&variant.selectedTeeth.some(tooth=>!variant.bridgeRanges.some(range=>range.includes(tooth))))return notify('В мост входит зуб с другой реставрацией. Выберите мост из свободных зубов.');
+  const materialIssue=restorationMaterialError([variant]);
   if(materialIssue)return notify(materialIssue);
   if(currentVariantSaved()||currentSurgicalGuideIncluded())return notify('Эта позиция уже в заказе');
   if(persistCurrentVariant())notify('Услуга добавлена в корзину');
@@ -1898,7 +1917,10 @@ function showOrderCreationLoading(){
   };
 }
 function requireRestorationMaterials(){
-  const issue=restorationMaterialError(allVariants().filter(variantIsComplete));
+  const variants=allVariants().filter(variantIsComplete);
+  const conflict=restorationToothConflict(variants);
+  if(conflict){state.step=1;notify(conflict);return false}
+  const issue=restorationMaterialError(variants);
   if(!issue)return true;
   const line=allVariants().find(variant=>restorationMaterialError([variant]));
   state.step=1;state.work=line.work;state.workOption=line.workOption;state.selectedTeeth=[...(line.selectedTeeth||[])];
@@ -2253,7 +2275,7 @@ document.addEventListener('input',event=>{if(event.target.dataset.field)state.fo
 document.addEventListener('change',async event=>{
   if(event.target.matches('[data-restoration-tooth]')){
     const tooth=Number(event.target.dataset.restorationTooth),material=event.target.value;
-    if(!state.selectedTeeth.includes(tooth)||!restorationMaterials.includes(material)||!requiresRestorationMaterial(currentVariant()))return;
+    if(!currentVariant().selectedTeeth.includes(tooth)||!restorationMaterials.includes(material)||!requiresRestorationMaterial(currentVariant()))return;
     if(state.restorationChoices?.option!==state.workOption)state.restorationChoices={option:state.workOption,byTooth:{}};
     state.restorationChoices.byTooth[tooth]=material;
     render();

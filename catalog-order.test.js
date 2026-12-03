@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {requiresRestorationMaterial,restorationMaterialError,restorationMaterialLabel,requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
+import {requiresRestorationShade,restorationToothConflict,requiresRestorationMaterial,restorationMaterialError,restorationMaterialLabel,requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -208,7 +208,7 @@ test('different restorations keep independent teeth in either selection order',(
  const removal=source.slice(source.indexOf('function removeOrderVariant(index){'),source.indexOf('function addCurrentOrderToCart()'));
  const create=()=>{
   const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},render:()=>{},currentProductionDays:()=>7,escapeHtml:String,workCatalog:[{name:'Протетика',options:['Абатмент','Другой абатмент','Титановое основание Geo Medi','Титановое основание Аналог']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
-  context.requiresRestorationMaterial=requiresRestorationMaterial;context.restorationMaterialError=restorationMaterialError;context.requiresImplantSystem=requiresImplantSystem;context.implantSystems=implantSystems;context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
+  context.requiresRestorationShade=requiresRestorationShade;context.requiresRestorationMaterial=requiresRestorationMaterial;context.restorationMaterialError=restorationMaterialError;context.requiresImplantSystem=requiresImplantSystem;context.implantSystems=implantSystems;context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
   context.siliconeKeySelectionError=siliconeKeySelectionError;
   vm.createContext(context);vm.runInContext(constants+'\n'+source.slice(source.indexOf('const currentVariant ='),source.indexOf('const variantSignature'))+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
   context.cart=()=>JSON.parse(vm.runInContext('JSON.stringify(allVariants().filter(variantIsComplete))',context));
@@ -237,7 +237,7 @@ test('different restorations keep independent teeth in either selection order',(
  const jaws=create();jaws.state.toothMode='Челюсть';jaws.selectWorkOption(slav);jaws.clickTooth(11);jaws.clickTooth(41);assert.deepEqual(jaws.cart(),[]);jaws.addPriceOptionToCart(slav);jaws.selectWorkOption(zirconia);assert.equal(jaws.state.orderVariants[0].selectedTeeth.length,32);
  const clearedJaw=create();clearedJaw.state.toothMode='Челюсть';clearedJaw.selectWorkOption(slav);clearedJaw.clickTooth(11);clearedJaw.clickTooth(11);clearedJaw.addPriceOptionToCart(slav);assert.equal(clearedJaw.state.orderVariants.length,0);
  const freshQuantity=create();freshQuantity.state.form.quantity='4';freshQuantity.selectWorkOption(slav);assert.equal(freshQuantity.state.form.quantity,'1');
- const assertSeparate=c=>assert.deepEqual(c.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[26]],[zirconia,[25,26]]]);
+ const assertSeparate=c=>assert.deepEqual(c.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[26]],[zirconia,[25]]]);
  const teethFirst=create();teethFirst.clickTooth(26);teethFirst.addPriceOptionToCart(slav);teethFirst.clickTooth(25);teethFirst.addPriceOptionToCart(zirconia);assertSeparate(teethFirst);
  const serviceFirst=create();serviceFirst.selectWorkOption(slav);serviceFirst.clickTooth(26);assert.deepEqual(serviceFirst.cart(),[]);serviceFirst.addPriceOptionToCart(slav);serviceFirst.selectWorkOption(zirconia);assert.deepEqual(Array.from(serviceFirst.state.selectedTeeth),[26]);serviceFirst.clickTooth(25);serviceFirst.addPriceOptionToCart(zirconia);assertSeparate(serviceFirst);
  const multi=create();multi.clickTooth(26);multi.addPriceOptionToCart(slav);multi.clickTooth(25);assert.deepEqual(multi.cart()[0].selectedTeeth,[26]);multi.addPriceOptionToCart(slav);
@@ -247,7 +247,7 @@ test('different restorations keep independent teeth in either selection order',(
  const added=create();added.clickTooth(21);added.addPriceOptionToCart(slav);added.addOrderVariant();
  assert.equal(added.state.work,'Реставрации');assert.equal(added.state.workOption,'');assert.deepEqual(Array.from(added.state.selectedTeeth),[21]);
  added.clickTooth(28);added.addPriceOptionToCart(zirconia);
- assert.deepEqual(added.cart().map(v=>v.selectedTeeth),[[21],[21,28]]);
+ assert.deepEqual(added.cart().map(v=>v.selectedTeeth),[[21],[28]]);
  // An upsell remains a draft until its target teeth are explicitly confirmed.
  const accessory=create();accessory.clickTooth(21);accessory.clickTooth(26);accessory.addPriceOptionToCart(slav);accessory.addProstheticAddon('Титановое основание Geo Medi');
  assert.equal(accessory.cart().length,1);assert.deepEqual(Array.from(accessory.state.prostheticAddonDraft.selectedTeeth),[]);
@@ -266,6 +266,22 @@ test('different restorations keep independent teeth in either selection order',(
  accessory.toggleProstheticAddonTooth(26);assert.match(accessory.prostheticAddonEditor('Другой абатмент',1),/implant-system-select/);accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,2);accessory.state.prostheticAddonDraft.implantSystem='ADIN';accessory.confirmProstheticAddon();
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21],[26]]);
  assert.deepEqual(accessory.cart().slice(1).map(v=>v.implantSystem),['Astra Tech EV','ADIN']);
+ const pmma='PMMA коронка CAD/CAM';
+ for(const tooth of [17,11])accessory.clickTooth(tooth);
+ accessory.addPriceOptionToCart(pmma);
+ assert.deepEqual(accessory.cart().at(-1).selectedTeeth,[11,17]);
+ assert.deepEqual(Array.from(accessory.state.selectedTeeth),[11,17,21,26]);
+ assert.equal(restorationToothConflict(accessory.cart()),'');
+ accessory.addPriceOptionToCart('Ещё одна реставрация');
+ assert.equal(accessory.cart().length,4);
+ assert.ok(restorationToothConflict([...accessory.cart(),{work:'Реставрации',selectedTeeth:[26]}]));
+ accessory.removeOrderVariant(0);accessory.addPriceOptionToCart('Ещё одна реставрация');
+ assert.deepEqual(accessory.cart().at(-1).selectedTeeth,[21,26]);
+ const bridge=create();bridge.clickTooth(26);bridge.addPriceOptionToCart(slav);
+ bridge.state.toothMode='Мост';bridge.state.bridgeRanges=[[25,26,27]];bridge.state.selectedTeeth=[25,26,27];
+ bridge.addPriceOptionToCart(pmma);assert.equal(bridge.cart().length,1);
+ bridge.state.bridgeRanges=[[11,12]];bridge.state.selectedTeeth=[11,12];
+ bridge.addPriceOptionToCart(pmma);assert.deepEqual(bridge.cart().at(-1).bridgeRanges,[[11,12]]);
  // Cancelling or changing the source selection must not add an unintended item.
  const cancelled=create();cancelled.clickTooth(21);cancelled.addPriceOptionToCart(slav);cancelled.addProstheticAddon('Абатмент');cancelled.state.prostheticAddonDraft=null;cancelled.confirmProstheticAddon();assert.equal(cancelled.cart().length,1);
  const changed=create();changed.clickTooth(21);changed.addPriceOptionToCart(slav);changed.addProstheticAddon('Абатмент');changed.toggleProstheticAddonTooth(21);changed.clickTooth(26);changed.confirmProstheticAddon();assert.equal(changed.cart().length,1);
@@ -290,7 +306,8 @@ test('different restorations keep independent teeth in either selection order',(
   p.state.work='Планирование и диагностика';p.addPriceOptionToCart('Wax up');p.addPlanningAddon('Силиконовый ключ');assert.equal(p.cart().filter(v=>v.workOption==='Силиконовый ключ').length,1);
  }
  const bridges=create();bridges.state.toothMode='Мост';bridges.selectWorkOption(slav);bridges.clickTooth(26);assert.equal(bridges.state.orderVariants.length,0);bridges.clickTooth(24);bridges.addPriceOptionToCart(slav);bridges.selectWorkOption(zirconia);bridges.clickTooth(14);bridges.clickTooth(12);bridges.addPriceOptionToCart(zirconia);
- assert.deepEqual(bridges.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[24,25,26]],[zirconia,[12,13,14,24,25,26]]]);
+ assert.deepEqual(bridges.cart().map(v=>[v.workOption,v.selectedTeeth]),[[slav,[24,25,26]],[zirconia,[12,13,14]]]);
+ assert.deepEqual(bridges.cart()[1].bridgeRanges,[[14,13,12]]);
 });
 
 test('restoration production terms count units by tier across service lines of the same material',()=>{

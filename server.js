@@ -35,7 +35,7 @@ import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskFolderFiles,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
-import {requiresRestorationShade,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
+import {requiresRestorationShade,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
@@ -619,7 +619,7 @@ async function handlePortal(req,res,url){
         for(const order of additions){
           const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material}];
           if((chiefCreate||variants.some(requiresRestorationShade))&&(typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
-          const issue=restorationMaterialError(variants);
+          const issue=(!chiefCreate&&restorationToothConflict(variants))||restorationMaterialError(variants);
           if(issue)return json(res,400,{error:issue});
         }
         const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate})).find(Boolean);

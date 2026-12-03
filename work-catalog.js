@@ -256,6 +256,17 @@ export function requiresRestorationShade(variant){
   const {category}=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption||variant.material);
   return [category?.name,...(category?.aliases||[])].some(name=>catalogText(name)==='реставрации');
 }
+export function restorationToothConflict(variants){
+  const occupied=new Set();
+  for(const line of variants.filter(requiresRestorationShade)){
+    const teeth=Array.isArray(line.selectedTeeth)?line.selectedTeeth:line.teeth;
+    for(const tooth of new Set((Array.isArray(teeth)?teeth:[]).map(Number))){
+      if(occupied.has(tooth))return `Для зуба ${tooth} выбраны две реставрации. Оставьте одну позицию.`;
+      occupied.add(tooth);
+    }
+  }
+  return '';
+}
 
 export const restorationMaterials=Object.freeze(['Дисиликат лития','Диоксид циркония (ZrO2)']);
 function restorationOptions(variant){

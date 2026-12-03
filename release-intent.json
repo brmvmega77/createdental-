@@ -1,24 +1,15 @@
 {
-  "task": "Выбирать материал реставрации по каждому зубу до добавления услуги в корзину",
-  "baseRelease": "20261203T135901Z-921d3b97930d",
-  "baseCommit": "921d3b97930d2df02edc864b474beb85bd004e06",
+  "task": "В новую реставрацию попадают только свободные зубы",
+  "baseRelease": "20261203T141228Z-10a73cf8ec33",
+  "baseCommit": "10a73cf8ec3348586702132a2de53cd16d674b11",
   "files": [
     "app.js",
     "catalog-order.test.js",
     "index.html",
-    "milling-mail.js",
-    "order-print.js",
-    "public/assets/clinic-work-picker.css",
     "release-intent.json",
-    "technician.js",
-    "tools/clinic-work-options.test.mjs",
-    "tools/milling-mail.test.mjs",
+    "server.js",
     "tools/order-creation-loading.test.mjs",
-    "tools/order-price-display.test.mjs",
-    "tools/order-print-services.test.mjs",
-    "tools/urgent-work-ui.test.mjs",
-    "work-catalog.js",
-    "worker.js"
+    "work-catalog.js"
   ],
   "removals": []
 }
