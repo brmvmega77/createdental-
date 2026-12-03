@@ -1,7 +1,7 @@
 {
-  "task": "Уменьшить кнопки зубов и отступы выбора материала на 10%",
-  "baseRelease": "20261203T182604Z-dd3b694e9d87",
-  "baseCommit": "dd3b694e9d87e242744fe3f1ced4a0ac93498ee4",
+  "task": "Обычное начертание названий материалов реставрации",
+  "baseRelease": "20261203T184516Z-1cbd1f626f0a",
+  "baseCommit": "1cbd1f626f0a13c46b42e145a017011fbe64ca43",
   "files": [
     "index.html",
     "public/assets/clinic-work-picker.css",

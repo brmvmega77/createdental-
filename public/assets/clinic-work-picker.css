@@ -166,7 +166,7 @@ html[data-theme="dark"] .order-builder {
   .restoration-material-card { grid-template-columns: 12rem minmax(0, 1fr); }
 }
 .restoration-material-card .prosthetic-tooth-options { gap: 3.6px; }
-.restoration-material-card strong { color: var(--cd-night-ink, #333); font-size: 13px; }
+.restoration-material-card strong { color: var(--cd-night-ink, #333); font-size: 13px; font-weight: 400; }
 .material-tooth {
   position: relative;
   display: inline-flex;
