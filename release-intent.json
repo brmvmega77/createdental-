@@ -1,13 +1,11 @@
 {
-  "task": "Вернуть исходные цвета и шрифт переключателя заказов и оставить тонкий контур",
-  "baseRelease": "20261203T003937Z-5601da11e026",
-  "baseCommit": "5601da11e026b59b581b321c0fe61b593169e8b8",
+  "task": "Оформить восстановление пароля в стиле входа и регистрации",
+  "baseRelease": "20261203T004145Z-bf5652ff512c",
+  "baseCommit": "bf5652ff512cf688e0764bff4240590bfbe36c2f",
   "files": [
-    "app.js",
     "index.html",
-    "public/assets/chief-restore.css",
-    "release-intent.json",
-    "technician.js"
+    "public/assets/password-change.css",
+    "release-intent.json"
   ],
   "removals": []
 }
