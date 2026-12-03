@@ -63,6 +63,23 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   const chat={id:-1001,type:'supergroup'};
   function message(from,where,text,reply){const id=++seq;child.send({update_id:id,message:{message_id:id,chat:where,from:tgUser(from),text,...(reply?{reply_to_message:{message_id:reply}}:{})}});return id}
   const sendAndMatch=(start,pred)=>until(()=>calls.slice(start).find(pred));
+  async function pickMenuButton(card,from,data){
+    assert(card.body.reply_markup.inline_keyboard.flat().some(button=>button.callback_data===data));
+    const id=++seq,start=calls.length;
+    child.send({update_id:id,callback_query:{id:String(id),from:tgUser(from),message:{chat,message_id:card.messageId,from:{id:999,is_bot:true}},data}});
+    return sendAndMatch(start,call=>call.method==='sendMessage'&&call.body.chat_id===chat.id);
+  }
+  message(10,chat,'/menu');
+  const menu=await sendAndMatch(0,c=>c.method==='sendMessage'&&c.body.text.startsWith('Тест 10 открывает меню.'));
+  const picker=await pickMenuButton(menu,10,'tgquick:status');
+  assert.equal(picker.body.text,'Тест 10 открывает список заказов.\n\nВыберите заказ');
+  const selected=await pickMenuButton(picker,20,'tgorder:status:SKIP');
+  assert.match(selected.body.text,/^Тест 20 выбирает заказ №SKIP\.\nПациент:/);
+  const another=await pickMenuButton(picker,10,'tgorder:status:RETURN');
+  assert.match(another.body.text,/^Тест 10 выбирает заказ №RETURN\./);
+  assert(!calls.some(c=>['editMessageText','editMessageReplyMarkup','deleteMessage'].includes(c.method)&&c.body.message_id===picker.messageId));
+  const help=await pickMenuButton(menu,20,'tgquick:human');
+  assert.match(help.body.text,/^Тест 20 вызывает сотрудника лаборатории\./);
   const endpoint='/api/auth/password-change',change=await api(endpoint,'c','POST',{password:'New-Clinic-Password'});
   assert.equal(change.status,200);assert.match(change.data.code,/^\d{6}$/);
   message(20,{...chat,id:-1002},'/password '+change.data.code);

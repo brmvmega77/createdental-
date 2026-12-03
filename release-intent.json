@@ -1,11 +1,11 @@
 {
-  "task": "Оформить восстановление пароля в стиле входа и регистрации",
-  "baseRelease": "20261203T004145Z-bf5652ff512c",
-  "baseCommit": "bf5652ff512cf688e0764bff4240590bfbe36c2f",
+  "task": "Показывать в общем чате клиники имя участника и его действие в меню Гарри",
+  "baseRelease": "20261203T004517Z-1fceec1a4fb5",
+  "baseCommit": "1fceec1a4fb54f7c4d5c261af00378e73c33b640",
   "files": [
-    "index.html",
-    "public/assets/password-change.css",
-    "release-intent.json"
+    "release-intent.json",
+    "telegram-bot.js",
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }
