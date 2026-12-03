@@ -30,7 +30,7 @@ import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
 import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
-import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
+import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
@@ -2058,7 +2058,7 @@ async function handleTelegramIntegration(req,res){
 async function handleEmployeeTelegramPair(req,res){
   const user=session(req);
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
-  if(user.role!=='worker')return json(res,403,{error:'Подключить Telegram можно из кабинета сотрудника'});
+  if(user.role!=='worker'||user.chiefVisit)return json(res,403,{error:'Подключить Telegram можно из кабинета сотрудника'});
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
   try{return json(res,200,{ok:true,pairing:await employeeTelegramBridge.createPairing(user.subjectId)})}
   catch(error){return json(res,400,{error:error.message||'Не удалось создать код подключения'})}
@@ -2108,7 +2108,7 @@ async function passwordChange(req,res,url){
   if(req.method==='GET'&&url.pathname==='/api/auth/password-bot')return json(res,200,{username:bot?.employeeTelegramUsername||''});
   const user=session(req);
   if(!user||!['clinic','worker','technician'].includes(user.role))return json(res,401,{error:'Войдите в кабинет.'});
-  if(user.chiefVisit)return json(res,403,{error:'Изменить пароль может пользователь клиники'});
+  if(user.chiefVisit)return json(res,403,{error:'Изменить пароль может только владелец кабинета'});
   const subject=user.role+':'+user.subjectId+':'+(user.accountId||'');
   if(req.method==='GET')return json(res,200,{state:passwordRequests.status(subject,url.searchParams.get('id'))});
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается.'});
@@ -2201,21 +2201,29 @@ async function handleAuth(req,res,url){
     }
   }
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
-  if(req.method==='POST'&&url.pathname==='/api/auth/clinic-access'){
+  if(req.method==='POST'&&['/api/auth/clinic-access','/api/auth/worker-access'].includes(url.pathname)){
+    const workerVisit=url.pathname==='/api/auth/worker-access';
     const token=req.headers['x-portal-token'];
-    const cookie='; Path=/api/auth/clinic-access; HttpOnly; SameSite=Strict'+(req.socket.encrypted||req.headers['x-forwarded-proto']==='https'?'; Secure':'');
+    const cookie='; Path='+url.pathname+'; HttpOnly; SameSite=Strict'+(req.socket.encrypted||req.headers['x-forwarded-proto']==='https'?'; Secure':'');
     if(body?.action==='return'){
       const proof=(req.headers.cookie||'').match(/(?:^|; *)cd_clinic_return=([0-9a-f]{64})(?:;|$)/)?.[1];
-      const restored=leaveClinicCabinet(token,proof);
+      const restored=sessionFor(token)?.role===(workerVisit?'worker':'clinic')&&leaveClinicCabinet(token,proof);
       if(!restored)return json(res,403,{error:'Сеанс возврата недоступен. Войдите заново.'});
       res.setHeader('Set-Cookie','cd_clinic_return=; Max-Age=0'+cookie);
       return json(res,200,{token:restored});
     }
     const user=session(req);
     if(user?.role!=='technician'||user.subjectId!=='chief')return json(res,403,{error:'Доступ только для главного техника'});
-    const clinic=portalClient(body?.clinicId);
-    if(!clinic||clinic.approved===false)return json(res,404,{error:'Кабинет клиники недоступен'});
-    const visit=enterClinicCabinet(token,clinic.id);
+    let visit;
+    if(workerVisit){
+      const employee=portalEmployee(body?.employeeId);
+      if(!employee||employee.deleted||employee.status!=='active')return json(res,404,{error:'Кабинет сотрудника недоступен'});
+      visit=enterWorkerCabinet(token,employee.id);
+    }else{
+      const clinic=portalClient(body?.clinicId);
+      if(!clinic||clinic.approved===false)return json(res,404,{error:'Кабинет клиники недоступен'});
+      visit=enterClinicCabinet(token,clinic.id);
+    }
     res.setHeader('Set-Cookie','cd_clinic_return='+visit.proof+'; Max-Age='+Math.ceil((user.expires-Date.now())/1000)+cookie);
     return json(res,200,{token:visit.token});
   }

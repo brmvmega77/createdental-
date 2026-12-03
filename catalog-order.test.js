@@ -77,7 +77,12 @@ test('additional work flow uses jaws or quantity only',()=>{
 test('new clinic components require a listed system, while historical variants stay readable',()=>{
  const component={work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[22,23]};
  assert.ok(requiresImplantSystem('Титановое основание (Geo, Корея)'));
- assert.equal(prostheticSelectionError([{...component,workOption:'Титановое основание Аналог'}],{requireSystem:true}),'');
+ for(const option of workCatalog.find(category=>category.name==='Протетика').options){
+  assert.ok(requiresImplantSystem(option.name));
+  const variant={...component,workOption:option.name};
+  assert.match(prostheticSelectionError([variant],{requireSystem:true}),/систему/);
+  assert.equal(prostheticSelectionError([{...variant,implantSystem:'ADIN'}],{requireSystem:true}),'');
+ }
  assert.equal(implantSystems.length,48);assert.equal(new Set(implantSystems).size,48);
  assert.equal(prostheticSelectionError([component]),'');
  for(const implantSystem of ['',undefined,'unknown'])assert.match(prostheticSelectionError([{...component,implantSystem}],{requireSystem:true}),/систему/);
@@ -250,13 +255,17 @@ test('different restorations keep independent teeth in either selection order',(
  accessory.toggleProstheticAddonTooth(21);accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,1);accessory.state.prostheticAddonDraft.implantSystem='Astra Tech EV';accessory.confirmProstheticAddon();
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21]]);
  assert.deepEqual(Array.from(accessory.state.selectedTeeth),[21,26]);assert.equal(accessory.state.workOption,slav);
+ assert.equal(accessory.activeProstheticAddon().optionName,'Титановое основание Geo Medi');
+ assert.deepEqual(Array.from(accessory.activeProstheticAddon().selectedTeeth),[]);
+ accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,2);
+ accessory.addProstheticAddon('Титановое основание Geo Medi');assert.equal(accessory.activeProstheticAddon(),null);
  // A second component can target another tooth without modifying the restoration.
  accessory.addProstheticAddon('Другой абатмент');accessory.toggleProstheticAddonTooth(21);
  assert.deepEqual(Array.from(accessory.state.prostheticAddonDraft.selectedTeeth),[]);
  assert.match(accessory.prostheticAddonEditor('Другой абатмент',1),/disabled title="Для этого зуба уже добавлена комплектующая"/);
- accessory.toggleProstheticAddonTooth(26);assert.doesNotMatch(accessory.prostheticAddonEditor('Другой абатмент',1),/implant-system-select/);accessory.confirmProstheticAddon();
+ accessory.toggleProstheticAddonTooth(26);assert.match(accessory.prostheticAddonEditor('Другой абатмент',1),/implant-system-select/);accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,2);accessory.state.prostheticAddonDraft.implantSystem='ADIN';accessory.confirmProstheticAddon();
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21],[26]]);
- assert.deepEqual(accessory.cart().slice(1).map(v=>v.implantSystem),['Astra Tech EV',undefined]);
+ assert.deepEqual(accessory.cart().slice(1).map(v=>v.implantSystem),['Astra Tech EV','ADIN']);
  // Cancelling or changing the source selection must not add an unintended item.
  const cancelled=create();cancelled.clickTooth(21);cancelled.addPriceOptionToCart(slav);cancelled.addProstheticAddon('Абатмент');cancelled.state.prostheticAddonDraft=null;cancelled.confirmProstheticAddon();assert.equal(cancelled.cart().length,1);
  const changed=create();changed.clickTooth(21);changed.addPriceOptionToCart(slav);changed.addProstheticAddon('Абатмент');changed.toggleProstheticAddonTooth(21);changed.clickTooth(26);changed.confirmProstheticAddon();assert.equal(changed.cart().length,1);

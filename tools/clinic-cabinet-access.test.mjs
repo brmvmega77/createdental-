@@ -12,7 +12,7 @@ test('chief can enter one approved clinic and return with the browser proof',asy
   const data=path.join(dir,'.data');
   await fs.mkdir(data);
   const clients=['a','b','pending','removed'].map(id=>({id,name:id,approved:id!=='pending',deleted:id==='removed'}));
-  await fs.writeFile(path.join(data,'portal.json'),JSON.stringify({clients,orders:[],orderOverrides:{},employees:[],orderHistory:[],tasks:[]}));
+  await fs.writeFile(path.join(data,'portal.json'),JSON.stringify({clients,orders:[],orderOverrides:{},employees:['worker','other','disabled','removed'].map(id=>({id,originalName:id,name:id,status:id==='disabled'?'disabled':'active',deleted:id==='removed'})),orderHistory:[],tasks:[]}));
   const entries=[['chief','technician'],['a','clinic'],['worker','worker']];
   await fs.writeFile(path.join(data,'sessions.json'),JSON.stringify(entries.map(([id,role])=>[
     'sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role,expires:Date.now()+600000}
@@ -50,7 +50,26 @@ test('chief can enter one approved clinic and return with the browser proof',asy
   const {token:chief}=await restored.json();
   assert.equal((await (await api('/api/portal',chief)).json()).user.role,'technician');
   assert.equal((await api('/api/portal',token)).status,401);
-  const next=await visit(chief,{clinicId:'b'});
+  const workerAccess=(token,body,cookie)=>api('/api/auth/worker-access',token,body,cookie);
+  for(const id of ['disabled','removed','missing'])assert.equal((await workerAccess(chief,{employeeId:id})).status,404);
+  assert.equal((await workerAccess('worker',{employeeId:'other'})).status,403);
+  const response=await workerAccess(chief,{employeeId:'other'});
+  assert.equal(response.status,200);
+  const employeeCookie=response.headers.get('set-cookie').split(';')[0];
+  const workerToken=(await response.json()).token;
+  const workerView=await (await api('/api/portal',workerToken)).json();
+  assert.equal(workerView.user.chiefVisit,true);
+  assert.equal(workerView.user.subjectId,'other');
+  assert.equal(workerView.user.role,'worker');
+  assert.deepEqual(workerView.employees.map(employee=>employee.id),['other']);
+  assert.equal((await api('/api/portal',chief)).status,401);
+  assert.equal((await api('/api/auth/password-change',workerToken,{password:'example-password'})).status,403);
+  assert.equal((await api('/api/employee-telegram/pair',workerToken,{})).status,403);
+  assert.equal((await workerAccess(workerToken,{action:'return'},cookie)).status,403);
+  const back=await workerAccess(workerToken,{action:'return'},employeeCookie);
+  assert.equal(back.status,200);
+  assert.equal((await api('/api/portal',workerToken)).status,401);
+  const next=await visit((await back.json()).token,{clinicId:'b'});
   const nextToken=(await next.json()).token;
   assert.equal((await visit(nextToken,{action:'return'},cookie)).status,403);
   assert.equal((await api('/api/auth/logout',nextToken,{})).status,200);

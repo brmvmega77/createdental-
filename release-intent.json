@@ -1,12 +1,19 @@
 {
-  "task": "Показывать в общем чате клиники имя участника и его действие в меню Гарри",
-  "baseRelease": "20261203T004517Z-1fceec1a4fb5",
-  "baseCommit": "1fceec1a4fb54f7c4d5c261af00378e73c33b640",
+  "task": "Вход главного техника в кабинет сотрудника и оформление комплектующих к коронке",
+  "baseRelease": "20261203T104106Z-abde459fb093",
+  "baseCommit": "abde459fb093d085610090f6d301275f956fed9c",
   "files": [
+    "app.js",
+    "auth-data.js",
+    "catalog-order.test.js",
+    "index.html",
+    "public/assets/clinic-work-picker.css",
     "release-intent.json",
-    "telegram-bot.js",
-    "telegram-revisions.test.js",
-    "tools/telegram-cad.test.mjs"
+    "server.js",
+    "technician.js",
+    "tools/clinic-cabinet-access.test.mjs",
+    "work-catalog.js",
+    "worker.js"
   ],
   "removals": []
 }

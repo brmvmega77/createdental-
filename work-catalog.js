@@ -178,11 +178,8 @@ export function isProstheticVariant(variant){
   return Boolean(category&&category===workCatalog.find(item=>item.name==='Протетика'||item.aliases?.includes('Протетика')));
 }
 
-const geoBaseNames=['Титановое основание Geo Medi','Титановое основание (Geo, Корея)'].map(normalizeCatalogText);
-
 export function requiresImplantSystem(optionValue){
-  const {option}=resolveWorkSelection('Протетика',optionValue);
-  return [optionValue,option?.name,...(option?.aliases||[])].some(name=>geoBaseNames.includes(normalizeCatalogText(name)));
+  return normalizeCatalogText(optionValue)===normalizeCatalogText('Титановое основание (Geo, Корея)')||Boolean(resolveWorkSelection('Протетика',optionValue).option);
 }
 
 export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false}={}){
@@ -190,7 +187,7 @@ export function prostheticSelectionError(variants,{requireTeeth=false,requireSys
   for(const variant of variants||[]){
     if(!isProstheticVariant(variant))continue;
     const teeth=[...new Set((variant.selectedTeeth||[]).map(Number))];
-    if(requireSystem&&requiresImplantSystem(variant.serviceId||variant.workOption)&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для титанового основания (Geo, Корея).';
+    if(requireSystem&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для каждой комплектующей.';
     if(requireTeeth&&!teeth.length)return 'Выберите зубы для каждой комплектующей.';
     for(const tooth of teeth){
       if(occupied.has(tooth))return `Для зуба ${tooth} уже выбрана комплектующая. Удалите её, чтобы выбрать другую.`;

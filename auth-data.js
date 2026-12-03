@@ -135,7 +135,7 @@ export function sessionFor(token){
   const key=sessionKey(token),session=sessions.get(key);
   if(!session)return null;
   if(session.expires<Date.now()){sessions.delete(key);try{saveSessions()}catch(error){console.error('Unable to persist expired session cleanup:',error.message)}return null}
-  if(session.chiefSession)return {role:'clinic',subjectId:session.subjectId,displayName:'Главный техник',chiefVisit:true,expires:session.expires};
+  if(session.chiefSession)return {role:session.role,subjectId:session.subjectId,displayName:'Главный техник',chiefVisit:true,expires:session.expires};
   return session;
 }
 // Rotate the active credential on each switch. The separate return proof is held
@@ -148,11 +148,13 @@ function rotatePortalSession(previousToken,next){
   try{saveSessions()}catch(error){sessions.delete(key);sessions.set(previousKey,previous);throw error}
   return token;
 }
-export function enterClinicCabinet(token,clinicId){
+export function enterClinicCabinet(token,clinicId){return enterCabinet(token,'clinic',clinicId)}
+export function enterWorkerCabinet(token,employeeId){return enterCabinet(token,'worker',employeeId)}
+function enterCabinet(token,role,subjectId){
   const chief=sessionFor(token);
   if(chief?.role!=='technician'||chief.subjectId!=='chief')return null;
   const proof=randomBytes(32).toString('hex');
-  return {proof,token:rotatePortalSession(token,{role:'clinic',subjectId:clinicId,expires:chief.expires,chiefSession:chief,returnHash:sessionKey(proof)})};
+  return {proof,token:rotatePortalSession(token,{role,subjectId,expires:chief.expires,chiefSession:chief,returnHash:sessionKey(proof)})};
 }
 export function leaveClinicCabinet(token,proof){
   if(!sessionFor(token)?.chiefVisit)return null;
