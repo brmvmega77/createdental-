@@ -4,7 +4,7 @@ import {preparePasswordChange,prepareRecovery} from './auth-data.js';
 import {cadNotifications} from './cad-notifications.js';
 import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
-import {orderAssignmentUpdate,skipAssignmentStages} from './order-assignment.js';
+import {orderAssignmentUpdate,skipAssignmentStages,groupCadAssignmentChanges} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
@@ -1691,19 +1691,16 @@ async function handleGroupCadAssignment(req,res,url){
  const name=body.name,snapshot=portalSnapshot(),id=url.pathname.split('/')[3],parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Главный заказ не найден'});
  if(name&&!snapshot.employees.some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
- const works=parent.labWorkIds.map(workId=>snapshot.orders.find(o=>o.id===workId&&o.parentOrderId===id));
- if(works.some(work=>!work))return json(res,409,{error:'Состав заказа изменился. Обновите страницу.'});
  if(['Отменён','Принято доктором','В доставке','Работа принята'].includes(snapshot.orderOverrides[id]?.stage))return json(res,409,{error:'Заказ уже завершён или отменён'});
- const next={...snapshot.orderOverrides};
  try{
-  for(const work of works){
-   const old=next[work.id]||{};
-   if((old.cadOperator||'')===name)continue;
-   next[work.id]=routeForOrder(work).roles.includes('cad')?assignmentChange(old,{...old,cadOperator:name},work):{...old,cadOperator:name};
-  }
-  await replacePortalCollection('orderOverrides',next,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
-  return json(res,200,{ok:true,count:works.length,orderOverrides:(await portalViewForUser(user)).orderOverrides});
- }catch(error){return json(res,409,{error:error.message==='collection_conflict'?'Заказ изменился. Обновите страницу и повторите назначение.':'CAD-оператора можно менять на CAD-этапе; во время согласования и ОТК назначение заблокировано.'});}
+  const {changes,count}=groupCadAssignmentChanges(snapshot,parent,name);
+  if(Object.keys(changes).length)await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,...changes},{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+  return json(res,200,{ok:true,count,orderOverrides:(await portalViewForUser(user)).orderOverrides});
+ }catch(error){
+  if(error.status===409)return json(res,409,{error:error.message});
+  if(error.message==='collection_conflict')return json(res,409,{error:'Заказ изменился. Обновите страницу и повторите назначение.'});
+  return json(res,500,{error:'Не удалось сохранить назначение CAD-оператора.'});
+ }
 }
 
 async function handleGroupDelivery(req,res,url){

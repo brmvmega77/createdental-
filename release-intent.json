@@ -1,11 +1,15 @@
 {
-  "task": "Обычное начертание названий материалов реставрации",
-  "baseRelease": "20261203T184516Z-1cbd1f626f0a",
-  "baseCommit": "1cbd1f626f0a13c46b42e145a017011fbe64ca43",
+  "task": "Назначение CAD из главного заказа только доступным подзаказам",
+  "baseRelease": "20261203T184910Z-967801caa2b7",
+  "baseCommit": "967801caa2b7d655f22b8104694a309700f9b3c8",
   "files": [
+    "app.js",
     "index.html",
-    "public/assets/clinic-work-picker.css",
-    "release-intent.json"
+    "order-assignment.js",
+    "release-intent.json",
+    "server.js",
+    "technician.js",
+    "tools/order-assignment.test.mjs"
   ],
   "removals": []
 }

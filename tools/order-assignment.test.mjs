@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
-import {orderAssignmentUpdate} from '../order-assignment.js';
+import {orderAssignmentUpdate,groupCadAssignmentChanges} from '../order-assignment.js';
 import {workCatalog} from '../work-catalog.js';
 const employees=[{id:'p1',name:'Препрод 1',originalName:'Препрод 1',specialty:'Препрод техник',status:'active'},{id:'p2',name:'Препрод 2',originalName:'Препрод 2',specialty:'Препрод техник',status:'active'},{id:'cad',name:'CAD',originalName:'CAD',specialty:'CAD/CAM оператор',status:'active'},{id:'off',name:'Уволен',originalName:'Уволен',specialty:'Препрод техник',status:'disabled'}];
 const record=id=>({id,clinicId:'clinic',clinic:'Тестовая клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',date:'31.12.2026',status:'В работе',sum:'4 000 ₽',shade:'A2',teeth:[11]});
@@ -70,4 +70,25 @@ test('skipping shared CAD checks every eligible child before changing the group'
  const one=skipAssignmentStages(state,'A',{role:'cad',revisions:{A:3}});
  assert.deepEqual(Object.keys(one),['A']);assert.equal(state.orderOverrides.B.stage,'Моделирование');
  const both=apply({A:3,B:4});for(const item of Object.values(both))assert.equal(item.stage,'Изготовление');
+});
+
+test('parent CAD assignment and removal only affect children ready for CAD',()=>{
+ const parent={id:'P',labWorkIds:['A','B','C','D']};
+ const orders=parent.labWorkIds.map(id=>({...record(id),parentOrderId:'P'}));
+ const orderOverrides={
+  A:{stage:'Подготовка',preprodTechnicianStatus:'Работа сдана'},
+  B:{stage:'Изготовление',cadOperator:'Прежний оператор'},
+  C:{stage:'Контроль качества',qualityRequest:{kind:'cad'}},
+  D:{stage:'Согласование CAD',cadReview:{status:'pending'}}
+ };
+ const snapshot={orders,orderOverrides},old=structuredClone(orderOverrides);
+ const first=groupCadAssignmentChanges(snapshot,parent,'CAD');
+ assert.equal(first.count,1);assert.deepEqual(Object.keys(first.changes),['A']);assert.equal(first.changes.A.cadOperator,'CAD');
+ assert.deepEqual(orderOverrides,old);
+ Object.assign(orderOverrides,first.changes);
+ assert.deepEqual(groupCadAssignmentChanges(snapshot,parent,'CAD'),{changes:{},count:1});
+ const removal=groupCadAssignmentChanges(snapshot,parent,'');
+ assert.deepEqual(Object.keys(removal.changes),['A']);assert.equal(removal.changes.A.cadOperator,'');
+ orderOverrides.A.stage='Согласование CAD';
+ assert.throws(()=>groupCadAssignmentChanges(snapshot,parent,'CAD'),e=>e.code==='assignment_stage_unavailable');
 });

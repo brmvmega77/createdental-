@@ -1424,14 +1424,14 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const rows=definitions.map(definition=>{
       const relevant=definition.role==='cad'?works:works.filter(work=>routeForOrder(work).roles.includes(definition.routeRole));
       const assignable=relevant.filter(work=>productionAssignmentAllowed(work,definition.role));
-      const affected=relevant.map(work=>displayOrderId(work)).join(', ');
-      const values=[...new Set(relevant.map(work=>parentAssignmentValue(work,definition)).filter(Boolean))];
+      const affected=assignable.map(work=>displayOrderId(work)).join(', ');
+      const values=[...new Set(assignable.map(work=>parentAssignmentValue(work,definition)))];
       const current=values.length===1?values[0]:'';
       const currentEmployee=team.find(employee=>employee.originalName===current);
       const options=activeTeam().filter(definition.matches);
       const mixed=values.length>1;
-      const status=definition.role==='cad'&&assignable.length?`Применится ко всем подзаказам (${works.length})`:mixed?'В подзаказах выбраны разные сотрудники':assignable.length?`Применится к ${assignable.length} из ${relevant.length} подзаказов`:'Назначение станет доступно на этапе работы';
-      return `<label class="parent-assignment-field"><span><small>Для: ${safe(affected)}</small><small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${skipOption(assignable,definition.role,true)}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
+      const status=assignable.length?`Доступно для назначения: ${assignable.length} из ${works.length}`:'Сейчас нет подзаказов для назначения';
+      return `<label class="parent-assignment-field"><span>${affected?`<small>Для: ${safe(affected)}</small>`:''}<small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${skipOption(assignable,definition.role,true)}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
     }).join('');
     return `<div class="parent-control-section parent-assignment-section"><div class="parent-assignment-heading"><h3>CAD оператор</h3></div><div class="parent-assignment-grid">${rows}</div></div>`;
   }
@@ -3034,7 +3034,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
           const response=await fetch(`/api/orders/${encodeURIComponent(parentId)}/group-cad`,{method:'POST',headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({name})});
           const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось сохранить назначение');
           overrides=result.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
-          toast(`CAD оператор ${name?'назначен':'снят'} во всех подзаказах (${result.count})`);
+          toast(`CAD оператор ${name?'назначен':'снят'} · подзаказов: ${result.count}`);
         })().catch(error=>toast(error.message)).finally(()=>{render()});
         return;
       }

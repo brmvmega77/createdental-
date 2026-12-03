@@ -24,6 +24,21 @@ export function orderAssignmentUpdate(snapshot,id,input){
  return {order,before,next:assignmentChange(before,{...before,...change},order)};
 }
 
+export function groupCadAssignmentChanges(snapshot,parent,name){
+ const changes={};
+ let count=0;
+ for(const id of parent.labWorkIds){
+  const work=snapshot.orders.find(item=>item.id===id&&item.parentOrderId===parent.id);
+  if(!work)throw failure(409,'assignment_conflict','Состав заказа изменился. Обновите страницу.');
+  const before=snapshot.orderOverrides[id]||{};
+  if(!productionAssignmentAllowed({...work,...before},'cad'))continue;
+  count++;
+  if((before.cadOperator||'')!==name)changes[id]=assignmentChange(before,{...before,cadOperator:name},work);
+ }
+ if(!count)throw failure(409,'assignment_stage_unavailable','Сейчас ни в одном подзаказе нельзя назначить CAD-оператора.');
+ return {changes,count};
+}
+
 export function skipAssignmentStages(snapshot,id,input,at=new Date().toISOString()){
  const order=snapshot.orders.find(item=>item.id===id);
  if(!order)throw failure(404,'order_not_found','Заказ не найден');
