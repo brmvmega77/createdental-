@@ -7,6 +7,7 @@
     "auth-data.js",
     "catalog-order.test.js",
     "index.html",
+    "lab-orders.test.js",
     "public/assets/clinic-work-picker.css",
     "release-intent.json",
     "server.js",

@@ -104,6 +104,8 @@ test('HTTP grouping protects scopes, shared CAD waiting and decision, independen
  component.workOption='Титановое основание Geo Medi';
  const missingSystem=await submitNew();assert.equal(missingSystem.status,400);assert.match(missingSystem.body.error,/систему имплантатов/);
  component.workOption='Титановое основание Аналог';
+ assert.match((await submitNew()).body.error,/систему имплантатов/);
+ component.implantSystem='ADIN';
  const failedCreation=await submitNew();assert.equal(failedCreation.status,502,JSON.stringify(failedCreation.body));assert.equal((await get('chief')).orders.length,3);assert.equal((await get('clinic-a')).orders.length,1);
  const restoration=chief.orders.find(o=>o.work==='Реставрации'),prosthetic=chief.orders.find(o=>o.work==='Протетика');
  assert.equal((await api(`/api/orders/${restoration.id}/cad-review`,'clinic-b',{action:'approve'},'POST')).status,403);
