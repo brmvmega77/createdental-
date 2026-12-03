@@ -1025,7 +1025,7 @@ function workChooser(){
   const extraCategory=workCatalog.find(item=>item.name==='Дополнительные работы');
   const planningAddonNames=new Set(['Силиконовый ключ','Прозрачный силиконовый ключ']);
   const planningAddonOptions=(extraCategory?.options||[]).filter(option=>planningAddonNames.has(workOptionName(option)));
-  const showProstheticAddons=(!requiresRestorationMaterial(currentVariant())||currentVariantSaved())&&allowsProstheticAddons(currentVariant())&&prostheticCategory?.options.length;
+  const showProstheticAddons=allowsProstheticAddons(currentVariant())&&prostheticCategory?.options.length;
   const showPlanningAddons=work.name==='Планирование и диагностика'&&Boolean(state.workOption)&&planningAddonOptions.length;
   const showSurgicalSocketAddon=isSurgicalTemplate(currentVariant());
   const currentServiceReady=variantIsComplete(currentVariant())&&(currentVariantSaved()||currentSurgicalGuideIncluded()),savedServiceCount=orderServiceCount(state.orderVariants||[]),prostheticLimitReached=orderServiceCount(allVariants().filter(variantIsComplete))+1>10,prostheticAddonsReady=currentServiceReady&&!prostheticLimitReached,planningLimitReached=savedServiceCount+1>10,planningAddonsReady=currentServiceReady&&!planningLimitReached;
@@ -1167,10 +1167,15 @@ function draftNeedsShade(){
 function restorationFields(){
   const current=currentVariant();
   const materials=current.restorationMaterialsByTooth||{};
-  const hint=current.selectedTeeth.length?'Выберите материал для каждого зуба.':state.selectedTeeth.length?'Для выбранных зубов уже указана реставрация. Выберите свободные зубы.':'Выберите зубы на зубной формуле.';
-  return `<section class="prosthetic-addons restoration-by-tooth"><div class="prosthetic-addons-heading"><h3>Материал реставрации</h3><p>${hint}</p></div>
-    ${current.selectedTeeth.map(tooth=>`<div class="restoration-tooth-row" role="group" aria-label="Материал для зуба ${tooth}"><strong>Зуб ${tooth}</strong><div>${restorationMaterials.map(name=>`<label><input type="radio" name="material-tooth-${tooth}" data-restoration-tooth="${tooth}" value="${escapeHtml(name)}" ${(materials[tooth]||current.restorationMaterial)===name?'checked':''}><span>${escapeHtml(name)}</span></label>`).join('')}</div></div>`).join('')}
-  </section>`;
+  const hint=current.selectedTeeth.length?'Отметьте зубы под нужным материалом.':state.selectedTeeth.length?'Для выбранных зубов уже указана реставрация. Выберите свободные зубы.':'Выберите зубы на зубной формуле.';
+  const cards=current.selectedTeeth.length?restorationMaterials.map(name=>{
+    const teeth=current.selectedTeeth.map(tooth=>{
+      const checked=(materials[tooth]||current.restorationMaterial)===name;
+      return `<label class="material-tooth"><input type="radio" name="material-tooth-${tooth}" data-restoration-tooth="${tooth}" value="${escapeHtml(name)}" aria-label="Зуб ${tooth} · ${escapeHtml(name)}" ${checked?'checked':''}><span>${tooth}</span></label>`;
+    }).join('');
+    return `<div class="restoration-material-card"><strong>${escapeHtml(name)}</strong><div class="prosthetic-tooth-options">${teeth}</div></div>`;
+  }).join(''):'';
+  return `<section class="prosthetic-addons"><div class="prosthetic-addons-heading"><h3>Материал реставрации</h3><p>${hint}</p></div>${cards?`<div class="prosthetic-addon-list">${cards}</div>`:''}</section>`;
 }
 function extraStep(){
   const deadline=field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}

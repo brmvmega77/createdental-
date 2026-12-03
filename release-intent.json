@@ -1,15 +1,12 @@
 {
-  "task": "В новую реставрацию попадают только свободные зубы",
-  "baseRelease": "20261203T141228Z-10a73cf8ec33",
-  "baseCommit": "10a73cf8ec3348586702132a2de53cd16d674b11",
+  "task": "Комплектующие и выбор материала по зубам для реставраций",
+  "baseRelease": "20261203T144542Z-2229bedaa9ba",
+  "baseCommit": "2229bedaa9ba05a64104646e3b1797beaf4f53e1",
   "files": [
     "app.js",
-    "catalog-order.test.js",
     "index.html",
-    "release-intent.json",
-    "server.js",
-    "tools/order-creation-loading.test.mjs",
-    "work-catalog.js"
+    "public/assets/clinic-work-picker.css",
+    "release-intent.json"
   ],
   "removals": []
 }
