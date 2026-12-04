@@ -92,3 +92,28 @@ test('parent CAD assignment and removal only affect children ready for CAD',()=>
  orderOverrides.A.stage='Согласование CAD';
  assert.throws(()=>groupCadAssignmentChanges(snapshot,parent,'CAD'),e=>e.code==='assignment_stage_unavailable');
 });
+
+test('a chief can take a single service as CAD, CAM or esthetician only at the configured stage',()=>{
+ const work={...record('w1'),parentOrderId:'parent'};
+ const stages=[
+   {role:'cad',detail:{stage:'Моделирование'},field:'cadOperator'},
+   {role:'frame',detail:{stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста'},field:'frameTechnician'},
+   {role:'painter',detail:{stage:'Изготовление',manufacturingStatus:'В работе у Красильщика'},field:'painter'}
+ ];
+ for(const {role,detail,field} of stages){
+   const snapshot={orders:[work],orderOverrides:{w1:detail},employees:[]};
+   const input={role,employeeId:'chief-work-'+role,expectedRevision:0};
+   assert.match(orderAssignmentUpdate(snapshot,'w1',input).next[field],/^Главный техник · /);
+   assert.throws(()=>orderAssignmentUpdate(snapshot,'w1',{...input,employeeId:'chief-work-'+(role==='cad'?'frame':'cad')}),/специализацию/);
+ }
+});
+
+test('sent commercial order leaves the accepted queue even while individual services retain their final QC',async()=>{
+ const {chiefOrderInTab,doctorAcceptanceInfo}=await import('../technician.js');
+ const shipped={stage:'Работа принята',parentOrderId:'parent',groupSummary:{stage:'В доставке'},clinicOrder:{groupDeliveryAt:'2026-12-03T17:25:43Z'}};
+ assert.equal(chiefOrderInTab(shipped,'Приняты'),false);
+ assert.equal(chiefOrderInTab(shipped,'В доставке',Date.parse('2026-12-03T18:00:00Z')),true);
+ assert.equal(chiefOrderInTab(shipped,'Готово',Date.parse('2026-12-04T12:00:00Z')),true);
+ assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:42Z')).overdue,false);
+ assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:43Z')).overdue,true);
+});

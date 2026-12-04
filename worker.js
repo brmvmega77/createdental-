@@ -1,6 +1,6 @@
 const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
 import {workerHandoffStatus} from './lab-orders.js?v=worker-archive-1';
-import {productionAssignmentAllowed} from './production-routes.js?v=stage-skip-1';
+import {productionAssignmentAllowed} from './production-routes.js?v=service-routing-1';
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-create-1');
 const {appendUploadQueue,removeUploadQueueItem,uploadSummary,uploadedFileLabel,bindOrderFileDrop,drainOrderUploads}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=order-file-sha-1');
 import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
@@ -144,7 +144,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
   const matchesWorkerOrder=(order,id)=>orderMatches(order,id)||isCadOperator()&&order.cadGroupIds?.some(key=>orderMatches({id:key},id));
   const findMyOrder=id=>myOrders().find(order=>matchesWorkerOrder(order,id)||order.cadGroupId&&orderIdKey(order.cadGroupId)===orderIdKey(id));
   function productionAssignmentVisible(order,employee){if(isFrameEmployee(employee)&&(order.frameTechnician||order.technician)!==employee.originalName)return false;if(order.stage==='Контроль качества'&&order.qualityRequest)return order.qualityRequest.kind===workerRole(employee)||order.qualityRequest.employeeId===employee.id||order.qualityRequest.requestedBy===employee.originalName;if(order.stage==='На доработке'&&order.reworkKind)return order.reworkKind===workerRole(employee);if(isCadOperatorEmployee(employee))return true;
-    if(isPreprodEmployee(employee))return order.productionType==='analog'&&['Подготовка','Препрод','Контроль качества','На доработке'].includes(order.stage);if(order.stage!=='Изготовление')return true;if(isPainterEmployee(employee))return order.manufacturingStatus===manufacturingStatuses[1];return order.manufacturingStatus===manufacturingStatuses[0]||order.frameTechnicianStatus==='Работа сдана'}
+    if(isPreprodEmployee(employee))return ['Подготовка','Препрод','Контроль качества','На доработке'].includes(order.stage);if(order.stage!=='Изготовление')return true;if(isPainterEmployee(employee))return order.manufacturingStatus===manufacturingStatuses[1];return order.manufacturingStatus===manufacturingStatuses[0]||order.frameTechnicianStatus==='Работа сдана'}
   function workerRole(employee){
     if(isCadOperatorEmployee(employee))return 'cad';
     if(isCategory1Employee(employee))return 'category1';
@@ -169,7 +169,11 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       return group.items.length>1||first.parentOrderId?{...first,cadGroupId:group.key,cadGroupIds:group.items.map(item=>item.id),cadGroupOrders:group.items,cadGroupCount:group.items.length}:first;
     });
   }
-  function workerOrderWorkLabel(order){return isCadOperator()&&order?.cadGroupCount>0?'CAD оператор':orderWorkLabel(order)}
+  function workerOrderWorkLabel(order){
+    const services=order.orderServiceVariants;
+    if(services?.length)return [...new Set(services.map(line=>line.work).filter(Boolean))].join(' · ');
+    return orderWorkLabel(order);
+  }
   function workerListOrderId(order){return isCadOperator()&&order?.cadGroupId?displayWorkerOrderId(order.cadGroupId):displayWorkerOrderId(order?.id)}
   function workerOrderTargets(order){return isCadOperator()&&Array.isArray(order?.cadGroupOrders)&&order.cadGroupOrders.length?order.cadGroupOrders.filter(item=>!item.handoffStatus&&item.stage===order.stage&&productionAssignmentVisible(item,current())):[order]}
   let savingWorkerTransition=false;
@@ -376,9 +380,10 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
   }
   function orderServiceCards(order){
     const serviceOrders=isCadOperator()&&Array.isArray(order.cadGroupOrders)&&order.cadGroupOrders.length?order.cadGroupOrders:[order];
-    const rawVariants=serviceOrders.flatMap(item=>Array.isArray(item.variants)&&item.variants.length?item.variants:[{toothMode:item.toothMode||'Одиночка',bridgeRanges:item.bridgeRanges||[],selectedTeeth:item.teeth||item.selectedTeeth||[],work:item.work,workOption:item.material}]);
+    const rawVariants=order.orderServiceVariants?.length?order.orderServiceVariants:serviceOrders.flatMap(item=>Array.isArray(item.variants)&&item.variants.length?item.variants:[{toothMode:item.toothMode||'Одиночка',bridgeRanges:item.bridgeRanges||[],selectedTeeth:item.teeth||item.selectedTeeth||[],work:item.work,workOption:item.material}]);
+    const assignedIds=new Set(serviceOrders.map(item=>item.id));
     const variants=rawVariants.map(variant=>({...variant,selectedTeeth:Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:Array.isArray(variant.teeth)?variant.teeth:[],bridgeRanges:Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:Array.isArray(variant.bridgeRangesTooth)?variant.bridgeRangesTooth:[]}));
-    return `<section class="tech-order-services tech-panel"><div class="tech-panel-heading"><div><h2>Услуги заказа</h2><p>${variants.length} ${variants.length===1?'услуга':'услуги'} в одном заказе</p></div></div><div class="tech-order-service-list">${variants.map((variant,index)=>{const teeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],ranges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],units=priceUnitsForSelection(variant.work,teeth,variant.units);return `<article class="tech-order-service"><header><span>Услуга ${index+1}</span><strong>${safe(variant.work||'Работа')}</strong></header><div class="tech-order-service-body"><div class="tech-order-service-chart">${toothChart(false,teeth,ranges)}</div><dl><div><dt>Зубы</dt><dd>${safe(teeth.join(', ')||'Не указаны')}</dd></div><div><dt>Режим</dt><dd>${safe(variant.toothMode||'Одиночка')}</dd></div>${ranges.length?`<div><dt>Мосты</dt><dd>${safe(ranges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${safe(variant.workOption)}</dd></div>`:''}${variant.implantSystem?`<div><dt>Система</dt><dd>${safe(variant.implantSystem)}</dd></div>`:''}${restorationMaterialLabel(variant)?`<div><dt>Материал</dt><dd>${safe(restorationMaterialLabel(variant))}</dd></div>`:''}<div><dt>Количество</dt><dd>${units}</dd></div></dl></div></article>`}).join('')}</div></section>`;
+    return `<section class="tech-order-services tech-panel"><div class="tech-panel-heading"><div><h2>Услуги заказа</h2><p>${variants.length} ${variants.length===1?'услуга':'услуги'} в одном заказе</p></div></div><div class="tech-order-service-list">${variants.map((variant,index)=>{const teeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],ranges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],units=priceUnitsForSelection(variant.work,teeth,variant.units);return `<article class="tech-order-service"><header><span>Услуга ${index+1}${variant.labWorkId&&assignedIds.has(variant.labWorkId)?' · Назначена вам':''}</span><strong>${safe(variant.work||'Работа')}</strong></header><div class="tech-order-service-body"><div class="tech-order-service-chart">${toothChart(false,teeth,ranges)}</div><dl><div><dt>Зубы</dt><dd>${safe(teeth.join(', ')||'Не указаны')}</dd></div><div><dt>Режим</dt><dd>${safe(variant.toothMode||'Одиночка')}</dd></div>${ranges.length?`<div><dt>Мосты</dt><dd>${safe(ranges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${safe(variant.workOption)}</dd></div>`:''}${variant.implantSystem?`<div><dt>Система</dt><dd>${safe(variant.implantSystem)}</dd></div>`:''}${restorationMaterialLabel(variant)?`<div><dt>Материал</dt><dd>${safe(restorationMaterialLabel(variant))}</dd></div>`:''}<div><dt>Количество</dt><dd>${units}</dd></div></dl></div></article>`}).join('')}</div></section>`;
   }
   function millingMailDialog(){
     const dialog=state.millingMail;

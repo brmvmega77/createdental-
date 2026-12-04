@@ -1,15 +1,24 @@
 {
-  "task": "Назначение CAD из главного заказа только доступным подзаказам",
-  "baseRelease": "20261203T184910Z-967801caa2b7",
-  "baseCommit": "967801caa2b7d655f22b8104694a309700f9b3c8",
+  "task": "Маршруты и исполнители услуг, учёт доставки, редактирование материалов и лимиты промокодов",
+  "baseRelease": "20261203T200323Z-a057cddb0014",
+  "baseCommit": "a057cddb0014e465f7e4d89680f5308a8a9203bf",
   "files": [
     "app.js",
     "index.html",
+    "lab-orders.js",
     "order-assignment.js",
+    "order-revision.js",
+    "portal-data.js",
+    "production-routes.js",
+    "promo-codes.js",
+    "promo-codes.test.js",
     "release-intent.json",
     "server.js",
     "technician.js",
-    "tools/order-assignment.test.mjs"
+    "tools/order-assignment.test.mjs",
+    "work-catalog.js",
+    "worker-upload.test.js",
+    "worker.js"
   ],
   "removals": []
 }

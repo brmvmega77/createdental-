@@ -62,7 +62,7 @@ export function workProgress(order,detail={}){
  return {step:steps[index],label:steps[index]==='new'?'Новый':productionFlowLabel(steps[index]),steps,completed,total:steps.length,progress:Math.min(100,Math.max(0,Math.round(completed/steps.length*100)))};
 }
 export function stageEntry(role,at){
- const common={qualityRequest:null,technicianStatus:''};
+ const common={qualityRequest:null,technicianStatus:'',pendingProductionRole:role};
  if(role==='preprod')return {...common,stage:'Подготовка',preprodTechnicianStatus:'',manufacturingStatus:''};
  if(role==='cad')return {...common,stage:'Подготовка',cadOperatorStatus:'',manufacturingStatus:''};
  if(role==='cam')return {...common,stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста',frameTechnicianStatus:''};
@@ -99,6 +99,11 @@ export function syncSharedCadApproval(works,overrides){
 function repairFinishingDetail(work,detail){
  if(!detail)return detail;
  const flow=productionFlowForOrder(work).flow,step=productionStep(work,detail);
+ // Old confirmations recorded intake even when the configured first specialist was CAM or finishing.
+ if(detail.stage==='Подготовка'&&!detail.preprodTechnician&&!detail.cadOperator&&!detail.assignee){
+  const next=flow.find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id)&&!detail.skippedProductionStages?.[id]&&!detail[id+'QualityApprovedAt']);
+  if(next&&!['preprod','cad'].includes(next))return {...detail,...stageEntry(next,new Date().toISOString())};
+ }
  if(!['esthetic','category1'].includes(step)||flow.includes(step))return detail;
  const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':flow.includes('category1')?'category1':'quality',new Date().toISOString()),reworkKind:'',reworkNeedsAssignment:false};
  for(const field of roleFields[step])delete next[field];
@@ -246,7 +251,7 @@ export function relatedFileOrderIds(order,orders,{all=false}={}){
  if(isLabGroup(order)&&all)return [order.id,...order.labWorkIds];
  return order.parentOrderId?[order.parentOrderId,order.id]:[order.id];
 }
-export function stripLabProjection(order){const {clinicOrder,groupSummary,doctorOrderComment,...rest}=order;return rest;}
+export function stripLabProjection(order){const {clinicOrder,groupSummary,doctorOrderComment,orderServiceVariants,...rest}=order;return rest;}
 
 // Financial views count the clinic order once, including its single delivery charge.
 export function commercialOrdersForLab(orders=[]){

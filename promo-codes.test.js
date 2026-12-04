@@ -47,8 +47,12 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[oldOrder],clients:clinics,employees:[{id:'worker',name:'Техник',status:'active',specialty:'CAD оператор'}],orderOverrides:{},workCatalog,collectionVersions:{}}));
  fs.writeFileSync(path.join(data,'accounts.json'),'[]');
  fs.writeFileSync(path.join(data,'sessions.json'),JSON.stringify(['chief','clinic-a','clinic-b','worker'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{role:id==='chief'?'technician':id==='worker'?'worker':'clinic',subjectId:id,displayName:id,expires:Date.now()+3600000}])));
+ const bootstrap=path.join(temporary,'start.mjs');
+ fs.writeFileSync(bootstrap,`const nativeFetch=globalThis.fetch;
+ globalThis.fetch=(url,options)=>String(url).startsWith('https://cloud-api.yandex.net/')?Promise.resolve(Response.json({public_url:'https://example.invalid/order'})):nativeFetch(url,options);
+ await import(${JSON.stringify(new URL('./server.js',import.meta.url).href)});`);
  const port=48000+Math.floor(Math.random()*1000);let child,errors='';
- const start=async()=>{child=spawn(process.execPath,[path.resolve('server.js')],{cwd:temporary,env:{...process.env,PORT:String(port),HOST:'127.0.0.1',PORTAL_DATABASE_URL:process.env.PROMO_TEST_DATABASE_URL||'',DATABASE_URL:'',TELEGRAM_BOT_TOKEN:'',EMPLOYEE_TELEGRAM_BOT_TOKEN:''},stdio:['ignore','pipe','pipe']});child.stderr.on('data',c=>errors+=c);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(errors)),7000);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',c=>{if(String(c).includes('Create Dental:')){clearTimeout(timer);resolve();}});});};
+ const start=async()=>{child=spawn(process.execPath,[bootstrap],{cwd:temporary,env:{...process.env,YANDEX_DISK_TOKEN:'fixture-token',PORT:String(port),HOST:'127.0.0.1',PORTAL_DATABASE_URL:process.env.PROMO_TEST_DATABASE_URL||'',DATABASE_URL:'',TELEGRAM_BOT_TOKEN:'',EMPLOYEE_TELEGRAM_BOT_TOKEN:''},stdio:['ignore','pipe','pipe']});child.stderr.on('data',c=>errors+=c);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(errors)),7000);child.once('exit',()=>{clearTimeout(timer);reject(Error(errors))});child.stdout.on('data',c=>{if(String(c).includes('Create Dental:')){clearTimeout(timer);resolve();}});});};
  const stop=async()=>{if(child?.exitCode===null){const done=new Promise(resolve=>child.once('exit',resolve));child.kill();await done;}};
  t.after(async()=>{await stop();fs.rmSync(temporary,{recursive:true,force:true});});await start();
  fs.copyFileSync(new URL('./promo-clinic-ui.js',import.meta.url),path.join(temporary,'promo-clinic-ui.js'));
@@ -100,5 +104,19 @@ test('HTTP promo saves assign prices atomically, preserve agreed orders, enforce
  ok(await profile('RENAMED'));assert.equal((await get('clinic-b')).clients[0].promoCode,'RENAMED');
  assert.deepEqual((await get('clinic-b')).promoPrices,{});
  await stop();await start();chief=await get('chief');assert.equal(chief.promoCodes[0].active,false);assert.equal(chief.clients.find(c=>c.id==='clinic-b').promoCode,'RENAMED');assert.deepEqual((await get('clinic-a')).orders,original);
+ // Two new commercial orders submitted together compete for the last discounted place.
+ chief=await get('chief');
+ ok(await save([{...chief.promoCodes[0],active:true,orderLimit:1}]));
+ const makeOrder=id=>({...oldOrder,id,clinicId:'clinic-b',shade:'A2',date:'28.12.2035'});
+ const existing=(await get('clinic-b')).orders;
+ ok(await api('/api/portal/orders','clinic-b',[makeOrder('CAP-FIRST'),makeOrder('CAP-SECOND'),...existing]));
+ const purchased=(await get('clinic-b')).orders;
+ assert.equal(purchased.find(item=>item.id==='CAP-FIRST').variants[0].unitPrice,900);
+ assert.ok(purchased.find(item=>item.id==='CAP-SECOND').variants[0].unitPrice>900);
+ assert.deepEqual((await get('clinic-b')).promoPrices,{});
+ await stop();await start();chief=await get('chief');
+ assert.equal(chief.promoCodes[0].usedOrders,1);
+ ok(await save([{...chief.promoCodes[0],orderLimit:null}]));
+ assert.equal((await get('clinic-b')).promoCode,'RENAMED');
  ok(await save([]));assert.equal((await get('clinic-b')).promoCode,'');
 });

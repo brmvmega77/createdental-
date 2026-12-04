@@ -15,7 +15,7 @@ import {implantSystems,prostheticSelectionError,restorationMaterialLabel,restora
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
-import {routeForOrder} from './production-routes.js?v=clinic-cad-1';
+import {routeForOrder} from './production-routes.js?v=service-routing-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
 import './location-assist.js?v=country-cities-1';
 
@@ -798,7 +798,14 @@ function currentOrders(){
   let overrides={};
   try {overrides=JSON.parse(localStorage.getItem('create-dental-tech-orders')||'{}')||{}} catch {overrides={}}
   return orders.filter(order=>order.clinicId===portalUser?.subjectId)
-    .map(order=>({...order,status:clinicOrderStatus(order,overrides[order.id])}));
+    .map(order=>{
+      const detail=overrides[order.id]||{};
+      const status=clinicOrderStatus(order,detail);
+      if(detail.stage!=='В доставке'||detail.doctorAcceptedAt)return {...order,status};
+      const latestDelivery=detail.groupDeliveryAt?'':portalHistory.filter(event=>event.orderId===order.id&&event.action==='stage_changed'&&event.to==='В доставке').map(event=>event.at).sort().at(-1);
+      const sent=detail.groupDeliveryAt||latestDelivery||detail.finalQualityApprovedAt||detail.completedAt;
+      return {...order,status,receiptOverdue:Date.now()-Date.parse(sent)>=2*86400000};
+    });
 }
 function clinicVisibleProductionStages(order){
   const labels={intake:'Приём / Доставка',preprod:'Аналоговая подготовка',cad:'Моделирование',doctor:'CAD на согласовании у врача',cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика',quality:'Контроль качества',delivery:'Доставка в клинику',done:'Принято врачом'};
@@ -846,7 +853,9 @@ function dashboard(){
     ['user',counts.get('В работе'),'В работе','navy'],
     ['heart',counts.get('Приняты')+counts.get('В пути к вам')+counts.get('Принято'),'После приемки','green']
   ];
-  shell(`${title('Добро пожаловать, '+escapeHtml(clinicRecord()?.name||'клиника')+'!','Создавайте заказы, отслеживайте статус и получайте готовые работы в срок.',button(`${icon('plus',16)} Создать новый заказ`,'new'))}<div class="stats">${stats.map(([ico,n,label,color])=>`<div class="stat card"><span class="stat-icon ${color}">${icon(ico,25)}</span><div><strong>${n}</strong><span>${label}</span></div></div>`).join('')}</div><div class="dashboard-grid"><div class="dashboard-main"><section class="hero"><div><h2>Качество в каждой детали</h2><p>Современные технологии.<br>Индивидуальный подход.<br>Надежные сроки.</p></div><img src="${assets}banner-restoration.webp" alt="Керамические зубные конструкции"></section><div class="section-heading"><h2>Мои заказы</h2><button class="text-link" data-page="orders">Все заказы →</button></div>${orderTable(filteredOrders({applyFilters:false}).slice(0,4),{compact:true})}</div><aside class="dashboard-aside">${deadlineCalendar()}${recentMessagesCard()}</aside></div>`);
+  const overdue=list.filter(order=>order.receiptOverdue);
+  const reminder=overdue.map(order=>`<button type="button" class="tech-event-alert overdue" data-order="${escapeHtml(order.id)}"><span>Вы не приняли работу за 2 дня · ${escapeHtml(displayOrderId(order.id))}</span><b>Открыть заказ →</b></button>`).join('');
+  shell(`${title('Добро пожаловать, '+escapeHtml(clinicRecord()?.name||'клиника')+'!','Создавайте заказы, отслеживайте статус и получайте готовые работы в срок.',button(`${icon('plus',16)} Создать новый заказ`,'new'))}${reminder}<div class="stats">${stats.map(([ico,n,label,color])=>`<div class="stat card"><span class="stat-icon ${color}">${icon(ico,25)}</span><div><strong>${n}</strong><span>${label}</span></div></div>`).join('')}</div><div class="dashboard-grid"><div class="dashboard-main"><section class="hero"><div><h2>Качество в каждой детали</h2><p>Современные технологии.<br>Индивидуальный подход.<br>Надежные сроки.</p></div><img src="${assets}banner-restoration.webp" alt="Керамические зубные конструкции"></section><div class="section-heading"><h2>Мои заказы</h2><button class="text-link" data-page="orders">Все заказы →</button></div>${orderTable(filteredOrders({applyFilters:false}).slice(0,4),{compact:true})}</div><aside class="dashboard-aside">${deadlineCalendar()}${recentMessagesCard()}</aside></div>`);
 }
 function clinicOrderMonthKey(order){const date=new Date(order.createdAt||0);return Number.isNaN(date.getTime())?'':`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`}
 function clinicOrderMonthLabel(key){const [year,month]=key.split('-').map(Number),name=new Intl.DateTimeFormat(clinicIntlLocale(),{month:'long'}).format(new Date(year,month-1,1));return `${name.charAt(0).toUpperCase()+name.slice(1)} ${year}`}
@@ -1681,11 +1690,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=group-cad-stage-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=service-routing-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=tooth-material-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=service-routing-1');
     workerCabinet=createWorkerCabinet({chiefVisitBar,root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);

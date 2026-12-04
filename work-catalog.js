@@ -204,12 +204,12 @@ export function isValidIsoDate(value){
  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
 }
 
-export function resolveWorkSelection(workValue,optionValue=''){
+export function resolveWorkSelection(workValue,optionValue='',catalog=workCatalog){
  const matches=(item,value)=>[item.id,item.name,...(item.aliases||[])].some(name=>normalizeCatalogText(name)===normalizeCatalogText(value));
- let category=workCatalog.find(item=>matches(item,workValue))||null;
+ let category=catalog.find(item=>matches(item,workValue))||null;
  let option=category?.options.find(item=>matches(item,optionValue))||null;
  if(!option){
-  for(const item of workCatalog){
+  for(const item of catalog){
    if(category&&item!==category)continue;
    const found=item.options.find(candidate=>matches(candidate,optionValue||workValue));
    if(found){category=item;option=found;break;}

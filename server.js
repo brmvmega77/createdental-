@@ -11,11 +11,12 @@ import {createMillingHandoff} from './milling-handoff.js';
 import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
 import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
-import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
+import {availablePromoRule,promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
 import {requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
+import {chiefWorkbenches} from './production-routes.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handleChiefLeads,initializeChiefLeads} from './chief-leads.js';
 import {handlePayroll} from './payroll-api.js';
@@ -319,6 +320,7 @@ function session(req){
     const clinic=portalClient(current.subjectId);
     if(!clinic||current.chiefVisit&&clinic.approved===false)return null;
   }
+  if(current.role==='worker'&&chiefWorkbenches.some(item=>item.id===current.subjectId)&&!current.chiefVisit)return null;
   if(current.role==='worker'&&portalEmployee(current.subjectId)?.status!=='active')return null;
   return current;
 }
@@ -558,7 +560,7 @@ function chiefOrderInput(draft,snapshot){
   if(typeof orderDay!=='string'||!isValidIsoDate(orderDay))throw new Error('Укажите корректную дату создания заказа');
   // The form provides a calendar day. Noon keeps historical dates on the same day in Moscow and UTC.
   const createdAt=orderDay===today?now.toISOString():new Date(orderDay+'T12:00:00+03:00').toISOString();
-  const rule=snapshot.promoCodes?.find(rule=>rule.active!==false&&rule.code===clinic.promoCode);
+  const rule=availablePromoRule(snapshot.promoCodes,clinic.promoCode,snapshot.orders);
   const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings,promoPrices:rule?.prices,allowUnitPriceEdits:true});
   return {...selection,promoCode:rule?.code||'',id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
     birth:draft.birth||'',date:draft.date,shade:draft.shade,comment:draft.comment||'',productionType:draft.productionType,
@@ -797,6 +799,7 @@ async function handlePortal(req,res,url){
         return client?{...client,promoCode:normalizePromoCode(Object.hasOwn(client,'promoCode')?client.promoCode:previous?.promoCode),...(previous?.logo&&!Object.hasOwn(client,'logo')?{logo:previous.logo}:{})}:client;
       });
     }
+    if(key==='employees'&&Array.isArray(value)&&value.some(employee=>chiefWorkbenches.some(chief=>chief.id===employee?.id||chief.originalName===employee?.originalName||chief.originalName===employee?.name)))return json(res,400,{error:'Этот исполнитель зарезервирован для главного техника'});
     if(user.role==='technician'&&key==='employees'&&Array.isArray(value)&&value.some(employee=>employee.email&&!emailAvailableForEmployee(employee.email,employee.id)))return json(res,409,{error:'Email сотрудника уже используется другим входом'});
     if(!chiefCreate&&user.role==='technician'&&key==='orders'&&Array.isArray(value)){
       value=value.map(stripLabProjection);
@@ -869,7 +872,7 @@ async function handlePortal(req,res,url){
         const created=await Promise.allSettled(newOrders.map(order=>ensurePublicOrderFolder(order.id)));
         const failed=created.find(result=>result.status==='rejected');
         if(failed){
-          for(const order of newOrders)await removePortalOrder(order.id,{role:user.role,name:actorName(user)});
+          for(const order of newOrders)await removePortalOrder(order.id,{role:user.role,name:actorName(user)},{failedCreation:true});
           // Patient folders are shared by sibling orders. Keep the folder if
           // one order creation fails and let the next upload reuse it.
           for(const order of newOrders)publicOrderFolderLinks.delete(order.id);
@@ -1674,8 +1677,8 @@ async function handleOrderConfirmation(req,res,url){
  if(!pending.length)return json(res,200,{ok:true,alreadyConfirmed:true});
  for(const work of pending){const issue=orderDeadlineValidation({...work,acceptedAt:new Date()});if(issue)return json(res,409,{error:issue});}
  const at=new Date().toISOString(),overrides={...snapshot.orderOverrides};
- for(const work of pending)overrides[work.id]={...overrides[work.id],stage:'Подготовка',confirmedAt:at};
- overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{}),...(!isLabGroup(order)?{stage:'Подготовка'}:{})};
+ for(const work of pending)overrides[work.id]={...overrides[work.id],...afterProductionStep(work,'intake',at),confirmedAt:at};
+ overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{})};
  try{
   await replacePortalCollection('orderOverrides',overrides,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
   return json(res,200,{ok:true});
@@ -1690,7 +1693,7 @@ async function handleGroupCadAssignment(req,res,url){
  if(typeof body?.name!=='string')return json(res,400,{error:'Выберите CAD-оператора'});
  const name=body.name,snapshot=portalSnapshot(),id=url.pathname.split('/')[3],parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Главный заказ не найден'});
- if(name&&!snapshot.employees.some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
+ if(name&&![...snapshot.employees,...chiefWorkbenches].some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
  if(['Отменён','Принято доктором','В доставке','Работа принята'].includes(snapshot.orderOverrides[id]?.stage))return json(res,409,{error:'Заказ уже завершён или отменён'});
  try{
   const {changes,count}=groupCadAssignmentChanges(snapshot,parent,name);
@@ -1742,7 +1745,7 @@ async function handleOrderAssignment(req,res,url){
 }
 
 function camMillingActorOrder(snapshot,id,actor){
- const employee=snapshot.employees.find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
+ const employee=[...snapshot.employees,...chiefWorkbenches].find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
  const order=snapshot.orders.find(item=>item.id===id),detail=snapshot.orderOverrides[id]||{};
  if(!employee||employeeFlowRole(employee)!=='cam'||!order||(detail.frameTechnician||detail.technician)!==employee.originalName)throw Object.assign(new Error('Действие доступно только назначенному CAM-оператору'),{status:403});
  return {employee,order:{...order,...detail},detail};

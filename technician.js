@@ -2,7 +2,7 @@ const {pastedPhotos,readClipboardPhotos,addQualityFiles,uploadQualityPhotos}=awa
 const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
 const {hasCabinetEditor}=await import(import.meta.url.startsWith('file:')?'./public/assets/cabinet-editing.js':'/assets/cabinet-editing.js?v=1');
 const {createChiefLeadsUI}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-leads.js':'/assets/chief-leads.js?v=communication-actions-1');
-import {orderVariants} from './order-revision.js?v=chief-order-price-1';
+import {orderVariants} from './order-revision.js?v=service-routing-1';
 import {orderServicePricing,orderServicePriceMarkup} from './order-price-display.js?v=agreed-prices-20261117-1';
 const {chatReadingPosition,restoreChatPosition}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-scroll.js':'/assets/chat-scroll.js?v=chat-latest-1');
 const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chief-create-1');
@@ -10,7 +10,7 @@ const {appendUploadQueue,removeUploadQueueItem,uploadSummary,uploadedFileLabel,b
 import {preparePromoDraft,setPromoClinic,promoClinicPickerMarkup} from './promo-clinic-ui.js';
 const {orderMessageReference}=await import(import.meta.url.startsWith('file:')?'./public/assets/chat-ui.js?v=shared-design-1':'/assets/chat-ui.js?v=shared-design-1');
 const {promoAccordionMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/interface-controls.js?v=select-label-1':'/assets/interface-controls.js?v=select-label-1');
-import {cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,stageSkipReason,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=stage-skip-1';
+import {chiefWorkbenches,cadReadyForProduction,requiresDoctorCadApproval,routeForOrder,productionAssignmentAllowed,stageSkipReason,productionStageDefinitions,productionStageById,productionFlowContexts,productionContextForService,requiredProductionStageIds,normalizeServiceProductionFlow,productionFinishingRole,defaultProductionFlowForService} from './production-routes.js?v=service-routing-1';
 const chiefEditIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg>';
 import {createPayrollUI} from './payroll-ui.js?v=payroll-order-context-1';
 const {createChiefFinance,createCabinetDatePicker,dateField}=await import(import.meta.url.startsWith('file:')?'./public/assets/chief-finance.js':'/assets/chief-finance.js?v=payroll-bonus-1');
@@ -61,8 +61,12 @@ export const stages = ['Черновик из Telegram','Ожидает расп
 export const manufacturingStatuses = ['В работе у Каркасиста','В работе у Красильщика'];
 const dayMs=24*60*60*1000;
 
+function journalStage(order){
+  const groupStage=order?.groupSummary?.stage;
+  return order?.parentOrderId&&['В доставке','Принято доктором'].includes(groupStage)?groupStage:order?.stage;
+}
 export function doctorAcceptanceInfo(order,now=Date.now()){
-  if(order?.stage!=='В доставке'||order.doctorAcceptedAt)return null;
+  if(journalStage(order)!=='В доставке'||order.doctorAcceptedAt)return null;
   const sent=order.clinicOrder?.groupDeliveryAt||order.groupDeliveryAt||order.deliveryEventAt||
     (!order.parentOrderId&&(order.finalQualityApprovedAt||order.completedAt));
   const deliveredAt=Date.parse(sent);
@@ -79,6 +83,7 @@ const journalRoleFields={
 export function chiefOrderInTab(order,tab,now=Date.now()){
   if(tab==='Все')return true;
   if(['Отменён','Отменен','Удалён'].includes(order.stage))return false;
+  if(journalStage(order)!==order.stage)order={...order,stage:journalStage(order)};
   if(isAwaitingConfirmation(order))return tab==='Новые';
   if(order.stage==='Принято доктором'||order.stage==='Принято')return tab==='Принято доктором';
   if(order.stage==='В доставке'){
@@ -106,7 +111,7 @@ export function chiefOrderInTab(order,tab,now=Date.now()){
 }
 function nextQualityStage(order,role,at){
   const flow=routeForOrder(order).flow,index=flow.indexOf(role),next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id));
-  const common={qualityRequest:null,technicianStatus:''};
+  const common={qualityRequest:null,technicianStatus:'',pendingProductionRole:next};
   if(next==='category1')return {...common,stage:'Техник первой категории',manufacturingStatus:'',category1TechnicianStatus:''};
   if(next==='esthetic')return {...common,stage:'Изготовление',manufacturingStatus:manufacturingStatuses[1],painterStatus:'',ceramicistStatus:''};
   if(next==='cam')return {...common,stage:'Изготовление',manufacturingStatus:manufacturingStatuses[0],frameTechnicianStatus:''};
@@ -421,10 +426,17 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   function chiefStageLabel(order){return order?.stage==='Изготовление'&&manufacturingStatuses.includes(order.manufacturingStatus)?order.manufacturingStatus:order?.stage||''}
   const qualityStageTitle=kind=>({cad:'ОТК CAD',preprod:'ОТК препрода',cam:'ОТК CAM',esthetic:'ОТК эстетики',final:'Финал ОТК'}[kind]||'ОТК');
   const displayChiefStage=(stage,order)=>stage==='Контроль качества'&&order?.qualityRequest?.kind?qualityStageTitle(order.qualityRequest.kind):compactStageLabel(stage);
-  function chiefDisplayStageLabel(order){if(doctorAcceptanceInfo(order)?.ready)return 'Готово';if(order?.stage==='Подготовка'&&order.skippedProductionStages?.preprod&&productionAssignmentAllowed(order,'cad'))return 'CAD';if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
+  function chiefDisplayStageLabel(order){if(doctorAcceptanceInfo(order)?.ready)return 'Готово';if(journalStage(order)!==order.stage)return compactStageLabel(journalStage(order));if(order?.stage==='Подготовка'&&order.skippedProductionStages?.preprod&&productionAssignmentAllowed(order,'cad'))return 'CAD';if(order?.stage==='Работа принята')return 'Финал ОТК';const label=chiefStageLabel(order);return displayChiefStage(label,order)}
   const displayChiefTimelineStage=(stage,order)=>displayChiefStage(stage,order);
   function chiefTimelineIndex(order){const label=chiefStageLabel(order);return Math.max(0,chiefStages.indexOf(label))}
-  function doctorAcceptanceOverdueOrders(){return allOrders().filter(order=>doctorAcceptanceInfo(order)?.overdue).sort((a,b)=>(doctorAcceptanceInfo(a)?.dueAt||0)-(doctorAcceptanceInfo(b)?.dueAt||0))}
+  function doctorAcceptanceOverdueOrders(){
+    const overdue=new Map();
+    for(const order of allOrders()){
+      const id=order.parentOrderId||order.id;
+      if(!overdue.has(id)&&doctorAcceptanceInfo(order)?.overdue)overdue.set(id,{...order,id});
+    }
+    return [...overdue.values()].sort((a,b)=>doctorAcceptanceInfo(a).dueAt-doctorAcceptanceInfo(b).dueAt);
+  }
   function saveOrder(id,change){
     const current=orderById(id);
     if(!current)return;
@@ -898,7 +910,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(variant.editPriceText!==undefined)return variant.editPriceText===''?null:Number(variant.editPriceText);
     if(Number.isFinite(variant.unitPrice))return variant.unitPrice;
     const promoCode=state.page==='new-order'?clients.find(clinic=>clinic.id===newOrderForm().fields.clinicId)?.promoCode:orderById(state.editOrderId)?.promoCode;
-    const prices=promoCodes()?.find(item=>item.active!==false&&item.code===promoCode)?.prices;
+    const rule=promoCodes()?.find(item=>item.active!==false&&item.code===promoCode);
+    const prices=state.page==='new-order'&&rule?.orderLimit!=null&&rule.usedOrders>=rule.orderLimit?null:rule?.prices;
     return promoPriceForSelection(prices,variant.work,variant.workOption)??estimateWork({work:variant.work,option:variant.workOption}).price;
   }
   function editVariantPrice(variant){
@@ -908,6 +921,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
   }
   function editVariantFromCard(card){
     const {editBridgeStart,editLinkedQuantity,editPriceText,...variant}=editorVariants()[Number(card.dataset.editVariant)];
+    if(card.querySelector('[data-edit-material]')){
+      const pairs=[...card.querySelectorAll('[data-edit-material]')].map(field=>[field.dataset.editMaterial,field.value]);
+      delete variant.restorationMaterial;
+      delete variant.restorationMaterialsByTooth;
+      if(pairs.every(([,value])=>value===pairs[0][1]))variant.restorationMaterial=pairs[0][1];
+      else variant.restorationMaterialsByTooth=Object.fromEntries(pairs);
+    }
     if(editPriceText!==undefined)variant.unitPrice=editPriceText===''?null:Number(editPriceText);
     if(variant.toothMode!=='Челюсть')variant.toothMode=variant.bridgeRanges.length?'Мост':'Одиночка';
     return variant;
@@ -925,6 +945,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       toothMode:variantUsesJawSplit(variant)?'Челюсть':editToothModes.includes(variant.toothMode)?variant.toothMode:'Одиночка',
       bridgeRanges:structuredClone(variant.bridgeRanges?.length?variant.bridgeRanges:variant.toothMode==='Мост'&&selectedTeeth.length>1?[selectedTeeth]:[]),
       editLinkedQuantity:variantNeedsNoTeeth(variant)&&selectedTeeth.length>0,editBridgeStart:null};
+  }
+  function editMaterials(variant){
+    if(state.page==='new-order'||!requiresRestorationMaterial(variant)||!variant.selectedTeeth.length)return '';
+    return `<fieldset class="tech-edit-grid"><legend>Материал реставрации</legend>${variant.selectedTeeth.map(tooth=>{
+      const selected=variant.restorationMaterialsByTooth?.[tooth]||variant.restorationMaterial||'';
+      return `<label>Зуб ${safe(tooth)}<select required data-edit-material="${safe(tooth)}"><option value="">Выберите материал</option>${restorationMaterials.map(name=>`<option ${name===selected?'selected':''}>${safe(name)}</option>`).join('')}</select></label>`;
+    }).join('')}</fieldset>`;
   }
   function editToothPicker(variant){
     if(editUsesQuantity(variant))return `<label class="tech-edit-quantity">Количество<input type="number" data-edit-units min="1" max="99" step="1" required value="${safe(variant.units??1)}"></label>`;
@@ -957,7 +984,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
           <span>Верхняя челюсть</span>${chart}<span>Нижняя челюсть</span>
         </figure>
       </div>
-    </fieldset>`;
+    </fieldset>${editMaterials(variant)}`;
   }
   function refreshEditPicker(card,control){
     const variant=editorVariants()[Number(card.dataset.editVariant)];
@@ -1428,7 +1455,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const values=[...new Set(assignable.map(work=>parentAssignmentValue(work,definition)))];
       const current=values.length===1?values[0]:'';
       const currentEmployee=team.find(employee=>employee.originalName===current);
-      const options=activeTeam().filter(definition.matches);
+      const options=[...activeTeam(),...chiefWorkbenches].filter(definition.matches);
       const mixed=values.length>1;
       const status=assignable.length?`Доступно для назначения: ${assignable.length} из ${works.length}`:'Сейчас нет подзаказов для назначения';
       return `<label class="parent-assignment-field"><span>${affected?`<small>Для: ${safe(affected)}</small>`:''}<small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${skipOption(assignable,definition.role,true)}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
@@ -1686,7 +1713,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }).join('');
     const threshold=Number.isFinite(Number(delivery.freeThreshold))?Number(delivery.freeThreshold):4000,fee=Number.isFinite(Number(delivery.fee))?Number(delivery.fee):500;
     const promoServices=state.pricingDraft.flatMap(category=>category.options.map(option=>({category:category.name,name:typeof option==='string'?option:option.name})));
-    const promoMarkup=state.promoCodesDraft.map((promo,index)=>promoAccordionMarkup(promo,index,`<div class="tech-promo-head"><div class="tech-delivery-settings-grid"><label>Промокод<input type="text" maxlength="40" data-promo-field="code" data-promo-index="${index}" value="${safe(promo.code||'')}"></label><label>Название акции<input type="text" maxlength="120" data-promo-field="name" data-promo-index="${index}" value="${safe(promo.name||'')}"></label></div><label class="tech-promo-active"><input type="checkbox" data-promo-field="active" data-promo-index="${index}" ${promo.active!==false?'checked':''}> Активен</label><button class="tech-pricing-remove" type="button" data-tech-pricing-action="remove-promo" data-promo-index="${index}" aria-label="Удалить промокод">×</button></div>${promoClinicPickerMarkup(promo,index,clients,state.promoCodesDraft)}<h3>Специальные цены по услугам</h3><p class="tech-promo-hint">${promoPricingEnabled?"Оставьте поле пустым, чтобы использовать обычную цену.":"Специальные цены временно отключены. Для всех клиник действует общий прайс."}</p><div class="tech-promo-price-grid">${promoServices.map(service=>{const key=service.category+'|||'+service.name,value=promo.prices?.[key];return `<label><span>${safe(service.category)} · ${safe(service.name)}</span><input type="number" min="0" step="50" placeholder="Обычная цена" data-promo-price ${promoPricingEnabled?"":"disabled"} data-promo-index="${index}" data-promo-key="${safe(key)}" value="${value===undefined?'':Number(value)}"><i>₽</i></label>`}).join('')}</div>`,state.promoOpenIndex===index)).join('');
+    const promoMarkup=state.promoCodesDraft.map((promo,index)=>promoAccordionMarkup(promo,index,`<div class="tech-promo-head"><div class="tech-delivery-settings-grid"><label>Промокод<input type="text" maxlength="40" data-promo-field="code" data-promo-index="${index}" value="${safe(promo.code||'')}"></label><label>Название акции<input type="text" maxlength="120" data-promo-field="name" data-promo-index="${index}" value="${safe(promo.name||'')}"></label><label>Лимит заказов со скидкой<input type="number" min="1" step="1" placeholder="Без лимита" data-promo-field="orderLimit" data-promo-index="${index}" value="${safe(promo.orderLimit??'')}"></label></div><label class="tech-promo-active"><input type="checkbox" data-promo-field="active" data-promo-index="${index}" ${promo.active!==false?'checked':''}> Активен</label><button class="tech-pricing-remove" type="button" data-tech-pricing-action="remove-promo" data-promo-index="${index}" aria-label="Удалить промокод">×</button></div>${promoClinicPickerMarkup(promo,index,clients,state.promoCodesDraft)}<h3>Специальные цены по услугам</h3><p class="tech-promo-hint">${promoPricingEnabled?"Оставьте поле пустым, чтобы использовать обычную цену.":"Специальные цены временно отключены. Для всех клиник действует общий прайс."}</p><div class="tech-promo-price-grid">${promoServices.map(service=>{const key=service.category+'|||'+service.name,value=promo.prices?.[key];return `<label><span>${safe(service.category)} · ${safe(service.name)}</span><input type="number" min="0" step="50" placeholder="Обычная цена" data-promo-price ${promoPricingEnabled?"":"disabled"} data-promo-index="${index}" data-promo-key="${safe(key)}" value="${value===undefined?'':Number(value)}"><i>₽</i></label>`}).join('')}</div>`,state.promoOpenIndex===index)).join('');
     const promoSection='<section class="tech-panel tech-promo-settings"><div class="tech-panel-heading"><div><span class="tech-pricing-kicker">ПРОДАЖИ</span><h2>Промокоды</h2><p>Выберите клиники и задайте для них специальные цены по услугам.</p></div><div><button class="btn outline" data-tech-pricing-action="add-promo">+ Добавить промокод</button><button class="btn primary" data-tech-pricing-action="save-promos" '+(state.promoCodesSaving?'disabled':'')+'>'+(state.promoCodesSaving?'Сохранение…':'Сохранить промокоды')+'</button></div></div>'+(promoMarkup||'<p class="tech-empty">Промокодов пока нет. Добавьте первый код.</p>')+'</section>';
     const urgentClinic=state.urgencyClinic||'all',urgentSettings=delivery.urgency||{defaultPercent:30,clinics:{}},urgentPercent=urgentClinic==='all'?urgentSettings.defaultPercent:urgentSettings.clinics?.[urgentClinic]??urgentSettings.defaultPercent;
     const urgencySection=`<section class="tech-panel tech-urgency-settings"><div class="tech-panel-heading"><div><h2>Срочность</h2><p>Наценка применяется к новым срочным заказам. Желаемую дату подтверждает главный техник.</p></div><button type="button" class="btn primary" data-tech-pricing-action="save-delivery" ${state.deliverySettingsSaving?'disabled':''}>${state.deliverySettingsSaving?'Сохранение…':'Сохранить срочность'}</button></div><div class="tech-delivery-settings-grid"><label>Клиника<select data-urgency-clinic><option value="all" ${urgentClinic==='all'?'selected':''}>Общий процент для всех клиник</option>${clients.filter(client=>!client.deleted).map(client=>`<option value="${safe(client.id)}" ${urgentClinic===client.id?'selected':''}>${safe(client.name)}</option>`).join('')}</select></label><label>Наценка за срочность, %<input type="number" min="0" max="1000" step="0.1" data-urgency-percent value="${safe(urgentPercent??30)}"><small>${urgentClinic==='all'?'Применяется к клиникам без индивидуальной ставки.':'Для выбранной клиники. Остальные используют свои настройки.'}</small></label></div></section>`;
@@ -1956,25 +1983,19 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика',
       quality:'Контроль качества',delivery:'Доставка в клинику',done:'Принято врачом'
     };
+    labelsByRole.doctor='CAD на согласовании у врача';
     const stageByLabel=new Map(productionStages.map(stage=>[stage.label,stage]));
     const visibleStages=[
       productionStages[0],
-      ...route.flow.filter(role=>role!=='doctor'&&(!order.parentOrderId||!['delivery','done'].includes(role)))
+      ...route.flow.filter(role=>!order.parentOrderId||!['delivery','done'].includes(role))
         .map(role=>stageByLabel.get(labelsByRole[role])).filter(Boolean)
     ];
     const reworkRole=order.stage==='На доработке'?(order.reworkKind||'esthetic'):null;
     const estheticActive=order.stage==='Изготовление'&&order.manufacturingStatus===manufacturingStatuses[1];
     const activeLabel=reworkRole?labelsByRole[reworkRole]:estheticActive?labelsByRole.esthetic:null;
-    const activeStage=order.stage==='Согласование CAD'?'Моделирование':order.stage;
+    const activeStage=order.stage;
     const matchesActive=item=>activeLabel?item.label===activeLabel:item.matches.includes(activeStage);
-    let visibleCurrent=visibleStages.findIndex(matchesActive);
-    if(visibleCurrent<0){
-      const legacyStage=productionStages.find(matchesActive);
-      if(legacyStage&&legacyStage.label!=='Принято врачом'&&legacyStage.label!=='Доставка в клинику'){
-        visibleCurrent=visibleStages.findIndex(item=>item.label==='Контроль качества');
-        visibleStages.splice(visibleCurrent,0,legacyStage);
-      }
-    }
+    const visibleCurrent=visibleStages.findIndex(matchesActive);
     const qualityAfter={cad:'Моделирование',preprod:'Аналоговая подготовка',cam:'Изготовление',category1:'Техник первой категории',esthetic:'Доработка и эстетика'}[qualityKind];
     const qualityTimeline=order.stage==='Контроль качества'&&Boolean(qualityAfter);
     const suborderComplete=Boolean(order.parentOrderId&&order.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage));
@@ -2008,6 +2029,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const label=inspecting&&!specialist?qualityStageTitle(qualityKind)
         :item.label==='Контроль качества'?'Финальная ОТК'
         :compactStageLabel(item.label);
+      const routeRole=Object.keys(labelsByRole).find(role=>labelsByRole[role]===item.label);
+      if(order.skippedProductionStages?.[routeRole])return timelineStageMarkup(label,'done',{status:'Пропущен',content:''});
       const steps=specialist?nestedRole(specialist[0],specialist[1],stageState,inspecting):'';
       const content=(progress!=null&&progress>0?stageProgress(progress):'')+steps;
       return timelineStageMarkup(label,stageState,{status:inspecting?'На ОТК':undefined,content});
@@ -2039,7 +2062,6 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     }
     if(!legacy||!order)return;
     const displayStatus=status=>status==='Принял работу'?'В работе':status==='Работа сдана'?'Передал дальше':status;
-    const analog=order.productionType==='analog';
     // Сначала главный техник подтверждает заказ, затем назначает первого
     // специалиста после этапа «Приём / Доставка». CAM/CAD и Эстетист
     // остаются заблокированы до завершения предыдущего этапа.
@@ -2049,7 +2071,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const painterUnlocked=productionAssignmentAllowed(order,'painter');
     const optionMarkup=(role)=>{
       const matches=role==='cad'?employee=>isCadOperatorEmployee(employee):role==='preprod'?isPreprodEmployee:role==='frame'?isFrameEmployee:role==='category1'?isCategory1Employee:isPainterEmployee;
-      const employees=activeTeam().filter(matches);
+      const employees=[...activeTeam(),...chiefWorkbenches].filter(matches);
       const key=state.assignmentPending?.id===order.id&&state.assignmentPending.role===role?state.assignmentPending.name:(role==='cad'?order.cadOperatorKey:role==='preprod'?order.preprodTechnicianKey:role==='frame'?order.frameTechnicianKey:role==='category1'?order.category1TechnicianKey:order.painterKey);
       const current=team.find(employee=>employee.originalName===key),currentInGroup=current&&matches(current);
       return `<option value="">Не назначен</option>${productionAssignmentAllowed(order,role)?skipOption([order],role):''}${current&&!activeTeam().some(employee=>employee.originalName===current.originalName)&&currentInGroup?`<option value="${safe(current.originalName)}" selected disabled>${safe(current.name||current.originalName)} · недоступен</option>`:''}${employees.map(employee=>`<option value="${safe(employee.originalName)}" ${key===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}`;
@@ -2075,12 +2097,13 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const assignmentLabel=(role,label)=>`${label}${specialistStatus(role)?` <small class="tech-assign-status">${safe(specialistStatus(role))}</small>`:''}`;
     const wrapper=document.createElement('div');
     wrapper.className='tech-assign-filters';
-    const childOrder=Boolean(order.parentOrderId)||Boolean(root().querySelector('.tech-assignment-parent-note')),routeRoles=new Set(routeForOrder(order).roles),roleRoutes={preprod:'preprod',cad:'cad',frame:'cam',category1:'category1',painter:'esthetic'};
-    const assignmentFields=(analog?[['preprod','Препрод техник'],['cad','CAD оператор'],['frame','CAM оператор'],['category1','Техник I категории'],['painter','Эстетист']]:[['cad','CAD оператор'],['frame','CAM оператор'],['category1','Техник I категории'],['painter','Эстетист']]).filter(([role])=>role==='cad'?!childOrder:routeRoles.has(roleRoutes[role]));
-    wrapper.innerHTML=assignmentFields.map(([role,label])=>`<label>${assignmentLabel(role,label)}<select data-tech-assign="${safe(order.id)}" data-tech-assign-role="${role}">${optionMarkup(role)}</select></label>`).join('');
-    if(childOrder&&cadUnlocked){
-      wrapper.insertAdjacentHTML('afterbegin',`<label>CAD оператор<select data-tech-assign="${safe(order.id)}" data-tech-assign-role="cad"><option value="">Назначается в общем заказе</option>${skipOption([order],'cad')}</select></label>`);
-    }
+    const routeRoles=new Set(routeForOrder(order).roles),roleRoutes={preprod:'preprod',cad:'cad',frame:'cam',category1:'category1',painter:'esthetic'};
+    const assignmentFields=[['preprod','Препрод техник'],['cad','CAD оператор'],['frame','CAM оператор'],['category1','Техник I категории'],['painter','Эстетист']];
+    wrapper.innerHTML=assignmentFields.map(([role,label])=>{
+      const inRoute=routeRoles.has(roleRoutes[role]);
+      const caption=inRoute?assignmentLabel(role,label):label+' <small class="tech-assign-status">Вне пути производства</small>';
+      return `<label>${caption}<select data-tech-assign="${safe(order.id)}" data-tech-assign-role="${role}" ${inRoute?'':'disabled'}>${optionMarkup(role)}</select></label>`;
+    }).join('');
     const preprodSelect=wrapper.querySelector('[data-tech-assign-role="preprod"]'),frameSelect=wrapper.querySelector('[data-tech-assign-role="frame"]'),category1Select=wrapper.querySelector('[data-tech-assign-role="category1"]'),painterSelect=wrapper.querySelector('[data-tech-assign-role="painter"]'),cadSelect=wrapper.querySelector('[data-tech-assign-role="cad"]');
     if(preprodSelect&&!preprodUnlocked)preprodSelect.disabled=true;
     if(frameSelect&&!frameUnlocked)frameSelect.disabled=true;
@@ -2088,6 +2111,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(painterSelect&&!painterUnlocked)painterSelect.disabled=true;
     if(cadSelect&&!cadUnlocked)cadSelect.disabled=true;
     if(state.assignmentPending)wrapper.querySelectorAll('select').forEach(select=>select.disabled=true);
+    for(const employee of chiefWorkbenches){
+      if(![order.cadOperatorKey,order.frameTechnicianKey,order.painterKey].includes(employee.originalName))continue;
+      wrapper.insertAdjacentHTML('beforeend',`<button type="button" class="btn outline" data-tech-employee-action="enter-cabinet" data-employee-id="${employee.id}">Моя работа · ${employee.specialty}</button>`);
+    }
     legacy.replaceWith(wrapper);
   }
 
@@ -2752,9 +2779,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const index=Number(pricingAction.dataset.promoIndex);state.promoCodesDraft?.splice(index,1);if(state.promoOpenIndex===index)state.promoOpenIndex=-1;else if(state.promoOpenIndex>index)state.promoOpenIndex--;render();return;
     }
     if(pricingAction&&pricingAction.dataset.techPricingAction==='save-promos'){
-      const normalized=(state.promoCodesDraft||[]).map(item=>({...item,code:String(item.code||'').trim().toUpperCase(),name:String(item.name||'').trim(),active:item.active!==false,clinicIds:[...new Set(item.clinicIds||[])],prices:Object.fromEntries(Object.entries(item.prices||{}).filter(([,price])=>(typeof price==='number'||typeof price==='string'&&price.trim()!=='')&&Number.isFinite(Number(price))&&Number(price)>=0&&Number(price)<=100000000).map(([key,price])=>[key,Number(price)]))}));
+      const normalized=(state.promoCodesDraft||[]).map(item=>({...item,orderLimit:item.orderLimit==null||item.orderLimit===''?null:Number(item.orderLimit),code:String(item.code||'').trim().toUpperCase(),name:String(item.name||'').trim(),active:item.active!==false,clinicIds:[...new Set(item.clinicIds||[])],prices:Object.fromEntries(Object.entries(item.prices||{}).filter(([,price])=>(typeof price==='number'||typeof price==='string'&&price.trim()!=='')&&Number.isFinite(Number(price))&&Number(price)>=0&&Number(price)<=100000000).map(([key,price])=>[key,Number(price)]))}));
       if(normalized.some(item=>!/^[A-Z0-9_-]{2,40}$/.test(item.code)))return toast('Промокод должен содержать 2–40 латинских букв, цифр, дефисов или подчёркиваний');
       if(new Set(normalized.map(item=>item.code)).size!==normalized.length)return toast('Промокоды должны быть уникальными');
+      if(normalized.some(item=>item.orderLimit!=null&&(!Number.isSafeInteger(item.orderLimit)||item.orderLimit<1)))return toast('Введите целое положительное число или оставьте лимит пустым');
       state.promoCodesSaving=true;render();
       try{await savePortal('promoCodes',normalized);onPromoCodesUpdate(normalized);state.promoCodesDraft=null;toast('Промокоды и клиники сохранены')}catch(error){toast('Не удалось сохранить промокоды: '+error.message)}finally{state.promoCodesSaving=false;render()}
       return;
@@ -2953,6 +2981,12 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       }
       if(!card)return;
       const index=Number(card.dataset.editVariant),variant=editorVariants()[index];
+      if(field.matches('[data-edit-material]')){
+        variant.restorationMaterialsByTooth=Object.fromEntries(variant.selectedTeeth.map(tooth=>[tooth,variant.restorationMaterialsByTooth?.[tooth]||variant.restorationMaterial||'']));
+        delete variant.restorationMaterial;
+        variant.restorationMaterialsByTooth[field.dataset.editMaterial]=field.value;
+        return;
+      }
       if(field.matches('[data-edit-units]')){variant.units=field.valueAsNumber;refreshEditPrices(field.form);return;}
       if(field.matches('[data-edit-mode]')){
         if(field.value==='Челюсть'||variant.toothMode==='Челюсть'){
@@ -3027,7 +3061,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const select=event.target,parentId=select.dataset.techParentAssign,role=select.dataset.techParentRole,parent=orderById(parentId),name=select.value;
       const definition=parentAssignmentDefinitions.find(item=>item.role===role);
       if(!parent?.serviceWorks?.length||!definition)return;
-      if(name&&!activeTeam().some(employee=>employee.originalName===name&&definition.matches(employee)))return;
+      if(name&&![...activeTeam(),...chiefWorkbenches].some(employee=>employee.originalName===name&&definition.matches(employee)))return;
       if(role==='cad'){
         select.disabled=true;
         (async()=>{
@@ -3053,7 +3087,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     if(event.target.matches('[data-tech-assign]')){
       if(state.assignmentPending)return;
       const id=event.target.dataset.techAssign,name=event.target.value,role=event.target.dataset.techAssignRole;
-      const employee=name?activeTeam().find(item=>item.originalName===name):null,current=orderById(id);
+      const employee=name?[...activeTeam(),...chiefWorkbenches].find(item=>item.originalName===name):null,current=orderById(id);
       if(!current||name&&!employee)return;
       if(!productionAssignmentAllowed(current,role)){render();toast('Назначение недоступно на текущем этапе заказа.');return;}
       const token=portalToken(),expectedRevision=overrides[id]?._revision||0;

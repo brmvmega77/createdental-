@@ -1,5 +1,5 @@
 import {afterProductionStep} from './lab-orders.js';
-import {productionAssignmentAllowed,stageSkipReason} from './production-routes.js';
+import {chiefWorkbenches,productionAssignmentAllowed,stageSkipReason} from './production-routes.js';
 import {assignmentChange,employeeFlowRole} from './flow-rules.js';
 
 const roles={preprod:{field:'preprodTechnician',flow:'preprod'},cad:{field:'cadOperator',flow:'cad'},frame:{field:'frameTechnician',flow:'cam'},category1:{field:'category1Technician',flow:'category1'},painter:{field:'painter',flow:'esthetic'}};
@@ -13,7 +13,7 @@ export function orderAssignmentUpdate(snapshot,id,input){
  if(!definition||typeof input.employeeId!=='string'||!Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0)throw failure(400,'invalid_assignment','Неверные данные назначения');
  if((before._revision||0)!==input.expectedRevision)throw failure(409,'assignment_conflict','Этот заказ изменился. Данные обновлены; проверьте этап и повторите назначение.');
  if(order.labWorkIds?.length||!productionAssignmentAllowed({...order,...before},input.role))throw failure(409,'assignment_stage_unavailable','Назначение недоступно на текущем этапе заказа.');
- const employee=input.employeeId?snapshot.employees.find(item=>item.id===input.employeeId&&item.status==='active'&&!item.deleted):null;
+ const employee=input.employeeId?[...snapshot.employees,...chiefWorkbenches].find(item=>item.id===input.employeeId&&item.status==='active'&&!item.deleted):null;
  if(input.employeeId&&(!employee||employeeFlowRole(employee)!==definition.flow))throw failure(409,'employee_unavailable','Сотрудник недоступен или имеет другую специализацию.');
  const name=employee?.originalName||employee?.name||'',frame=before.frameTechnician||before.technician||'',painter=before.painter||before.ceramicist||'',cad=before.cadOperator||'';
  const change=input.role==='preprod'?{preprodTechnician:name,assignee:name||cad}:

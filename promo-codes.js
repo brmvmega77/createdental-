@@ -2,6 +2,21 @@ import {withUrgencyPrice} from './urgent-work.js';
 import {estimateWork,rubles,promoPriceForSelection} from './work-catalog.js';
 export const normalizePromoCode=value=>String(value||'').trim().toUpperCase();
 export const validPromoCode=value=>/^[A-Z0-9_-]{2,40}$/.test(normalizePromoCode(value));
+export function promoUsedOrders(rule,orders=[]){
+ if(Number.isSafeInteger(rule?.usedOrders))return rule.usedOrders;
+ return orders.filter(order=>!order.parentOrderId&&order.promoCode&&normalizePromoCode(order.promoCode)===normalizePromoCode(rule.code)&&order.promoDiscountApplied!==false).length;
+}
+export function availablePromoRule(rules,code,orders=[]){
+ const rule=rules?.find(item=>item.active!==false&&normalizePromoCode(item.code)===normalizePromoCode(code));
+ return rule&&(rule.orderLimit==null||promoUsedOrders(rule,orders)<rule.orderLimit)?rule:null;
+}
+export function orderHasPromoDiscount(order,rule){
+ return Boolean(rule&&order.variants?.some(variant=>{
+   const work=variant.workId||variant.work,option=variant.serviceId||variant.workOption;
+   const special=promoPriceForSelection(rule.prices,work,option),standard=estimateWork({work,option}).price;
+   return special!=null&&Number.isFinite(standard)&&variant.unitPrice===special&&special<standard;
+ }));
+}
 export function promoRegistrationLink(code,origin){
  if(!validPromoCode(code))return '';
  const link=new URL('/register',origin);link.searchParams.set('promo',normalizePromoCode(code));return link.href;

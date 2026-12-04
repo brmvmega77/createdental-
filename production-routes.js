@@ -8,6 +8,13 @@ const text = value => String(value || '').toLocaleLowerCase('ru-RU').replace(/ё
 
 const category = value => text(value).replace(/[^а-яa-z0-9]+/gi, ' ').trim();
 
+// Each chief workbench uses the ordinary employee workflow for its specialty.
+export const chiefWorkbenches=[
+  {role:'cad',specialty:'CAD оператор'},
+  {role:'frame',specialty:'CAM оператор'},
+  {role:'painter',specialty:'Эстетист'}
+].map(({role,specialty})=>({id:'chief-work-'+role,originalName:'Главный техник · '+specialty,name:'Главный техник',specialty,status:'active'}));
+
 export const productionStageDefinitions = [
   {id:'intake',label:'Прием заказа',description:'Принять заказ в производство'},
   {id:'preprod',label:'Препрод техник',description:'Подготовка аналогового заказа'},
@@ -164,7 +171,7 @@ export function defaultProductionFlowForService(work='',service='',productionTyp
 }
 
 export function configuredProductionFlowForService(work='',service='',productionType='digital',catalog=[]){
-  const selection=resolveWorkSelection(work,service);
+  const selection=resolveWorkSelection(work,service,catalog.length?catalog:undefined);
   const option=selection.option;
   const context=productionContextForService(selection.category?.name||work,option?.name||service,productionType);
   const fallback=defaultProductionFlowForService(selection.category?.name||work,option?.name||service,productionType);
@@ -220,11 +227,11 @@ export function productionAssignmentAllowed(order={},role){
  const normalized={frame:'cam',painter:'esthetic'}[role]||role;
  const stage=order.stage||'Ожидает распределения';
  if(['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения','Контроль качества','Согласование CAD','Работа принята','В доставке','Принято доктором','Готово к выдаче','Отменён'].includes(stage))return false;
- const legacyActive=normalized==='esthetic'&&order.stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика'&&Boolean(order.painter||order.ceramicist);
- if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized)&&!legacyActive)return false;
+ if((order.work||order.variants?.length)&&!routeForOrder(order).roles.includes(normalized))return false;
  if(stage==='На доработке')return order.reworkKind===normalized;
  if(order.skippedProductionStages?.[normalized])return false;
- if(normalized==='preprod')return order.productionType==='analog'&&['Подготовка','Препрод'].includes(stage);
+ if(stage==='Подготовка'&&order.pendingProductionRole&&routeForOrder(order).roles.includes(order.pendingProductionRole))return normalized===order.pendingProductionRole;
+ if(normalized==='preprod')return ['Подготовка','Препрод'].includes(stage)&&!order.preprodQualityApprovedAt&&(!order.work&&!order.variants?.length?order.productionType==='analog':true);
  if(normalized==='cad')return stage==='Моделирование'||stage==='Подготовка'&&cadIntakeReady(order);
  if(normalized==='cam')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Каркасиста';
  if(normalized==='esthetic')return stage==='Изготовление'&&order.manufacturingStatus==='В работе у Красильщика';
