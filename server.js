@@ -6,6 +6,7 @@ import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-noti
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
 import {orderAssignmentUpdate,skipAssignmentStages} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
+import {createStaffChatPush,isStaffPushToken} from './staff-chat-push.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
 import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
@@ -30,7 +31,7 @@ import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
 import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
-import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
+import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,sessionForKey,sessionKey,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
@@ -1900,11 +1901,37 @@ async function persistNotificationReads(){
   });
   await notificationReadQueue;
 }
-const staffChats=createStaffChatStore({file:path.join(root,'.data','staff-chats.json'),snapshot:portalSnapshot,chiefs:chiefMessageRecipients,canAccessOrder,workerAvatar:id=>workerAccountProfile(id).avatar});
+function activeStaffPushRegistration(device){
+ const current=sessionForKey(device?.sessionKey);
+ if(!current||current.chiefVisit||device.recipientId!==`${current.role}:${current.subjectId}`)return false;
+ if(current.role==='worker'){
+  const worker=portalEmployee(current.subjectId);
+  return worker?.status==='active'&&!worker.deleted;
+ }
+ return current.role==='technician'&&chiefMessageRecipients().some(chief=>chief.id===current.subjectId);
+}
+const staffPushDataDir=process.env.DATA_DIR||path.join(root,'.data');
+const staffChatPush=createStaffChatPush({
+ file:path.join(staffPushDataDir,'staff-push-devices.json'),
+ credentialsFile:process.env.FIREBASE_SERVICE_ACCOUNT_FILE||process.env.GOOGLE_APPLICATION_CREDENTIALS,
+ isActive:activeStaffPushRegistration
+});
+const staffChats=createStaffChatStore({file:path.join(root,'.data','staff-chats.json'),snapshot:portalSnapshot,chiefs:chiefMessageRecipients,canAccessOrder,workerAvatar:id=>workerAccountProfile(id).avatar,onMessage:staffChatPush.send});
 async function handleStaffChats(req,res,url){
  const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
  if(!['worker','technician'].includes(user.role))return json(res,403,{error:'Внутренняя переписка доступна только сотрудникам'});
  try{
+  if(url.pathname==='/api/staff-chat/push-device'){
+   if(!['PUT','DELETE'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
+   const key=sessionKey(req.headers['x-portal-token']),recipientId=`${user.role}:${user.subjectId}`;
+   if(!activeStaffPushRegistration({sessionKey:key,recipientId}))return json(res,403,{error:'Уведомления доступны только сотрудникам'});
+   let body;
+   try{body=await readBody(req,4096)}catch{return json(res,400,{error:'Неверные данные устройства'})}
+   if(!isStaffPushToken(body?.token))return json(res,400,{error:'Неверный токен устройства'});
+   if(req.method==='PUT')await staffChatPush.register(body.token,key,recipientId);
+   else await staffChatPush.unregister(body.token,key);
+   return json(res,200,{ok:true});
+  }
   if(req.method==='POST'&&url.pathname==='/api/staff-chat/files/init'){
    const body=await readBody(req,12000),target=staffChats.uploadPair(user,body.peerId);let description;
    try{description=validateUploadDescription({...body,purpose:'message-file'})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}

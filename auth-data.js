@@ -7,7 +7,7 @@ const sessionFile=process.env.SESSION_DATA_FILE||path.join(process.cwd(),'.data'
 let accounts=[];
 try{accounts=JSON.parse(fs.readFileSync(file,'utf8'))}catch(error){if(error.code!=='ENOENT')throw error}
 let sessions=new Map();
-const sessionKey=token=>'sha256:'+createHash('sha256').update(String(token||'')).digest('hex');
+export const sessionKey=token=>'sha256:'+createHash('sha256').update(String(token||'')).digest('hex');
 try{const stored=JSON.parse(fs.readFileSync(sessionFile,'utf8'));if(Array.isArray(stored))sessions=new Map(stored.filter(([key,item])=>String(key).startsWith('sha256:')&&item?.expires>Date.now()))}catch(error){if(error.code!=='ENOENT')throw error}
 let queue=Promise.resolve();
 
@@ -132,7 +132,10 @@ export function issueSession(role,subjectId,displayName='',accountId=''){
   return token;
 }
 export function sessionFor(token){
-  const key=sessionKey(token),session=sessions.get(key);
+  return sessionForKey(sessionKey(token));
+}
+export function sessionForKey(key){
+  const session=sessions.get(key);
   if(!session)return null;
   if(session.expires<Date.now()){sessions.delete(key);try{saveSessions()}catch(error){console.error('Unable to persist expired session cleanup:',error.message)}return null}
   if(session.chiefSession)return {role:session.role,subjectId:session.subjectId,displayName:'Главный техник',chiefVisit:true,expires:session.expires};
