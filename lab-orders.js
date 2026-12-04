@@ -96,13 +96,21 @@ export function syncSharedCadApproval(works,overrides){
   overrides[work.id]={...detail,...(onCad?afterProductionStep(work,'cad',at):{}),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:at,cadReview:work.id===source.work.id?clone(source.review):{...clone(source.review),sharedFrom:source.work.id}};
  }
 }
-function repairFinishingDetail(work,detail){
+function repairFinishingDetail(work,detail,previousCatalog){
  if(!detail)return detail;
  const flow=productionFlowForOrder(work).flow,step=productionStep(work,detail);
  // Old confirmations recorded intake even when the configured first specialist was CAM or finishing.
  if(detail.stage==='Подготовка'&&!detail.preprodTechnician&&!detail.cadOperator&&!detail.assignee){
   const next=flow.find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id)&&!detail.skippedProductionStages?.[id]&&!detail[id+'QualityApprovedAt']);
   if(next&&!['preprod','cad'].includes(next))return {...detail,...stageEntry(next,new Date().toISOString())};
+ }
+ // A catalogue edit can remove a stage while the line is waiting for its first assignee.
+ if(previousCatalog&&Object.hasOwn(roleFields,step)&&!flow.includes(step)&&!detail.qualityRequest&&!detail.assignee&&
+    !roleFields[step].some(field=>!field.endsWith('Status')&&detail[field])){
+  const previousFlow=productionFlowForOrder(work,previousCatalog).flow;
+  const past=new Set(previousFlow.slice(0,Math.max(0,previousFlow.indexOf(step))));
+  const next=flow.find(role=>Object.hasOwn(roleFields,role)&&!past.has(role)&&!detail.skippedProductionStages?.[role]&&!detail[role+'QualityApprovedAt']);
+  return {...detail,...stageEntry(next||'quality',new Date().toISOString())};
  }
  if(!['esthetic','category1'].includes(step)||flow.includes(step))return detail;
  const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':flow.includes('category1')?'category1':'quality',new Date().toISOString()),reworkKind:'',reworkNeedsAssignment:false};
@@ -123,6 +131,7 @@ function inheritedDetail(parent,work,detail,state){
  return result;
 }
 export function reconcileLabOrders(state,previousState=null,changedKey=''){
+ const previousCatalog=changedKey==='workCatalog'?previousState?.workCatalog:undefined;
  const previous=previousState||state,oldById=new Map((previous.orders||[]).map(order=>[order.id,order]));
  const incomingById=new Map(state.orders.map(order=>[order.id,order])),allocatedIds=new Set(state.orders.map(order=>order.id)),overrides={...state.orderOverrides},orders=[];
  for(const source of state.orders.filter(order=>!isLabWork(order))){
@@ -144,7 +153,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   }))parent.deadlineOverride=true;
   if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
-  if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id]);if(detail)overrides[parent.id]=detail;
+  if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id],previousCatalog);if(detail)overrides[parent.id]=detail;
    if(detail?.stage==='Согласование CAD'&&!requiresDoctorCadApproval({...parent,...detail})){overrides[parent.id]={...detail,...afterProductionStep(parent,'cad',detail.qualityApprovedAt||new Date().toISOString()),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:detail.qualityApprovedAt||new Date().toISOString(),cadReview:{...detail.cadReview,status:'not-required'}};}
    orders.push(parent);continue;}
   const childIds=[],annotated=[];let subtotal=0,nextWorkNumber=Number(parent.nextLabWorkNumber)||1;
@@ -180,7 +189,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   if(changedKey==='orderOverrides'&&old.stage==='На доработке'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'На доработке',reworkKind:'pending',reworkNeedsAssignment:true,reworkReason:old.reworkReason,reworkAt:old.reworkAt};
   if(parent.status==='Отменён')for(const id of childIds)overrides[id]={...overrides[id],stage:'Отменён'};
   for(const id of childIds){
-   const work=orders.find(item=>item.id===id);overrides[id]=repairFinishingDetail(work,overrides[id]);
+   const work=orders.find(item=>item.id===id);overrides[id]=repairFinishingDetail(work,overrides[id],previousCatalog);
    const detail=overrides[id]||{},decision=detail.qualityDecision;
    if(detail.stage==='Изготовление'&&detail.manufacturingStatus==='В работе у Красильщика'&&decision?.kind==='cam'&&decision.result==='approved'&&!detail.qualityRequest&&!detail.painter&&!detail.ceramicist&&!detail.painterStatus&&!detail.ceramicistStatus){
     const next=afterProductionStep(work,'cam',decision.at);
