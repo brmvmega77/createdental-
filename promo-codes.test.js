@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {applyPromoAssignments,promoRulesWithClients,promoRegistrationLink,priceNewClinicOrder} from './promo-codes.js';
+import {promoUsedOrders,applyPromoAssignments,promoRulesWithClients,promoRegistrationLink,priceNewClinicOrder} from './promo-codes.js';
 import {workCatalog} from './work-catalog.js';
 
 const clinics=[{id:'clinic-a',name:'Клиника А',email:'a@example.test',approved:true},{id:'clinic-b',name:'Клиника Б',email:'b@example.test',approved:true},{id:'deleted',name:'Удалена',deleted:true}];
@@ -33,6 +33,13 @@ test('new orders use the clinic promo prices while unassigned and inactive codes
  const regular=priceNewClinicOrder(order,{},[rule('FORGED')]);assert.equal(regular.promoCode,'');assert.ok(regular.servicesTotal>1800);
  const inactive=priceNewClinicOrder(order,{promoCode:'WELCOME'},[{...rule('WELCOME'),active:false}]);assert.equal(inactive.servicesTotal,regular.servicesTotal);
  const zero=priceNewClinicOrder(order,{promoCode:'WELCOME'},[{...rule('WELCOME'),prices:{'Реставрации|||PMMA коронка CAD/CAM':0}}],{freeThreshold:0,fee:500});assert.equal(zero.servicesTotal,0);assert.equal(zero.deliveryFee,0);
+});
+
+test('historical promo usage counts discounted commercial orders once',()=>{
+ const line={work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[11],unitPrice:900,baseUnitPrice:4000};
+ const old={id:'a',promoCode:'WELCOME',variants:[line,line]};
+ const full={...old,id:'b',variants:[{...line,unitPrice:4000}]};
+ assert.equal(promoUsedOrders(rule('WELCOME'),[old,{...old,parentOrderId:'a'},full]),1);
 });
 
 test('registration links open the registration form with a canonical promo query',()=>{

@@ -1,10 +1,19 @@
+import {orderServicePricing} from './order-price-display.js';
 import {withUrgencyPrice} from './urgent-work.js';
 import {estimateWork,rubles,promoPriceForSelection} from './work-catalog.js';
 export const normalizePromoCode=value=>String(value||'').trim().toUpperCase();
 export const validPromoCode=value=>/^[A-Z0-9_-]{2,40}$/.test(normalizePromoCode(value));
 export function promoUsedOrders(rule,orders=[]){
  if(Number.isSafeInteger(rule?.usedOrders))return rule.usedOrders;
- return orders.filter(order=>!order.parentOrderId&&order.promoCode&&normalizePromoCode(order.promoCode)===normalizePromoCode(rule.code)&&order.promoDiscountApplied!==false).length;
+ return orders.filter(order=>{
+   if(order.parentOrderId||!order.promoCode||normalizePromoCode(order.promoCode)!==normalizePromoCode(rule.code))return false;
+   if(typeof order.promoDiscountApplied==='boolean')return order.promoDiscountApplied;
+   const lines=order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth}];
+   return lines.some(line=>{
+     const {amount,baseAmount}=orderServicePricing(order,line,lines.length===1);
+     return Number.isFinite(amount)&&Number.isFinite(baseAmount)&&amount<baseAmount;
+   });
+ }).length;
 }
 export function availablePromoRule(rules,code,orders=[]){
  const rule=rules?.find(item=>item.active!==false&&normalizePromoCode(item.code)===normalizePromoCode(code));
