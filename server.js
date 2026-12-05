@@ -2083,6 +2083,35 @@ async function handleFinanceTelegram(req,res){
   }
 }
 
+async function handleDeliveryReceipt(req,res,url){
+  const user=session(req);
+  if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(user.role!=='clinic')return json(res,403,{error:'Откройте заказ в кабинете клиники'});
+  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+  const id=url.pathname.split('/')[3];
+  const actor={role:user.chiefVisit?'technician':'clinic',name:actorName(user)};
+  for(let attempt=0;attempt<3;attempt++){
+    const snapshot=portalSnapshot();
+    const order=snapshot.orders.find(item=>item.id===id&&item.clinicId===user.subjectId&&!isLabWork(item));
+    if(!order)return json(res,404,{error:'Заказ не найден'});
+    const detail=snapshot.orderOverrides[id]||{};
+    const stage=detail.stage||order.status;
+    if(order.status==='Отменён')return json(res,409,{error:'Заказ отменён'});
+    if(['Принято доктором','Принято'].includes(stage))return json(res,200,{ok:true});
+    if(!['В доставке','В пути к вам'].includes(stage))return json(res,409,{error:'Принять работу можно после передачи в доставку'});
+    const receipt={...detail,stage:'Принято доктором',doctorAcceptedAt:new Date().toISOString()};
+    try{
+      await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:receipt},actor,{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+      return json(res,200,{ok:true});
+    }catch(error){
+      if(error.message==='collection_conflict')continue;
+      console.error('Delivery receipt failed:',error.message);
+      return json(res,500,{error:'Не удалось сохранить приёмку'});
+    }
+  }
+  return json(res,409,{error:'Заказ обновляется. Повторите приёмку.'});
+}
+
 async function handleOrderRework(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.chiefVisit)return json(res,403,{error:'Решение по доставленной работе принимает клиника'});
@@ -2098,8 +2127,8 @@ async function handleOrderRework(req,res,url){
   const reason=String(body.reason||'').trim();
   if(reason.length<5||reason.length>2000)return json(res,400,{error:'Опишите причину доработки (от 5 до 2000 символов)'});
   const next={...snapshot.orderOverrides,[id]:{...old,stage:'На доработке',reworkKind:'pending',reworkNeedsAssignment:true,reworkReason:reason,reworkAt:new Date().toISOString()}};
-  try{await replacePortalCollection('orderOverrides',next,{role:'clinic',name:actorName(user)});return json(res,200,{ok:true})}
-  catch{return json(res,500,{error:'Не удалось сохранить запрос на доработку'})}
+  try{await replacePortalCollection('orderOverrides',next,{role:'clinic',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});return json(res,200,{ok:true})}
+  catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Заказ изменился. Обновите страницу.'});return json(res,500,{error:'Не удалось сохранить запрос на доработку'})}
 }
 
 async function passwordChange(req,res,url){
@@ -2639,6 +2668,7 @@ const requestHandler=async (req,res) => {
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/cad-preview-link$/.test(url.pathname))return handleCadPreviewLink(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/group-cad$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/confirm$/.test(url.pathname))return handleOrderConfirmation(req,res,url);
+  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/accept-delivery$/.test(url.pathname))return handleDeliveryReceipt(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/assignment$/.test(url.pathname))return handleOrderAssignment(req,res,url);
   if(url.pathname.startsWith('/api/orders/')&&(url.pathname.endsWith('/files')||url.pathname.endsWith('/rework')||url.pathname.endsWith('/cad-review')||url.pathname.endsWith('/client-request')||url.pathname.endsWith('/milling')||url.pathname.endsWith('/delivery'))){
     try{return url.pathname.endsWith('/delivery')?await handleGroupDelivery(req,res,url):url.pathname.endsWith('/client-request')?await handleClientRequestCreate(req,res,url):url.pathname.endsWith('/cad-review')?await handleCadReview(req,res,url):url.pathname.endsWith('/rework')?await handleOrderRework(req,res,url):url.pathname.endsWith('/milling')?await handleOrderMilling(req,res,url):await handleOrderFiles(req,res,url)}catch(error){console.error('Order request failed:',error.message);return json(res,500,{error:'Ошибка обработки заказа'})}

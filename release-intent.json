@@ -1,24 +1,14 @@
 {
-  "task": "Маршруты и исполнители услуг, учёт доставки, редактирование материалов и лимиты промокодов",
-  "baseRelease": "20261203T200323Z-a057cddb0014",
-  "baseCommit": "a057cddb0014e465f7e4d89680f5308a8a9203bf",
+  "task": "Приёмка доставленного заказа в кабинете клиники, включая вход главного техника",
+  "baseRelease": "20261204T155804Z-400fdc95a9db",
+  "baseCommit": "400fdc95a9dbf6a82ed0ad6761fbc3cb91e95636",
   "files": [
     "app.js",
     "index.html",
-    "lab-orders.js",
-    "order-assignment.js",
-    "order-revision.js",
-    "portal-data.js",
-    "production-routes.js",
-    "promo-codes.js",
-    "promo-codes.test.js",
+    "portal-client.js",
     "release-intent.json",
     "server.js",
-    "technician.js",
-    "tools/order-assignment.test.mjs",
-    "work-catalog.js",
-    "worker-upload.test.js",
-    "worker.js"
+    "tools/clinic-cabinet-access.test.mjs"
   ],
   "removals": []
 }
