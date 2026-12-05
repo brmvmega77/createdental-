@@ -51,11 +51,11 @@ test('reassignment cannot erase a pending quality review and an untyped review c
  assert.throws(()=>assignmentChange(order,{...order,frameTechnician:'new',qualityRequest:null}),/assignment_under_review/);
  assert.equal(qualityApprovalChange({...order,qualityRequest:null},'',new Date().toISOString()),null);
 });
-test('deadline edits reject weekends, impossible dates, past dates and insufficient production time',()=>{
+test('deadline edits allow weekends once the production term has elapsed and reject early or invalid dates',()=>{
  const order={variants:[variant],createdAt:'2026-10-22T12:00:00Z'};
  for(const date of ['24.10.2026','31.02.2027','23.10.2026'])assert.ok(orderDeadlineError(order,date));
  assert.ok(orderDeadlineError(order,'01.10.2026',{notBefore:new Date('2026-10-23T12:00:00Z')}));
- assert.equal(orderDeadlineError(order,'30.11.2026'),'');
+ for(const date of ['28.11.2026','29.11.2026','30.11.2026'])assert.equal(orderDeadlineError(order,date),'');
 });
 test('renamed jaw categories keep the Telegram jaw picker instead of ordinary tooth mode',()=>{
  const previous=structuredClone(workCatalog),renamed=structuredClone(workCatalog);renamed.find(c=>c.name==='Каппы').name='Шины и каппы';

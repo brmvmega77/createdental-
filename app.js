@@ -11,7 +11,7 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,acceptDelivery,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=delivery-receipt-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {implantSystems,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationToothConflict,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isWorkingDay,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {implantSystems,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationToothConflict,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
@@ -975,8 +975,8 @@ function datePickerControl(field='due'){
   const minimumDue=field==='due'&&!state.form.urgent?currentEarliestDueIso():'',days=new Date(year,month+1,0).getDate(),leading=(view.getDay()+6)%7;
   const cells=Array.from({length:leading},()=>'<span class="date-picker-empty"></span>');
   for(let day=1;day<=days;day++){
-    const dateKey=`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,date=dateValueParts(dateKey);
-    const blocked=birth?dateKey>todayIso:urgentDate?dateKey<todayIso:!isWorkingDay(date)||(minimumDue&&dateKey<minimumDue);
+    const dateKey=`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const blocked=birth?dateKey>todayIso:dateKey<todayIso||(minimumDue&&dateKey<minimumDue);
     cells.push(`<button type="button" class="date-picker-day ${dateKey===value?'selected':''} ${dateKey===todayIso?'today':''} ${blocked?'disabled':''}" ${blocked?`disabled title="${birth?'Дата рождения не может быть в будущем':urgentDate?'Дата не может быть в прошлом':'Недоступно для выбранной услуги'}"`:`data-action="date-select" data-value="${dateKey}"`}>${day}</button>`);
   }
   const open=state.datePickerOpen&&state.datePickerField===field,yearOpen=open&&state.datePickerYearOpen,monthOpen=open&&birth&&!yearOpen&&state.datePickerMonthOpen;
@@ -2085,8 +2085,7 @@ function advanceOrderStep(){
   if(state.step===2){
     const due=dateValueParts(state.form.due),dueIso=isoDateLocal(due),minimumDue=currentEarliestDueIso();
     if(!due&&(minimumDue||state.form.urgent)){notify('Укажите желаемый срок готовности');return false}
-    if(state.form.urgent&&dueIso<isoDateLocal(new Date())){notify('Желаемый срок не может быть в прошлом');return false}
-    if(!state.form.urgent&&!isWorkingDay(due)){notify('Срок сдачи должен приходиться на рабочий день');return false}
+    if(due&&dueIso<isoDateLocal(new Date())){notify('Желаемый срок не может быть в прошлом');return false}
     if(!state.form.urgent&&minimumDue&&dueIso<minimumDue){notify(`Для выбранных услуг минимальный срок — ${displayIsoDate(minimumDue)}`);return false}
   }
   if(state.step===2&&(!requireOrderShade()||!requireRestorationMaterials()))return false;

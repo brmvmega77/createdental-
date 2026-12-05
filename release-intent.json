@@ -1,14 +1,14 @@
 {
-  "task": "Приёмка доставленного заказа в кабинете клиники, включая вход главного техника",
-  "baseRelease": "20261204T155804Z-400fdc95a9db",
-  "baseCommit": "400fdc95a9dbf6a82ed0ad6761fbc3cb91e95636",
+  "task": "Выбор субботы и воскресенья для сдачи после расчётного срока производства",
+  "baseRelease": "20261205T112225Z-69aa6d5ee986",
+  "baseCommit": "69aa6d5ee9866d2c5fd361145d30b15e3f212585",
   "files": [
     "app.js",
     "index.html",
-    "portal-client.js",
+    "order-revision.test.js",
     "release-intent.json",
-    "server.js",
-    "tools/clinic-cabinet-access.test.mjs"
+    "tools/urgent-work-ui.test.mjs",
+    "work-catalog.js"
   ],
   "removals": []
 }
