@@ -36,7 +36,7 @@ import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskFolderFiles,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
-import {requiresRestorationShade,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
+import {implantSystems,isProstheticVariant,requiresRestorationShade,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
@@ -201,7 +201,8 @@ const cadHtmlCache=new Map();
 const cadHtmlInflight=new Map();
 let cadHtmlCacheBytes=0;
 const cadHtmlCacheLimit=24*1024*1024;
-function orderDeadlineValidation(order){return orderDeadlineError(order)}
+// Intake confirms the due date already recorded for this order.
+function orderDeadlineValidation(order){return orderDeadlineError(order,order.date,{unrestricted:true})}
 function orderCatalogIsValid(order){
   const variants=Array.isArray(order?.variants)&&order.variants.length?order.variants:[{work:order?.work,workOption:order?.material}];
   return variants.length>0&&variants.every(variant=>Boolean(resolveWorkSelection(variant?.workId||variant?.work,variant?.serviceId||variant?.workOption).option));
@@ -551,7 +552,8 @@ function chiefOrderInput(draft,snapshot){
   const variants=draft.variants.map(line=>{
     if(!line||!Array.isArray(line.selectedTeeth)||!line.selectedTeeth.every(tooth=>Number.isInteger(tooth)&&tooth>=11&&tooth<=48&&tooth%10>=1&&tooth%10<=8))throw new Error('Проверьте выбранные зубы');
     if(line.units!=null&&(!Number.isSafeInteger(line.units)||line.units<1))throw new Error('Проверьте количество единиц');
-    return {work:line.work,workOption:line.workOption,toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
+    if(line.implantSystem&&(!isProstheticVariant({work:line.work,workOption:line.workOption})||!implantSystems.includes(line.implantSystem)))throw new Error('Выберите систему имплантатов из списка для позиции протетики');
+    return {work:line.work,workOption:line.workOption,...(line.implantSystem?{implantSystem:line.implantSystem}:{}),toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
       ...(line.unitPrice!=null?{unitPrice:line.unitPrice}:{}),...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
   });
   if(typeof draft.date!=='string')throw new Error('Укажите корректную дату срока');
@@ -755,7 +757,7 @@ async function handlePortal(req,res,url){
       const acceptanceDeadlineViolation=[...ids].map(id=>{
         const old=snapshot.orderOverrides[id]||{},next=value[id]||{},order=snapshot.orders.find(item=>item.id===id),oldStage=old.stage||'Ожидает распределения';
         if(!order||!['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(oldStage)||next.stage!=='Подготовка')return '';
-        return orderDeadlineValidation({...order,acceptedAt:new Date()});
+        return orderDeadlineValidation(order);
       }).find(Boolean);
       if(acceptanceDeadlineViolation)return json(res,409,{error:acceptanceDeadlineViolation});
       if([...ids].some(id=>snapshot.orderOverrides[id]?.stage==='Контроль качества'&&!snapshot.orderOverrides[id].qualityRequest?.kind&&value[id]&&(value[id].stage!=='Контроль качества'||value[id].qualityRequest?.kind)))return json(res,409,{error:'Этап ОТК не определён. Верните заказ на конкретный этап доработки.'});
@@ -1675,7 +1677,7 @@ async function handleOrderConfirmation(req,res,url){
  const works=isLabGroup(order)?snapshot.orders.filter(item=>item.parentOrderId===id):[order];
  const pending=works.filter(item=>isAwaitingConfirmation(snapshot.orderOverrides[item.id]));
  if(!pending.length)return json(res,200,{ok:true,alreadyConfirmed:true});
- for(const work of pending){const issue=orderDeadlineValidation({...work,acceptedAt:new Date()});if(issue)return json(res,409,{error:issue});}
+ for(const work of pending){const issue=orderDeadlineValidation(work);if(issue)return json(res,409,{error:issue});}
  const at=new Date().toISOString(),overrides={...snapshot.orderOverrides};
  for(const work of pending)overrides[work.id]={...overrides[work.id],...afterProductionStep(work,'intake',at),confirmedAt:at};
  overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{})};

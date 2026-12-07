@@ -18,7 +18,7 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  while([0,6].includes(nextWorkday.getDay()))nextWorkday.setDate(nextWorkday.getDate()+1);
  const shortDue=nextWorkday.toLocaleDateString('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit'});
  const group=priceNewClinicOrder({...normal,id:'GROUP',date:shortDue,createdAt:new Date().toISOString(),variants:[variant,{...variant,workOption:category.options[1].name,selectedTeeth:[21]}]},{id:'clinic-a'});
- fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[urgent,normal,group],clients:[{id:'clinic-a',name:'Тестовая клиника',approved:true},{id:'clinic-b',name:'Другая клиника',approved:true,doctors:[{id:'dr-b',name:'Тестовый врач',specialty:'Ортопед',active:true}]}],employees:[{id:'worker',name:'Техник',originalName:'Техник',specialty:'CAD оператор',status:'active'}],orderOverrides:{URGENT:{stage:'Ожидает распределения',cadOperator:'Техник'},NORMAL:{stage:'Подготовка',cadOperator:'Техник',cadOperatorStatus:'Ожидает принятия',paidAmount:700}},orderHistory:[],tasks:[]}));
+ fs.writeFileSync(path.join(data,'portal.json'),JSON.stringify({orders:[urgent,normal,group,{...normal,id:'LATE-INTAKE',createdAt:'2024-12-01T10:00:00Z',date:'16.12.2024'}],clients:[{id:'clinic-a',name:'Тестовая клиника',approved:true},{id:'clinic-b',name:'Другая клиника',approved:true,doctors:[{id:'dr-b',name:'Тестовый врач',specialty:'Ортопед',active:true}]}],employees:[{id:'worker',name:'Техник',originalName:'Техник',specialty:'CAD оператор',status:'active'}],orderOverrides:{URGENT:{stage:'Ожидает распределения',cadOperator:'Техник'},NORMAL:{stage:'Подготовка',cadOperator:'Техник',cadOperatorStatus:'Ожидает принятия',paidAmount:700}},orderHistory:[],tasks:[]}));
  fs.writeFileSync(path.join(data,'accounts.json'),'[]');fs.writeFileSync(path.join(data,'sessions.json'),JSON.stringify(['chief','clinic-a','clinic-b','worker'].map(id=>['sha256:'+createHash('sha256').update('urgent-'+id).digest('hex'),{role:id==='chief'?'technician':id==='worker'?'worker':'clinic',subjectId:id,expires:Date.now()+3600000}])));
  const bootstrap=path.join(dir,'start.mjs');fs.writeFileSync(bootstrap,`const nativeFetch=globalThis.fetch;globalThis.fetch=(url,options)=>String(url).startsWith('https://cloud-api.yandex.net/')?Promise.resolve(new Response(JSON.stringify({public_url:'https://example.invalid/test-order'}),{status:200})):nativeFetch(url,options);await import(${JSON.stringify(pathToFileURL(path.join(root,'server.js')).href)});`);
  const port=57000+Math.floor(Math.random()*1000);let child,errors='';
@@ -69,6 +69,10 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  assert.equal((await api('chief','/api/portal/orders','PUT',chief.orders.map(o=>o.id==='NORMAL'?{...o,date:'31.02.2026'}:o))).status,400);
  await stop();await start();
  const restored=ok(await api('clinic-a'));assert.equal(restored.orders.find(o=>o.id==='NORMAL').date,'02.01.2000');assert.equal(restored.orders.find(o=>o.id==='GROUP').date,shortDue);assert.equal(restored.orderOverrides.URGENT.urgencyDecision.status,'approved');assert.equal(restored.deliverySettings.urgency.defaultPercent,40);inspect(ok(await api('worker')).orders);
+ ok(await api('chief','/api/orders/LATE-INTAKE/confirm','POST'));
+ const intake=ok(await api('clinic-a'));
+ assert.equal(intake.orders.find(o=>o.id==='LATE-INTAKE').date,'16.12.2024');
+ assert.ok(intake.orderOverrides['LATE-INTAKE'].confirmedAt);
  const createdId='CD-TEST-A1234567',draft={id:createdId,clinicId:'clinic-b',doctorId:'dr-b',patient:'Тест создания',productionType:'analog',shade:'A3.5',date:'31.12.2099',variants:[{...variant,unitPrice:3250}]};
  for(const role of ['worker','clinic-a'])assert.equal((await api(role,'/api/portal/orders','POST',draft)).status,403);
  for(const invalid of [{clinicId:'missing'},{doctorId:'foreign'},{date:'31.02.2099'}]){
@@ -78,6 +82,11 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  assert.equal((await api('chief','/api/portal/orders','POST',draft)).status,409);
  const chiefCreated=ok(await api('clinic-b')).orders.find(order=>order.id===createdId);
  assert.equal(chiefCreated.shade,'A3.5');
+ const prosthetics=workCatalog.find(item=>item.name==='Протетика');
+ const implantDraft={...draft,id:'CD-IMPL-A1234567',variants:['ADIN','Osstem'].map((implantSystem,index)=>({...variant,work:prosthetics.name,workOption:prosthetics.options[index].name,selectedTeeth:[11+index],implantSystem}))};
+ assert.equal((await api('chief','/api/portal/orders','POST',{...implantDraft,variants:[{...implantDraft.variants[0],implantSystem:'invalid'}]})).status,400);
+ ok(await api('chief','/api/portal/orders','POST',implantDraft));
+ assert.deepEqual(ok(await api('clinic-b')).orders.find(o=>o.id===implantDraft.id).variants.map(v=>v.implantSystem),['ADIN','Osstem']);
  const chiefOrders=ok(await api('chief')).orders;
  ok(await api('chief','/api/portal/orders','PUT',chiefOrders.map(order=>order.id===createdId?{...order,shade:'BL4'}:order)));
  assert.equal(ok(await api('clinic-b')).orders.find(order=>order.id===createdId).shade,'BL4');

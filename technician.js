@@ -22,7 +22,7 @@ import {availableClinicDoctors} from './clinic-doctors.js';
 import {createChiefOrder,loadPortal,savePortal,assignOrderEmployee,authRequest,portalToken,loadOrderFiles,loadCadPreviewLink,loadCadPreviewSource,loadCadReviewHtml,deleteOrder,uploadOrderFile,uploadClinicMessageFile,downloadClinicMessageFile,sendOrderToMilling,loadChiefConversations,loadChiefConversation,replyToClinic} from './portal-client.js?v=order-file-sha-1';
 import {routeFromPath,pathFor,navigate,chiefFinancePages} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {restorationShadeGroups,restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection,restorationMaterialLabel} from './work-catalog.js';
+import {implantSystems,isProstheticVariant,restorationShadeGroups,restorationMaterials,requiresRestorationMaterial,workCatalog,rubles,estimateWork,priceUnitsForSelection,isoDateLocal,camMethodForOrder,camMethodLabel,reorderCatalogService,reorderCatalogCategory,productionBatchRule,promoPricingEnabled,promoPriceForSelection,restorationMaterialLabel} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {openPricePrint} from './price-print.js?v=restoration-terms-1';
 import {openOrderPrint} from './order-print.js?v=tooth-material-1';
@@ -1089,6 +1089,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         </header>
         <div class="tech-edit-grid">
           <label class="tech-edit-service-choice">Услуга<select aria-label="Услуга" data-edit-service required>${!variant.work?'<option value="">Выберите услугу</option>':''}${serviceOptionsFor(variant)}</select></label>
+          ${creating&&variant.work&&isProstheticVariant(variant)?`<label class="tech-edit-service-choice">Система имплантатов<select data-edit-implant-system><option value="">Выберите систему</option>${implantSystems.map(name=>`<option value="${safe(name)}" ${variant.implantSystem===name?'selected':''}>${safe(name)}</option>`).join('')}</select></label>`:''}
           <label>Режим<select aria-label="Режим выбора" data-edit-mode${modeLocked?' disabled':''}>${modes}</select></label>
           <label>Цена за единицу, ₽<input type="number" inputmode="decimal" min="0" max="100000000" step="0.01" data-edit-unit-price value="${safe(variant.editPriceText??unitPrice??'')}" ${variant.editPriceText!==undefined||Number.isFinite(unitPrice)?'required':''} placeholder="Укажите цену"></label>
         </div>
@@ -2981,6 +2982,7 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       }
       if(!card)return;
       const index=Number(card.dataset.editVariant),variant=editorVariants()[index];
+      if(field.matches('[data-edit-implant-system]')){variant.implantSystem=field.value;return;}
       if(field.matches('[data-edit-material]')){
         variant.restorationMaterialsByTooth=Object.fromEntries(variant.selectedTeeth.map(tooth=>[tooth,variant.restorationMaterialsByTooth?.[tooth]||variant.restorationMaterial||'']));
         delete variant.restorationMaterial;

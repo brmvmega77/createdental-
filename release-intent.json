@@ -1,14 +1,14 @@
 {
-  "task": "Выбор субботы и воскресенья для сдачи после расчётного срока производства",
-  "baseRelease": "20261205T112225Z-69aa6d5ee986",
-  "baseCommit": "69aa6d5ee9866d2c5fd361145d30b15e3f212585",
+  "task": "Система имплантатов в новом заказе главного техника и приёмка с сохранённым сроком",
+  "baseRelease": "20261205T114723Z-34a1470b1dde",
+  "baseCommit": "34a1470b1dde5e0d1ec825dd43813177f324a494",
   "files": [
     "app.js",
     "index.html",
-    "order-revision.test.js",
     "release-intent.json",
-    "tools/urgent-work-ui.test.mjs",
-    "work-catalog.js"
+    "server.js",
+    "technician.js",
+    "tools/urgent-work-api.test.mjs"
   ],
   "removals": []
 }
