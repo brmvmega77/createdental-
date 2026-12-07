@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {blankRow,buildLines,missing,noPart,plainTeeth,proposal,requiresScheme} from '../public/assets/order-assistant-model.js';
+import {interpretOrder} from '../order-assistant.js';
+
+const standard='Реставрация стандарт', refractory='На рефракторе', part='Титановый абатмент';
+const cat={services:[{name:standard,category:'Реставрации',material:true},{name:refractory,category:'Реставрации'}],parts:[part],materials:['Дисиликат лития','Диоксид циркония'],systems:['ADIN','Alpha-Bio Internal']};
+const item=(tooth,system,material=cat.materials[0])=>({tooth,service:standard,material,part,system});
+test('Разные системы и материалы остаются на своих зубах',()=>{
+ const lines=buildLines([item(16,'ADIN'),item(17,'Alpha-Bio Internal',cat.materials[1])],cat);
+ assert.deepEqual(lines[0].restorationMaterialsByTooth,{16:cat.materials[0],17:cat.materials[1]});
+ assert.deepEqual(lines.slice(1).map(l=>[l.selectedTeeth,l.implantSystem]),[[[16],'ADIN'],[[17],'Alpha-Bio Internal']]);
+});
+test('Комплектующая для части зубов и исключение рефрактора',()=>{
+ const rows=[item(16,'ADIN'),{...item(17,''),part:noPart}];
+ assert.equal(buildLines(rows,cat).length,2);
+ assert.equal(missing(rows.slice(1),cat).required,true);
+ assert.equal(missing([{...blankRow(),tooth:16,service:refractory}],cat),null);
+ assert.throws(()=>buildLines([rows[0],rows[0]],cat),/дважды/);
+});
+test('Ассистент уточняет неопознанную систему, неполное название и незаданный материал',()=>{
+ const draft=proposal('зуб 16 стандарт, дисиликат лития, абатмент, система один',{rows:[{tooth:16,service:standard,serviceQuote:'стандарт',material:cat.materials[0],materialQuote:'дисиликат лития',part,partQuote:'абатмент',system:'ADIN',systemQuote:'один'}]},cat);
+ assert.equal(draft.rows[0].part,'');assert.equal(draft.rows[0].system,'');assert.equal(draft.hints['0:system'],'один');
+ assert.equal(missing(draft.rows,cat).field,'part');
+ assert.equal(missing([{...draft.rows[0],material:''}],cat).field,'material');
+});
+test('Номер даты или суммы не становится зубом, для моста нужна схема',()=>{
+ assert.deepEqual(plainTeeth('16-й и 27, к 21.12.2026 за 15 000 ₽'),[16,27]);
+ assert.equal(requiresScheme('сделайте мост на 14–16'),true);
+ assert.equal(requiresScheme('на всю верхнюю челюсть'),true);
+ assert.equal(requiresScheme('зубы 11 и 21 верхней челюсти'),false);
+});
+test('Разбор требует авторизации клиники',async()=>{
+ for(const [user,status] of [[undefined,401],[{role:'worker'},403]]){
+   assert.equal(await interpretOrder({method:'POST'},null,{user,json:(_,code)=>code}),status);
+ }
+});

@@ -1,6 +1,6 @@
 // One recording at a time, bound to the conversation and the selected draft range.
 (() => {
-  const selector = '#chat-form #chat-input, #chief-chat-form input[name=text], .staff-chat-compose [data-staff-text], #reply-form #reply';
+  const selector = '#order-ai-input textarea, #chat-form #chat-input, #chief-chat-form input[name=text], .staff-chat-compose [data-staff-text], #reply-form #reply';
   const mic = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.8v.8a6.5 6.5 0 0 0 13 0v-.8M12 18v3.5m-3 0h6"/></svg>';
   const stop = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
   let active;
@@ -210,6 +210,7 @@
   window.addEventListener('pagehide', () => { if (active) finish(active); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && active) finish(active); });
   const observer = new MutationObserver(sync);
-  observer.observe(document.getElementById('app') || document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','readonly','class','data-dictation-peer','hidden']});
+  document.addEventListener('clinic-assistant-composer',sync);
+  observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['disabled','readonly','class','data-dictation-peer','hidden']});
   sync();
 })();

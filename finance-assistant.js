@@ -40,7 +40,7 @@ export function expenseDraftFromAnalysis(result,today,categories=expenseCategori
   return {fields,question};
 }
 
-async function readSecret(name){
+export async function readSecret(name){
   if(process.env[name])return process.env[name].trim();
   if(!process.env[name+'_FILE'])return '';
   try{return (await fs.readFile(process.env[name+'_FILE'],'utf8')).trim()}catch{return ''}

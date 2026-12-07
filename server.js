@@ -1,3 +1,4 @@
+import {interpretOrder} from './order-assistant.js';
 import {handleDictation} from './speech/dictation.mjs';
 import {createPasswordConfirmations,passwordError,recoveryLimit} from './password-confirmation.js';
 import {felixPasswordMessage,felixPasswordDecision} from './password-telegram.js';
@@ -2653,6 +2654,7 @@ const requestHandler=async (req,res) => {
   if(metricKey)res.once('finish',()=>recordApiMetric(metricKey,Number(process.hrtime.bigint()-metricStartedAt)/1e6,res.statusCode||0));
   const isSecure=Boolean(req.socket.encrypted)||req.headers['x-forwarded-proto']==='https';
   if(httpsRedirect&&!isSecure){const requestHost=String(req.headers.host||'').replace(/[^A-Za-z0-9.:[\]-]/g,'');if(!requestHost)return json(res,400,{error:'Неверный адрес'});res.writeHead(308,{Location:`https://${requestHost}${req.url||'/'}`,'Cache-Control':'no-store'});return res.end()}
+  if(url.pathname==='/api/clinic/order-assistant')return interpretOrder(req,res,{user:session(req),readBody,json,pricing:portalPricingForClinic});
   if (url.pathname.startsWith('/api/chat-dictation/')) {
     const user = session(req);
     const owner = user ? user.role + '/' + user.subjectId : isOperator(req) ? 'support/operator' : null;

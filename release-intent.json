@@ -1,22 +1,19 @@
 {
-  "task": "Серверная потоковая диктовка tinyasr в сообщениях сайта и приложения",
-  "baseRelease": "20261207T182542Z-0a6820de7c9b",
-  "baseCommit": "0a6820de7c9bf81885160f41970c5a7d9ebfcb8e",
+  "task": "Пилот ассистента оформления заказа в приложении клиники",
+  "baseRelease": "20261207T193323Z-c7dfa07fed1f",
+  "baseCommit": "c7dfa07fed1f98115e1d5cc68a3f0781498eaf48",
   "files": [
+    "app.js",
+    "finance-assistant.js",
     "index.html",
-    "public/assets/chat-dictation-pcm.js",
+    "order-assistant.js",
     "public/assets/chat-dictation.js",
+    "public/assets/order-assistant-model.js",
+    "public/assets/order-assistant.js",
     "release-intent.json",
     "server.js",
-    "speech/dictation.mjs",
-    "speech/recognizer.mjs",
-    "speech/vendor/LICENSE",
-    "speech/vendor/TINYASR.md",
-    "speech/vendor/en-ru-uk.tzf.gz",
-    "speech/vendor/silero_vad.onnx.gz",
-    "speech/vendor/tinyasr.wasm",
     "support.html",
-    "tools/dictation.test.mjs"
+    "tools/order-assistant.test.mjs"
   ],
   "removals": []
 }

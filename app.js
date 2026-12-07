@@ -2465,3 +2465,49 @@ document.addEventListener('visibilitychange',()=>{
     void refreshVisiblePortal();
   }
 });
+
+// Only the pilot iOS bridge dispatches this action. Existing orders remain in the regular wizard.
+window.addEventListener('clinic-open-order-assistant',async()=>{
+  const alive=()=>window.createDentalOrderAssistant===true&&portalReady&&portalUser?.role==='clinic'&&state.page==='new'&&state.step===1;
+  if(!alive())return;
+  if((state.workOption||state.selectedTeeth.length)&&!currentVariantSaved()){
+    notify('Сначала завершите текущую позицию или очистите выбор зубов.');return;
+  }
+  const catalog=()=>({
+    services:workCatalog.filter(c=>c.name!=='Протетика').flatMap(c=>c.options.map(workOptionName)
+      .filter(name=>name&&!isJawSplitSelection(c.name,name)&&!isNoTeethSelection(c.name,name)&&!(c.name===SURGICAL_TEMPLATE_CATEGORY&&name===SURGICAL_SOCKET_OPTION))
+      .map(name=>({name,category:c.name,material:requiresRestorationMaterial({work:c.name,workOption:name})}))),
+    parts:(workCatalog.find(c=>c.name==='Протетика')?.options||[]).map(workOptionName),
+    systems:[...implantSystems],materials:[...restorationMaterials]
+  });
+  const fingerprint=()=>JSON.stringify([state.orderVariants,state.work,state.workOption,state.selectedTeeth,state.form.surname,state.form.initials,state.form.doctorId,state.form.orderType,workCatalog,promoPrices]);
+  const validate=(lines,saved)=>{
+    if(!alive()||fingerprint()!==saved.key)throw Error('Заказ или каталог изменился. Откройте ассистента заново.');
+    const combined=[...state.orderVariants,...lines];
+    if(orderServiceCount(combined)>10)throw Error('В заказе может быть не более 10 услуг вместе с комплектующими.');
+    if(combined.some(l=>!variantIsComplete(l)))throw Error('Заполните незавершённую позицию в составе заказа.');
+    const issue=restorationToothConflict(combined)||restorationMaterialError(combined)||prostheticSelectionError(combined,{requireSystem:true})||siliconeKeySelectionError(combined,{requireComplete:true});
+    if(issue)throw Error(issue);
+    const parts=combined.filter(l=>l.work==='Протетика');
+    if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
+  };
+  try{
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=pilot69');
+    if(!alive())return;
+    openOrderAssistant({alive,catalog,validate,
+      snapshot:()=>({key:fingerprint(),describe:state.orderVariants.map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),
+      price:lines=>{const values=lines.map(variantEstimate);return values.every(Number.isFinite)?rubles(values.reduce((a,b)=>a+b,0)):'По запросу';},
+      interpret:async(text,signal)=>{
+        const res=await fetch('/api/clinic/order-assistant',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text})});
+        if(!res.ok)throw Error('Сервис недоступен');return res.json();
+      },
+      apply:(lines,saved,notes)=>{
+        validate(lines,saved);
+        const previous={orderVariants:state.orderVariants,step:state.step,work:state.work,workOption:state.workOption,selectedTeeth:state.selectedTeeth,toothMode:state.toothMode,bridgeRanges:state.bridgeRanges,bridgeStart:state.bridgeStart,form:state.form,restorationChoices:state.restorationChoices,currentVariantBase:state.currentVariantBase,prostheticAddonDraft:state.prostheticAddonDraft,workOptionCollapsed:state.workOptionCollapsed};
+        state.form={...state.form,comment:[state.form.comment,...notes].filter(Boolean).join('\n')};state.orderVariants=[...previous.orderVariants,...lines];resetCurrentVariant();
+        try{if(!advanceOrderStep())throw Error('Проверьте параметры заказа.');render();}
+        catch(e){Object.assign(state,previous);render();throw e;}
+      }
+    });
+  }catch{notify('Не удалось открыть ассистента. Попробуйте ещё раз.');}
+});

@@ -1,0 +1,128 @@
+// Fields are suggestions until the clinician confirms the per-tooth review.
+export const toothNumbers=Array.from({length:32},(_,i)=>10*(1+Math.floor(i/8))+1+i%8);
+export const noPart='Без комплектующей на этом зубе';
+export const blankRow=()=>({tooth:0,service:'',material:'',part:'',system:''});
+const normalized=value=>String(value??'').toLowerCase().replace(/ё/g,'е').trim();
+export const isRestoration=service=>service?.category==='Реставрации';
+export const needsPart=service=>isRestoration(service)&&!/рефрактор/i.test(service.name);
+export function plainTeeth(text){
+  const words=String(text).replace(/\d{1,4}[./:]\d{1,2}(?:[./:]\d{2,4})?|\d[\d \u00a0]*(?:₽|руб\p{L}*)/gu,' ');
+  return [...new Set((words.match(/(?<![\p{L}\d])[1-4][1-8](?!\d)/gu)||[]).map(Number))];
+}
+
+export const requiresScheme=text=>/(?:^|[^а-яё])(?:мост(?:ы|а|ов|ом|ами|у|ик|овидн[а-яё]*)?|(?:вс[юяеё]|цел[а-яё]+|полн[а-яё]+)\s+(?:(?:верхн|нижн)[а-яё]+\s+)?челюст[а-яёь]*)(?![а-яё])/iu.test(text);
+
+function supportedEvidence(field,value,quote) {
+  if(!quote)return false;
+  if(field==='part'&&value===noPart)return /без комплектующ|комплектующ[а-яё\s]+не нуж|не нуж[а-яё\s]+комплектующ/.test(quote);
+  if(/(?:^|\s)(?:не|вместо)(?:\s|$)/u.test(quote))return false;
+  const name=normalized(value);
+  if(field==='part'){
+    if(!['абатмент','основание','аналог'].some(word=>name.includes(word)&&quote.includes(word)))return false;
+    if(name.includes('абатмент')){
+      if(name.includes('титан')&&!/титан|\bti\b/.test(quote))return false;
+      if(name.includes('циркон')&&!/циркон|zro2/.test(quote))return false;
+    }
+    if(name.includes('основание')){
+      const type=['geo','совместим','оригинальн'].find(w=>name.includes(w));
+      if(type&&!quote.includes(type)&&!(type==='geo'&&quote.includes('гео')))return false;
+    }
+  }
+  if(field==='system'){
+    const letters=s=>s.replace(/[^а-яa-z0-9]/g,'');
+    // Mixed script or homophones are resolved explicitly in the system picker.
+    return letters(quote).includes(letters(name));
+  }
+  if(field==='service'){
+    const distinction=['стандарт','мастер','рефрактор','славичек','композит','pmma'].find(w=>name.includes(w));
+    if(!distinction&&!quote.includes(name))return false;
+    if(distinction&&!quote.includes(distinction)&&!(distinction==='pmma'&&/пмма|временн/.test(quote)))return false;
+    if(/^(реставрац(ия|ии|ию)|коронк[аиу]|услуг[аиу])$/.test(quote))return false;
+  }
+  if(field==='material')return name.includes('лития')?/дисиликат|лити/.test(quote):/циркон|zro2/.test(quote);
+  return true;
+}
+
+export function proposal(text,data,catalog){
+  const issues=new Set();
+  for(const item of Array.isArray(data?.unresolved)?data.unresolved:[]){
+    if(typeof item==='string'&&item.trim())issues.add(item.slice(0,240));
+  }
+  const numbers=plainTeeth(text).filter(tooth=>!new RegExp('(?:^|\\s)(?:не|вместо)\\s+(?:зуб(?:а)?\\s+)?'+tooth+'(?!\\d)','iu').test(text));
+  for(const clause of text.split(/[;\n]+|(?<=[.!?])\s+/u)){
+    if(/(?:срок|доставк|оттенок|комментар|файл|цвет|\d{1,2}[./]\d{1,2}|\b[ABCD][1-4]\b)/iu.test(clause)&&![...issues].some(issue=>clause.includes(issue)))issues.add(clause.trim());
+  }
+  const hints={};
+  const rows=[];
+  const rawRows=Array.isArray(data?.rows)?data.rows:[];
+  if(rawRows.length>32)issues.add('Слишком много позиций. Проверьте состав вручную.');
+  for(const raw of rawRows.slice(0,32)){
+    if(!raw||typeof raw!=='object')continue;
+    const row=blankRow();
+    const number=Number(raw.tooth);
+    if(numbers.includes(number))row.tooth=number;
+    else if(number)issues.add('Уточните номер зуба по исходной фразе.');
+    for(const [field,values] of Object.entries({service:catalog.services.map(s=>s.name),material:catalog.materials,part:[...catalog.parts,noPart],system:catalog.systems})){
+      const value=raw[field],evidence=normalized(raw[field+'Quote']);
+      if(!value)continue;
+      if(!values.includes(value)||!evidence||!normalized(text).includes(evidence)||!supportedEvidence(field,value,evidence)||
+         (field==='system'&&/^(?:система\s+)?(?:один|1)$/i.test(evidence))){
+        const original=String(raw[field+'Quote']||value).slice(0,100);
+        hints[rows.length+':'+field]=original;
+        continue;
+      }
+      row[field]=value;
+    }
+    const svc=catalog.services.find(s=>s.name===row.service);
+    if(svc&&((!needsPart(svc)&&row.part&&row.part!==noPart)||(!svc.material&&row.material)))issues.add('Указанные параметры нужно сверить с выбранной услугой.');
+    rows.push(row);
+  }
+  for(const tooth of numbers)if(!rows.some(r=>r.tooth===tooth))rows.push({...blankRow(),tooth});
+  if(!rows.length)rows.push(blankRow());
+  for(const [key,value] of Object.entries(hints)){
+    const [index,field]=key.split(':');const row=rows[index],s=catalog.services.find(s=>s.name===row?.service);
+    if(field==='system'&&(!needsPart(s)||row.part===noPart)||field==='part'&&!needsPart(s)||field==='material'&&!s?.material)issues.add(value);
+  }
+  return {rows,issues:[...issues],hints};
+}
+
+export function missing(rows,cat){
+  for(const [index,row] of rows.entries()){
+    if(!toothNumbers.includes(row.tooth))return {index,field:'tooth'};
+    const service=cat.services.find(s=>s.name===row.service);
+    if(!service)return {index,field:'service'};
+    if(service.material&&!cat.materials.includes(row.material))return {index,field:'material'};
+    if(needsPart(service)){
+      if(![...cat.parts,noPart].includes(row.part))return {index,field:'part'};
+      if(row.part!==noPart&&!cat.systems.includes(row.system))return {index,field:'system'};
+    }
+  }
+  for(const [index,row] of rows.entries()){
+    const s=cat.services.find(s=>s.name===row.service);
+    if(needsPart(s)&&!rows.some(r=>r.service===row.service&&cat.parts.includes(r.part)))return {index,field:'part',required:true};
+  }
+  return null;
+}
+export function buildLines(rows,cat){
+  if(!rows.length||missing(rows,cat))throw Error('Заполните обязательные поля.');
+  const result=[];
+  for(const service of cat.services){
+    const members=rows.filter(r=>r.service===service.name);
+    if(!members.length)continue;
+    const teeth=members.map(r=>r.tooth).sort((a,b)=>a-b);
+    if(new Set(teeth).size!==teeth.length)throw Error('Одна услуга указана дважды для одного зуба. Исправьте или удалите повтор.');
+    const make=(work,workOption,selectedTeeth)=>({work,workOption,selectedTeeth,toothMode:'Одиночка',bridgeRanges:[]});
+    const line=make(service.category,service.name,teeth);
+    if(service.material)line.restorationMaterialsByTooth=Object.fromEntries(members.map(r=>[r.tooth,r.material]));
+    result.push(line);
+    if(!needsPart(service))continue;
+    const extras=new Map();
+    for(const r of members.filter(r=>r.part!==noPart)){
+      const key=JSON.stringify([r.part,r.system]);
+      if(!extras.has(key))extras.set(key,{...make('Протетика',r.part,[]),implantSystem:r.system});
+      extras.get(key).selectedTeeth.push(r.tooth);
+    }
+    result.push(...extras.values());
+  }
+  return result;
+}
