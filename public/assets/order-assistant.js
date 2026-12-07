@@ -129,6 +129,21 @@ export function openOrderAssistant(api){
     const {wrap,input,send}=compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
     const label=el('label','ai-word-label','Ваши слова');
     input.id='ai-spoken-words';label.htmlFor=input.id;wrap.prepend(label);
+    const greeting=el('div','ai-greeting');
+    function openComposer(focus){
+      greeting.hidden=true;
+      input.form.hidden=false;
+      status.hidden=false;
+      if(focus)input.focus();
+    }
+    greeting.append(
+      el('strong','','Привет! Я Гарри, AI-ассистент Create Dental.'),
+      el('p','','Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.'),
+      button('Написать',()=>openComposer(true),'ai-write')
+    );
+    input.form.before(greeting);
+    greeting.hidden=Boolean(text);
+    input.form.hidden=status.hidden=!greeting.hidden;
     draft.hidden=true;body.append(fix,draft);provisional(text);
     const rail=el('div','ai-rail'),wave=el('span','ai-wave'),clock=el('span','ai-time','00:00');
     wave.setAttribute('aria-hidden','true');
@@ -139,7 +154,10 @@ export function openOrderAssistant(api){
       levels.shift();levels.push(event.detail);
       bars.forEach((bar,i)=>bar.style.height=Math.round(3+17*levels[i])+'px');
     });
-    const toggle=button('Начать диктовку',()=>wrap.querySelector('.dictate-button')?.click(),'ai-record');
+    const toggle=button('Начать диктовку',()=>{
+      if(!greeting.hidden)openComposer(false);
+      wrap.querySelector('.dictate-button')?.click();
+    },'ai-record');
     const action=button('Разобрать фразу',()=>send.click(),'primary ai-analyse');
     rail.append(wave,clock,toggle);footer.append(rail,action);
     const privacy=el('details','ai-privacy');

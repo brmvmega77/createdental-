@@ -26,6 +26,10 @@ html #order-ai[data-entry] section {padding:20px 16px}
 html #order-ai .ai-live-status {font-size:14px;color:var(--ai-muted);margin-bottom:12px}
 html #order-ai .ai-live-status::before {content:'●';font-size:12px;margin-right:6px}
 html #order-ai[data-entry] .composer {display:block;margin-left:24px;background:var(--ai-fill);padding:14px 16px;border-radius:18px 18px 4px 18px}
+html #order-ai .ai-greeting {box-sizing:border-box;max-width:320px;padding:16px;background:var(--ai-fill);color:var(--ai-ink);border-radius:18px 18px 18px 4px;font:400 16px/1.45 system-ui}
+html #order-ai .ai-greeting strong {font-weight:600}
+html #order-ai .ai-greeting p {margin:8px 0}
+html #order-ai .ai-write {min-height:44px;background:transparent;border:0;padding:0 12px 0 0;color:inherit;font:600 15px system-ui;cursor:pointer}
 html #order-ai .ai-word-label {display:block;font-size:13px;font-weight:500;color:var(--ai-muted);margin-bottom:6px}
 html #order-ai[data-entry] textarea {box-sizing:border-box;display:block;margin:0;padding:0;width:100%;height:5.7em;border:0;border-radius:0;outline-offset:3px;background:transparent;color:var(--ai-ink);font:400 17px/1.4 system-ui;resize:none}
 html #order-ai[data-entry] .composer :is(.dictate-button,.primary,.dictate-status) {display:none}
