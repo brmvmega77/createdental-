@@ -13,7 +13,8 @@ export function openOrderAssistant(api){
   const close=()=>dialog.close();
   const closeButton=button('×',close,'ai-close');
   closeButton.setAttribute('aria-label','Закрыть');
-  const mark=el('span','ai-mark','✧');
+  const mark=el('span','ai-mark');
+  mark.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false"><path d="M12 3 Q13.5 10.5 21 12 Q13.5 13.5 12 21 Q10.5 13.5 3 12 Q10.5 10.5 12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   mark.setAttribute('aria-hidden','true');
   title.prepend(mark);
   header.append(title,closeButton);
@@ -137,7 +138,8 @@ export function openOrderAssistant(api){
       if(focus)input.focus();
     }
     // Lay out every word up front. Only its visible part changes while typing.
-    let revealAt=120;
+    const msPerCharacter=24;
+    let revealAt=240;
     function greetingLine(tag,cls,copy){
       const line=el(tag,cls),visual=el('span');
       visual.setAttribute('aria-hidden','true');
@@ -146,9 +148,9 @@ export function openOrderAssistant(api){
         const part=el('span','ai-typed-word',word);
         if(word==='Гарри.')part.classList.add('ai-name');
         part.style.setProperty('--letters',word.length);
-        part.style.setProperty('--duration',word.length*12+'ms');
+        part.style.setProperty('--duration',word.length*msPerCharacter+'ms');
         part.style.setProperty('--start',revealAt+'ms');
-        revealAt+=(word.length+1)*12;
+        revealAt+=(word.length+1)*msPerCharacter;
         visual.append(part);
       }
       line.append(el('span','ai-readable',copy),visual);
@@ -179,16 +181,13 @@ export function openOrderAssistant(api){
     },'ai-record');
     const action=button('Разобрать фразу',()=>send.click(),'primary ai-analyse');
     rail.append(wave,clock,toggle);footer.append(rail,action);
-    const privacy=el('details','ai-privacy');
-    privacy.append(el('summary','','Как обрабатывается текст'),el('p','','Для разбора сложных фраз текст передаётся внешнему AI-сервису. Указывайте только сведения о работе, без ФИО пациента.'));
-    body.append(privacy);
     let started=0,timer=0;
     const tick=()=>{const seconds=Math.floor((performance.now()-started)/1000);clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
     function syncRecording(){
       const mic=wrap.querySelector('.dictate-button'),message=wrap.querySelector('.dictate-status')?.textContent;
       const active=mic?.getAttribute('aria-pressed')==='true';
       toggle.disabled=!mic;toggle.textContent=active?'Завершить':'Начать диктовку';
-      rail.toggleAttribute('data-active',active);privacy.hidden=active;
+      rail.toggleAttribute('data-active',active);
       fix.disabled=active;
       status.textContent=message||(input.value?'Проверьте текст':'Готов к диктовке');
       action.hidden=active||!input.value.trim();

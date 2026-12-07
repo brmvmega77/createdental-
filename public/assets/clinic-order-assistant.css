@@ -19,7 +19,9 @@ html #order-ai {
 html #order-ai header {position:relative;display:flex;align-items:center;padding:18px 16px 10px;min-height:64px;box-sizing:border-box}
 html #order-ai header::before {content:'';position:absolute;top:8px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:4px;background:var(--ai-line)}
 html #order-ai header strong {display:inline-flex;align-items:center;gap:10px;font-size:17px}
-html #order-ai .ai-mark {display:grid;place-items:center;width:32px;height:32px;color:var(--ai-paper);background:var(--ai-ink);border-radius:10px;font-size:24px}
+html #order-ai .ai-mark {display:grid;place-items:center;width:32px;height:32px;color:#c499ff;background:var(--ai-ink);border-radius:10px;flex-shrink:0}
+html #order-ai .ai-mark svg {display:block}
+html[data-theme=dark] #order-ai .ai-mark {color:#7336c4}
 html #order-ai .ai-close {width:40px;height:40px;border:0;border-radius:50%;background:var(--ai-fill);color:var(--ai-ink);font:400 26px/1 system-ui;cursor:pointer}
 html #order-ai button:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
 html #order-ai[data-entry] section {padding:20px 16px}
@@ -59,10 +61,4 @@ html #order-ai .ai-rail[data-active] .ai-record::after {mask:none;background:lin
 html #order-ai .ai-analyse:not([hidden]) {margin-top:8px}
 html #order-ai .ai-correction {display:block;margin:8px 0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:500 14px/1.35 system-ui;cursor:pointer}
 html #order-ai .ai-correction:disabled {opacity:.65}
-html #order-ai .ai-privacy {margin-top:16px}
-html #order-ai .ai-privacy summary {display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;list-style:none;cursor:pointer;color:var(--ai-muted);font-size:14px}
-html #order-ai .ai-privacy summary::-webkit-details-marker {display:none}
-html #order-ai .ai-privacy summary::after {content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-html #order-ai .ai-privacy[open] summary::after {transform:rotate(225deg)}
-html #order-ai .ai-privacy p {color:var(--ai-muted);font-size:14px}
 html #order-ai [hidden] {display:none!important}
