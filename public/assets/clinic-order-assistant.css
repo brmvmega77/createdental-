@@ -38,11 +38,13 @@ html #order-ai .ai-teeth {background:var(--ai-fill);border-radius:6px;font-size:
 html #order-ai .ai-rail {display:flex;align-items:center;gap:8px;background:var(--ai-fill);border-radius:28px;padding:4px 6px 4px 16px}
 html #order-ai .ai-time {color:var(--ai-muted);font:600 14px/1 system-ui;font-variant-numeric:tabular-nums}
 html #order-ai .ai-wave {display:flex;align-items:center;gap:2px;color:var(--ai-muted)}
-html #order-ai .ai-wave i {width:3px;border-radius:3px;background:currentColor}
+html #order-ai .ai-wave i {width:3px;height:3px;border-radius:3px;background:currentColor}
 html #order-ai .ai-record {display:flex;align-items:center;gap:8px;margin-left:auto;min-height:44px;background:transparent;border:0;color:var(--ai-ink);font:500 15px/1 system-ui;cursor:pointer}
 html #order-ai .ai-record::after {content:'';width:34px;height:34px;border-radius:50%;background:var(--ai-ink);mask: radial-gradient(circle at center,transparent 4px,#000 5px)}
 html #order-ai .ai-rail[data-active] .ai-record::after {mask:none;background:linear-gradient(var(--ai-paper),var(--ai-paper)) center/11px 11px no-repeat,var(--ai-ink)}
 html #order-ai .ai-analyse:not([hidden]) {margin-top:8px}
+html #order-ai .ai-correction {display:block;margin:8px 0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:500 14px/1.35 system-ui;cursor:pointer}
+html #order-ai .ai-correction:disabled {opacity:.65}
 html #order-ai .ai-privacy {margin-top:16px}
 html #order-ai .ai-privacy summary {width:fit-content;cursor:pointer;color:var(--ai-muted);font-size:13px}
 html #order-ai .ai-privacy p {color:var(--ai-muted);font-size:14px}

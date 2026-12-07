@@ -120,6 +120,13 @@
         if (active!==s) return;
         if (data==='flushed') {s.flushed=true;closeCapture(s);}
         else {
+          if(s.input.id==='ai-spoken-words'){
+            const pcm=new Int16Array(data);
+            let sum=0;
+            for(let i=0;i<pcm.length;i+=8)sum+=(pcm[i]/32768)**2;
+            const rms=Math.sqrt(sum/Math.max(1,Math.ceil(pcm.length/8)));
+            s.input.dispatchEvent(new CustomEvent('clinic-mic-level',{detail:Math.min(1,rms*8)}));
+          }
           s.chunks.push(data);
           if (s.chunks.length>90) {finish(s,'Сервер не успевает распознавать речь. Уже набранный текст сохранён.');return;}
         }

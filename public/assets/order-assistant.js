@@ -1,4 +1,4 @@
-import {spokenPreview} from './order-assistant-preview.js?v=tall1';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=live2';
 import {blankRow,buildLines,catalogReplies,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-input2';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
@@ -89,11 +89,23 @@ export function openOrderAssistant(api){
     status.setAttribute('role','status');
     body.append(status);
     const draft=el('div','ai-draft'),items=el('div','ai-draft-items');
+    const material=cat.materials.find(value=>value==='Дисиликат лития');
+    let heard='';
+    const fix=button('',()=>{
+      const fragment=unclearLithium(input.value);
+      if(!material||!fragment||fragment!==heard)return;
+      input.value=input.value.replace(fragment,()=>material.toLowerCase());
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    },'ai-correction');
+    fix.hidden=true;
     const heading=el('h2','','Черновик услуги');
     draft.append(heading,items);
     let lastPreview='',pendingPreview=0;
     function provisional(value){
       text=value;
+      heard=material?unclearLithium(value):'';
+      if(heard)fix.textContent='«'+heard+'» → '+material;
+      fix.hidden=!heard;
       clearTimeout(pendingPreview);
       pendingPreview=setTimeout(()=>{
         const cards=spokenPreview(value),key=JSON.stringify(cards);
@@ -112,10 +124,16 @@ export function openOrderAssistant(api){
     const {wrap,input,send}=compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
     const label=el('label','ai-word-label','Ваши слова');
     input.id='ai-spoken-words';label.htmlFor=input.id;wrap.prepend(label);
-    draft.hidden=true;body.append(draft);provisional(text);
+    draft.hidden=true;body.append(fix,draft);provisional(text);
     const rail=el('div','ai-rail'),wave=el('span','ai-wave'),clock=el('span','ai-time','00:00');
     wave.setAttribute('aria-hidden','true');
-    for(const height of [5,10,15,9,20,13,6,12,17,8,4]){const bar=el('i');bar.style.height=height+'px';wave.append(bar);}
+    const levels=Array(11).fill(0);
+    const bars=levels.map(()=>el('i'));
+    wave.append(...bars);
+    input.addEventListener('clinic-mic-level',event=>{
+      levels.shift();levels.push(event.detail);
+      bars.forEach((bar,i)=>bar.style.height=Math.round(3+17*levels[i])+'px');
+    });
     const toggle=button('Начать диктовку',()=>wrap.querySelector('.dictate-button')?.click(),'ai-record');
     const action=button('Разобрать фразу',()=>send.click(),'primary ai-analyse');
     rail.append(wave,clock,toggle);footer.append(rail,action);
@@ -129,6 +147,7 @@ export function openOrderAssistant(api){
       const active=mic?.getAttribute('aria-pressed')==='true';
       toggle.disabled=!mic;toggle.textContent=active?'Завершить':'Начать диктовку';
       rail.toggleAttribute('data-active',active);privacy.hidden=active;
+      fix.disabled=active;
       status.textContent=message||(input.value?'Проверьте текст':'Готов к диктовке');
       action.hidden=active||!input.value.trim();
       if(message==='Идёт диктовка'&&!timer){started=performance.now();tick();timer=setInterval(tick,1000);}

@@ -65,3 +65,13 @@ test('Черновик диктовки показывает только упо
  assert.deepEqual(spokenPreview('На 25 циркониевый абатмент'),[['25','Циркониевый абатмент','']]);
  assert.deepEqual(spokenPreview(''),[]);
 });
+test('Неуверенную расшифровку можно поправить явно, а отдельная фраза «обе из…» относится к предыдущей паре',async()=>{
+ const {unclearLithium,spokenPreview}=await import('../public/assets/order-assistant-preview.js');
+ const text='На 16 и 17-й зубы реставрация «Стандарт», обе с Disley Catalidia, на 16-й ещё и Абатмент.';
+ assert.equal(unclearLithium(text),'Disley Catalidia');
+ assert.equal(unclearLithium('просто Каталития'),'');
+ assert.equal(spokenPreview(text)[0][2],'');
+ assert.equal(spokenPreview(text.replace(unclearLithium(text),'дисиликата лития'))[0][2],'Дисиликат лития');
+ assert.deepEqual(spokenPreview('На 16 и 17 реставрация стандарт. Обе из дисиликата лития. На 16 ещё абатмент'),[
+ ['16, 17','Реставрация · стандарт','Дисиликат лития'],['16','Абатмент','Вид пока не указан']]);
+});
