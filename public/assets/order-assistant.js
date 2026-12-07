@@ -1,3 +1,4 @@
+import {spokenPreview} from './order-assistant-preview.js?v=tall1';
 import {blankRow,buildLines,catalogReplies,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-input2';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
@@ -38,8 +39,9 @@ export function openOrderAssistant(api){
   window.addEventListener('resize',scheduleFit,{signal:controller.signal});
   const cat=api.catalog(),saved=api.snapshot();
   let text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',busy=false,view='speak',help='',hints={};
+  let endEntry=()=>{};
   const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
-  dialog.addEventListener('close',()=>{clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
+  dialog.addEventListener('close',()=>{endEntry();clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
   function note(t){body.append(el('p','muted',t));}
   function fieldOptions(field,required=false){
@@ -66,6 +68,7 @@ export function openOrderAssistant(api){
     form.onsubmit=e=>{e.preventDefault();if(!busy&&wrap.querySelector('.dictate-button')?.getAttribute('aria-pressed')!=='true')onSend(input.value.trim());};
     wrap.append(input,send);form.append(wrap);parent.append(form);
     document.dispatchEvent(new Event('clinic-assistant-composer'));
+    return {wrap,input,send};
   }
   async function parse(value){
     if(!value||busy)return;
@@ -80,24 +83,62 @@ export function openOrderAssistant(api){
     finally{busy=false;if(dialog.open)paint();}
   }
   function start(){
-    body.append(el('h2','','Какая работа нужна?'));
-    note('Продиктуйте или напишите, какие зубы и материалы нужны.');
     if(busy){note('Разбираю услуги и зубы…');return;}
     if(error)note(error);
-    const preview=el('div','muted');
-    const line=document.createTextNode('');
-    preview.append(line);
+    const status=el('div','ai-live-status','Готов к диктовке');
+    status.setAttribute('role','status');
+    body.append(status);
+    const draft=el('div','ai-draft'),items=el('div','ai-draft-items');
+    const heading=el('h2','','Черновик услуги');
+    draft.append(heading,items);
+    let lastPreview='',pendingPreview=0;
     function provisional(value){
       text=value;
-      const numbers=plainTeeth(value);
-      const label=numbers.length?'Зубы в черновике · '+numbers.join(', '):'';
-      if(line.data!==label)line.data=label;
+      clearTimeout(pendingPreview);
+      pendingPreview=setTimeout(()=>{
+        const cards=spokenPreview(value),key=JSON.stringify(cards);
+        if(key===lastPreview)return;
+        lastPreview=key;
+        items.replaceChildren();
+        for(const [teeth,name,material] of cards){
+          const row=el('div','ai-draft-row'),detail=el('div');
+          detail.append(el('strong','',name));
+          if(material)detail.append(el('div','muted',material));
+          row.append(el('span','ai-teeth',teeth),detail);items.append(row);
+        }
+        draft.hidden=!cards.length;
+      },120);
     }
-    compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
-    body.append(preview);provisional(text);
+    const {wrap,input,send}=compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
+    const label=el('label','ai-word-label','Ваши слова');
+    input.id='ai-spoken-words';label.htmlFor=input.id;wrap.prepend(label);
+    draft.hidden=true;body.append(draft);provisional(text);
+    const rail=el('div','ai-rail'),wave=el('span','ai-wave'),clock=el('span','ai-time','00:00');
+    wave.setAttribute('aria-hidden','true');
+    for(const height of [5,10,15,9,20,13,6,12,17,8,4]){const bar=el('i');bar.style.height=height+'px';wave.append(bar);}
+    const toggle=button('Начать диктовку',()=>wrap.querySelector('.dictate-button')?.click(),'ai-record');
+    const action=button('Разобрать фразу',()=>send.click(),'primary ai-analyse');
+    rail.append(wave,clock,toggle);footer.append(rail,action);
     const privacy=el('details','ai-privacy');
     privacy.append(el('summary','','Как обрабатывается текст'),el('p','','Для разбора сложных фраз текст передаётся внешнему AI-сервису. Указывайте только сведения о работе, без ФИО пациента.'));
     body.append(privacy);
+    let started=0,timer=0;
+    const tick=()=>{const seconds=Math.floor((performance.now()-started)/1000);clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
+    function syncRecording(){
+      const mic=wrap.querySelector('.dictate-button'),message=wrap.querySelector('.dictate-status')?.textContent;
+      const active=mic?.getAttribute('aria-pressed')==='true';
+      toggle.disabled=!mic;toggle.textContent=active?'Завершить':'Начать диктовку';
+      rail.toggleAttribute('data-active',active);privacy.hidden=active;
+      status.textContent=message||(input.value?'Проверьте текст':'Готов к диктовке');
+      action.hidden=active||!input.value.trim();
+      if(message==='Идёт диктовка'&&!timer){started=performance.now();tick();timer=setInterval(tick,1000);}
+      if(!active&&timer){clearInterval(timer);timer=0;}
+    }
+    input.addEventListener('input',()=>{action.hidden=rail.hasAttribute('data-active')||!input.value.trim();});
+    const observer=new MutationObserver(syncRecording);
+    observer.observe(wrap,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-pressed']});
+    syncRecording();
+    endEntry=()=>{clearInterval(timer);clearTimeout(pendingPreview);observer.disconnect();};
   }
   function choice(q){
     const {index,field}=q,row=rows[index];
@@ -152,6 +193,7 @@ export function openOrderAssistant(api){
     footer.append(button('К составу',()=>{edit=null;view='edit';paint();},'primary'));
   }
   function paint(){
+    endEntry();
     dialog.toggleAttribute('data-entry',view==='speak');
     body.replaceChildren();footer.replaceChildren();body.scrollTop=0;
     if(view==='speak'){start();return;}

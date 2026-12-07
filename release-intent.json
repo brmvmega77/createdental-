@@ -1,19 +1,15 @@
 {
-  "task": "Акцент AI и компактное окно оформления в приложении клиники",
-  "baseRelease": "20261207T210153Z-b57102c4e111",
-  "baseCommit": "b57102c4e1112b8de0354b19a3d05aa21c33cdd4",
+  "task": "Высокая панель диктовки с черновиком, фиолетовая надпись AI в шапке",
+  "baseRelease": "20261207T220940Z-2970efbddf37",
+  "baseCommit": "2970efbddf376ba3917cea98e82212328175eeb5",
   "files": [
     "app.js",
     "index.html",
     "public/assets/clinic-order-assistant.css",
+    "public/assets/order-assistant-preview.js",
     "public/assets/order-assistant.js",
-    "release-intent.json"
+    "release-intent.json",
+    "tools/order-assistant.test.mjs"
   ],
-  "removals": [
-    {
-      "file": "public/assets/order-assistant.js",
-      "symbol": "manual",
-      "reason": "По просьбе пользователя убран вход в ручной каталог со стартового экрана ассистента."
-    }
-  ]
+  "removals": []
 }

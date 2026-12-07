@@ -56,3 +56,12 @@ test('Фраза врача сохраняет материал на двух з
  assert.deepEqual(catalogReplies('system','альфа био интернал',cat.systems),['Alpha-Bio Internal']);
  assert.deepEqual(catalogReplies('system','один',cat.systems),[]);
 });
+test('Черновик диктовки показывает только упомянутые позиции на названных зубах',async()=>{
+ const {spokenPreview}=await import('../public/assets/order-assistant-preview.js');
+ assert.deepEqual(spokenPreview('На 16-й и 17-й — реставрация стандарт, обе из дисиликата лития. На 16-й ещё абатмент'),[
+   ['16, 17','Реставрация · стандарт','Дисиликат лития'],['16','Абатмент','Вид пока не указан']
+ ]);
+ assert.deepEqual(spokenPreview('дистиликат 17 18 зуб'),[['17, 18','Услуга пока не указана','Дисиликат лития']]);
+ assert.deepEqual(spokenPreview('На 25 циркониевый абатмент'),[['25','Циркониевый абатмент','']]);
+ assert.deepEqual(spokenPreview(''),[]);
+});
