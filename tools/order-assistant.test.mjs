@@ -35,3 +35,12 @@ test('Разбор требует авторизации клиники',async()
    assert.equal(await interpretOrder({method:'POST'},null,{user,json:(_,code)=>code}),status);
  }
 });
+test('Один явно названный зуб объединяет отдельную реплику об абатменте, система остаётся вопросом',()=>{
+ const text='Зуб 16, стандарт, дисиликат лития. Нужен титановый абатмент. Систему уточню.';
+ const data={rows:[{tooth:16,service:standard,serviceQuote:'стандарт',material:cat.materials[0],materialQuote:'дисиликат лития'},{service:part,serviceQuote:'титановый абатмент'}],unresolved:['Систему уточню.']};
+ const draft=proposal(text,data,cat);
+ assert.equal(draft.rows.length,1);assert.equal(draft.rows[0].part,part);assert.deepEqual(draft.issues,[]);
+ assert.equal(missing(draft.rows,cat).field,'system');
+ const multiple=proposal(text+' Также 17.',data,cat);
+ assert.equal(multiple.rows.find(r=>r.tooth===16).part,'');
+});

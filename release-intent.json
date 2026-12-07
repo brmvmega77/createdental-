@@ -1,18 +1,11 @@
 {
-  "task": "Пилот ассистента оформления заказа в приложении клиники",
-  "baseRelease": "20261207T193323Z-c7dfa07fed1f",
-  "baseCommit": "c7dfa07fed1f98115e1d5cc68a3f0781498eaf48",
+  "task": "Уточнение комплектующей при диктовке несколькими предложениями",
+  "baseRelease": "20261207T203817Z-3e54a4f9d362",
+  "baseCommit": "3e54a4f9d36202588d093ad948293afc1225eccd",
   "files": [
-    "app.js",
-    "finance-assistant.js",
-    "index.html",
     "order-assistant.js",
-    "public/assets/chat-dictation.js",
     "public/assets/order-assistant-model.js",
-    "public/assets/order-assistant.js",
     "release-intent.json",
-    "server.js",
-    "support.html",
     "tools/order-assistant.test.mjs"
   ],
   "removals": []

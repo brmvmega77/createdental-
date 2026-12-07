@@ -20,8 +20,8 @@ function supportedEvidence(field,value,quote) {
   if(field==='part'){
     if(!['абатмент','основание','аналог'].some(word=>name.includes(word)&&quote.includes(word)))return false;
     if(name.includes('абатмент')){
-      if(name.includes('титан')&&!/титан|\bti\b/.test(quote))return false;
-      if(name.includes('циркон')&&!/циркон|zro2/.test(quote))return false;
+      if((name.includes('титан')||/\bti\b/.test(name))&&!/титан|\bti\b/.test(quote))return false;
+      if((name.includes('циркон')||name.includes('zro2'))&&!/циркон|zro2/.test(quote))return false;
     }
     if(name.includes('основание')){
       const type=['geo','совместим','оригинальн'].find(w=>name.includes(w));
@@ -58,16 +58,17 @@ export function proposal(text,data,catalog){
   if(rawRows.length>32)issues.add('Слишком много позиций. Проверьте состав вручную.');
   for(const raw of rawRows.slice(0,32)){
     if(!raw||typeof raw!=='object')continue;
+    const entry=catalog.parts.includes(raw.service)&&!raw.part?{...raw,part:raw.service,partQuote:raw.serviceQuote,service:'',serviceQuote:''}:raw;
     const row=blankRow();
-    const number=Number(raw.tooth);
+    const number=Number(entry.tooth);
     if(numbers.includes(number))row.tooth=number;
     else if(number)issues.add('Уточните номер зуба по исходной фразе.');
     for(const [field,values] of Object.entries({service:catalog.services.map(s=>s.name),material:catalog.materials,part:[...catalog.parts,noPart],system:catalog.systems})){
-      const value=raw[field],evidence=normalized(raw[field+'Quote']);
+      const value=entry[field],evidence=normalized(entry[field+'Quote']);
       if(!value)continue;
       if(!values.includes(value)||!evidence||!normalized(text).includes(evidence)||!supportedEvidence(field,value,evidence)||
          (field==='system'&&/^(?:система\s+)?(?:один|1)$/i.test(evidence))){
-        const original=String(raw[field+'Quote']||value).slice(0,100);
+        const original=String(entry[field+'Quote']||value).slice(0,100);
         hints[rows.length+':'+field]=original;
         continue;
       }
@@ -77,11 +78,42 @@ export function proposal(text,data,catalog){
     if(svc&&((!needsPart(svc)&&row.part&&row.part!==noPart)||(!svc.material&&row.material)))issues.add('Указанные параметры нужно сверить с выбранной услугой.');
     rows.push(row);
   }
+  // The provider sometimes returns one row for the restoration and another for
+  // its abutment. Only a single unambiguous target may absorb this fragment.
+  if(numbers.length===1 && !/(?:друг(?:ой|ого)|ещ[её] один)\s+зуб/iu.test(text)){
+    const target=rows.find(r=>r.tooth===numbers[0]);
+    if(target&&rows.filter(r=>r.tooth===target.tooth).length===1){
+      for(let i=rows.length-1;i>=0;i--){
+        const fragment=rows[i];
+        if(fragment.tooth||fragment===target||fragment.service&&target.service&&fragment.service!==target.service)continue;
+        const fields=['service','material','part','system'];
+        if(fields.some(f=>target[f]&&fragment[f]&&target[f]!==fragment[f]))continue;
+        const previousHints=Object.entries(hints);
+        for(const f of fields)if(fragment[f])target[f]=fragment[f];
+        const targetIndex=rows.indexOf(target);
+        rows.splice(i,1);
+        for(const k of Object.keys(hints))delete hints[k];
+        for(const [key,value] of previousHints){
+          const [original,field]=key.split(':');let n=Number(original);
+          if(n===i)n=targetIndex;
+          if(n>i)n--;
+          hints[n+':'+field]=value;
+        }
+      }
+    }
+  }
   for(const tooth of numbers)if(!rows.some(r=>r.tooth===tooth))rows.push({...blankRow(),tooth});
   if(!rows.length)rows.push(blankRow());
   for(const [key,value] of Object.entries(hints)){
     const [index,field]=key.split(':');const row=rows[index],s=catalog.services.find(s=>s.name===row?.service);
     if(field==='system'&&(!needsPart(s)||row.part===noPart)||field==='part'&&!needsPart(s)||field==='material'&&!s?.material)issues.add(value);
+  }
+  if(rows.length===1&&needsPart(catalog.services.find(s=>s.name===rows[0].service))&&!rows[0].system){
+    for(const issue of issues){
+      if(/^систем(?:у|а)(?: имплантат[а-яё]*)?\s+(?:уточню|не указана|позже)[.!?]?$/iu.test(issue.trim())){
+        hints['0:system']=issue;issues.delete(issue);
+      }
+    }
   }
   return {rows,issues:[...issues],hints};
 }
