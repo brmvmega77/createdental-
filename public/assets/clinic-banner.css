@@ -27,7 +27,7 @@
   background: var(--cd-night-paper, #fff);
   color: var(--cd-night-ink, #333);
 }
-.clinic-receipt-heading, .clinic-receipt-orders {
+.clinic-receipt-heading {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -44,8 +44,8 @@
 }
 .clinic-receipt-heading h2 { margin: 0; font-size: 15px; line-height: 1.4; }
 .clinic-receipt-heading p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--cd-night-secondary, #626262); }
-.clinic-receipt-orders { flex-wrap: wrap; gap: 8px; max-width: 100%; }
-.clinic-receipt-orders button {
+.clinic-receipt-count { margin-inline-start: 4px; padding: 2px 7px; border-radius: 6px; background: var(--cd-night-soft, #f3f3f3); font-variant-numeric: tabular-nums; }
+.clinic-receipt-open {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -61,9 +61,8 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.clinic-receipt-orders button:hover { background: var(--cd-night-hover, #f5f5f5); }
+.clinic-receipt-open:hover { background: var(--cd-night-hover, #f5f5f5); }
 @media (max-width: 600px) {
   .clinic-receipt-reminder { padding: 14px; gap: 10px; }
-  .clinic-receipt-orders { width: 100%; }
-  .clinic-receipt-orders button { min-height: 44px; }
+  .clinic-receipt-open { min-height: 44px; }
 }
