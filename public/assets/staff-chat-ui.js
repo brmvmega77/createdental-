@@ -81,7 +81,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    <div class="chat-bubbles staff-chat-log" role="log" data-last-message="${escape(state.messages.at(-1)?.id||'')}" aria-live="polite" aria-label="Сообщения" tabindex="0">
     ${earlier}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}
    </div>
-   <form class="staff-chat-compose">
+   <form class="staff-chat-compose" data-dictation-peer="${escape(peer.id)}">
     ${context}${files}${state.progress?`<p class="staff-upload-status" role="status">${escape(state.progress)}</p>`:''}
     <div class="chat-compose chat-compose-files staff-compose-row">
      <label class="chat-attach-button staff-attach" role="button" tabindex="0" aria-label="Прикрепить файлы" title="Прикрепить файлы"><input type="file" data-staff-files multiple hidden ${disabled?'disabled':''}></label>

@@ -1,12 +1,19 @@
 {
-  "task": "Вернуть поштучные напоминания о приёмке на мобильной главной клиники",
-  "baseRelease": "20261207T162035Z-782ab64fd438",
-  "baseCommit": "782ab64fd438a8c041017a429c42fcbfc52b1197",
+  "task": "Диктовка текста с редактированием в переписке клиники, лаборатории, сотрудников и поддержки",
+  "baseRelease": "20261207T162901Z-b73a22461ec1",
+  "baseCommit": "b73a22461ec1da54abddac314cb38faad89b05ed",
   "files": [
     "app.js",
     "index.html",
-    "public/assets/clinic-banner.css",
-    "release-intent.json"
+    "public/assets/chat-dictation.css",
+    "public/assets/chat-dictation.js",
+    "public/assets/staff-chat-ui.js",
+    "release-intent.json",
+    "server.js",
+    "support.html",
+    "support.js",
+    "technician.js",
+    "worker.js"
   ],
   "removals": []
 }

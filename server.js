@@ -2623,6 +2623,10 @@ function serveFile(req, res, pathname) {
     const isAsset=pathname.startsWith('/assets/');
     const isVersionedCode=/\.(?:js|css)$/.test(pathname)&&/[?&]v=[A-Za-z0-9._-]+/.test(req.url||'');
     const cacheControl=isAsset?'public, max-age=2592000':isVersionedCode?'public, max-age=31536000, immutable':'no-store';
+    // The login and cabinet routes share one document during client-side navigation.
+    if (file === path.join(root,'index.html') || file === path.join(root,'support.html')) {
+      res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
+    }
     const headers={'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff'};
     const canCompress=/\.(?:html|css|js)$/.test(file)&&/\bgzip\b/i.test(String(req.headers['accept-encoding']||''));
     if(req.method==='HEAD')return res.writeHead(200,headers).end();
