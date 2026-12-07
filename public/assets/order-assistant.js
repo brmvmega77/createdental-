@@ -136,9 +136,28 @@ export function openOrderAssistant(api){
       status.hidden=false;
       if(focus)input.focus();
     }
+    // Lay out every word up front. Only its visible part changes while typing.
+    let revealAt=120;
+    function greetingLine(tag,cls,copy){
+      const line=el(tag,cls),visual=el('span');
+      visual.setAttribute('aria-hidden','true');
+      for(const word of copy.split(' ')){
+        if(visual.childNodes.length)visual.append(' ');
+        const part=el('span','ai-typed-word',word);
+        if(word==='Гарри.')part.classList.add('ai-name');
+        part.style.setProperty('--letters',word.length);
+        part.style.setProperty('--duration',word.length*12+'ms');
+        part.style.setProperty('--start',revealAt+'ms');
+        revealAt+=(word.length+1)*12;
+        visual.append(part);
+      }
+      line.append(el('span','ai-readable',copy),visual);
+      return line;
+    }
     greeting.append(
-      el('strong','','Привет! Я Гарри, AI-ассистент Create Dental.'),
-      el('p','','Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.'),
+      greetingLine('strong','ai-hello','Привет! Я Гарри.'),
+      greetingLine('span','ai-intro','AI-ассистент Create Dental'),
+      greetingLine('p','ai-prompt','Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.'),
       button('Написать',()=>openComposer(true),'ai-write')
     );
     input.form.before(greeting);

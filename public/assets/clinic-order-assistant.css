@@ -26,10 +26,20 @@ html #order-ai[data-entry] section {padding:20px 16px}
 html #order-ai .ai-live-status {font-size:14px;color:var(--ai-muted);margin-bottom:12px}
 html #order-ai .ai-live-status::before {content:'●';font-size:12px;margin-right:6px}
 html #order-ai[data-entry] .composer {display:block;margin-left:24px;background:var(--ai-fill);padding:14px 16px;border-radius:18px 18px 4px 18px}
-html #order-ai .ai-greeting {box-sizing:border-box;max-width:320px;padding:16px;background:var(--ai-fill);color:var(--ai-ink);border-radius:18px 18px 18px 4px;font:400 16px/1.45 system-ui}
-html #order-ai .ai-greeting strong {font-weight:600}
-html #order-ai .ai-greeting p {margin:8px 0}
-html #order-ai .ai-write {min-height:44px;background:transparent;border:0;padding:0 12px 0 0;color:inherit;font:600 15px system-ui;cursor:pointer}
+html #order-ai .ai-greeting {position:relative;box-sizing:border-box;max-width:352px;padding:20px;background:var(--ai-fill);color:var(--ai-ink);border-radius:20px 20px 20px 4px;font:400 16px/1.45 system-ui}
+html #order-ai .ai-hello {display:block;font:600 20px/1.3 system-ui}
+html #order-ai .ai-name {color:#7336c4}
+html[data-theme=dark] #order-ai .ai-name {color:#c499ff}
+html #order-ai .ai-intro {display:block;margin-top:4px;color:var(--ai-muted);font:400 14px/1.4 system-ui}
+html #order-ai .ai-greeting p {margin:16px 0}
+html #order-ai .ai-write {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:600 15px system-ui;cursor:pointer}
+html #order-ai .ai-write::before {content:'';width:16px;height:16px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M4 20l5-1 12-12a2.8 2.8 0 0 0-4-4L5 15zM15 5l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+html #order-ai .ai-readable {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;user-select:none}
+html #order-ai .ai-typed-word {display:inline-block}
+@media (prefers-reduced-motion:no-preference) {
+  html #order-ai .ai-typed-word {animation:ai-type-word var(--duration) steps(var(--letters),end) var(--start) backwards}
+  @keyframes ai-type-word {from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)}}
+}
 html #order-ai .ai-word-label {display:block;font-size:13px;font-weight:500;color:var(--ai-muted);margin-bottom:6px}
 html #order-ai[data-entry] textarea {box-sizing:border-box;display:block;margin:0;padding:0;width:100%;height:5.7em;border:0;border-radius:0;outline-offset:3px;background:transparent;color:var(--ai-ink);font:400 17px/1.4 system-ui;resize:none}
 html #order-ai[data-entry] .composer :is(.dictate-button,.primary,.dictate-status) {display:none}
@@ -50,6 +60,9 @@ html #order-ai .ai-analyse:not([hidden]) {margin-top:8px}
 html #order-ai .ai-correction {display:block;margin:8px 0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:500 14px/1.35 system-ui;cursor:pointer}
 html #order-ai .ai-correction:disabled {opacity:.65}
 html #order-ai .ai-privacy {margin-top:16px}
-html #order-ai .ai-privacy summary {width:fit-content;cursor:pointer;color:var(--ai-muted);font-size:13px}
+html #order-ai .ai-privacy summary {display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;list-style:none;cursor:pointer;color:var(--ai-muted);font-size:14px}
+html #order-ai .ai-privacy summary::-webkit-details-marker {display:none}
+html #order-ai .ai-privacy summary::after {content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+html #order-ai .ai-privacy[open] summary::after {transform:rotate(225deg)}
 html #order-ai .ai-privacy p {color:var(--ai-muted);font-size:14px}
 html #order-ai [hidden] {display:none!important}
