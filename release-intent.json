@@ -1,13 +1,17 @@
 {
-  "task": "Приветствие Гарри при открытии AI-ассистента заказа",
-  "baseRelease": "20261207T223551Z-a711e573ea28",
-  "baseCommit": "a711e573ea286705ccef9641908eb86b8f71e907",
+  "task": "Однопоточный нативный TinyASR для диктовки в ассистенте Гарри",
+  "baseRelease": "20261207T225702Z-8adc08a42874",
+  "baseCommit": "8adc08a42874e70253dc673b2a963b12db250dee",
   "files": [
-    "app.js",
     "index.html",
-    "public/assets/clinic-order-assistant.css",
-    "public/assets/order-assistant.js",
-    "release-intent.json"
+    "public/assets/chat-dictation.js",
+    "release-intent.json",
+    "speech/dictation.mjs",
+    "speech/native-engine.mjs",
+    "speech/native-recognizer.py",
+    "speech/vendor/TINYASR.md",
+    "speech/vendor/libtinyasr-znver3.so",
+    "tools/dictation.test.mjs"
   ],
   "removals": []
 }

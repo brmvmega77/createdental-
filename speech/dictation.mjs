@@ -1,42 +1,43 @@
 import {Worker} from 'node:worker_threads';
+import {createNativeEngine,nativeAvailable} from './native-engine.mjs';
 import {randomUUID} from 'node:crypto';
 
 const sessions = new Map(), pending = new Map();
-let worker, nextCall = 0;
+const workers = new Map();
+let nextCall = 0;
 const unavailable = 'Сервис диктовки временно недоступен.';
-function engine() {
-  if (worker) return worker;
-  const instance = new Worker(new URL('./recognizer.mjs', import.meta.url));
-  worker = instance;
+function engine(kind) {
+  if (workers.has(kind)) return workers.get(kind);
+  const instance = kind === 'native' ? createNativeEngine() : new Worker(new URL('./recognizer.mjs', import.meta.url));
+  workers.set(kind,instance);
   instance.on('message', ({call, text}) => pending.get(call)?.resolve(text));
   function reset() {
-    if (worker !== instance) return;
-    worker = undefined;
-    sessions.clear();
-    for (const promise of pending.values()) promise.reject(Error(unavailable));
-    pending.clear();
+    if (workers.get(kind) !== instance) return;
+    workers.delete(kind);
+    for (const [id,s] of sessions) if (s.kind === kind) sessions.delete(id);
+    for (const request of pending.values()) if (request.instance === instance) request.reject(Error(unavailable));
   }
   instance.on('error', reset);
   instance.on('exit', reset);
   instance.unref();
   return instance;
 }
-async function rpc(op, id, bytes) {
-  const instance = engine(), call = ++nextCall;
+async function rpc(kind, op, id, bytes) {
+  const instance = engine(kind), call = ++nextCall;
   const timer = setTimeout(() => { void instance.terminate(); }, 18_000);
   instance.ref();
   try {
     return await new Promise((resolve,reject) => {
-      pending.set(call,{resolve,reject});
+      pending.set(call,{resolve,reject,instance});
       instance.postMessage({op,id,bytes,call});
     });
-  } finally { clearTimeout(timer); pending.delete(call); if (!pending.size) instance.unref(); }
+  } finally { clearTimeout(timer); pending.delete(call); if (![...pending.values()].some(p => p.instance === instance)) instance.unref(); }
 }
 function discard(id) {
   const session = sessions.get(id);
   if (!session) return;
   sessions.delete(id);
-  if (!session.finished && worker) void rpc('cancel',id).catch(()=>{});
+  if (!session.finished && workers.has(session.kind)) void rpc(session.kind,'cancel',id).catch(()=>{});
 }
 setInterval(() => {
   for (const [id,s] of sessions) if (Date.now()-s.last>30_000) discard(id);
@@ -52,11 +53,13 @@ export async function handleDictation(req,res,op,owner,json) {
       for (const [id,s] of sessions) if (s.owner===owner && s.finished) discard(id);
       if ([...sessions.values()].some(s=>s.owner===owner)) return fail(409,'Диктовка уже открыта. Завершите её и попробуйте снова.');
       if ([...sessions.values()].filter(s=>!s.finished).length>=2 || sessions.size>=64) return fail(429,'Диктовка занята. Попробуйте через несколько секунд.');
-      const id=randomUUID(), s={owner,last:Date.now(),seq:0,bytes:0,busy:true,finished:false,text:''};
+      const wantsNative = req.headers['x-dictation-mode'] === 'order-assistant' && owner.startsWith('clinic/');
+      const kind = wantsNative && nativeAvailable ? 'native' : 'wasm';
+      const id=randomUUID(), s={owner,kind,last:Date.now(),seq:0,bytes:0,busy:true,finished:false,text:''};
       sessions.set(id,s);
-      await rpc('start',id);
+      await rpc(kind,'start',id);
       s.busy=false;
-      return json(res,201,{id});
+      return json(res,201,wantsNative ? {id,engine:kind} : {id});
     }
     const id=req.headers['x-dictation-id'], s=sessions.get(id);
     if (!s || s.owner!==owner) return fail(404,'Сеанс диктовки завершён.');
@@ -71,7 +74,7 @@ export async function handleDictation(req,res,op,owner,json) {
     s.last=Date.now();s.busy=true;
     try {
       if (op==='finish') {
-        s.text=await rpc('finish',id);s.finished=true;
+        s.text=await rpc(s.kind,'finish',id);s.finished=true;
       } else {
         const length=Number(req.headers['content-length']);
         if (req.headers['content-type']!=='application/octet-stream' || !Number.isSafeInteger(length) || length<2 || length>64000 || length%2) return fail(400,'Некорректный формат звука.');
@@ -83,7 +86,7 @@ export async function handleDictation(req,res,op,owner,json) {
           chunks.push(chunk);
         }
         if (read!==length || sessions.get(id)!==s) return fail(400,'Неполный фрагмент.');
-        s.text=await rpc('audio',id,Buffer.concat(chunks,read));
+        s.text=await rpc(s.kind,'audio',id,Buffer.concat(chunks,read));
         s.bytes+=length;s.seq++;
       }
       return json(res,200,{text:s.text});

@@ -73,3 +73,11 @@ Models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espn
 
 <a id="uzbek-kotib"></a>
 - The Uzbek model was trained in collaboration with [kotib.ai](https://kotib.ai/), which contributed to dataset collection and benchmarking.
+
+### Create Dental native artifact
+
+`libtinyasr-znver3.so` is the Linux x86-64 server build of revision
+`4171b3adb0b5fbeb99864435910d21cc40057652` of https://github.com/dkaraush/tinyasr.
+The shared library uses the unmodified Rust source, the `std` and `c-api`
+features, release optimization and the production EPYC 7763 instruction set.
+The pinned source and models use the license in `LICENSE`.

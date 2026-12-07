@@ -63,6 +63,7 @@
   }
   async function request(s, op, bytes) {
     const headers={...s.headers};
+    if (op==='start' && s.input.id==='ai-spoken-words') headers['X-Dictation-Mode']='order-assistant';
     if (s.remote) headers['X-Dictation-Id']=s.remote;
     if (op==='audio' || op==='finish') headers['X-Dictation-Seq']=String(s.seq);
     if (bytes) headers['Content-Type']='application/octet-stream';
