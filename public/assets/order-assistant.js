@@ -1,4 +1,4 @@
-import {blankRow,buildLines,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js';
+import {blankRow,buildLines,catalogReplies,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-input2';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -13,31 +13,52 @@ export function openOrderAssistant(api){
   header.append(title,button('Закрыть',close,'link'));
   dialog.append(header,body,footer);document.body.append(dialog);
   const controller=new AbortController();
+  // Fields belong to this dialog. The native cabinet bridge otherwise rebuilds
+  // navigation and scans the underlying order on every bubbling input event.
+  for(const name of ['input','change'])dialog.addEventListener(name,event=>event.stopPropagation());
+  const viewport=window.visualViewport;
+  let frame=0,baseHeight=window.innerHeight;
+  function fit(){
+    frame=0;
+    const visible=viewport?.height||window.innerHeight;
+    if(!dialog.contains(document.activeElement)||!document.activeElement.matches('textarea,input'))baseHeight=window.innerHeight;
+    const inset=Math.min(48,Math.round(baseHeight*.08));
+    dialog.style.top=((viewport?.offsetTop||0)+inset)+'px';
+    dialog.style.bottom='auto';
+    dialog.style.height=Math.max(1,visible-inset)+'px';
+  }
+  function scheduleFit(){if(!frame)frame=requestAnimationFrame(fit);}
+  for(const event of ['resize','scroll'])viewport?.addEventListener(event,scheduleFit,{signal:controller.signal});
+  window.addEventListener('resize',scheduleFit,{signal:controller.signal});
   const cat=api.catalog(),saved=api.snapshot();
   let text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',busy=false,view='speak',help='',hints={};
   const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
-  dialog.addEventListener('close',()=>{clearInterval(lifeCheck);controller.abort();dialog.remove();},{once:true});
-  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)close();}});
+  dialog.addEventListener('close',()=>{clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
+  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
   function note(t){body.append(el('p','muted',t));}
   function fieldOptions(field,required=false){
     return {tooth:toothNumbers,service:cat.services.map(s=>s.name),material:cat.materials,part:required?cat.parts:[...cat.parts,noPart],system:cat.systems}[field];
   }
   function change(index,field,value){
     const row=rows[index];
-    if(field==='service'&&row.service!==value){row.material='';row.part='';row.system='';}
+    if(field==='service'&&row.service!==value){
+      const chosen=cat.services.find(s=>s.name===value);
+      if(!chosen?.material)row.material='';
+      if(!needsPart(chosen)){row.part='';row.system='';}
+    }
     if(field==='part'&&row.part!==value)row.system='';
     row[field]=value;edit=null;error='';help='';
     if(resolving){issues.shift();resolving=false;}
     paint();
   }
-  function compose(placeholder,value,onInput,onSend,caption){
+  function compose(placeholder,value,onInput,onSend,caption,parent=footer){
     const form=el('form');form.id='order-ai-input';
     const wrap=el('div','composer'),input=el('textarea');
     input.setAttribute('aria-label',placeholder);input.placeholder=placeholder;input.value=value;input.maxLength=2000;input.rows=2;
     const send=button(caption,()=>{},'primary');send.type='submit';
     input.oninput=()=>onInput(input.value);
     form.onsubmit=e=>{e.preventDefault();if(!busy&&wrap.querySelector('.dictate-button')?.getAttribute('aria-pressed')!=='true')onSend(input.value.trim());};
-    wrap.append(input,send);form.append(wrap);footer.append(form);
+    wrap.append(input,send);form.append(wrap);parent.append(form);
     document.dispatchEvent(new Event('clinic-assistant-composer'));
   }
   async function parse(value){
@@ -46,9 +67,8 @@ export function openOrderAssistant(api){
     if(requiresScheme(text)){view='scheme';paint();return;}
     busy=true;error='';paint();
     try{
-      const data=await api.interpret(text,controller.signal);
+      const parsed=materialOnlyDraft(text,cat)||proposal(text,await api.interpret(text,controller.signal),cat);
       if(!dialog.open)return;
-      const parsed=proposal(text,data,cat);
       rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
     }catch{if(dialog.open)error='Не удалось разобрать фразу. Повторите или выберите данные из каталога.';}
     finally{busy=false;if(dialog.open)paint();}
@@ -57,42 +77,43 @@ export function openOrderAssistant(api){
   function start(){
     body.append(el('h2','','Какая работа нужна?'));
     note('Назовите услугу, номера зубов и известные параметры. Можно надиктовать или написать.');
-    const example=el('div','quote','«На 16-й и 17-й — реставрация стандарт, обе из дисиликата лития. На 16-й ещё абатмент».');body.append(example);
-    const preview=el('div','muted');body.append(preview);
-    function provisional(v){text=v;const nums=plainTeeth(v);preview.textContent=nums.length?'Номера в расшифровке: '+nums.join(', '):'';}
-    provisional(text);
     if(busy){note('Разбираю услуги и зубы…');return;}
     if(error)note(error);
+    compose('Например, дисиликат лития на 17 и 18',text,v=>{text=v;},parse,'Разобрать фразу',body);
+    note('Для разбора сложной фразы текст передаётся в YandexGPT. ФИО пациента указывать не нужно.');
     body.append(button('Выбрать из каталога вручную',manual,'link'));
-    note('Для разбора текст этой фразы передаётся в YandexGPT. ФИО пациента указывать не нужно.');
-    compose('Продиктуйте или напишите',text,provisional,parse,'Разобрать фразу');
   }
   function choice(q){
-    const {index,field}=q,row=rows[index],values=fieldOptions(field,q.required);
+    const {index,field}=q,row=rows[index];
+    const values=field==='service'&&row.material&&!row.service?cat.services.filter(s=>s.material).map(s=>s.name):fieldOptions(field,q.required);
     const headings={tooth:'Для какого зуба эта услуга?',service:'Какую услугу добавить',material:'Какой материал выбрать',part:'Какая комплектующая нужна',system:'Какая система имплантатов'};
     body.append(el('h2','',headings[field]+(field==='tooth'?'':' для зуба '+row.tooth+'?')));
+    if(field==='service'&&row.material)note('Материал · '+row.material);
     if(row.service&&field!=='service')note(row.service);
     if(hints[index+':'+field])note('Во фразе прозвучало «'+hints[index+':'+field]+'». Уточните вариант из каталога.');
     if(q.required)note('Для этой реставрации нужна хотя бы одна комплектующая. Выберите её для этого зуба или измените состав.');
     const list=el('div',field==='tooth'?'teeth':'options');
+    const choices=values.map(value=>({value,node:button(String(value),()=>change(index,field,value))}));
+    const empty=el('p','muted','Совпадений нет. Измените запрос или очистите поле.');
+    list.append(...choices.map(c=>c.node),empty);
     const filter=v=>{
-      const query=v.trim().toLocaleLowerCase('ru');list.replaceChildren();
-      const matches=values.filter(x=>String(x).toLocaleLowerCase('ru').includes(query));
-      for(const value of matches)list.append(button(String(value),()=>change(index,field,value)));
-      if(!matches.length)list.append(el('p','muted','Совпадений нет. Измените запрос или очистите поле.'));
+      const matches=v.trim()?catalogReplies(field,v,values):values;
+      const visible=new Set(matches);
+      for(const {node,value} of choices)if(node.hidden===visible.has(value))node.hidden=!node.hidden;
+      if(empty.hidden!==(matches.length>0))empty.hidden=matches.length>0;
       return matches;
     };
-    if(values.length>8){const search=el('input');search.placeholder='Поиск';search.setAttribute('aria-label','Поиск по вариантам');search.oninput=()=>filter(search.value);body.append(search);}
-    body.append(list);filter('');
+    filter('');
     if(!values.length)note('В каталоге нет подходящих вариантов. Вернитесь к ручному оформлению.');
     if(help)note(help);
-    compose('Ответить голосом или текстом','',()=>{},value=>{
+    compose('Ответьте или выберите из списка','',value=>filter(value),value=>{
       const clean=value.replace(/[.!?]+$/,'').trim();if(!clean)return;
       const results=filter(clean);
-      const exact=results.find(v=>String(v).toLocaleLowerCase('ru')===clean.toLocaleLowerCase('ru'));
+      const exact=results.find(v=>String(v).toLocaleLowerCase('ru')===clean.toLocaleLowerCase('ru'))??(field==='material'&&results.length===1?results[0]:undefined);
       if(exact!==undefined)change(index,field,exact);
       else {let hint=body.querySelector('.reply-hint');if(!hint){hint=el('p','muted reply-hint');body.insertBefore(hint,list);}hint.textContent=results.length?'Нажмите подходящий вариант.':'Ответ не распознан однозначно. Выберите из списка.';if(!results.length)filter('');}
-    },'Ответить');
+    },'Ответить',body);
+    body.append(list);
     footer.append(button('Посмотреть весь состав',()=>{edit=null;view='edit';paint();},'link'));
   }
   function cards(){
@@ -146,5 +167,5 @@ export function openOrderAssistant(api){
       footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes);close();}catch(e){error=e.message;paint();}},'primary'));
     }catch(e){body.append(el('p','issue',e.message));}
   }
-  dialog.showModal();paint();
+  fit();dialog.showModal();paint();
 }

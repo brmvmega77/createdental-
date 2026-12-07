@@ -44,3 +44,15 @@ test('Один явно названный зуб объединяет отде�
  const multiple=proposal(text+' Также 17.',data,cat);
  assert.equal(multiple.rows.find(r=>r.tooth===16).part,'');
 });
+test('Фраза врача сохраняет материал на двух зубах и оставляет выбор услуги открытым',async()=>{
+ const {materialOnlyDraft,catalogReplies}=await import('../public/assets/order-assistant-model.js');
+ for(const phrase of ['дистиликат 17 18 зуб','На 17 и 18 дисиликат лития.']){
+   const d=materialOnlyDraft(phrase,cat);
+   assert.deepEqual(d.rows.map(r=>[r.tooth,r.material,r.service]),[[17,cat.materials[0],''],[18,cat.materials[0],'']]);
+   assert.equal(missing(d.rows,cat).field,'service');
+ }
+ for(const phrase of ['дистиликат 17 или 18 зуб','не дисиликат 17','дисиликат 17 и 18, срок завтра','дисиликат 17–18','дисиликат 17.12.2026'])assert.equal(materialOnlyDraft(phrase,cat),null);
+ assert.deepEqual(catalogReplies('material','из дистиликата лития',cat.materials),[cat.materials[0]]);
+ assert.deepEqual(catalogReplies('system','альфа био интернал',cat.systems),['Alpha-Bio Internal']);
+ assert.deepEqual(catalogReplies('system','один',cat.systems),[]);
+});

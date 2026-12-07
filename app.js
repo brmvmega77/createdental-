@@ -2492,7 +2492,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=pilot69');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-input2');
     if(!alive())return;
     openOrderAssistant({alive,catalog,validate,
       snapshot:()=>({key:fingerprint(),describe:state.orderVariants.map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),

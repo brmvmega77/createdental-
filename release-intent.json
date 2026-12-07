@@ -1,10 +1,13 @@
 {
-  "task": "Уточнение комплектующей при диктовке несколькими предложениями",
-  "baseRelease": "20261207T203817Z-3e54a4f9d362",
-  "baseCommit": "3e54a4f9d36202588d093ad948293afc1225eccd",
+  "task": "Исправление ввода и понимания материала на нескольких зубах в пилоте iPhone",
+  "baseRelease": "20261207T204601Z-b14558dd9078",
+  "baseCommit": "b14558dd90787c6b6648bb49a4c4683fc1598c47",
   "files": [
+    "app.js",
+    "index.html",
     "order-assistant.js",
     "public/assets/order-assistant-model.js",
+    "public/assets/order-assistant.js",
     "release-intent.json",
     "tools/order-assistant.test.mjs"
   ],
