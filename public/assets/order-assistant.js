@@ -79,7 +79,17 @@ export function openOrderAssistant(api){
     note('Назовите услугу, номера зубов и известные параметры. Можно надиктовать или написать.');
     if(busy){note('Разбираю услуги и зубы…');return;}
     if(error)note(error);
-    compose('Например, дисиликат лития на 17 и 18',text,v=>{text=v;},parse,'Разобрать фразу',body);
+    const preview=el('div','muted');
+    const line=document.createTextNode('');
+    preview.append(line);
+    function provisional(value){
+      text=value;
+      const numbers=plainTeeth(value);
+      const label=numbers.length?'Зубы в черновике · '+numbers.join(', '):'';
+      if(line.data!==label)line.data=label;
+    }
+    compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
+    body.append(preview);provisional(text);
     note('Для разбора сложной фразы текст передаётся в YandexGPT. ФИО пациента указывать не нужно.');
     body.append(button('Выбрать из каталога вручную',manual,'link'));
   }
