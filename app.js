@@ -202,7 +202,7 @@ const clinicTranslations={
 'Написать в поддержку →':['Գրել աջակցման ծառայությանը →','Yordam xizmatiga yozish →','Қолдау қызметіне жазу →','مراسلة الدعم ←'],
 'Создать новый заказ':['Ստեղծել նոր պատվեր','Yangi buyurtma yaratish','Жаңа тапсырыс жасау','إنشاء طلب جديد'],
 'Создавайте заказы, отслеживайте статус и получайте готовые работы в срок.':['Ստեղծեք պատվերներ, հետևեք դրանց ընթացքին և ստացեք պատրաստի աշխատանքները ժամանակին։','Buyurtma yarating, holatini kuzating va tayyor ishlarni o‘z vaqtida oling.','Тапсырыс беріп, мәртебесін бақылаңыз және дайын жұмысты уақытында алыңыз.','أنشئ الطلبات وتابع حالتها واستلم الأعمال الجاهزة في موعدها.'],
-'Активных заказов':['Ակտիվ պատվերներ','Faol buyurtmalar','Белсенді тапсырыстар','طلبات نشطة'],
+'Активные заказы':['Ակտիվ պատվերներ','Faol buyurtmalar','Белсенді тапсырыстар','طلبات نشطة'],
 'CAD на согласовании у врача':['CAD-ը բժշկի հաստատմանն է սպասում','CAD shifokor tasdig‘ida','CAD дәрігердің келісуінде','CAD بانتظار موافقة الطبيب'],
 'В работе':['Ընթացքում','Jarayonda','Жұмыста','قيد التنفيذ'],
 'После приемки':['Ընդունումից հետո','Qabul qilingandan so‘ng','Қабылданғаннан кейін','بعد الاستلام'],
@@ -489,6 +489,7 @@ const clinicTranslations={
 'Выбраны верхняя и нижняя челюсти':['Ընտրված են վերին և ստորին ծնոտները','Yuqori va pastki jag‘lar tanlandi','Жоғарғы және төменгі жақтар таңдалды','تم اختيار الفكين العلوي والسفلي'],
 'Очистить выбор':['Մաքրել ընտրությունը','Tanlovni tozalash','Таңдауды тазалау','مسح الاختيار'],
 'Файлы заказа добавлены':['Պատվերի ֆայլերն ավելացվել են','Buyurtma fayllari qo‘shildi','Тапсырыс файлдары қосылды','تمت إضافة ملفات الطلب'],
+'С передачи в доставку прошло два дня или больше.':['Առաքման հանձնելուց անցել է առնվազն երկու օր։','Yetkazib berishga topshirilganiga kamida ikki kun bo‘ldi.','Жеткізуге берілгеніне кемінде екі күн өтті.','مرّ يومان أو أكثر منذ إرسال العمل للتوصيل.'],
 'Подтвердите получение работы':['Հաստատեք աշխատանքի ստացումը','Ish qabul qilinganini tasdiqlang','Жұмысты алғаныңызды растаңыз','أكد استلام العمل'],
 'Пожалуйста, опишите, что нужно исправить':['Նկարագրեք, խնդրում ենք, թե ինչն է պետք ուղղել','Nimani tuzatish kerakligini yozing','Нені түзету керегін сипаттаңыз','يرجى وصف ما يجب تصحيحه'],
 'Номер заказа':['Պատվերի համար','Buyurtma raqami','Тапсырыс нөмірі','رقم الطلب'],
@@ -848,13 +849,20 @@ function dashboard(){
   const list=currentOrders();
   const counts=new Map(clinicStatusTabs(list).map(([,count,key])=>[key,count]));
   const stats=[
-    ['orders',list.length-counts.get('Принято')-(counts.get('Отменён')||0),'Активных заказов','blue'],
+    ['orders',list.length-counts.get('Принято')-(counts.get('Отменён')||0),'Активные заказы','blue'],
     ['clock',counts.get('На согласовании'),'CAD на согласовании у врача','orange'],
     ['user',counts.get('В работе'),'В работе','navy'],
     ['heart',counts.get('Приняты')+counts.get('В пути к вам')+counts.get('Принято'),'После приемки','green']
   ];
   const overdue=list.filter(order=>order.receiptOverdue);
-  const reminder=overdue.map(order=>`<button type="button" class="tech-event-alert overdue" data-order="${escapeHtml(order.id)}"><span>Вы не приняли работу за 2 дня · ${escapeHtml(displayOrderId(order.id))}</span><b>Открыть заказ →</b></button>`).join('');
+  const reminder=overdue.length?`<section class="clinic-receipt-reminder" aria-labelledby="clinic-receipt-title">
+    <div class="clinic-receipt-heading">
+      <span class="clinic-receipt-icon">${icon('clock',18)}</span>
+      <div><h2 id="clinic-receipt-title">Подтвердите получение работы</h2><p>С передачи в доставку прошло два дня или больше.</p></div>
+    </div>
+    <div class="clinic-receipt-orders">${overdue.map(order=>`<button type="button" data-order="${escapeHtml(order.id)}"><span>${escapeHtml(displayOrderId(order.id))}</span><span aria-hidden="true">→</span></button>`).join('')}</div>
+  </section>`:'';
+
   shell(`${title('Добро пожаловать, '+escapeHtml(clinicRecord()?.name||'клиника')+'!','Создавайте заказы, отслеживайте статус и получайте готовые работы в срок.',button(`${icon('plus',16)} Создать новый заказ`,'new'))}${reminder}<div class="stats">${stats.map(([ico,n,label,color])=>`<div class="stat card"><span class="stat-icon ${color}">${icon(ico,25)}</span><div><strong>${n}</strong><span>${label}</span></div></div>`).join('')}</div><div class="dashboard-grid"><div class="dashboard-main"><section class="hero"><div><h2>Качество в каждой детали</h2><p>Современные технологии.<br>Индивидуальный подход.<br>Надежные сроки.</p></div><img src="${assets}banner-restoration.webp" alt="Керамические зубные конструкции"></section><div class="section-heading"><h2>Мои заказы</h2><button class="text-link" data-page="orders">Все заказы →</button></div>${orderTable(filteredOrders({applyFilters:false}).slice(0,4),{compact:true})}</div><aside class="dashboard-aside">${deadlineCalendar()}${recentMessagesCard()}</aside></div>`);
 }
 function clinicOrderMonthKey(order){const date=new Date(order.createdAt||0);return Number.isNaN(date.getTime())?'':`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`}

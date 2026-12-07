@@ -1,14 +1,12 @@
 {
-  "task": "Система имплантатов в новом заказе главного техника и приёмка с сохранённым сроком",
-  "baseRelease": "20261205T114723Z-34a1470b1dde",
-  "baseCommit": "34a1470b1dde5e0d1ec825dd43813177f324a494",
+  "task": "Компактное общее напоминание о приёмке на главной клиники",
+  "baseRelease": "20261207T145124Z-6f98d6269fff",
+  "baseCommit": "6f98d6269fffb75d26576b4b3006f827045b1a8e",
   "files": [
     "app.js",
     "index.html",
-    "release-intent.json",
-    "server.js",
-    "technician.js",
-    "tools/urgent-work-api.test.mjs"
+    "public/assets/clinic-banner.css",
+    "release-intent.json"
   ],
   "removals": []
 }
