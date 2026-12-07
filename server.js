@@ -1,3 +1,4 @@
+import {handleDictation} from './speech/dictation.mjs';
 import {createPasswordConfirmations,passwordError,recoveryLimit} from './password-confirmation.js';
 import {felixPasswordMessage,felixPasswordDecision} from './password-telegram.js';
 import {preparePasswordChange,prepareRecovery} from './auth-data.js';
@@ -2652,6 +2653,11 @@ const requestHandler=async (req,res) => {
   if(metricKey)res.once('finish',()=>recordApiMetric(metricKey,Number(process.hrtime.bigint()-metricStartedAt)/1e6,res.statusCode||0));
   const isSecure=Boolean(req.socket.encrypted)||req.headers['x-forwarded-proto']==='https';
   if(httpsRedirect&&!isSecure){const requestHost=String(req.headers.host||'').replace(/[^A-Za-z0-9.:[\]-]/g,'');if(!requestHost)return json(res,400,{error:'Неверный адрес'});res.writeHead(308,{Location:`https://${requestHost}${req.url||'/'}`,'Cache-Control':'no-store'});return res.end()}
+  if (url.pathname.startsWith('/api/chat-dictation/')) {
+    const user = session(req);
+    const owner = user ? user.role + '/' + user.subjectId : isOperator(req) ? 'support/operator' : null;
+    return handleDictation(req, res, url.pathname.slice('/api/chat-dictation/'.length), owner, json);
+  }
   if(url.pathname==='/api/health'){
     if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
     if(!isOperator(req))return json(res,supportToken?401:503,{error:supportToken?'Требуется ключ оператора':'Метрики не настроены'});
