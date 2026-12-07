@@ -1,15 +1,19 @@
 {
-  "task": "Исправление ввода и понимания материала на нескольких зубах в пилоте iPhone",
-  "baseRelease": "20261207T204601Z-b14558dd9078",
-  "baseCommit": "b14558dd90787c6b6648bb49a4c4683fc1598c47",
+  "task": "Акцент AI и компактное окно оформления в приложении клиники",
+  "baseRelease": "20261207T210153Z-b57102c4e111",
+  "baseCommit": "b57102c4e1112b8de0354b19a3d05aa21c33cdd4",
   "files": [
     "app.js",
     "index.html",
-    "order-assistant.js",
-    "public/assets/order-assistant-model.js",
+    "public/assets/clinic-order-assistant.css",
     "public/assets/order-assistant.js",
-    "release-intent.json",
-    "tools/order-assistant.test.mjs"
+    "release-intent.json"
   ],
-  "removals": []
+  "removals": [
+    {
+      "file": "public/assets/order-assistant.js",
+      "symbol": "manual",
+      "reason": "По просьбе пользователя убран вход в ручной каталог со стартового экрана ассистента."
+    }
+  ]
 }

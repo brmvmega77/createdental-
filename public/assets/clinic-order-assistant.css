@@ -1,0 +1,61 @@
+/* The installed iOS bridge supplies the navigation and dialog layout. */
+html #app .clinic-wizard-nav button.clinic-ai-launch {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 56px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #8457ec;
+  border-radius: 999px;
+  color: white;
+  background: linear-gradient(120deg, #7440d2, #5026a6);
+  box-shadow: 0 0 0 2px rgb(133 87 229 / 12%), 0 2px 10px rgb(109 53 203 / 28%);
+  font-weight: 700;
+}
+html #app .clinic-wizard-nav button.clinic-ai-launch::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+html[data-theme=dark] #app .clinic-wizard-nav button.clinic-ai-launch {
+  background: linear-gradient(120deg, #7542cc, #573197);
+  border-color: #b88af8;
+  box-shadow: 0 0 0 2px rgb(186 137 255 / 15%), 0 0 12px rgb(156 96 255 / 32%);
+}
+html #order-ai[data-entry] {
+  width: min(calc(100% - 16px), 504px);
+  height: auto !important;
+  max-height: calc(var(--assistant-room, 84dvh) - 8px);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgb(24 16 40 / 12%);
+}
+html #order-ai header { padding: 4px 12px 4px 16px; }
+html #order-ai header strong { display: inline-flex; align-items: center; gap: 8px; }
+html #order-ai .ai-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #6730b3;
+  background: #f0e8ff;
+  border-radius: 8px;
+  font-size: 20px;
+}
+html[data-theme=dark] #order-ai .ai-mark { color: #e2c9ff; background: #453056; }
+html #order-ai .ai-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ai-muted);
+  font: 400 28px/1 system-ui;
+  cursor: pointer;
+}
+html #order-ai button:focus-visible { outline: 2px solid #9463dc; outline-offset: -3px; border-radius: 12px; }
+html #order-ai[data-entry] section { padding: 20px 16px 16px; }
+html #order-ai[data-entry] h2 { margin-bottom: 8px; }
+html #order-ai[data-entry] h2 + p { margin: 0 0 16px; }
+html #order-ai .ai-privacy { margin-top: 12px; }
+html #order-ai .ai-privacy summary { width: fit-content; cursor: pointer; padding: 4px 0; }
+html #order-ai .ai-privacy p { color: var(--ai-muted); font-size: 14px; margin-bottom: 0; }

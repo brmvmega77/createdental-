@@ -10,7 +10,12 @@ export function openOrderAssistant(api){
   const dialog=el('dialog');dialog.id='order-ai';dialog.setAttribute('aria-label','AI-ассистент заказа');
   const header=el('header'),title=el('strong','','AI-ассистент'),body=el('section'),footer=el('footer');
   const close=()=>dialog.close();
-  header.append(title,button('Закрыть',close,'link'));
+  const closeButton=button('×',close,'ai-close');
+  closeButton.setAttribute('aria-label','Закрыть');
+  const mark=el('span','ai-mark','✧');
+  mark.setAttribute('aria-hidden','true');
+  title.prepend(mark);
+  header.append(title,closeButton);
   dialog.append(header,body,footer);document.body.append(dialog);
   const controller=new AbortController();
   // Fields belong to this dialog. The native cabinet bridge otherwise rebuilds
@@ -25,7 +30,8 @@ export function openOrderAssistant(api){
     const inset=Math.min(48,Math.round(baseHeight*.08));
     dialog.style.top=((viewport?.offsetTop||0)+inset)+'px';
     dialog.style.bottom='auto';
-    dialog.style.height=Math.max(1,visible-inset)+'px';
+    dialog.style.setProperty('--assistant-room',Math.max(1,visible-inset)+'px');
+    dialog.style.height='var(--assistant-room)';
   }
   function scheduleFit(){if(!frame)frame=requestAnimationFrame(fit);}
   for(const event of ['resize','scroll'])viewport?.addEventListener(event,scheduleFit,{signal:controller.signal});
@@ -70,13 +76,12 @@ export function openOrderAssistant(api){
       const parsed=materialOnlyDraft(text,cat)||proposal(text,await api.interpret(text,controller.signal),cat);
       if(!dialog.open)return;
       rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
-    }catch{if(dialog.open)error='Не удалось разобрать фразу. Повторите или выберите данные из каталога.';}
+    }catch{if(dialog.open)error='Не удалось разобрать фразу. Текст сохранён. Попробуйте ещё раз.';}
     finally{busy=false;if(dialog.open)paint();}
   }
-  function manual(){if(requiresScheme(text)){view='scheme';paint();return;}hints={};notes=[];resolving=false;rows=plainTeeth(text).map(tooth=>({...blankRow(),tooth}));if(!rows.length)rows=[blankRow()];issues=[];view='review';paint();}
   function start(){
     body.append(el('h2','','Какая работа нужна?'));
-    note('Назовите услугу, номера зубов и известные параметры. Можно надиктовать или написать.');
+    note('Продиктуйте или напишите, какие зубы и материалы нужны.');
     if(busy){note('Разбираю услуги и зубы…');return;}
     if(error)note(error);
     const preview=el('div','muted');
@@ -90,8 +95,9 @@ export function openOrderAssistant(api){
     }
     compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
     body.append(preview);provisional(text);
-    note('Для разбора сложной фразы текст передаётся в YandexGPT. ФИО пациента указывать не нужно.');
-    body.append(button('Выбрать из каталога вручную',manual,'link'));
+    const privacy=el('details','ai-privacy');
+    privacy.append(el('summary','','Как обрабатывается текст'),el('p','','Для разбора сложных фраз текст передаётся внешнему AI-сервису. Указывайте только сведения о работе, без ФИО пациента.'));
+    body.append(privacy);
   }
   function choice(q){
     const {index,field}=q,row=rows[index];
@@ -146,6 +152,7 @@ export function openOrderAssistant(api){
     footer.append(button('К составу',()=>{edit=null;view='edit';paint();},'primary'));
   }
   function paint(){
+    dialog.toggleAttribute('data-entry',view==='speak');
     body.replaceChildren();footer.replaceChildren();body.scrollTop=0;
     if(view==='speak'){start();return;}
     if(view==='scheme'){body.append(el('h2','','Укажите конструкцию на схеме'));note('Для моста или целой челюсти откройте услугу в обычной форме и отметьте конструкцию на схеме зубов.');body.append(button('Исправить фразу',()=>{view='speak';paint();},'link'));footer.append(button('К ручному выбору услуги',close,'primary'));return;}
