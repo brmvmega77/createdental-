@@ -1,16 +1,14 @@
 {
-  "task": "Диктовка ассистента с живым индикатором звука и подтверждением неясного материала",
-  "baseRelease": "20261207T221728Z-e5358eacc6b3",
-  "baseCommit": "e5358eacc6b376e68144bdacb1bb255a280f892e",
+  "task": "Сократить задержки клавиатурного ввода и первых слов при диктовке ассистенту",
+  "baseRelease": "20261207T222555Z-5fcbe433c161",
+  "baseCommit": "5fcbe433c1612fa17eadfbd82b508e348fee5002",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/chat-dictation-pcm.js",
     "public/assets/chat-dictation.js",
-    "public/assets/clinic-order-assistant.css",
-    "public/assets/order-assistant-preview.js",
     "public/assets/order-assistant.js",
-    "release-intent.json",
-    "tools/order-assistant.test.mjs"
+    "release-intent.json"
   ],
   "removals": []
 }

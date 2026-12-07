@@ -103,23 +103,28 @@ export function openOrderAssistant(api){
     let lastPreview='',pendingPreview=0;
     function provisional(value){
       text=value;
-      heard=material?unclearLithium(value):'';
-      if(heard)fix.textContent='«'+heard+'» → '+material;
-      fix.hidden=!heard;
-      clearTimeout(pendingPreview);
-      pendingPreview=setTimeout(()=>{
+      if(pendingPreview)return;
+      pendingPreview=requestAnimationFrame(()=>{
+        pendingPreview=0;
+        const value=text,fragment=material?unclearLithium(value):'';
+        if(fragment!==heard){
+          heard=fragment;
+          if(heard)fix.textContent='«'+heard+'» → '+material;
+          fix.hidden=!heard;
+        }
         const cards=spokenPreview(value),key=JSON.stringify(cards);
         if(key===lastPreview)return;
         lastPreview=key;
-        items.replaceChildren();
+        const content=document.createDocumentFragment();
         for(const [teeth,name,material] of cards){
           const row=el('div','ai-draft-row'),detail=el('div');
           detail.append(el('strong','',name));
           if(material)detail.append(el('div','muted',material));
-          row.append(el('span','ai-teeth',teeth),detail);items.append(row);
+          row.append(el('span','ai-teeth',teeth),detail);content.append(row);
         }
+        items.replaceChildren(content);
         draft.hidden=!cards.length;
-      },120);
+      });
     }
     const {wrap,input,send}=compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
     const label=el('label','ai-word-label','Ваши слова');
@@ -153,11 +158,14 @@ export function openOrderAssistant(api){
       if(message==='Идёт диктовка'&&!timer){started=performance.now();tick();timer=setInterval(tick,1000);}
       if(!active&&timer){clearInterval(timer);timer=0;}
     }
-    input.addEventListener('input',()=>{action.hidden=rail.hasAttribute('data-active')||!input.value.trim();});
+    input.addEventListener('input',()=>{
+      const hide=rail.hasAttribute('data-active')||!input.value.trim();
+      if(action.hidden!==hide)action.hidden=hide;
+    });
     const observer=new MutationObserver(syncRecording);
     observer.observe(wrap,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-pressed']});
     syncRecording();
-    endEntry=()=>{clearInterval(timer);clearTimeout(pendingPreview);observer.disconnect();};
+    endEntry=()=>{clearInterval(timer);cancelAnimationFrame(pendingPreview);observer.disconnect();};
   }
   function choice(q){
     const {index,field}=q,row=rows[index];

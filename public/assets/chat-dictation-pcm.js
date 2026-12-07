@@ -1,8 +1,8 @@
 // Convert the hardware sample rate to mono 16 kHz PCM without changing the microphone's clock.
 class DictationPcm extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.buffer=new Int16Array(6400);
+    this.buffer=new Int16Array(options?.processorOptions?.assistant ? 3840 : 6400);
     this.used=0;
     this.phase=0;
     this.sum=0;

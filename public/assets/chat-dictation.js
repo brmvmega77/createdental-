@@ -45,7 +45,9 @@
     const after = /^[\p{L}\p{N}]/u.test(s.suffix) ? ' ' : '';
     const space = input.maxLength < 0 ? Infinity : input.maxLength - s.prefix.length - s.suffix.length;
     const addition = (before + text + after).slice(0, Math.max(0, space));
-    s.last = s.prefix + addition + s.suffix;
+    const next = s.prefix + addition + s.suffix;
+    if (next === s.last && addition.length === before.length + text.length + after.length) return;
+    s.last = next;
     input.value = s.last;
     input.setSelectionRange(s.prefix.length + addition.length, s.prefix.length + addition.length);
     input.dispatchEvent(new Event('input', {bubbles:true}));
@@ -77,7 +79,7 @@
     } finally {clearTimeout(timeout);}
   }
   async function drain(s) {
-    if (active!==s || s.sending) return;
+    if (active!==s || !s.remote || s.sending) return;
     s.sending=true;
     try {
       while (active===s && s.chunks.length) {
@@ -106,16 +108,13 @@
         if (active!==s) stream.getTracks().forEach(track=>track.stop());
         else s.stream=stream;
       });
-      await Promise.all([resume,mic]);
-      if (active!==s) return;
-      const opened=await request(s,'start');
-      s.remote=opened.id;
-      if (active!==s) {void request(s,'cancel').catch(()=>{});return;}
-      await s.audio.audioWorklet.addModule('/assets/chat-dictation-pcm.js?v=1');
+      const module=s.audio.audioWorklet.addModule('/assets/chat-dictation-pcm.js?v=2');
+      await Promise.all([resume,mic,module]);
       if (active!==s) return;
       const audio=s.audio;
       s.source=audio.createMediaStreamSource(s.stream);
-      s.node=new AudioWorkletNode(audio,'cd-dictation-pcm',{channelCount:1,channelCountMode:'explicit'});
+      s.node=new AudioWorkletNode(audio,'cd-dictation-pcm',{channelCount:1,channelCountMode:'explicit',
+        processorOptions:{assistant:s.input.id==='ai-spoken-words'}});
       s.node.port.onmessage=({data})=>{
         if (active!==s) return;
         if (data==='flushed') {s.flushed=true;closeCapture(s);}
@@ -128,7 +127,7 @@
             s.input.dispatchEvent(new CustomEvent('clinic-mic-level',{detail:Math.min(1,rms*8)}));
           }
           s.chunks.push(data);
-          if (s.chunks.length>90) {finish(s,'Сервер не успевает распознавать речь. Уже набранный текст сохранён.');return;}
+          if (s.chunks.length>(s.input.id==='ai-spoken-words'?150:90)) {finish(s,'Сервер не успевает распознавать речь. Уже набранный текст сохранён.');return;}
         }
         void drain(s);
       };
@@ -137,6 +136,11 @@
       const silent=audio.createGain();silent.gain.value=0;
       s.source.connect(s.node).connect(silent).connect(audio.destination);
       show(s.input,true,'Идёт диктовка');
+      // Keep the first syllables while the server opens the recognition session.
+      const opened=await request(s,'start');
+      s.remote=opened.id;
+      if (active!==s) {void request(s,'cancel').catch(()=>{});return;}
+      void drain(s);
     } catch(error) {
       const message=error.name==='NotAllowedError'?'Разрешите доступ к микрофону для диктовки.':
         error.name==='NotFoundError'?'Микрофон не найден. Проверьте подключение.':error.message;
