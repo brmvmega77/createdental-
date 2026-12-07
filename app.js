@@ -859,14 +859,14 @@ function dashboard(){
     ['user',counts.get('В работе'),'В работе','navy'],
     ['heart',counts.get('Приняты')+counts.get('В пути к вам')+counts.get('Принято'),'После приемки','green']
   ];
-  const overdueCount=list.filter(order=>order.receiptOverdue).length;
-  const reminder=overdueCount?`<section class="clinic-receipt-reminder" aria-labelledby="clinic-receipt-title">
+  const overdue=list.filter(order=>order.receiptOverdue);
+  const reminder=overdue.length?`<section class="clinic-receipt-reminder" aria-labelledby="clinic-receipt-title">
     <div class="clinic-receipt-heading">
       <span class="clinic-receipt-icon">${icon('clock',18)}</span>
-      <div><h2 id="clinic-receipt-title">Ждут приёмки <span class="clinic-receipt-count">${overdueCount}</span></h2><p>С передачи в доставку прошло два дня или больше.</p></div>
+      <div><h2 id="clinic-receipt-title">Ждут приёмки <span class="clinic-receipt-count">${overdue.length}</span></h2><p>С передачи в доставку прошло два дня или больше.</p></div>
     </div>
     <button type="button" class="clinic-receipt-open" data-action="show-overdue-receipts"><span>Посмотреть заказы</span><span aria-hidden="true">→</span></button>
-  </section>`:'';
+  </section><div class="clinic-receipt-mobile">${overdue.map(order=>`<button type="button" class="tech-event-alert overdue" data-order="${escapeHtml(order.id)}"><span>Вы не приняли работу за 2 дня · ${escapeHtml(displayOrderId(order.id))}</span><b>Открыть заказ →</b></button>`).join('')}</div>`:'';
 
   shell(`${title('Добро пожаловать, '+escapeHtml(clinicRecord()?.name||'клиника')+'!','Создавайте заказы, отслеживайте статус и получайте готовые работы в срок.',button(`${icon('plus',16)} Создать новый заказ`,'new'))}${reminder}<div class="stats">${stats.map(([ico,n,label,color])=>`<div class="stat card"><span class="stat-icon ${color}">${icon(ico,25)}</span><div><strong>${n}</strong><span>${label}</span></div></div>`).join('')}</div><div class="dashboard-grid"><div class="dashboard-main"><section class="hero"><div><h2>Качество в каждой детали</h2><p>Современные технологии.<br>Индивидуальный подход.<br>Надежные сроки.</p></div><img src="${assets}banner-restoration.webp" alt="Керамические зубные конструкции"></section><div class="section-heading"><h2>Мои заказы</h2><button class="text-link" data-page="orders">Все заказы →</button></div>${orderTable(filteredOrders({applyFilters:false}).slice(0,4),{compact:true})}</div><aside class="dashboard-aside">${deadlineCalendar()}${recentMessagesCard()}</aside></div>`);
 }
