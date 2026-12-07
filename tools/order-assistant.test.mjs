@@ -75,3 +75,33 @@ test('Неуверенную расшифровку можно поправит�
  assert.deepEqual(spokenPreview('На 16 и 17 реставрация стандарт. Обе из дисиликата лития. На 16 ещё абатмент'),[
  ['16, 17','Реставрация · стандарт','Дисиликат лития'],['16','Абатмент','Вид пока не указан']]);
 });
+
+test('Гарри сопоставляет ошибку диктовки с материалом, сохраняя выбор исполнения',async()=>{
+ const {normalizeLithium}=await import('../public/assets/order-assistant-vocabulary.js');
+ const {materialOnlyDraft}=await import('../public/assets/order-assistant-model.js');
+ const {spokenPreview}=await import('../public/assets/order-assistant-preview.js');
+ const phrase='На 17 зуб реставрацию из десятиликата лития';
+ assert.equal(normalizeLithium(phrase),'На 17 зуб реставрацию из дисиликата лития');
+ assert.equal(normalizeLithium('Десятиликат другой'),'Десятиликат другой');
+ assert.equal(spokenPreview(phrase)[0][2],cat.materials[0]);
+ const d=materialOnlyDraft(phrase,cat);
+ assert.deepEqual(d.rows,[{...blankRow(),tooth:17,material:cat.materials[0]}]);
+ assert.deepEqual(d.issues,[]);
+ assert.equal(missing(d.rows,cat).field,'service');
+ for(const extra of [' или цирконий',' не стандарт',' срок завтра'])assert.equal(materialOnlyDraft(phrase+extra,cat),null);
+ const data={rows:[{tooth:17,material:cat.materials[0],materialQuote:'десятиликата лития'}],unresolved:['десятиликат лития','Цвет C2']};
+ assert.deepEqual(proposal(phrase,data,cat).issues,['Цвет C2']);
+ assert.ok(proposal(phrase+' или цирконий',data,cat).issues.includes('десятиликат лития'));
+});
+
+test('Стоимость черновика и корзины опирается на одинаковые зубы и количество комплектующих',async()=>{
+ const {draftLines}=await import('../public/assets/order-assistant-model.js');
+ const rows=[17,18].map(tooth=>({...blankRow(),service:standard,tooth,material:cat.materials[0]}));
+ assert.deepEqual(draftLines(rows,cat).map(l=>l.selectedTeeth),[[17,18]]);
+ rows[0].part=part;
+ assert.deepEqual(draftLines(rows,cat).map(l=>l.selectedTeeth),[[17,18],[17]]);
+ rows[0].system=cat.systems[0];rows[1].part=noPart;
+ assert.deepEqual(draftLines(rows,cat),buildLines(rows,cat));
+ rows[1].part=part;rows[1].system=cat.systems[0];
+ assert.deepEqual(draftLines(rows,cat).map(l=>l.selectedTeeth),[[17,18],[17,18]]);
+});

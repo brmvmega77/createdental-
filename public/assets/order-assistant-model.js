@@ -1,3 +1,4 @@
+import {normalizeLithium} from './order-assistant-vocabulary.js';
 // Fields are suggestions until the clinician confirms the per-tooth review.
 export const toothNumbers=Array.from({length:32},(_,i)=>10*(1+Math.floor(i/8))+1+i%8);
 export const noPart='Без комплектующей на этом зубе';
@@ -8,7 +9,7 @@ export const needsPart=service=>isRestoration(service)&&!/рефрактор/i.t
 // Common spoken forms. Keep the original transcript visible to the clinician.
 const lithiumWord=/дист?иликат(?:а|у|ом|е|ы|ов)?(?![а-яё])/giu;
 function catalogWords(value){
-  return normalized(value).replace(lithiumWord,'дисиликат').replace(/альфа[\s-]*био/gu,'alpha bio')
+  return normalizeLithium(normalized(value)).replace(lithiumWord,'дисиликат').replace(/альфа[\s-]*био/gu,'alpha bio')
     .replace(/интернал/gu,'internal').replace(/коникал/gu,'conical').replace(/анкилос/gu,'ankylos')
     .replace(/осс?тем/gu,'osstem').replace(/антожир|антогир/gu,'anthogyr').replace(/аксиом/gu,'axiom')
     .replace(/(?:^|\s)адин(?=\s|$)/gu,' adin').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -26,12 +27,12 @@ export function catalogReplies(field,phrase,values){
 // A short material + FDI list is unambiguous. Any other instruction is sent
 // through the full interpreter, rather than discarded by this shortcut.
 export function materialOnlyDraft(text,catalog){
-  const phrase=normalized(text);
+  const phrase=normalizeLithium(normalized(text));
   const known=phrase.match(lithiumWord);
   if(!known||known.length!==1||/\d[.,]\d{2}\./u.test(phrase)||/\d\.\d/u.test(phrase))return null;
   const teeth=plainTeeth(phrase), material=catalog.materials.find(v=>normalized(v).includes('дисиликат'));
   if(!teeth.length||!material)return null;
-  const rest=phrase.replace(lithiumWord,' ').replace(/(?<![а-яё\d])(?:лития|зуб(?:ы|а|ах|ов)?|на|для|и)(?![а-яё\d])/gu,' ')
+  const rest=phrase.replace(/(?<![а-яё])реставраци(?:я|ю|и)\s+из\s+(?=дист?иликат)/gu,' ').replace(lithiumWord,' ').replace(/(?<![а-яё\d])(?:лития|зуб(?:ы|а|ах|ов)?|на|для|и)(?![а-яё\d])/gu,' ')
     .replace(/(?<![\w\d])[1-4][1-8](?!\d)/gu,' ');
   if(!/^[\s,.]*$/u.test(rest))return null;
   return {rows:teeth.map(tooth=>({...blankRow(),tooth,material})),issues:[],hints:{}};
@@ -145,6 +146,15 @@ export function proposal(text,data,catalog){
       }
     }
   }
+  // The interpreter may report the same material as both understood and unresolved.
+  // Drop only that literal duplicate for a single unambiguous tooth.
+  if(rows.length===1 && numbers.length===1 && rows[0].tooth===numbers[0] &&
+    rows[0].material==='Дисиликат лития' && !/(?:^|[^а-яё])(?:не|вместо|или|кроме)(?![а-яё])/iu.test(text)){
+    for(const issue of issues){
+      const literal=catalogWords(issue);
+      if(literal==='дисиликат лития' && catalogWords(text).includes(literal))issues.delete(issue);
+    }
+  }
   return {rows,issues:[...issues],hints};
 }
 
@@ -167,19 +177,25 @@ export function missing(rows,cat){
 }
 export function buildLines(rows,cat){
   if(!rows.length||missing(rows,cat))throw Error('Заполните обязательные поля.');
+  const lines=draftLines(rows,cat);
+  if(lines.some(line=>new Set(line.selectedTeeth).size!==line.selectedTeeth.length))throw Error('Одна услуга указана дважды для одного зуба. Исправьте или удалите повтор.');
+  return lines;
+}
+
+// Price the same grouped lines while a component or implant system is still being chosen.
+export function draftLines(rows,cat){
   const result=[];
   for(const service of cat.services){
     const members=rows.filter(r=>r.service===service.name);
     if(!members.length)continue;
     const teeth=members.map(r=>r.tooth).sort((a,b)=>a-b);
-    if(new Set(teeth).size!==teeth.length)throw Error('Одна услуга указана дважды для одного зуба. Исправьте или удалите повтор.');
     const make=(work,workOption,selectedTeeth)=>({work,workOption,selectedTeeth,toothMode:'Одиночка',bridgeRanges:[]});
     const line=make(service.category,service.name,teeth);
     if(service.material)line.restorationMaterialsByTooth=Object.fromEntries(members.map(r=>[r.tooth,r.material]));
     result.push(line);
     if(!needsPart(service))continue;
     const extras=new Map();
-    for(const r of members.filter(r=>r.part!==noPart)){
+    for(const r of members.filter(r=>cat.parts.includes(r.part))){
       const key=JSON.stringify([r.part,r.system]);
       if(!extras.has(key))extras.set(key,{...make('Протетика',r.part,[]),implantSystem:r.system});
       extras.get(key).selectedTeeth.push(r.tooth);

@@ -1,5 +1,6 @@
+import {normalizeLithium} from './order-assistant-vocabulary.js';
 // Display-only preview of explicit mentions. Final positions use catalog validation.
-import {plainTeeth} from './order-assistant-model.js?v=69-input2';
+import {plainTeeth} from './order-assistant-model.js?v=69-clarify';
 
 // Offer an explicit correction for observed ASR renderings; never replace the doctor's words automatically.
 export function unclearLithium(text){
@@ -8,7 +9,7 @@ export function unclearLithium(text){
 
 export function spokenPreview(text){
   const cards=[];
-  for(const clause of text.toLowerCase().split(/[;.!?\n]|,\s*(?=на\s+\d)/u)){
+  for(const clause of normalizeLithium(text.toLowerCase()).split(/[;.!?\n]|,\s*(?=на\s+\d)/u)){
     const teeth=plainTeeth(clause).join(', ');
 
     const uncertain=/(?:^|\s)(?:не|вместо|или)(?:\s|$)/u.test(clause);

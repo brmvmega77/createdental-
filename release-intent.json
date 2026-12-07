@@ -1,13 +1,18 @@
 {
-  "task": "Приветствие Гарри с замедленным вдвое эффектом печати и фиолетовой звездой по центру значка, без блока «Как обрабатывается текст»",
-  "baseRelease": "20261207T230652Z-da3a3094ec05",
-  "baseCommit": "da3a3094ec054ca96f6ecd66c148ce946600268c",
+  "task": "Диалог Гарри с ценами клиники по промокоду, выбором зубов и расчётом комплектующих",
+  "baseRelease": "20261207T232642Z-97b60411e6fd",
+  "baseCommit": "97b60411e6fd60cbe58910e41ce97873d7013fe1",
   "files": [
     "app.js",
     "index.html",
     "public/assets/clinic-order-assistant.css",
+    "public/assets/order-assistant-model.js",
+    "public/assets/order-assistant-preview.js",
+    "public/assets/order-assistant-vocabulary.js",
     "public/assets/order-assistant.js",
-    "release-intent.json"
+    "release-intent.json",
+    "speech/dictation.mjs",
+    "tools/order-assistant.test.mjs"
   ],
   "removals": []
 }
