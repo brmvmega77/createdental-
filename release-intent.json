@@ -1,5 +1,5 @@
 {
-  "task": "Гарри ИИ: контекст заказа, запуск с главной и словарь вариантов произношения по прайсу",
+  "task": "Гарри ИИ: контекст заказа, запуск с главной и словарь вариантов произношения по прайсу и сохранение продиктованного цвета заказа",
   "baseRelease": "20261208T195147Z-9b7952841957",
   "baseCommit": "9b7952841957e398741c610f93dac08d965ff246",
   "files": [
@@ -11,6 +11,7 @@
     "public/assets/order-assistant-context.js",
     "public/assets/order-assistant-model.js",
     "public/assets/order-assistant-preview.js",
+    "public/assets/order-assistant-shades.js",
     "public/assets/order-assistant.js",
     "public/assets/order-price-lexicon.js",
     "release-intent.json",

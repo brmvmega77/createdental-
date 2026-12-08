@@ -2483,7 +2483,7 @@ async function openHomeGarry(){
   if(!alive())return;
   try{
     const [{openOrderAssistant},{homeConversation}]=await Promise.all([
-      import('/assets/order-assistant.js?v=69-lexicon1'),import('/assets/home-order-assistant.js?v=1')
+      import('/assets/order-assistant.js?v=69-shade1'),import('/assets/home-order-assistant.js?v=1')
     ]);
     if(!alive())return;
     openOrderAssistant({home:homeConversation,alive,
@@ -2542,9 +2542,12 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-lexicon1');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-shade1');
     if(!alive())return;
     openOrderAssistant({session,alive,catalog,validate,support:()=>{if(alive())openGarrySupport();},
+      shadeOptions:restorationShadeGroups.flatMap(([,values])=>values),
+      getShade:()=>state.form.shade,
+      setShade:value=>{if(alive()&&restorationShadeGroups.some(([,values])=>values.includes(value)))state.form.shade=value;},
       promoCode:activePromoCode,
       quote:line=>{
         const {amount,baseAmount}=estimateWithPromo(line);

@@ -1,3 +1,4 @@
+import {orderShadePhrase} from './order-assistant-shades.js?v=1';
 import {isWaxService} from './order-price-lexicon.js?v=1';
 import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=lexicon1';
 import {renderCorrection} from './order-assistant-feedback.js?v=3';
@@ -58,10 +59,13 @@ export function openOrderAssistant(api){
   let entryMode=session.draft?.entryMode||'text';
   let parsedText=session.draft?.parsedText??(rows.length?text:'');
   let revision=session.draft?.revision||null;
+  let pendingShade=session.draft?.pendingShade||null;
+  let resumeComposer=null;
+  let originalInput='';
   let activeQuestion=null;
   let busy=false,applied=false,scrollFrame=0;
   function remember(){
-    if(!applied)session.draft={revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(!applied)session.draft={pendingShade,revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
     if(applied)delete session.scrollTop;
   }
   body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
@@ -117,32 +121,60 @@ export function openOrderAssistant(api){
     if(resolving){issues.shift();resolving=false;}
     paint();
   }
+  function finishShade(request,value,onSend){
+    pendingShade=null;
+    if(value){
+      api.setShade(value);
+      message('assistant','Цвет заказа · '+value);
+    }
+    if(!request.rest){
+      reply='';help='';error='';
+      if(revision)revision=null;
+      if(view==='speak'){text='';writing=true;help='';}
+      paint();return;
+    }
+    // Rebuild the underlying composer after a clarification or a reopened chat.
+    if(!onSend){paint();onSend=resumeComposer;}
+    originalInput=request.raw;
+    try{onSend?.(request.rest);}finally{originalInput='';}
+  }
+  function sendPhrase(value,onSend){
+    const found=orderShadePhrase(value,api.shadeOptions||[]);
+    if(!found){onSend(value);return;}
+    const request={...found,raw:value};
+    if(!conversation.length)message('assistant','Привет! Я Гарри ИИ. Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.');
+    message('user',value);
+    if(found.clarify){pendingShade=request;paint();return;}
+    finishShade(request,found.values[0],onSend);
+  }
   function compose(placeholder,value,onInput,onSend,caption,parent=footer){
     const form=el('form');form.id='order-ai-input';
     const wrap=el('div','composer'),input=el('textarea');
     input.setAttribute('aria-label',placeholder);input.placeholder=placeholder;input.value=value;input.maxLength=2000;input.rows=2;
     const send=button(caption,()=>{},'primary');send.type='submit';
     input.oninput=()=>onInput(input.value);
-    form.onsubmit=e=>{e.preventDefault();if(!busy&&wrap.querySelector('.dictate-button')?.getAttribute('aria-pressed')!=='true')onSend(input.value.trim());};
+    resumeComposer=onSend;
+    form.onsubmit=e=>{e.preventDefault();if(!busy&&wrap.querySelector('.dictate-button')?.getAttribute('aria-pressed')!=='true')sendPhrase(input.value.trim(),onSend);};
     wrap.append(input,send);form.append(wrap);parent.append(form);
     document.dispatchEvent(new Event('clinic-assistant-composer'));
     return {wrap,input,send};
   }
   async function parse(value,confirmedWax=false){
     if(!value||busy)return;
-    text=value;
+    text=originalInput||value;
     if(!conversation.length)message('assistant','Привет! Я Гарри ИИ. Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.');
-    if(!confirmedWax&&(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value))message('user',value);
+    if(!originalInput&&!confirmedWax&&(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value))message('user',value);
     if(!confirmedWax){
-      sourceTurn=conversation.length-1;
+      sourceTurn=conversation.findLastIndex(turn=>turn.role==='user'&&turn.copy===text);
       conversation[sourceTurn].inputMode=entryMode;
     }
-    if(requiresScheme(text)){view='scheme';paint();return;}
-    const wax=waxClarification(text,cat);
+    const instruction=confirmedWax?(orderShadePhrase(text,api.shadeOptions||[])?.rest??text):value;
+    if(requiresScheme(instruction)){view='scheme';paint();return;}
+    const wax=waxClarification(instruction,cat);
     if(wax&&!confirmedWax){view='wax';paint();return;}
     busy=true;error='';paint();
     try{
-      const interpretation=dentalTranscript(confirmedWax&&wax?wax.corrected:text);
+      const interpretation=dentalTranscript(confirmedWax&&wax?wax.corrected:instruction);
       const parsed=materialOnlyDraft(interpretation,cat)||restorationRequest(interpretation,cat)||waxRequest(interpretation,cat)||priceServiceRequest(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
       if(!dialog.open)return;
       parsedText=text;reply='';perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
@@ -293,7 +325,7 @@ export function openOrderAssistant(api){
   async function revise(value){
     if(!value||busy)return;
     const state=revision;
-    if(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value)message('user',value);
+    if(!originalInput&&(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value))message('user',value);
     state.input=value;state.error='';
     busy=true;paint();
     try{
@@ -527,6 +559,14 @@ export function openOrderAssistant(api){
     body.replaceChildren();footer.replaceChildren();
     if(feedbackForm){body.scrollTop=0;correction();return;}
     history();moveToCurrent(restored);
+    resumeComposer=null;
+    if(pendingShade){
+      dialog.removeAttribute('data-entry');
+      body.append(el('h2','','Какой цвет указать для всего заказа?'));
+      for(const value of pendingShade.values)body.append(button(value,()=>finishShade(pendingShade,value)));
+      body.append(button('Выбрать цвет позже',()=>finishShade(pendingShade,''),'link'));
+      return;
+    }
     if(revision){dialog.removeAttribute('data-entry');revisionForm();return;}
     activeQuestion=null;
     if(rows.some(row=>row.tooth)&&!busy){
@@ -534,7 +574,7 @@ export function openOrderAssistant(api){
     }
     if(view==='speak'){start();return;}
     if(view==='wax'){
-      const wax=waxClarification(text,cat);
+      const wax=waxClarification(orderShadePhrase(text,api.shadeOptions||[])?.rest??text,cat);
       if(!wax){view='speak';start();return;}
       const question='Вы имели в виду услугу Wax up?';
       body.append(el('h2','',question));note('В расшифровке — «'+wax.heard+'».');
@@ -557,6 +597,7 @@ export function openOrderAssistant(api){
     const q=edit||missing(rows,cat);
     if(view!=='edit'&&q){choice(q);return;}
     body.append(el('h2','','Состав по каждому зубу'));cards();
+    if(api.getShade?.())note('Цвет заказа · '+api.getShade());
     if(text)body.append(button('Поправить исходную фразу',()=>{reply='';view='speak';paint();},'link'));
     if(notes.length){body.append(el('strong','','В комментарий к заказу'));for(const noteText of notes)note(noteText);}
     if(saved.describe.length){const prior=el('details','source');prior.append(el('summary','','Ранее добавленные позиции · '+saved.describe.length));for(const name of saved.describe)prior.append(el('p','',name));body.append(prior);}

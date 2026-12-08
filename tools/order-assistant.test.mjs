@@ -363,3 +363,19 @@ test('По одному названию бренда Гарри предлаг�
  const services=['Wax up цифровой','Заживляющий протез без учёта WAX UP','Wax up по Славичеку'];
  assert.deepEqual(catalogReplies('service','вогсап',services),[services[0],services[2]]);
 });
+
+test('Гарри узнаёт голосовые оттенки из палитры заказа отдельно от зубов и услуг',async()=>{
+ const {orderShadePhrase}=await import('../public/assets/order-assistant-shades.js');
+ const {restorationShadeGroups}=await import('../work-catalog.js');
+ const allowed=restorationShadeGroups.flatMap(([,codes])=>codes);
+ for(const code of allowed)assert.deepEqual(orderShadePhrase(code,allowed),{values:[code],rest:'',clarify:false});
+ for(const [code,forms] of Object.entries({BL1:['бл1','блич1','бли1','би эл один'],BL2:['блич 2','блич два','bleach 2'],D4:['d4','дэ4','ди4','ди четыре','дэ четыре'], 'A3.5':['а3,5','цвет а три с половиной']})){
+   for(const form of forms)assert.deepEqual(orderShadePhrase('Реставрация на 18 зуб, '+form,allowed),{values:[code],rest:'Реставрация на 18 зуб',clarify:false},form);
+ }
+ for(const phrase of ['Реставрация на 18, а два зуба позже','с 3 декабря','D1','BL12','ADIN','CAD4','BL2.5'])
+   assert.equal(orderShadePhrase(phrase,allowed),null,phrase);
+ for(const phrase of ['D4 или блич два','не цвет D4','не BL2','цвет D4?'])
+   assert.ok(orderShadePhrase(phrase,allowed).clarify,phrase);
+ assert.deepEqual(orderShadePhrase('цвет BL2', ['D4']),null);
+ assert.deepEqual(orderShadePhrase('поменяй цвет на ди4',allowed),{values:['D4'],rest:'',clarify:false});
+});
