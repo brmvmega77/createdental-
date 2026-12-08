@@ -316,3 +316,50 @@ test('Гарри на главной находит заказ по ФИО и н
  assert.equal(lookupStatus('Заказ Иванова Андрея',orders).kind,'missing');
  assert.equal(lookupStatus('CD-MX01-15',[]).kind,'missing');
 });
+
+test('Прайс клиники ограничивает голосовые подсказки, созвучия требуют подтверждения',async()=>{
+ const {priceServiceRequest,catalogReplies,waxClarification,waxRequest,definiteCatalogReply}=await import('../public/assets/order-assistant-model.js');
+ const {priceHints,isWaxService}=await import('../public/assets/order-price-lexicon.js');
+ const names=['Wax up цифровой','Wax up функциональный (использование КТ)','Сплинт с функциональными буграми (без учёта WAX UP)','Бруксчекер','Депрограмматор Койса','Реставрация на рефракторе','Модель (гипс)','Модель (3D-печать)'];
+ const catalog={services:names.map(name=>({name}))};
+ const concrete=[
+  ['Пожалуйста, вогсап на 17 зуб',''], // generic interpretation, outside the short grammar
+  ['Сделайте депрограматор коиса на 11 зуб','Депрограмматор Койса'],
+  ['Нужен брукс чеккер на 17 и 18 зубы','Бруксчекер'],
+  ['Хочу винир на рифракторе на 12 зуб','Реставрация на рефракторе'],
+  ['Нужна модель из гипса на 18','Модель (гипс)']
+ ];
+ for(const [text,expected] of concrete){
+   const draft=priceServiceRequest(text,catalog);
+   if(!expected){assert.equal(draft,null);continue;}
+   assert.equal(draft.rows[0].service,'');assert.equal(draft.rows[0].suggestions.service.value,expected);
+ }
+ const wax='Нужен вогсап на 18 зуб';
+ assert.equal(waxClarification(wax,catalog).heard,'вогсап');
+ assert.equal(waxRequest(wax,catalog),null);
+ assert.equal(waxRequest(waxClarification(wax,catalog).corrected,catalog).rows[0].tooth,18);
+ for(const text of ['В вогсап пришлите ссылку','На 18 зуб отправьте фото в вогсап','Не нужен вогсап','Бруксчекер не нужен на 18','Нужен винир на 17 или 18']){
+   assert.equal(priceServiceRequest(text,catalog),null,text);assert.equal(waxClarification(text,catalog),null,text);
+ }
+ assert.equal(isWaxService(names[2]),false);
+ assert.equal(waxClarification(wax,{services:[{name:names[2]}]}),null);
+ const titanium='Индивидуальный титановый Ti абатмент (включая винт)';
+ assert.deepEqual(catalogReplies('part','абутмент из титана с винтом',[titanium]),[titanium]);
+ assert.deepEqual(catalogReplies('part','абутмент из титана с винтом',[]),[]);
+ const systems=['Astra Tech EV','Astra Tech OsseoSpeed TX'];
+ assert.deepEqual(catalogReplies('system','астро тех и ви',systems),[systems[0]]);
+ assert.deepEqual(priceHints('На один зуб',[],['ADIN'],[]),[]);
+ const hints=priceHints('Для следующей работы возьмем брукс чеккер', [{name:'Каппы',options:['Бруксчекер']}],[],[]);
+ assert.deepEqual(hints,[{field:'service',heard:'брукс чеккер',options:['Бруксчекер']}]);
+ assert.equal(definiteCatalogReply('service','брукс чеккер',['Бруксчекер']),undefined);
+});
+
+test('По одному названию бренда Гарри предлагает исполнения доступные этой клинике',async()=>{
+ const {catalogReplies,definiteCatalogReply}=await import('../public/assets/order-assistant-model.js');
+ const systems=['MegaGen AnyOne','MegaGen AnyRidge','Osstem'];
+ const matches=catalogReplies('system','Мега джен',systems);
+ assert.deepEqual(matches,systems.slice(0,2));assert.equal(definiteCatalogReply('system','мега джен',matches),undefined);
+ assert.deepEqual(catalogReplies('system','Мега джен',['Osstem']),[]);
+ const services=['Wax up цифровой','Заживляющий протез без учёта WAX UP','Wax up по Славичеку'];
+ assert.deepEqual(catalogReplies('service','вогсап',services),[services[0],services[2]]);
+});

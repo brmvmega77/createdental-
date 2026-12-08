@@ -1,3 +1,4 @@
+import {priceHints} from './public/assets/order-price-lexicon.js';
 import {readSecret} from './finance-assistant.js';
 import {implantSystems,restorationMaterials} from './work-catalog.js';
 
@@ -42,7 +43,7 @@ export async function interpretOrder(req,res,{user,readBody,json,pricing,transpo
     const [key,folder]=await Promise.all([secret('YANDEX_GPT_API_KEY'),secret('YANDEX_FOLDER_ID')]);
     if(!key||!folder)throw Error('unavailable');
     const catalog=pricing(owner).workCatalog.map(c=>({name:c.name,options:c.options.map(o=>typeof o==='string'?o:o.name)}));
-    const reply=await transport('https://llm.api.cloud.yandex.net/foundationModels/v1/completion',{method:'POST',headers:{Authorization:'Api-Key '+key,'Content-Type':'application/json','x-data-logging-enabled':'false'},signal:AbortSignal.timeout(35000),body:JSON.stringify({modelUri:'gpt://'+folder+'/yandexgpt/latest',completionOptions:{temperature:0,stream:false,maxTokens:4000},messages:[{role:'system',text:context?editInstruction:instruction},{role:'user',text:JSON.stringify({services:catalog.filter(c=>c.name!=='Протетика'),parts:catalog.find(c=>c.name==='Протетика')?.options||[],materials:restorationMaterials,systems:implantSystems,without:'Без комплектующей на этом зубе',text:body.text,...(context?{context}:{})})}]})});
+    const reply=await transport('https://llm.api.cloud.yandex.net/foundationModels/v1/completion',{method:'POST',headers:{Authorization:'Api-Key '+key,'Content-Type':'application/json','x-data-logging-enabled':'false'},signal:AbortSignal.timeout(35000),body:JSON.stringify({modelUri:'gpt://'+folder+'/yandexgpt/latest',completionOptions:{temperature:0,stream:false,maxTokens:4000},messages:[{role:'system',text:(context?editInstruction:instruction)+' priceHints — возможные совпадения с прайсом, которые нужно сверить с запросом врача. Учитывай отрицания и цель сообщения. Не добавляй услугу по упоминанию мессенджера. Для созвучия в первоначальном заказе запрашивай подтверждение через confirm. Если остаются несколько позиций, уточни исполнение.'},{role:'user',text:JSON.stringify({services:catalog.filter(c=>c.name!=='Протетика'),parts:catalog.find(c=>c.name==='Протетика')?.options||[],materials:restorationMaterials,systems:implantSystems,priceHints:priceHints(body.text,catalog,implantSystems,restorationMaterials),without:'Без комплектующей на этом зубе',text:body.text,...(context?{context}:{})})}]})});
     if(!reply.ok)throw Error('provider');
     const result=(await reply.json()).result?.alternatives?.[0];
     const draft=JSON.parse(String(result?.message?.text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));

@@ -1,3 +1,4 @@
+import {isWaxService,priceIndex,speechKey,waxHomophones} from './order-price-lexicon.js?v=1';
 import {dentalTranscript,similarSystems,similarServiceWord,toothWords} from './order-assistant-vocabulary.js?v=terms5';
 // Fields are suggestions until the clinician confirms the per-tooth review.
 export const toothNumbers=Array.from({length:32},(_,i)=>10*(1+Math.floor(i/8))+1+i%8);
@@ -37,6 +38,9 @@ export function catalogReplies(field,phrase,values){
   if(field==='material'&&words.includes('дисиликат')&&/циркон|zro2/u.test(words))return [];
   const exact=values.filter(v=>labelKey(v)===words);
   if(exact.length)return exact;
+  if(field==='service'&&waxHomophones.some(alias=>speechKey(alias)===speechKey(phrase)))return values.filter(isWaxService);
+  const priceMatches=priceIndex(field,values).get(speechKey(phrase));
+  if(priceMatches)return [...priceMatches];
   if(field==='part'&&!words.includes('без')&&/абатмент|основани|аналог/u.test(words)){
     const terms=partFeatures(words);
     if(terms.length)return values.filter(v=>terms.every(feature=>partFeatures(labelKey(v)).includes(feature)));
@@ -71,7 +75,7 @@ const requestPrefix=/(?<!\S)(?:(?:мне|нам)\s+)?(?:нуж(?:ен|на|но|
 const toothToken=/(?<![\p{L}\p{N}])№?\s*([1-4][1-8])(?:[-‐‑](?:й|ый|ой|го|ому|м|ом))?(?![\p{L}\p{N}])/gu;
 export const restorationNoun=/(?<![\p{L}\d])(?:корон(?:к[аеиуы]|ок)|в[ие]н[ие]р(?:ами|ов|ам|ах|ом|а|у|е|ы)?|р[иеэ]ст[ао][вф]р[ао]ци(?:ями|ях|ей|ям|[яиюй]))(?![\p{L}\d])/iu;
 const waxName=/(?<![\p{L}\d])wax[\s-]*up(?![\p{L}\d])/iu;
-const messengerName=/(?<![\p{L}\d])(?:whats?[ -]?app|в[ао]тс[ -]?апп?|воксоп)(?![\p{L}\d])/iu;
+const messengerName=new RegExp('(?<![\\p{L}\\d])(?:whats?[ -]?app|в[ао]тс[ -]?апп?|'+waxHomophones.join('|')+')(?![\\p{L}\\d])','iu');
 function simpleWorkTeeth(phrase,noun){
   const teeth=[];
   const rest=phrase.replace(noun,' ').replace(requestPrefix,' ')
@@ -86,12 +90,25 @@ export function restorationRequest(text,catalog){
   const teeth=simpleWorkTeeth(phrase,restorationNoun);
   return teeth&&{rows:teeth.map(tooth=>({...blankRow(),tooth,serviceCategory:'Реставрации'})),issues:[],hints:{}};
 }
+// A complete service nickname with an explicit target can be resolved offline.
+// Keep the service as a suggestion until the doctor selects it.
+export function priceServiceRequest(text,catalog){
+  const spoken=toothWords(text).trim().replace(/[.!?]$/u,'');
+  const match=spoken.match(/^(?:(?:мне |нам )?(?:нужен|нужна|нужно|нужны|хочу|сделайте|закажите)\s+)?(.+?)\s+(?:на|для)\s+(?:зуб(?:ы|а)?\s+)?([1-4][1-8](?:[-‐‑](?:й|м|ый|ой))?(?:(?:\s*,\s*|\s+и\s+)[1-4][1-8](?:[-‐‑](?:й|м|ый|ой))?)*)(?:\s+зуб(?:ы|а)?)?$/iu);
+  if(!match||messengerName.test(spoken))return null;
+  const quote=match[1],values=catalog.services.map(service=>service.name);
+  const candidates=priceIndex('service',values).get(speechKey(quote));
+  if(candidates?.size!==1)return null;
+  const [value]=candidates;
+  const rows=plainTeeth(match[2]).map(tooth=>({...blankRow(),tooth,suggestions:{service:{value,quote}}}));
+  return rows.length?{rows,hints:{},issues:[]}:null;
+}
 export function waxRequest(text,catalog){
   const phrase=normalized(dentalTranscript(text,'tooth'));
   if(!waxName.test(phrase))return null;
-  const variants=catalog.services.filter(s=>waxName.test(s.name));
+  const variants=catalog.services.filter(s=>isWaxService(s.name));
   if(!variants.length)return null;
-  const option=phrase.match(/(?<!\p{L})(?:цифров(?:ой|ого)|аналогов(?:ый|ого)|по славичеку)(?!\p{L})/iu);
+  const option=phrase.match(/(?<!\p{L})(?:цифров(?:ой|ого)|аналогов(?:ый|ого)|функциональн(?:ый|ого)|по славичеку)(?!\p{L})/iu);
   const matches=option?variants.filter(s=>normalized(s.name).includes(option[0].replace(/ого$/u,'').replace(/(?:ой|ый)$/u,''))):[];
   if(option&&matches.length!==1)return null;
   const teeth=simpleWorkTeeth(option?phrase.replace(option[0],' '):phrase,waxName);

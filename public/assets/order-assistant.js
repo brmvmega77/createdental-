@@ -1,8 +1,9 @@
-import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=1';
+import {isWaxService} from './order-price-lexicon.js?v=1';
+import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=lexicon1';
 import {renderCorrection} from './order-assistant-feedback.js?v=3';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
-import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=terms5';
-import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-terms5';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=lexicon1';
+import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,priceServiceRequest,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-lexicon1';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -142,7 +143,7 @@ export function openOrderAssistant(api){
     busy=true;error='';paint();
     try{
       const interpretation=dentalTranscript(confirmedWax&&wax?wax.corrected:text);
-      const parsed=materialOnlyDraft(interpretation,cat)||restorationRequest(interpretation,cat)||waxRequest(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
+      const parsed=materialOnlyDraft(interpretation,cat)||restorationRequest(interpretation,cat)||waxRequest(interpretation,cat)||priceServiceRequest(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
       if(!dialog.open)return;
       parsedText=text;reply='';perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
     }catch{if(dialog.open)error='Не удалось разобрать фразу. Текст сохранён. Попробуйте ещё раз.';}
@@ -357,7 +358,7 @@ export function openOrderAssistant(api){
     const restoration=row.serviceCategory==='Реставрации';
     const choosingRestoration=field==='service'&&!row.service&&(restoration||row.material);
     const choosingWax=field==='service'&&!row.service&&row.serviceFamily==='Wax up';
-    const values=choosingWax?cat.services.filter(s=>/\bwax[\s-]*up\b/iu.test(s.name)).map(s=>s.name):choosingRestoration?cat.services.filter(s=>(!restoration||s.category===row.serviceCategory)&&(!row.material||s.material)).map(s=>s.name):fieldOptions(field,q.required);
+    const values=choosingWax?cat.services.filter(s=>isWaxService(s.name)).map(s=>s.name):choosingRestoration?cat.services.filter(s=>(!restoration||s.category===row.serviceCategory)&&(!row.material||s.material)).map(s=>s.name):fieldOptions(field,q.required);
     const headings={tooth:restoration?'Для какого зуба нужна реставрация?':'Для какого зуба эта услуга?',service:'Какую услугу добавить',material:'Какой материал выбрать',part:'Какая комплектующая нужна',system:'Какая система имплантатов'};
     const compactService=choosingRestoration;
     const suggestion=row.suggestions?.[field];
