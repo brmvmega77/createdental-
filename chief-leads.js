@@ -1,3 +1,4 @@
+import {clinicBranches,clinicAddress} from './public/assets/visit-address.js';
 import {visitMapSettings,saveVisitMapKey,savedVisitPoints,locateClinic} from './chief-lead-geocoding.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -115,10 +116,13 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
       const readCache=url.pathname.endsWith('/map-cache');
       if(req.method!==(readCache?'GET':'POST'))return json(res,405,{error:'Метод не поддерживается'});
       const {rows}=await readChiefLeads();
-      if(readCache)return json(res,200,{points:await savedVisitPoints(rows)});
+      if(readCache)return json(res,200,await savedVisitPoints(rows));
       const lead=rows.find(item=>item.id===url.searchParams.get('id'));
       if(!lead)throw missing();
-      return json(res,200,{point:await locateClinic(lead)});
+      const branch=url.searchParams.get('branch');
+      const location=branch?clinicBranches(lead).find(item=>clinicAddress(item)===branch):lead;
+      if(!location)throw missing();
+      return json(res,200,{point:await locateClinic(location)});
     }catch(error){return json(res,error.status||503,{error:error.status?error.message:'Не удалось подключиться к сервису адресов.'});}
   }
   const match=/^\/api\/chief\/leads(?:\/([0-9a-f-]{36})(?:\/(communications)(?:\/([0-9a-f-]{36}))?)?)?$/.exec(url.pathname);

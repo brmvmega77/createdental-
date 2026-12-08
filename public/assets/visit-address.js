@@ -22,3 +22,9 @@ export function linkedPoint(link){
     return Math.abs(lat)<=85.0511&&Math.abs(lon)<=180?[lat,lon]:null;
   }catch{return null;}
 }
+
+export function clinicBranches(lead){
+  // Spaces distinguish separate branches from fractional house numbers such as 12/6.
+  const parts=(lead.address||'').split(/\s+\/\s+|;\s*(?=[^;]*\d)/).map(s=>s.trim()).filter(Boolean);
+  return parts.length>1?parts.map(address=>({...lead,address,map:''})):[lead];
+}

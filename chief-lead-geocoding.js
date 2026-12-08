@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {clinicAddress,linkedPoint} from './public/assets/visit-address.js';
+import {localHouse} from './geo/visit-index.js';
+import {clinicBranches,clinicAddress,linkedPoint} from './public/assets/visit-address.js';
 
 const dir=process.env.DATA_DIR||path.dirname(process.env.PORTAL_DATA_FILE||'.data/portal.json');
 const keyFile=path.join(dir,'lead-map-dadata.json');
@@ -51,20 +52,33 @@ async function cached(query){
   catch(error){if(error.code==='ENOENT')return undefined;throw error;}
 }
 export async function savedVisitPoints(leads){
-  const points={},byAddress=new Map();
+  const points={},branches={},approximate={},byAddress=new Map();
   for(const lead of leads){
-    const pin=linkedPoint(lead.map),query=clinicAddress(lead);
-    if(pin){points[lead.id]=pin;continue;}
-    if(!query)continue;
-    if(!byAddress.has(query))byAddress.set(query,await cached(query));
-    const point=byAddress.get(query);
-    if(point!==undefined)points[lead.id]=point;
+    const locations=clinicBranches(lead);
+    for(const location of locations){
+      const pin=linkedPoint(location.map),query=clinicAddress(location);
+      if(pin&&locations.length===1){points[lead.id]=pin;continue;}
+      if(!query)continue;
+      if(!byAddress.has(query)){
+        const house=await localHouse(query);
+        const prior=house?.approximate||!house?await cached(query):undefined;
+        byAddress.set(query,prior||house?.point||prior);
+        if(house?.approximate&&!prior)approximate[query]=true;
+      }
+      const point=byAddress.get(query);
+      if(point!==undefined){
+        branches[query]=point;
+        if(locations.length===1)points[lead.id]=point;
+      }
+    }
   }
-  return points;
+  return {points,branches,approximate};
 }
 export async function locateClinic(lead){
   const pin=linkedPoint(lead.map),query=clinicAddress(lead);
   if(pin||!query)return pin;
+  const local=await localHouse(query);
+  if(local)return local.point;
   const id=hash(query),previous=await cached(query);
   if(previous!==undefined)return previous;
   if(pending.has(id))return pending.get(id);

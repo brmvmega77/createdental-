@@ -1,4 +1,4 @@
-import {mountVisitMap} from './chief-visit-map.js?v=osm-1';
+import {mountVisitMap} from './chief-visit-map.js?v=open-houses-1';
 import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
 
 const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
