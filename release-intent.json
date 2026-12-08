@@ -11,6 +11,7 @@
     "public/assets/order-assistant-context.js",
     "public/assets/order-assistant.js",
     "release-intent.json",
+    "tools/clinic-header.test.mjs",
     "tools/order-assistant.test.mjs"
   ],
   "removals": []
