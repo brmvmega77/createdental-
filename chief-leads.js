@@ -113,7 +113,7 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
     await initializeChiefLeads();
     if(method==='GET'){
       const {rows}=await readChiefLeads();
-      return json(res,200,{leads:rows});
+      return json(res,200,{leads:rows,mapKey:process.env.YANDEX_MAPS_JS_API_KEY||''});
     }
     let body;
     try{body=await readBody(req,10000)}catch{throw invalid('Проверьте данные формы.');}

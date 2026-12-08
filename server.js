@@ -2658,6 +2658,12 @@ const requestHandler=async (req,res) => {
   if(url.pathname==='/api/clinic/order-assistant/feedback')return saveOrderFeedback(req,res,{
     user:session(req),readBody,json,pricing:portalPricingForClinic,directory:path.join(process.env.DATA_DIR||path.join(root,'.data'),'order-assistant-feedback')
   });
+  if(url.pathname==='/lead-visit-map-frame'&&req.method==='GET'){
+    res.setHeader('X-Frame-Options','SAMEORIGIN');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src 'self' https://*.api-maps.yandex.ru https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net https://*.yastatic.net; style-src 'unsafe-inline' blob:; img-src data: blob: https://*.maps.yandex.net https://yandex.ru https://*.yandex.ru https://yastatic.net; connect-src https://*.maps.yandex.net https://*.api-maps.yandex.ru https://api-maps.yandex.ru https://geocode-maps.yandex.ru; font-src data: https://yastatic.net; frame-src https://api-maps.yandex.ru https://enterprise.api-maps.yandex.ru");
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+    return res.end('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Карта клиник</title><style>html,body,#map{height:100%;margin:0}</style><div id="map"></div><script src="/assets/chief-visit-map-frame.js?v=visits-1"></script></html>');
+  }
   if(url.pathname==='/api/clinic/order-assistant')return interpretOrder(req,res,{user:session(req),readBody,json,pricing:portalPricingForClinic});
   if (url.pathname.startsWith('/api/chat-dictation/')) {
     const user = session(req);

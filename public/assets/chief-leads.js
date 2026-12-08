@@ -1,3 +1,4 @@
+import {mountVisitMap} from './chief-visit-map.js?v=visits-1';
 import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
 
 const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
@@ -8,6 +9,7 @@ const fields=[
   ['website','Сайт',2000,'url'],['map','Яндекс Карты',2000,'url']
 ];
 const drawings={
+  map:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   check:'<path d="m5 12 4 4L19 6"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',
   edit:'<path d="m14 5 5 5M4 20l1-6L16 3l5 5-11 11z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
@@ -24,7 +26,8 @@ const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first
 
 export function createChiefLeadsUI({portalToken,safe,navigate}){
   let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
-  let tagPanelOpen=false;
+  let tagPanelOpen=false,mapView=false,mapKey='',mapTimer;
+  const addressCache=new Map();
   const selectedTags=new Map();
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root:()=>root.closest('#app')||root});
   document.addEventListener('click',event=>{
@@ -91,7 +94,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       button.setAttribute('aria-pressed',String(selectedTags.has(tagKey(button.dataset.leadTagOption))));
     }
     page=0;
-    root.querySelector('[data-lead-results]').innerHTML=listResults();
+    updateResults();
   }
   function filterRows(){
     const needle=query.trim().toLowerCase().replaceAll('ё','е');
@@ -146,14 +149,22 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       </tr>`).join('')}</tbody></table>
       ${paginationMarkup(totalPages,first+1,first+entries.length,results.length)}`;
   }
+  function updateResults(delay=0){
+    clearTimeout(mapTimer);
+    const host=root?.querySelector('[data-lead-results]');
+    if(!host)return;
+    if(!mapView){host.innerHTML=listResults();return;}
+    const show=()=>{if(host.isConnected)mountVisitMap(host,filterRows(),{safe,key:mapKey,leadPath,cache:addressCache});};
+    if(delay)mapTimer=setTimeout(show,delay);else show();
+  }
   function list(){
-    return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div>
+    return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><div class="visit-heading-actions"><button class="btn outline" type="button" data-visit-toggle aria-pressed="${mapView}">${icon('map')} ${mapView?'Вернуться к списку':'Посмотреть на карте'}</button><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div></div>
       <section class="chief-lead-list" aria-label="База лидов">
         <div class="chief-lead-toolbar">
           <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join('')}</div>
           <div class="chief-lead-toolbar-actions"><label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>${tagFilterMarkup()}</div>
         </div>
-        <div data-lead-results>${listResults()}</div>
+        <div data-lead-results>${mapView?'':listResults()}</div>
       </section>`;
   }
   function card(lead){
@@ -187,6 +198,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       !rows?'<h1>Лиды</h1><p class="chief-lead-empty" role="status">Загружаем базу лидов…</p>':
       requestedId?current?card(current):`<a href="${leadPath()}" data-lead-open="" class="tech-back">Все лиды</a><h1>Лид не найден</h1>`:list();
     root.innerHTML=`${content}<p class="chief-lead-sr" data-lead-notice role="status"></p><dialog class="chief-lead-dialog" aria-labelledby="chief-lead-dialog-title"></dialog>`;
+    if(mapView&&!requestedId&&rows&&!error)updateResults();
     if(focus)root.querySelector(focus)?.focus();
   }
   async function load(){
@@ -197,6 +209,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       const data=await request();
       if(token!==activeToken)return;
       rows=data.leads;
+      mapKey=data.mapKey||'';
       error='';
     }catch(failure){
       if(token===activeToken)error=failure.message;
@@ -321,6 +334,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   function click(event){
+    if(event.target.closest('[data-visit-toggle]')){mapView=!mapView;render({focus:'[data-visit-toggle]'});return;}
     const option=event.target.closest('[data-lead-tag-option]');
     if(option){
       const label=option.dataset.leadTagOption,key=tagKey(label);
@@ -385,7 +399,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   function mount(element){
     if(!element)return;
     const currentToken=portalToken();
-    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;selectedTags.clear();}
+    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;mapView=false;mapKey='';addressCache.clear();selectedTags.clear();}
     root=element;
     requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
     root.onclick=click;
@@ -401,7 +415,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       if(!event.target.matches('[data-lead-search]'))return;
       query=event.target.value;
       page=0;
-      root.querySelector('[data-lead-results]').innerHTML=listResults();
+      updateResults(320);
     };
     root.onsubmit=event=>{
       const form=event.target;
