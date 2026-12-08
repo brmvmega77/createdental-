@@ -1,26 +1,15 @@
 {
-  "task": "Бесплатная карта адресов клиник в лидах",
-  "baseRelease": "20261208T190442Z-3ab63cecfcfe",
-  "baseCommit": "3ab63cecfcfeb715645a791d2b9f11e49a17a784",
+  "task": "Гарри ИИ: контекст текущего заказа и голосовые правки по зубам",
+  "baseRelease": "20261208T195147Z-9b7952841957",
+  "baseCommit": "9b7952841957e398741c610f93dac08d965ff246",
   "files": [
-    "Dockerfile",
     "app.js",
-    "chief-lead-geocoding.js",
-    "chief-leads.js",
-    "geo/build-address-index.mjs",
-    "geo/visit-index.js",
     "index.html",
-    "public/assets/chief-leads.js",
-    "public/assets/chief-visit-map-frame.js",
-    "public/assets/chief-visit-map.js",
-    "public/assets/moscow-houses.json.gz",
-    "public/assets/visit-address.js",
-    "public/assets/visit-house-key.js",
-    "public/assets/visit-map-sources.html",
+    "order-assistant.js",
+    "public/assets/order-assistant-context.js",
+    "public/assets/order-assistant.js",
     "release-intent.json",
-    "server.js",
-    "technician.js",
-    "tools/visit-house-map.test.mjs"
+    "tools/order-assistant.test.mjs"
   ],
   "removals": []
 }

@@ -273,3 +273,30 @@ test('Вариант произношения и название констру
  assert.equal(definiteCatalogReply('service','компазитная',matches),undefined);
  assert.deepEqual(catalogReplies('service','не компазитная',options),[]);
 });
+
+test('Правка материала сохраняет соседний зуб и обе комплектующие',async()=>{
+ const {materialCommand,previewEdits}=await import('../public/assets/order-assistant-context.js');
+ const rows=[item(17,'ADIN'),item(18,'Alpha-Bio Internal')];
+ const ask=materialCommand('На 18-м поменяй только материал, а на 17-м оставь как было',rows,cat);
+ assert.equal(ask.index,1);assert.equal(ask.field,'material');assert.equal(ask.changes,undefined);
+ const plan=materialCommand('На 18-м поменяй только материал на цирконий, а на 17-м оставь как было.',rows,cat);
+ const {result,differences}=previewEdits(rows,plan.changes,cat);
+ assert.deepEqual(result,[rows[0],{...rows[1],material:cat.materials[1]}]);
+ assert.equal(differences.length,1);assert.equal(rows[1].material,cat.materials[0]);
+ assert.equal(materialCommand('На 18-м поменяй материал на цирконий или дисиликат',rows,cat),null);
+ assert.equal(materialCommand('На 18-м поменяй материал на цирконий',[...rows,rows[1]],cat),null);
+ assert.throws(()=>previewEdits(rows,[...plan.changes,{index:3,field:'system',value:'ADIN'}],cat));
+ assert.throws(()=>previewEdits(rows,[{index:0,field:'system',value:'Любая система'}],cat));
+});
+
+test('Запрос правки включает позиции и текущий вопрос, исключает посторонние поля',async()=>{
+ const context={rows:[item(17,'ADIN'),item(18,'Alpha-Bio Internal')],active:{indices:[1],field:'material',question:'Какой материал?',options:cat.materials},patient:'private'};
+ let request,result;
+ await interpretOrder({method:'POST'},{},{user:{role:'clinic',subjectId:'demo'},readBody:async()=>({text:'Второй вариант',context}),secret:async()=>'test',pricing:()=>({workCatalog:[]}),json:(_,status,data)=>{assert.equal(status,200);result=data;},transport:async(_,init)=>{
+   request=JSON.parse(JSON.parse(init.body).messages[1].text);
+   return {ok:true,json:async()=>({result:{alternatives:[{message:{text:JSON.stringify({changes:[{index:1,field:'material',value:cat.materials[1]}],question:''})}}]}})};
+ }});
+ assert.deepEqual(request.context.active,context.active);
+ assert.equal(request.context.rows[1].tooth,18);assert.equal(request.context.patient,undefined);
+ assert.equal(result.changes[0].index,1);
+});

@@ -1,3 +1,4 @@
+import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=1';
 import {renderCorrection} from './order-assistant-feedback.js?v=3';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
 import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=terms5';
@@ -43,13 +44,15 @@ export function openOrderAssistant(api){
   const cat=api.catalog(),saved=api.snapshot();
   const session=api.session;
   const conversation=session.messages??=[];
-  let {text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',view='speak',help='',hints={},perTooth=false,reply='',writing=false}=session.draft||{};
+  let {text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',view='speak',help='',hints={},perTooth=false,reply='',writing=false}=session.draft||(session.applied?{rows:structuredClone(session.applied.rows),view:'edit'}:{});
   let sourceTurn=session.draft?.sourceTurn??-1,feedbackForm=session.draft?.feedbackForm||null;
   let entryMode=session.draft?.entryMode||'text';
   let parsedText=session.draft?.parsedText??(rows.length?text:'');
+  let revision=session.draft?.revision||null;
+  let activeQuestion=null;
   let busy=false,applied=false,scrollFrame=0;
   function remember(){
-    if(!applied)session.draft={entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(!applied)session.draft={revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
     if(applied)delete session.scrollTop;
   }
   body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
@@ -93,21 +96,10 @@ export function openOrderAssistant(api){
   function fieldOptions(field,required=false){
     return {tooth:toothNumbers,service:cat.services.map(s=>s.name),material:cat.materials,part:required?cat.parts:[...cat.parts,noPart],system:cat.systems}[field];
   }
-  function applyAnswer(row,field,value){
-    if(field==='service'&&row.service!==value){
-      const chosen=cat.services.find(s=>s.name===value);
-      if(!chosen?.material)row.material='';
-      if(!needsPart(chosen)){row.part='';row.system='';}
-    }
-    if(field==='part'&&row.part!==value)row.system='';
-    if(row.suggestions){
-      delete row.suggestions[field];
-      if(field==='part'&&value===noPart)delete row.suggestions.system;
-    }
-    row[field]=value;
-  }
+  function applyAnswer(row,field,value){assignField(row,field,value,cat);}
   function change(indices,field,value,question,label){
     for(const i of indices)applyAnswer(rows[i],field,value);
+    session.lastSelection={teeth:indices.map(i=>rows[i].tooth),field,value};
     message('assistant',help||question);message('user',label);reply='';
     perTooth=false;edit=null;error='';help='';
     if(resolving){issues.shift();resolving=false;}
@@ -272,6 +264,83 @@ export function openOrderAssistant(api){
     syncRecording();
     endEntry=()=>{clearInterval(timer);cancelAnimationFrame(pendingPreview);observer.disconnect();};
   }
+  function openRevision(){
+    revision={active:activeQuestion,input:'',last:'',prompt:'Что изменить в заказе?'};
+    paint();
+  }
+  function finishRevision(changes){
+    const {result,differences}=previewEdits(rows,changes,cat);
+    rows=result;
+    if(differences.length){
+      const last=differences.at(-1);
+      session.lastSelection={teeth:differences.filter(d=>d.field===last.field&&d.after===last.after).map(d=>d.tooth),field:last.field,value:last.after};
+    }
+    message('assistant',differences.length?differences.map(d=>'Зуб '+d.tooth+' · '+editLabels[d.field]+' · '+(d.after||'снято')).join('\n'):'Так уже указано в заказе.');
+    revision=null;reply='';help='';error='';edit=null;perTooth=false;view='review';paint();
+  }
+  async function revise(value){
+    if(!value||busy)return;
+    const state=revision;
+    if(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value)message('user',value);
+    state.input=value;state.error='';
+    busy=true;paint();
+    try{
+      const local=materialCommand(value,rows,cat);
+      const answer=local||await api.interpret(value,controller.signal,{rows,active:state.active,last:state.last,previous:session.lastSelection});
+      if(!dialog.open||!api.alive()||revision!==state)return;
+      state.input='';
+      if(answer.question){
+        state.direct=Boolean(local);state.prompt=answer.question;
+        state.last=[state.last,value,answer.question].filter(Boolean).join('\n').slice(-2000);
+        const row=rows[answer.index];
+        const options=Number.isInteger(answer.index)&&row?editableValues(row,answer.field,cat):[];
+        state.active={indices:options.length?[answer.index]:[],field:options.length?answer.field:'',question:answer.question,options};
+        message('assistant',answer.question);
+      }else if(local){
+        finishRevision(local.changes);
+      }else{
+        const {differences}=previewEdits(rows,answer.changes,cat);
+        if(!differences.length)finishRevision(answer.changes);
+        else{state.changes=answer.changes;state.prompt='Применить изменения?';}
+      }
+    }catch{if(dialog.open){state.input=value;state.error='Не удалось разобрать правку. Проверьте фразу и попробуйте ещё раз.';}}
+    finally{busy=false;if(dialog.open&&api.alive())paint();}
+  }
+  function revisionForm(){
+    const state=revision;
+    if(conversation.at(-1)?.copy!==state.prompt)body.append(el('h2','',state.prompt));
+    if(state.error)note(state.error);
+    if(busy){note('Разбираю правку…');return;}
+    if(state.changes){
+      const {differences}=previewEdits(rows,state.changes,cat);
+      for(const d of differences){
+        body.append(el('p','', 'Зуб '+d.tooth+' · '+editLabels[d.field]+' · '+(d.before||'не указано')+' → '+(d.after||'снять')));
+      }
+      footer.append(button('Применить',()=>finishRevision(state.changes),'primary'));
+    }else{
+      const active=state.active;
+      if(state.last&&active?.indices.length===1){
+        const index=active.indices[0],field=active.field;
+        for(const value of active.options)body.append(button(value,()=>{
+          if(state.direct){message('user',value);finishRevision([{index,field,value}]);return;}
+          void revise(value);
+        }));
+      }
+      compose('Продиктуйте или напишите правку',state.input,v=>state.input=v,v=>{
+        const current=state.active;
+        const values=current?.options||[];
+        const value=current?.field==='material'?materialAnswer(v,values):undefined;
+        if(state.direct&&value){
+          message('user',v);finishRevision([{index:current.indices[0],field:'material',value}]);
+        }else void revise(v);
+      },'Отправить');
+    }
+    footer.append(button('Отмена',()=>{revision=null;paint();},'link'));
+  }
+  function materialAnswer(value,options){
+    if(!/^(?:цирконий|диоксид циркония(?: \(zro2\))?|zro2|дисиликат(?: лития)?)[.!]?$/iu.test(dentalTranscript(value).trim()))return;
+    return definiteCatalogReply('material',value,catalogReplies('material',value,options));
+  }
   function choice(q){
     const {index,field}=q,row=rows[index];
     const restoration=row.serviceCategory==='Реставрации';
@@ -307,6 +376,7 @@ export function openOrderAssistant(api){
     const suggest=!!suggestion&&values.includes(suggestion.value);
     if(suggest)note('Вы сказали «'+suggestion.quote+'». Подходит вариант «'+suggestion.value+'»?');
     const ordered=suggest?[suggestion.value,...values.filter(v=>v!==suggestion.value)]:values;
+    activeQuestion={field,indices,question,options:ordered};
     const choices=ordered.map(value=>{
       const match=compactService && value.match(/^Реставрация из дисиликата? лития\s*\/\s*ZrO2\s+(?:\((стандарт|мастер)\)(?:\s*[-–—]\s*(.+))?|(по Славичеку))$/iu);
       const short=match&&(match[1]||match[3]);
@@ -355,7 +425,17 @@ export function openOrderAssistant(api){
         message('assistant','Подходит вариант «'+suggestion.value+'»?');message('user',clean);
         delete row.suggestions[field];reply='';help='';edit={index,field};paint();return;
       }
+      const explicitTargets=plainTeeth(clean);
+      const mentionsChange=/(?:^|\s)(?:и|или|но|кроме|кроме того|хотя|без)(?=\s)|поменя|замен|измени|оставь|вместо|только на|перв(?:ый|ой|ая)|втор(?:ой|ая)|на перв|на втор|на обо|на оба|на обе|обоим|обеим|систем[ауы]/iu.test(clean);
+      if(!values.includes(clean)&&(mentionsChange||field!=='tooth'&&explicitTargets.length||clean.split(/\s+/u).length>4)){
+        revision={active:activeQuestion,last:'',input:'',prompt:'Что изменить в заказе?'};
+        void revise(clean);return;
+      }
       const matches=filter(clean);
+      if(!matches.length&&rows.some(r=>r.tooth)&&clean.includes(' ')){
+        revision={active:activeQuestion,last:'',input:'',prompt:'Что изменить в заказе?'};
+        void revise(clean);return;
+      }
       const exact=definiteCatalogReply(field,clean,matches);
       if(exact!==undefined)choices.find(c=>c.value===exact).select();
       else {
@@ -435,6 +515,11 @@ export function openOrderAssistant(api){
     body.replaceChildren();footer.replaceChildren();
     if(feedbackForm){body.scrollTop=0;correction();return;}
     history();moveToCurrent(restored);
+    if(revision){dialog.removeAttribute('data-entry');revisionForm();return;}
+    activeQuestion=null;
+    if(rows.some(row=>row.tooth)&&!busy){
+      body.append(button('Поправить заказ голосом или текстом',openRevision,'link'));
+    }
     if(view==='speak'){start();return;}
     if(view==='wax'){
       const wax=waxClarification(text,cat);
@@ -469,8 +554,8 @@ export function openOrderAssistant(api){
       api.validate(lines,saved);
       const total=api.price(lines);
       footer.append(el('div','total','Сумма добавляемых работ · '+total));
-      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes);
-        message('assistant','Добавлено в заказ · '+total+'\n'+rows.map(row=>['Зуб '+row.tooth,row.service,row.material,row.part,row.system].filter(Boolean).join(' · ')).join('\n'));
+      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes,rows);
+        message('assistant','Состав заказа обновлён · '+total+'\n'+rows.map(row=>['Зуб '+row.tooth,row.service,row.material,row.part,row.system].filter(Boolean).join(' · ')).join('\n'));
         applied=true;delete session.draft;close();}catch(e){error=e.message;paint();}},'primary'));
     }catch(e){body.append(el('p','issue',e.message));}
   }

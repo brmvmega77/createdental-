@@ -2485,9 +2485,14 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     systems:[...implantSystems],materials:[...restorationMaterials]
   });
   const fingerprint=()=>JSON.stringify([state.orderVariants,state.work,state.workOption,state.selectedTeeth,state.form.surname,state.form.initials,state.form.doctorId,state.form.orderType,workCatalog,activePromoCode,promoPrices]);
+  // Reopen only the assistant's own applied lines. Manual edits invalidate its copy.
+  const applied=session.applied;
+  const canResume=applied&&applied.lines.every(line=>state.orderVariants.includes(line))&&JSON.stringify(applied.lines)===applied.key;
+  if(applied&&!canResume){delete session.applied;delete session.draft;}
+  const otherLines=()=>canResume?state.orderVariants.filter(line=>!applied.lines.includes(line)):state.orderVariants;
   const validate=(lines,saved)=>{
     if(!alive()||fingerprint()!==saved.key)throw Error('Заказ или каталог изменился. Откройте ассистента заново.');
-    const combined=[...state.orderVariants,...lines];
+    const combined=[...otherLines(),...lines];
     if(orderServiceCount(combined)>10)throw Error('В заказе может быть не более 10 услуг вместе с комплектующими.');
     if(combined.some(l=>!variantIsComplete(l)))throw Error('Заполните незавершённую позицию в составе заказа.');
     const issue=restorationToothConflict(combined)||restorationMaterialError(combined)||prostheticSelectionError(combined,{requireSystem:true})||siliconeKeySelectionError(combined,{requireComplete:true});
@@ -2496,7 +2501,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-terms5');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-context1');
     if(!alive())return;
     openOrderAssistant({session,alive,catalog,validate,
       promoCode:activePromoCode,
@@ -2504,23 +2509,23 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
         const {amount,baseAmount}=estimateWithPromo(line);
         return {price:Number.isFinite(amount)?rubles(amount):'По запросу',previous:Number.isFinite(amount)&&Number.isFinite(baseAmount)&&baseAmount>amount?rubles(baseAmount):''};
       },
-      snapshot:()=>({key:fingerprint(),describe:state.orderVariants.map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),
-      price:(lines,includeCart=false)=>{const values=(includeCart?[...state.orderVariants,...lines]:lines).map(variantEstimate);return values.every(Number.isFinite)?rubles(values.reduce((a,b)=>a+b,0)):'По запросу';},
+      snapshot:()=>({key:fingerprint(),describe:otherLines().map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),
+      price:(lines,includeCart=false)=>{const values=(includeCart?[...otherLines(),...lines]:lines).map(variantEstimate);return values.every(Number.isFinite)?rubles(values.reduce((a,b)=>a+b,0)):'По запросу';},
       feedback:async(payload,signal)=>{
         if(!alive())throw Error('Откройте текущий заказ заново.');
         const res=await fetch('/api/clinic/order-assistant/feedback',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':owner},body:JSON.stringify(payload)});
         const result=await res.json();
         if(!res.ok||!result.saved)throw Error(result.error||'Не удалось сохранить исправление.');
       },
-      interpret:async(text,signal)=>{
-        const res=await fetch('/api/clinic/order-assistant',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text})});
+      interpret:async(text,signal,context)=>{
+        const res=await fetch('/api/clinic/order-assistant',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text,context})});
         if(!res.ok)throw Error('Сервис недоступен');return res.json();
       },
-      apply:(lines,saved,notes)=>{
+      apply:(lines,saved,notes,draftRows)=>{
         validate(lines,saved);
         const previous={orderVariants:state.orderVariants,step:state.step,work:state.work,workOption:state.workOption,selectedTeeth:state.selectedTeeth,toothMode:state.toothMode,bridgeRanges:state.bridgeRanges,bridgeStart:state.bridgeStart,form:state.form,restorationChoices:state.restorationChoices,currentVariantBase:state.currentVariantBase,prostheticAddonDraft:state.prostheticAddonDraft,workOptionCollapsed:state.workOptionCollapsed};
-        state.form={...state.form,comment:[state.form.comment,...notes].filter(Boolean).join('\n')};state.orderVariants=[...previous.orderVariants,...lines];resetCurrentVariant();
-        try{if(!advanceOrderStep())throw Error('Проверьте параметры заказа.');render();}
+        state.form={...state.form,comment:[state.form.comment,...notes].filter(Boolean).join('\n')};state.orderVariants=[...otherLines(),...lines];resetCurrentVariant();
+        try{if(!advanceOrderStep())throw Error('Проверьте параметры заказа.');render();session.applied={lines,key:JSON.stringify(lines),rows:structuredClone(draftRows)};}
         catch(e){Object.assign(state,previous);render();throw e;}
       }
     });
