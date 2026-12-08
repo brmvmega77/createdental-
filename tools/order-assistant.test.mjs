@@ -300,3 +300,19 @@ test('Запрос правки включает позиции и текущи�
  assert.equal(request.context.rows[1].tooth,18);assert.equal(request.context.patient,undefined);
  assert.equal(result.changes[0].index,1);
 });
+
+test('Гарри на главной находит заказ по ФИО и номеру, уточняет совпадения и неизвестные вопросы',async()=>{
+ const {lookupStatus}=await import('../public/assets/home-order-assistant.js');
+ const orders=[
+  {id:'CD-MX01-15',patient:'Иванов Сергей Петрович',status:'Моделирование'},
+  {id:'CD-MX02-16',patient:'Иванов Илья Олегович',status:'Доставка'}
+ ];
+ assert.equal(lookupStatus('На каком этапе заказ Иванова Сергея Петровича?',orders).order?.id,orders[0].id);
+ assert.equal(lookupStatus('Статус заказа № MX02-16',orders).order?.id,orders[1].id);
+ assert.equal(lookupStatus('Иванова',orders).kind,'choose');
+ assert.equal(lookupStatus('На каком этапе заказ?',orders).kind,'ask');
+ assert.equal(lookupStatus('Какой сейчас статус?',orders,orders[1].id).order?.id,orders[1].id);
+ assert.equal(lookupStatus('Сколько стоит заказ Иванова?',orders).kind,'unknown');
+ assert.equal(lookupStatus('Заказ Иванова Андрея',orders).kind,'missing');
+ assert.equal(lookupStatus('CD-MX01-15',[]).kind,'missing');
+});

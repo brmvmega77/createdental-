@@ -1,4 +1,5 @@
 /* Only the lettering carries the accent. The hit area also covers the space around it. */
+html #app .topbar button.clinic-home-ai,
 html #app .clinic-wizard-nav button.clinic-ai-launch {
   flex: 0 0 auto;
   min-width: 48px;
@@ -11,6 +12,7 @@ html #app .clinic-wizard-nav button.clinic-ai-launch {
   border: 0;
   box-shadow: none;
 }
+html[data-theme=dark] #app .topbar button.clinic-home-ai,
 html[data-theme=dark] #app .clinic-wizard-nav button.clinic-ai-launch {color: #c499ff}
 html #order-ai {
   width: min(100%,520px);
@@ -119,3 +121,12 @@ html #order-ai .ai-secondary {
   cursor:pointer;
 }
 html #order-ai .ai-secondary:active {background:var(--ai-fill)}
+
+html #app .topbar button.clinic-home-ai {font:600 16px/1 system-ui;cursor:pointer}
+html #order-ai[data-home] section {padding:24px 16px}
+html #order-ai[data-home] .ai-home-actions {display:grid;gap:8px;margin:16px 0}
+html #order-ai[data-home] .choice {display:block;width:100%;min-height:48px;padding:12px 16px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);text-align:left;font:600 16px/1.4 system-ui}
+html #order-ai[data-home] .ai-turn + .ai-turn {margin-top:16px}
+html #order-ai[data-home] .ai-turn.user {margin-left:auto;width:fit-content}
+html #order-ai[data-home] footer:empty {display:none}
+html #order-ai[data-home] footer .link {min-height:44px}

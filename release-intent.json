@@ -1,11 +1,13 @@
 {
-  "task": "Гарри ИИ: контекст текущего заказа и голосовые правки по зубам",
+  "task": "Гарри ИИ: память заказа, запуск с главной, поиск статуса и обращение в поддержку",
   "baseRelease": "20261208T195147Z-9b7952841957",
   "baseCommit": "9b7952841957e398741c610f93dac08d965ff246",
   "files": [
     "app.js",
     "index.html",
     "order-assistant.js",
+    "public/assets/clinic-order-assistant.css",
+    "public/assets/home-order-assistant.js",
     "public/assets/order-assistant-context.js",
     "public/assets/order-assistant.js",
     "release-intent.json",

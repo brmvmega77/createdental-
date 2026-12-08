@@ -41,6 +41,14 @@ export function openOrderAssistant(api){
   function scheduleFit(){if(!frame)frame=requestAnimationFrame(fit);}
   for(const event of ['resize','scroll'])viewport?.addEventListener(event,scheduleFit,{signal:controller.signal});
   window.addEventListener('resize',scheduleFit,{signal:controller.signal});
+  let cleanup=()=>{};
+  const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
+  dialog.addEventListener('close',()=>{cleanup();clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
+  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
+  if(api.home){
+    dialog.dataset.home='';fit();dialog.showModal();
+    api.home({api,body,footer,dialog,close,el,button});return;
+  }
   const cat=api.catalog(),saved=api.snapshot();
   const session=api.session;
   const conversation=session.messages??=[];
@@ -89,10 +97,13 @@ export function openOrderAssistant(api){
     });
   }
   let endEntry=()=>{};
-  const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
-  dialog.addEventListener('close',()=>{remember();endEntry();cancelAnimationFrame(scrollFrame);clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
-  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
+  cleanup=()=>{remember();endEntry();cancelAnimationFrame(scrollFrame);};
   function note(t){body.append(el('p','muted',t));}
+  function supportOption(){
+    if(!api.support)return;
+    note('Я пока не знаю ответа. Можете задать вопрос нашей службе поддержки.');
+    body.append(button('Написать в поддержку',()=>{if(api.alive()){close();api.support();}},'link'));
+  }
   function fieldOptions(field,required=false){
     return {tooth:toothNumbers,service:cat.services.map(s=>s.name),material:cat.materials,part:required?cat.parts:[...cat.parts,noPart],system:cat.systems}[field];
   }
@@ -139,7 +150,7 @@ export function openOrderAssistant(api){
   }
   function start(){
     if(busy){note('Разбираю услуги и зубы…');return;}
-    if(error)note(error);
+    if(error){note(error);supportOption();}
     const status=el('div','ai-live-status','Готов к диктовке');
     status.setAttribute('role','status');
     body.append(status);
@@ -412,7 +423,7 @@ export function openOrderAssistant(api){
       return matches;
     };
     filter(reply);
-    if(!values.length)note('В каталоге нет подходящих вариантов. Вернитесь к ручному оформлению.');
+    if(!values.length){note('В каталоге нет подходящих вариантов.');supportOption();}
     if(help)note(help);
     body.append(list);
     if(compactService&&values.every(v=>needsPart(cat.services.find(s=>s.name===v))))note('Комплектующая оплачивается отдельно.');
@@ -537,6 +548,7 @@ export function openOrderAssistant(api){
       dialog.dataset.question='fragment';
       body.append(el('h2','','Уточните часть фразы'),el('p','quote',issues[0]));
       body.append(button('Исправить фразу',()=>{view='speak';paint();},'primary'),button('Указать по каталогу',()=>{resolving=true;view='edit';edit=null;paint();}),button('Сохранить как комментарий к заказу',()=>{const issue=issues.shift();notes.push(issue);message('assistant','Уточните часть фразы «'+issue+'»');message('user','Сохранить как комментарий к заказу');paint();}),button('Вернуться в ручную форму',close,'link'));
+      supportOption();
 
       return;
     }
