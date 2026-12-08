@@ -1744,7 +1744,7 @@ function resetCurrentVariant(keepWork=false){
   state.currentVariantBase=null;state.workOptionCollapsed=false;state.prostheticAddonDraft=null;state.restorationChoices=null;
   state.workOption='';state.form.construction=state.work;state.form.material='';state.form.quantity='1';
 }
-function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>releaseClinicDraftFile(item,{attached}));clinicOrderIdentity=null;const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',patronymic:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
+function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>releaseClinicDraftFile(item,{attached}));clinicOrderIdentity=null;clinicAssistantSession={};const due=new Date(Date.now()+14*86400000).toISOString().slice(0,10);state.form={doctorId:'',surname:'',initials:'',patronymic:'',birth:'',orderType:'',construction:'',material:'',quantity:'1',due,shade:'',comment:''};state.orderVariants=[];resetCurrentVariant();state.uploaded=[];state.step=0}
 function persistCurrentVariant(){
   const variant=currentVariant();
   if(!variantIsComplete(variant)||variant.toothMode==='Мост'&&state.bridgeStart)return false;
@@ -1930,6 +1930,7 @@ function startAnotherCartOrder(){
   state.step=0;render();
 }
 let clinicOrderIdentity=null;
+let clinicAssistantSession={};
 function orderFromDraft(draft){
   clinicOrderIdentity??={id:`CD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,4).toUpperCase()}`,createdAt:new Date().toISOString()};
   const variants=draft.variants?.length?draft.variants:[{toothMode:draft.toothMode,bridgeRanges:draft.bridgeRanges||[],selectedTeeth:draft.selectedTeeth||[],work:draft.form.construction,workOption:draft.form.material}],groups=groupSurgicalSockets(variants),teeth=[...new Set(variants.flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b),estimate=variants.map(variant=>variantEstimate(variant)).every(Number.isFinite)?variants.reduce((sum,variant)=>sum+(variantEstimate(variant)||0),0):null,deliveryFee=deliveryFeeForSubtotal(estimate),grandTotal=Number.isFinite(estimate)&&Number.isFinite(deliveryFee)?estimate+deliveryFee+(draft.form.urgent?urgencyAmount(estimate+deliveryFee,currentUrgencyPercent()):0):null,quantity=variants.filter(variant=>!isSurgicalSocket(variant)).reduce((sum,variant)=>sum+variantUnits(variant),0),serviceLabels=groups.map(({variant,sockets})=>`${variant.workOption||variant.work}${sockets.length?` + ${sockets.map(({variant:socket})=>`${variantUnits(socket)} доп. гнёзд`).join(', ')}`:''}`),primary=groups[0]?.variant;
@@ -2028,7 +2029,7 @@ function repeatOrder(orderId){
   else if(variantIsComplete(currentVariant()))persistCurrentVariant();
   if(currentVariantSaved())state.currentVariantBase=cloneVariant(currentVariant());
   else if(state.orderVariants.length)resetCurrentVariant();
-  state.uploaded.forEach(item=>releaseClinicDraftFile(item));state.uploaded=[];clinicOrderIdentity=null;state.step=0;state.page='new';state.detailTab='Обзор';navigate(pathFor('clinic','new'));render();
+  state.uploaded.forEach(item=>releaseClinicDraftFile(item));state.uploaded=[];clinicOrderIdentity=null;clinicAssistantSession={};state.step=0;state.page='new';state.detailTab='Обзор';navigate(pathFor('clinic','new'));render();
   notify('Данные заказа перенесены. Укажите нового пациента и прикрепите актуальные файлы.');
 }
 
@@ -2468,7 +2469,10 @@ document.addEventListener('visibilitychange',()=>{
 
 // Only the pilot iOS bridge dispatches this action. Existing orders remain in the regular wizard.
 window.addEventListener('clinic-open-order-assistant',async()=>{
-  const alive=()=>window.createDentalOrderAssistant===true&&portalReady&&portalUser?.role==='clinic'&&state.page==='new'&&state.step===1;
+  const owner=portalToken();
+  if(clinicAssistantSession.owner!==owner)clinicAssistantSession={owner};
+  const session=clinicAssistantSession;
+  const alive=()=>session===clinicAssistantSession&&owner===portalToken()&&window.createDentalOrderAssistant===true&&portalReady&&portalUser?.role==='clinic'&&state.page==='new'&&state.step===1;
   if(!alive())return;
   if((state.workOption||state.selectedTeeth.length)&&!currentVariantSaved()){
     notify('Сначала завершите текущую позицию или очистите выбор зубов.');return;
@@ -2492,9 +2496,9 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-chatprice');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-thread1');
     if(!alive())return;
-    openOrderAssistant({alive,catalog,validate,
+    openOrderAssistant({session,alive,catalog,validate,
       promoCode:activePromoCode,
       quote:line=>{
         const {amount,baseAmount}=estimateWithPromo(line);

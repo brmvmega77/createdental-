@@ -1,6 +1,6 @@
-import {normalizeLithium} from './order-assistant-vocabulary.js';
-import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=clarify1';
-import {blankRow,buildLines,draftLines,catalogReplies,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-chatprice';
+import {dentalTranscript} from './order-assistant-vocabulary.js?v=voice2';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=voice2';
+import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-voice2';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -9,8 +9,8 @@ function button(label,fn,cls='choice'){
 }
 export function openOrderAssistant(api){
   if(document.querySelector('#order-ai'))return;
-  const dialog=el('dialog');dialog.id='order-ai';dialog.setAttribute('aria-label','AI-ассистент заказа');
-  const header=el('header'),title=el('strong','','AI-ассистент'),body=el('section'),footer=el('footer');
+  const dialog=el('dialog');dialog.id='order-ai';dialog.setAttribute('aria-label','Чат с Гарри ИИ');
+  const header=el('header'),title=el('strong','','Гарри ИИ'),body=el('section'),footer=el('footer');
   const close=()=>dialog.close();
   const closeButton=button('×',close,'ai-close');
   closeButton.setAttribute('aria-label','Закрыть');
@@ -40,12 +40,42 @@ export function openOrderAssistant(api){
   for(const event of ['resize','scroll'])viewport?.addEventListener(event,scheduleFit,{signal:controller.signal});
   window.addEventListener('resize',scheduleFit,{signal:controller.signal});
   const cat=api.catalog(),saved=api.snapshot();
-  let text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',busy=false,view='speak',help='',hints={};
-  let perTooth=false;
-  const conversation=[];
+  const session=api.session;
+  const conversation=session.messages??=[];
+  let {text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',view='speak',help='',hints={},perTooth=false,reply='',writing=false}=session.draft||{};
+  let busy=false,applied=false,scrollFrame=0;
+  function remember(){
+    if(!applied)session.draft={text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(applied)delete session.scrollTop;
+  }
+  body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
+  function message(role,copy){
+    conversation.push({role,copy:String(copy)});
+  }
+  function history(){
+    if(!conversation.length)return;
+    const thread=el('div','ai-thread');
+    thread.setAttribute('role','list');
+    thread.setAttribute('aria-label','Переписка по заказу');
+    for(const {role,copy} of conversation){
+      const turn=el('div','ai-turn '+role);
+      turn.setAttribute('role','listitem');
+      turn.append(el('span','ai-speaker',role==='user'?'Вы':'Гарри ИИ'),el('p','',copy));
+      thread.append(turn);
+    }
+    body.append(thread);
+  }
+  function moveToCurrent(restored){
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame=requestAnimationFrame(()=>{
+      if(!dialog.open)return;
+      const thread=body.querySelector('.ai-thread');
+      body.scrollTop=restored??(thread?Math.max(0,thread.offsetHeight-44):0);
+    });
+  }
   let endEntry=()=>{};
   const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
-  dialog.addEventListener('close',()=>{endEntry();clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
+  dialog.addEventListener('close',()=>{remember();endEntry();cancelAnimationFrame(scrollFrame);clearInterval(lifeCheck);cancelAnimationFrame(frame);controller.abort();dialog.remove();},{once:true});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
   function note(t){body.append(el('p','muted',t));}
   function fieldOptions(field,required=false){
@@ -62,7 +92,7 @@ export function openOrderAssistant(api){
   }
   function change(indices,field,value,question,label){
     for(const i of indices)applyAnswer(rows[i],field,value);
-    conversation.push({question,answer:label});
+    message('assistant',help||question);message('user',label);reply='';
     perTooth=false;edit=null;error='';help='';
     if(resolving){issues.shift();resolving=false;}
     paint();
@@ -81,13 +111,15 @@ export function openOrderAssistant(api){
   async function parse(value){
     if(!value||busy)return;
     text=value;
+    if(!conversation.length)message('assistant','Привет! Я Гарри ИИ. Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.');
+    if(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value)message('user',value);
     if(requiresScheme(text)){view='scheme';paint();return;}
     busy=true;error='';paint();
     try{
-      const interpretation=normalizeLithium(text);
+      const interpretation=dentalTranscript(text);
       const parsed=materialOnlyDraft(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
       if(!dialog.open)return;
-      conversation.length=0;perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
+      reply='';perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
     }catch{if(dialog.open)error='Не удалось разобрать фразу. Текст сохранён. Попробуйте ещё раз.';}
     finally{busy=false;if(dialog.open)paint();}
   }
@@ -140,7 +172,7 @@ export function openOrderAssistant(api){
     input.id='ai-spoken-words';label.htmlFor=input.id;wrap.prepend(label);
     const greeting=el('div','ai-greeting');
     function openComposer(focus){
-      greeting.hidden=true;
+      writing=true;greeting.hidden=true;
       input.form.hidden=false;
       status.hidden=false;
       if(focus)input.focus();
@@ -154,7 +186,7 @@ export function openOrderAssistant(api){
       for(const word of copy.split(' ')){
         if(visual.childNodes.length)visual.append(' ');
         const part=el('span','ai-typed-word',word);
-        if(word==='Гарри.')part.classList.add('ai-name');
+        if(word==='Гарри'||word==='ИИ.')part.classList.add('ai-name');
         part.style.setProperty('--letters',word.length);
         part.style.setProperty('--duration',word.length*msPerCharacter+'ms');
         part.style.setProperty('--start',revealAt+'ms');
@@ -165,13 +197,13 @@ export function openOrderAssistant(api){
       return line;
     }
     greeting.append(
-      greetingLine('strong','ai-hello','Привет! Я Гарри.'),
+      greetingLine('strong','ai-hello','Привет! Я Гарри ИИ.'),
       greetingLine('span','ai-intro','AI-ассистент Create Dental'),
       greetingLine('p','ai-prompt','Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.'),
       button('Написать',()=>openComposer(true),'ai-write')
     );
     input.form.before(greeting);
-    greeting.hidden=Boolean(text);
+    greeting.hidden=Boolean(text)||writing||conversation.length>0;
     input.form.hidden=status.hidden=!greeting.hidden;
     draft.hidden=true;body.append(fix,draft);provisional(text);
     const rail=el('div','ai-rail'),wave=el('span','ai-wave'),clock=el('span','ai-time','00:00');
@@ -233,18 +265,11 @@ export function openOrderAssistant(api){
     const target=(teeth.length>1?'для зубов ':'для зуба ')+teeth.join(', ');
     const question=(compactService?'Какую реставрацию выбираем':headings[field])+(field==='tooth'?'':' '+target+'?');
     dialog.dataset.question=field;
-    const source=body.querySelector('.source');
-    if(source)source.remove();
-    const last=conversation.at(-1);
-    const transcript=el('details','ai-history');
-    transcript.append(el('summary','','История диалога'),el('p','',text));
-    for(const turn of conversation)transcript.append(el('p','',turn.question),el('strong','',turn.answer));
-
-    body.append(el('div','ai-user-bubble',last?last.answer:text),el('span','ai-author','✧  Гарри'),el('h2','',question));
+    body.append(el('span','ai-author','✧  Гарри ИИ'),el('h2','',question));
     if(compactService)note('Материал · '+row.material);
     if(!compactService&&hints[index+':'+field])note('Вы сказали «'+hints[index+':'+field]+'». Выберите вариант.');
     if(q.required)note('Для этой реставрации нужна хотя бы одна комплектующая.');
-    if(candidates.length>1)body.append(button(perTooth?'Выбрать для всех указанных зубов':'Выбирать по одному зубу',()=>{perTooth=!perTooth;paint();},'link'));
+    if(candidates.length>1)body.append(button(perTooth?'Выбрать для всех указанных зубов':'Выбирать по одному зубу',()=>{reply='';perTooth=!perTooth;paint();},'link'));
     if(field==='service'||field==='part'){
       const units=field==='service'?('За '+(teeth.length===1?'зуб '+teeth[0]:'зубы '+teeth.join(', '))):'Комплектующая для зуба '+row.tooth;
       body.append(el('p','ai-tariff',units+(api.promoCode?' · Промокод '+api.promoCode:'')));
@@ -255,7 +280,8 @@ export function openOrderAssistant(api){
       const match=compactService && value.match(/^Реставрация из дисиликата? лития\s*\/\s*ZrO2\s+(?:\((стандарт|мастер)\)(?:\s*[-–—]\s*(.+))?|(по Славичеку))$/iu);
       const short=match&&(match[1]||match[3]);
       const label=short?short[0].toUpperCase()+short.slice(1):String(value);
-      const select=()=>change(indices,field,value,question,label);
+      let receipt=label;
+      const select=()=>change(indices,field,value,question,receipt);
       const node=button('',select),caption=el('span','ai-answer-label',label);
       node.append(caption);
       if(short)node.title=value;
@@ -263,6 +289,7 @@ export function openOrderAssistant(api){
         const service=field==='service'?cat.services.find(s=>s.name===value):null;
         const quote=value===noPart?null:api.quote({work:service?.category||'Протетика',workOption:value,selectedTeeth:teeth,toothMode:'Одиночка',bridgeRanges:[]});
         if(quote){
+          receipt=label+' · '+quote.price;
           const price=el('span','ai-rate',quote.price);
           if(quote.previous){price.classList.add('ai-discount');price.append(el('del','',quote.previous));}
           node.append(price);
@@ -283,22 +310,26 @@ export function openOrderAssistant(api){
       if(empty.hidden!==(matches.length>0))empty.hidden=matches.length>0;
       return matches;
     };
-    filter('');
+    filter(reply);
     if(!values.length)note('В каталоге нет подходящих вариантов. Вернитесь к ручному оформлению.');
     if(help)note(help);
     body.append(list);
     if(compactService&&values.every(v=>needsPart(cat.services.find(s=>s.name===v))))note('Комплектующая оплачивается отдельно.');
-    const {input,send}=compose('Ответить Гарри…','',v=>{filter(v);send.hidden=!v.trim();},value=>{
+    const {input,send}=compose('Ответить Гарри ИИ…',reply,v=>{reply=v;filter(v);send.hidden=!v.trim();},value=>{
       const clean=value.replace(/[.!?]+$/,'').trim();if(!clean)return;
       const matches=filter(clean);
-      const exact=matches.find(v=>String(v).toLocaleLowerCase('ru')===clean.toLocaleLowerCase('ru'))??(matches.length===1?matches[0]:undefined);
+      const exact=definiteCatalogReply(field,clean,matches);
       if(exact!==undefined)choices.find(c=>c.value===exact).select();
-      else {let hint=body.querySelector('.reply-hint');if(!hint){hint=el('p','muted reply-hint');body.insertBefore(hint,list);}hint.textContent=matches.length?'Выберите подходящий вариант.':'Уточните ответ или выберите вариант выше.';if(!matches.length)filter('');}
+      else {
+        message('assistant',help||question);message('user',clean);
+        help=matches.length?'Выберите подходящий вариант.':'Уточните ответ или выберите вариант из списка.';
+        reply=matches.length?clean:'';
+        paint();
+      }
     },'Отправить',footer);
-    input.rows=1;send.hidden=true;
-    if(source){const revise=source.querySelector('button');if(revise)transcript.append(revise);}
-    body.append(transcript);
-    body.append(button('Посмотреть весь состав',()=>{edit=null;view='edit';paint();},'link'));
+    input.rows=1;send.hidden=!reply.trim();
+    if(text)body.append(button('Поправить исходную фразу',()=>{reply='';view='speak';paint();},'link'));
+    body.append(button('Посмотреть весь состав',()=>{reply='';edit=null;view='edit';paint();},'link'));
 
   }
   function cards(){
@@ -317,34 +348,29 @@ export function openOrderAssistant(api){
     body.append(el('h2','',row.tooth?'Изменить · зуб '+row.tooth:'Изменить позицию'));
     const keys=['tooth','service',...(svc?.material?['material']:[]),...(needsPart(svc)?['part']:[]),...(row.part&&row.part!==noPart&&needsPart(svc)?['system']:[])];
     for(const field of keys)body.append(button(labels[field]+' · '+(row[field]||'Выбрать'),()=>{view='review';edit={index:edit.index,field};paint();}));
-    body.append(button('Удалить эту позицию',()=>{rows.splice(edit.index,1);if(!rows.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
-    footer.append(button('К составу',()=>{edit=null;view='edit';paint();},'primary'));
+    body.append(button('Удалить эту позицию',()=>{message('user','Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));rows.splice(edit.index,1);if(!rows.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
+    footer.append(button('К составу',()=>{reply='';edit=null;view='edit';paint();},'primary'));
   }
-  function paint(){
+  function paint(restored){
     endEntry();
     delete dialog.dataset.question;
     dialog.toggleAttribute('data-entry',view==='speak');
-    body.replaceChildren();footer.replaceChildren();body.scrollTop=0;
+    body.replaceChildren();footer.replaceChildren();history();moveToCurrent(restored);
     if(view==='speak'){start();return;}
     if(view==='scheme'){body.append(el('h2','','Укажите конструкцию на схеме'));note('Для моста или целой челюсти откройте услугу в обычной форме и отметьте конструкцию на схеме зубов.');body.append(button('Исправить фразу',()=>{view='speak';paint();},'link'));footer.append(button('К ручному выбору услуги',close,'primary'));return;}
-    if(text){
-      const quote=el('details','source'),summary=el('summary','','Исходная фраза');
-      quote.open=view==='edit'||(view==='review'&&!edit&&!issues.length&&!missing(rows,cat));
-      quote.append(summary,el('p','',text),button('Поправить и разобрать заново',()=>{view='speak';error='';paint();},'link'));body.append(quote);
-    }
     if(view==='fields'){fields();return;}
     if(issues.length&&!resolving){
       dialog.dataset.question='fragment';
       body.append(el('h2','','Уточните часть фразы'),el('p','quote',issues[0]));
-      body.append(button('Исправить фразу',()=>{view='speak';paint();},'primary'),button('Указать по каталогу',()=>{resolving=true;view='edit';edit=null;paint();}),button('Сохранить как комментарий к заказу',()=>{notes.push(issues.shift());paint();}),button('Вернуться в ручную форму',close,'link'));
-      const source=body.querySelector('.source');
-      if(source)body.append(source);
+      body.append(button('Исправить фразу',()=>{view='speak';paint();},'primary'),button('Указать по каталогу',()=>{resolving=true;view='edit';edit=null;paint();}),button('Сохранить как комментарий к заказу',()=>{const issue=issues.shift();notes.push(issue);message('assistant','Уточните часть фразы «'+issue+'»');message('user','Сохранить как комментарий к заказу');paint();}),button('Вернуться в ручную форму',close,'link'));
+
       return;
     }
     if(resolving&&view==='edit'){body.append(el('h2','','К какой позиции относится уточнение?'),el('p','quote',issues[0]));cards();return;}
     const q=edit||missing(rows,cat);
     if(view!=='edit'&&q){choice(q);return;}
     body.append(el('h2','','Состав по каждому зубу'));cards();
+    if(text)body.append(button('Поправить исходную фразу',()=>{reply='';view='speak';paint();},'link'));
     if(notes.length){body.append(el('strong','','В комментарий к заказу'));for(const noteText of notes)note(noteText);}
     if(saved.describe.length){const prior=el('details','source');prior.append(el('summary','','Ранее добавленные позиции · '+saved.describe.length));for(const name of saved.describe)prior.append(el('p','',name));body.append(prior);}
     if(error)body.append(el('p','issue',error));
@@ -354,8 +380,10 @@ export function openOrderAssistant(api){
       api.validate(lines,saved);
       const total=api.price(lines);
       footer.append(el('div','total','Сумма добавляемых работ · '+total));
-      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes);close();}catch(e){error=e.message;paint();}},'primary'));
+      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes);
+        message('assistant','Добавлено в заказ · '+total+'\n'+rows.map(row=>['Зуб '+row.tooth,row.service,row.material,row.part,row.system].filter(Boolean).join(' · ')).join('\n'));
+        applied=true;delete session.draft;close();}catch(e){error=e.message;paint();}},'primary'));
     }catch(e){body.append(el('p','issue',e.message));}
   }
-  fit();dialog.showModal();paint();
+  fit();dialog.showModal();paint(session.scrollTop);
 }

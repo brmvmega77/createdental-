@@ -63,7 +63,7 @@
   }
   async function request(s, op, bytes) {
     const headers={...s.headers};
-    if (op==='start' && s.input.id==='ai-spoken-words') headers['X-Dictation-Mode']='order-assistant';
+    if (op==='start' && s.input.form?.id==='order-ai-input') headers['X-Dictation-Mode']='order-assistant';
     if (s.remote) headers['X-Dictation-Id']=s.remote;
     if (op==='audio' || op==='finish') headers['X-Dictation-Seq']=String(s.seq);
     if (bytes) headers['Content-Type']='application/octet-stream';
@@ -115,12 +115,12 @@
       const audio=s.audio;
       s.source=audio.createMediaStreamSource(s.stream);
       s.node=new AudioWorkletNode(audio,'cd-dictation-pcm',{channelCount:1,channelCountMode:'explicit',
-        processorOptions:{assistant:s.input.id==='ai-spoken-words'}});
+        processorOptions:{assistant:s.input.form?.id==='order-ai-input'}});
       s.node.port.onmessage=({data})=>{
         if (active!==s) return;
         if (data==='flushed') {s.flushed=true;closeCapture(s);}
         else {
-          if(s.input.id==='ai-spoken-words'){
+          if(s.input.form?.id==='order-ai-input'){
             const pcm=new Int16Array(data);
             let sum=0;
             for(let i=0;i<pcm.length;i+=8)sum+=(pcm[i]/32768)**2;
@@ -128,7 +128,7 @@
             s.input.dispatchEvent(new CustomEvent('clinic-mic-level',{detail:Math.min(1,rms*8)}));
           }
           s.chunks.push(data);
-          if (s.chunks.length>(s.input.id==='ai-spoken-words'?150:90)) {finish(s,'Сервер не успевает распознавать речь. Уже набранный текст сохранён.');return;}
+          if (s.chunks.length>(s.input.form?.id==='order-ai-input'?150:90)) {finish(s,'Сервер не успевает распознавать речь. Уже набранный текст сохранён.');return;}
         }
         void drain(s);
       };

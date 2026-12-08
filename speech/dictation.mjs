@@ -1,6 +1,6 @@
 import {Worker} from 'node:worker_threads';
 import {createNativeEngine,nativeAvailable} from './native-engine.mjs';
-import {normalizeLithium} from '../public/assets/order-assistant-vocabulary.js';
+import {dentalTranscript} from '../public/assets/order-assistant-vocabulary.js';
 import {randomUUID} from 'node:crypto';
 
 const sessions = new Map(), pending = new Map();
@@ -90,7 +90,7 @@ export async function handleDictation(req,res,op,owner,json) {
         s.text=await rpc(s.kind,'audio',id,Buffer.concat(chunks,read));
         s.bytes+=length;s.seq++;
       }
-      if (s.assistant) s.text=normalizeLithium(s.text);
+      if (s.assistant) s.text=dentalTranscript(s.text);
       return json(res,200,{text:s.text});
     } finally { s.busy=false; s.last=Date.now(); }
   } catch { return fail(503,unavailable); }

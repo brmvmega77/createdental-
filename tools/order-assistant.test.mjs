@@ -105,3 +105,35 @@ test('Стоимость черновика и корзины опирается
  rows[1].part=part;rows[1].system=cat.systems[0];
  assert.deepEqual(draftLines(rows,cat).map(l=>l.selectedTeeth),[[17,18],[17,18]]);
 });
+
+test('Словарь охватывает системы каталога, не подменяет количество и даты',async()=>{
+ const {implantSystems}=await import('../work-catalog.js');
+ const {dentalTranscript}=await import('../public/assets/order-assistant-vocabulary.js');
+ const {pronunciations}=await import('../public/assets/order-assistant-pronunciations.js');
+ for(const system of implantSystems){
+   assert.ok(pronunciations[system]?.length,system);
+   assert.equal(dentalTranscript('Система '+pronunciations[system][0]),'Система '+system);
+ }
+ assert.equal(dentalTranscript('Система один, нужен один винт. Контакт есть.'),'Система один, нужен один винт. Контакт есть.');
+ assert.equal(dentalTranscript('Система адин'),'Система ADIN');
+ assert.deepEqual(plainTeeth('Семнадцатый зуб, примерка 18 декабря'),[17]);
+ assert.equal(dentalTranscript('семнадцатого декабря','tooth'),'семнадцатого декабря');
+});
+
+test('Неточное совпадение предлагает систему для подтверждения и различает модели',async()=>{
+ const {catalogReplies,definiteCatalogReply}=await import('../public/assets/order-assistant-model.js');
+ const values=['Alpha-Bio Internal','Alpha-Bio Conical','Osstem','Osstem Multi-Unit'];
+ const near='альфа био интернаал';
+ const matches=catalogReplies('system',near,values);
+ assert.deepEqual(matches,[values[0]]);
+ assert.equal(definiteCatalogReply('system',near,matches),undefined);
+ assert.equal(definiteCatalogReply('system','альфа био интернал',matches),values[0]);
+ assert.deepEqual(catalogReplies('system','не альфа био интернал',values),[]);
+ assert.deepEqual(catalogReplies('system','один',['ADIN']),[]);
+ assert.deepEqual(catalogReplies('material','цирконий или дисиликат',cat.materials),[]);
+ const full='На 17 Osstem Multi-Unit';
+ const suggest=(text,system,quote)=>proposal(text,{rows:[{tooth:17,system,systemQuote:quote}]},{...cat,systems:values}).rows[0].system;
+ assert.equal(suggest(full,'Osstem','Osstem'),'');
+ assert.equal(suggest(full,'Osstem Multi-Unit','Osstem Multi-Unit'),'Osstem Multi-Unit');
+ assert.equal(suggest('На 17 не Osstem','Osstem','Osstem'),'');
+});
