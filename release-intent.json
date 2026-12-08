@@ -1,18 +1,40 @@
 {
-  "task": "Карта клиник для планирования визитов по списку лидов",
-  "baseRelease": "20261208T175541Z-22c6c0878e14",
-  "baseCommit": "22c6c0878e147479bfa9a309a146edec45bcfc93",
+  "task": "Общая карта лидов на OpenStreetMap и адреса клиник из DaData",
+  "baseRelease": "20261208T175956Z-7d80afecc53b",
+  "baseCommit": "7d80afecc53befe74268a290b54dbd3bb9d96bc5",
   "files": [
+    "Dockerfile",
     "app.js",
+    "chief-lead-geocoding.js",
     "chief-leads.js",
     "index.html",
     "public/assets/chief-leads.css",
     "public/assets/chief-leads.js",
     "public/assets/chief-visit-map-frame.js",
     "public/assets/chief-visit-map.js",
+    "public/assets/leaflet-1.9.4/LICENSE",
+    "public/assets/leaflet-1.9.4/leaflet.css",
+    "public/assets/leaflet-1.9.4/leaflet.js",
+    "public/assets/visit-address.js",
     "release-intent.json",
     "server.js",
     "technician.js"
   ],
-  "removals": []
+  "removals": [
+    {
+      "file": "public/assets/chief-visit-map-frame.js",
+      "symbol": "locate",
+      "reason": "По запросу поиск адресов в Яндексе заменён серверной стандартизацией DaData."
+    },
+    {
+      "file": "public/assets/chief-visit-map.js",
+      "symbol": "individual",
+      "reason": "По запросу индивидуальный виджет Яндекса заменён общей картой OpenStreetMap."
+    },
+    {
+      "file": "public/assets/chief-visit-map.js",
+      "symbol": "showSingle",
+      "reason": "По запросу индивидуальный виджет Яндекса заменён общей картой OpenStreetMap."
+    }
+  ]
 }

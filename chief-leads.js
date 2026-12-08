@@ -1,3 +1,4 @@
+import {visitMapSettings,saveVisitMapKey,savedVisitPoints,locateClinic} from './chief-lead-geocoding.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -20,7 +21,7 @@ function webLink(value){
   if(!value)return '';
   let url;
   try{url=new URL(value)}catch{throw invalid('Укажите полную ссылку, начиная с https:// или http://.')}
-  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw invalid('Укажите публичную ссылку на сайт или Яндекс Карты.');
+  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw invalid('Укажите публичную ссылку на сайт или карту.');
   return url.href;
 }
 function normalizeTags(input){
@@ -104,6 +105,22 @@ export async function initializeChiefLeads(){
 export async function handleChiefLeads(req,res,url,{user,json,readBody}){
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.role!=='technician')return json(res,403,{error:'Раздел доступен главному технику'});
+  if(url.pathname==='/api/chief/leads/map-settings'||url.pathname==='/api/chief/leads/map-point'||url.pathname==='/api/chief/leads/map-cache'){
+    try{
+      if(url.pathname.endsWith('/map-settings')){
+        if(req.method==='POST')await saveVisitMapKey(await readBody(req,1000));
+        else if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
+        return json(res,200,await visitMapSettings());
+      }
+      const readCache=url.pathname.endsWith('/map-cache');
+      if(req.method!==(readCache?'GET':'POST'))return json(res,405,{error:'Метод не поддерживается'});
+      const {rows}=await readChiefLeads();
+      if(readCache)return json(res,200,{points:await savedVisitPoints(rows)});
+      const lead=rows.find(item=>item.id===url.searchParams.get('id'));
+      if(!lead)throw missing();
+      return json(res,200,{point:await locateClinic(lead)});
+    }catch(error){return json(res,error.status||503,{error:error.status?error.message:'Не удалось подключиться к сервису адресов.'});}
+  }
   const match=/^\/api\/chief\/leads(?:\/([0-9a-f-]{36})(?:\/(communications)(?:\/([0-9a-f-]{36}))?)?)?$/.exec(url.pathname);
   if(!match)return json(res,404,{error:'Страница не найдена'});
   const [,id,communications,entryId]=match;
@@ -113,7 +130,7 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
     await initializeChiefLeads();
     if(method==='GET'){
       const {rows}=await readChiefLeads();
-      return json(res,200,{leads:rows,mapKey:process.env.YANDEX_MAPS_JS_API_KEY||''});
+      return json(res,200,{leads:rows});
     }
     let body;
     try{body=await readBody(req,10000)}catch{throw invalid('Проверьте данные формы.');}

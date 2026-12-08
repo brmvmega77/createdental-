@@ -2660,9 +2660,10 @@ const requestHandler=async (req,res) => {
   });
   if(url.pathname==='/lead-visit-map-frame'&&req.method==='GET'){
     res.setHeader('X-Frame-Options','SAMEORIGIN');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src 'self' https://*.api-maps.yandex.ru https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net https://*.yastatic.net; style-src 'unsafe-inline' blob:; img-src data: blob: https://*.maps.yandex.net https://yandex.ru https://*.yandex.ru https://yastatic.net; connect-src https://*.maps.yandex.net https://*.api-maps.yandex.ru https://api-maps.yandex.ru https://geocode-maps.yandex.ru; font-src data: https://yastatic.net; frame-src https://api-maps.yandex.ru https://enterprise.api-maps.yandex.ru");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'none'");
+    res.setHeader('Referrer-Policy','origin');
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-    return res.end('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Карта клиник</title><style>html,body,#map{height:100%;margin:0}</style><div id="map"></div><script src="/assets/chief-visit-map-frame.js?v=visits-1"></script></html>');
+    return res.end('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Клиники на OpenStreetMap</title><link rel="stylesheet" href="/assets/leaflet-1.9.4/leaflet.css"><style>html,body,#map{height:100%;margin:0}aside{position:absolute;z-index:900;top:8px;right:8px;max-width:65%;background:white;color:#333;padding:6px;border-radius:4px;font:13px system-ui}</style><div id="map"></div><aside data-tile-warning hidden>Не удалось загрузить часть карты</aside><script src="/assets/leaflet-1.9.4/leaflet.js"></script><script src="/assets/chief-visit-map-frame.js?v=osm-1"></script></html>');
   }
   if(url.pathname==='/api/clinic/order-assistant')return interpretOrder(req,res,{user:session(req),readBody,json,pricing:portalPricingForClinic});
   if (url.pathname.startsWith('/api/chat-dictation/')) {

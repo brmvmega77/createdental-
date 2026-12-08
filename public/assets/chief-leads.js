@@ -1,4 +1,4 @@
-import {mountVisitMap} from './chief-visit-map.js?v=visits-1';
+import {mountVisitMap} from './chief-visit-map.js?v=osm-1';
 import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
 
 const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
@@ -6,7 +6,7 @@ const channels={email:'Письмо',call:'Звонок',message:'Сообщен
 const fields=[
   ['name','ФИО врача',180,'text',true],['clinic','Клиника',200,'text',true],
   ['address','Адрес',300,'text'],['phone','Телефон',100,'tel'],
-  ['website','Сайт',2000,'url'],['map','Яндекс Карты',2000,'url']
+  ['website','Сайт',2000,'url'],['map','Ссылка на карту',2000,'url']
 ];
 const drawings={
   map:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -26,8 +26,7 @@ const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first
 
 export function createChiefLeadsUI({portalToken,safe,navigate}){
   let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
-  let tagPanelOpen=false,mapView=false,mapKey='',mapTimer;
-  const addressCache=new Map();
+  let tagPanelOpen=false,mapView=false,mapTimer;
   const selectedTags=new Map();
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root:()=>root.closest('#app')||root});
   document.addEventListener('click',event=>{
@@ -39,7 +38,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   const contactAction=(href,label,external=false)=>`<a class="parent-resource-action chief-lead-contact-action" href="${safe(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}><span>${safe(label)}</span>${icon('next')}</a>`;
   const external=(url,label)=>url?contactAction(url,label,true):'—';
   const mapLink=(url,detail=false)=>{
-    const direct=url?.includes('/org/');
+    const direct=url?.includes('/org/')||url?.includes('openstreetmap.org/');
     return external(url,direct?(detail?'Открыть карточку':'Карты'):(detail?'Найти на Картах':'Поиск'));
   };
   const phone=value=>{
@@ -140,12 +139,12 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     const entries=results.slice(first,first+pageSize);
     if(!entries.length)return `<p class="chief-lead-empty">${rows.length?'По заданным условиям лидов нет.':'Добавьте первый лид, чтобы начать работу.'}</p>`;
     return `<table class="chief-lead-table">
-      <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Яндекс Карты</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
+      <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Карта</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
       <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
         <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}"><span>${safe(lead.name)}</span>${icon('next')}</a>${statusLabel(lead)}${lead.tags?.length?`<div class="chief-lead-tags">${leadTags(lead)}</div>`:''}</td>
         <td data-label="Клиника">${safe(lead.clinic)}</td><td data-label="Адрес">${safe(lead.address||'—')}</td>
         <td data-label="Телефон">${phone(lead.phone)}</td>
-        <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
+        <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Карта">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
       </tr>`).join('')}</tbody></table>
       ${paginationMarkup(totalPages,first+1,first+entries.length,results.length)}`;
   }
@@ -154,7 +153,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     const host=root?.querySelector('[data-lead-results]');
     if(!host)return;
     if(!mapView){host.innerHTML=listResults();return;}
-    const show=()=>{if(host.isConnected)mountVisitMap(host,filterRows(),{safe,key:mapKey,leadPath,cache:addressCache});};
+    const show=()=>{if(host.isConnected)mountVisitMap(host,filterRows(),{safe,request,leadPath});};
     if(delay)mapTimer=setTimeout(show,delay);else show();
   }
   function list(){
@@ -176,7 +175,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
         <section class="tech-panel chief-lead-contacts"><h2>Контакты</h2>
           <dl><div><dt>Клиника</dt><dd>${safe(lead.clinic)}</dd></div><div><dt>Адрес</dt><dd>${safe(lead.address||'—')}</dd></div>
           <div><dt>Телефон</dt><dd>${phone(lead.phone)}</dd></div><div><dt>Сайт</dt><dd>${external(lead.website,'Открыть сайт')}</dd></div>
-          <div><dt>Яндекс Карты</dt><dd>${mapLink(lead.map,true)}</dd></div></dl>
+          <div><dt>Карта</dt><dd>${mapLink(lead.map,true)}</dd></div></dl>
         </section>
         <section class="tech-panel chief-lead-communications"><h2>Коммуникации</h2>
           <form data-lead-communication class="chief-lead-form">
@@ -209,7 +208,6 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       const data=await request();
       if(token!==activeToken)return;
       rows=data.leads;
-      mapKey=data.mapKey||'';
       error='';
     }catch(failure){
       if(token===activeToken)error=failure.message;
@@ -399,7 +397,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   function mount(element){
     if(!element)return;
     const currentToken=portalToken();
-    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;mapView=false;mapKey='';addressCache.clear();selectedTags.clear();}
+    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;mapView=false;selectedTags.clear();}
     root=element;
     requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
     root.onclick=click;
