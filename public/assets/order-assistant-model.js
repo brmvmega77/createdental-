@@ -1,4 +1,4 @@
-import {dentalTranscript,similarSystems,toothWords} from './order-assistant-vocabulary.js?v=voice2';
+import {dentalTranscript,similarSystems,similarServiceWord,toothWords} from './order-assistant-vocabulary.js?v=terms5';
 // Fields are suggestions until the clinician confirms the per-tooth review.
 export const toothNumbers=Array.from({length:32},(_,i)=>10*(1+Math.floor(i/8))+1+i%8);
 export const noPart='Без комплектующей на этом зубе';
@@ -28,6 +28,10 @@ function labelKey(value){
 export function catalogReplies(field,phrase,values){
   const words=catalogWords(phrase,field);
   if(!words||/(?:^| )(?:не|вместо|или)(?: |$)/u.test(words))return [];
+  if(field==='tooth'){
+    const answer=normalized(dentalTranscript(phrase,'tooth')).match(/^(?:(?:на|для)\s+)?(?:зуб(?:а)?\s+)?№?\s*([1-4][1-8])(?:[-‐‑](?:й|ый|ой|го|м))?(?:\s+зуб(?:а|е)?)?[.!]?$/u);
+    if(answer)return values.filter(v=>Number(v)===Number(answer[1]));
+  }
   if(field==='material'&&words.includes('дисиликат')&&!/циркон|zro2/u.test(words))return values.filter(v=>labelKey(v).includes('дисиликат'));
   if(field==='material'&&/циркон|zro2/u.test(words)&&!words.includes('дисиликат'))return values.filter(v=>/циркон|zro2/u.test(labelKey(v)));
   if(field==='material'&&words.includes('дисиликат')&&/циркон|zro2/u.test(words))return [];
@@ -38,7 +42,9 @@ export function catalogReplies(field,phrase,values){
     if(terms.length)return values.filter(v=>terms.every(feature=>partFeatures(labelKey(v)).includes(feature)));
   }
   const partial=values.filter(v=>labelKey(v).includes(words));
-  return partial.length||field!=='system'?partial:similarSystems(phrase,values);
+  if(partial.length)return partial;
+  if(field==='service')return values.filter(value=>similarServiceWord(words,labelKey(value)));
+  return field==='system'?similarSystems(phrase,values):[];
 }
 
 function partFeatures(words){
@@ -53,6 +59,7 @@ function partFeatures(words){
 
 export function definiteCatalogReply(field,phrase,matches){
   if(matches.length!==1)return undefined;
+  if(field==='service'&&!labelKey(matches[0]).includes(catalogWords(phrase)))return undefined;
   if(field==='part'&&catalogWords(phrase)!==catalogWords(matches[0]))return undefined;
   if(field!=='system')return matches[0];
   return catalogWords(phrase,field)===catalogWords(matches[0])?matches[0]:undefined;
@@ -60,23 +67,79 @@ export function definiteCatalogReply(field,phrase,matches){
 
 // A short material + FDI list is unambiguous. Any other instruction is sent
 // through the full interpreter, rather than discarded by this shortcut.
+const requestPrefix=/(?<!\S)(?:(?:мне|нам)\s+)?(?:нуж(?:ен|на|но|ны)|хочу|хотим|сделайте|сделать|закажите|заказать|поставьте|можно)(?=[\s,])/gu;
+const toothToken=/(?<![\p{L}\p{N}])№?\s*([1-4][1-8])(?:[-‐‑](?:й|ый|ой|го|ому|м|ом))?(?![\p{L}\p{N}])/gu;
+export const restorationNoun=/(?<![\p{L}\d])(?:корон(?:к[аеиуы]|ок)|в[ие]н[ие]р(?:ами|ов|ам|ах|ом|а|у|е|ы)?|р[иеэ]ст[ао][вф]р[ао]ци(?:ями|ях|ей|ям|[яиюй]))(?![\p{L}\d])/iu;
+const waxName=/(?<![\p{L}\d])wax[\s-]*up(?![\p{L}\d])/iu;
+const messengerName=/(?<![\p{L}\d])(?:whats?[ -]?app|в[ао]тс[ -]?апп?|воксоп)(?![\p{L}\d])/iu;
+function simpleWorkTeeth(phrase,noun){
+  const teeth=[];
+  const rest=phrase.replace(noun,' ').replace(requestPrefix,' ')
+    .replace(toothToken,(_,number)=>{teeth.push(Number(number));return ' ';})
+    .replace(/(?<![\p{L}\d])(?:слушай(?:те)?|ну|пожалуйста|давай(?:те)?|мне|нам|на|для|зуб(?:ы|а|ов|ах|е)?)(?![\p{L}\d])/gu,' ');
+  if(!/^[\s,]*[.!?]?$/u.test(rest.trim()))return null;
+  return [...new Set(teeth.length?teeth:[0])];
+}
+export function restorationRequest(text,catalog){
+  const phrase=normalized(dentalTranscript(text,'tooth'));
+  if(!restorationNoun.test(phrase)||!catalog.services.some(isRestoration))return null;
+  const teeth=simpleWorkTeeth(phrase,restorationNoun);
+  return teeth&&{rows:teeth.map(tooth=>({...blankRow(),tooth,serviceCategory:'Реставрации'})),issues:[],hints:{}};
+}
+export function waxRequest(text,catalog){
+  const phrase=normalized(dentalTranscript(text,'tooth'));
+  if(!waxName.test(phrase))return null;
+  const variants=catalog.services.filter(s=>waxName.test(s.name));
+  if(!variants.length)return null;
+  const option=phrase.match(/(?<!\p{L})(?:цифров(?:ой|ого)|аналогов(?:ый|ого)|по славичеку)(?!\p{L})/iu);
+  const matches=option?variants.filter(s=>normalized(s.name).includes(option[0].replace(/ого$/u,'').replace(/(?:ой|ый)$/u,''))):[];
+  if(option&&matches.length!==1)return null;
+  const teeth=simpleWorkTeeth(option?phrase.replace(option[0],' '):phrase,waxName);
+  return teeth&&{rows:teeth.map(tooth=>({...blankRow(),tooth,service:matches[0]?.name||'',serviceFamily:'Wax up'})),issues:[],hints:{}};
+}
+// This sound-alike is also a real messaging app. Offer a correction only for a
+// complete, supported order; never rewrite a transcript or a message silently.
+export function waxClarification(text,catalog){
+  const heard=text.match(messengerName);
+  if(!heard)return null;
+  const corrected=text.replace(messengerName,'Wax up');
+  return waxRequest(corrected,catalog)?{heard:heard[0],corrected}:null;
+}
 export function materialOnlyDraft(text,catalog){
-  const phrase=normalized(dentalTranscript(text));
-  const known=phrase.match(lithiumWord);
-  if(!known||known.length!==1||/\d[.,]\d{2}\./u.test(phrase)||/\d\.\d/u.test(phrase))return null;
-  const teeth=plainTeeth(phrase), material=catalog.materials.find(v=>normalized(v).includes('дисиликат'));
-  if(!teeth.length||!material)return null;
-  const rest=phrase.replace(/(?<![а-яё])реставраци(?:я|ю|и)\s+из\s+(?=дист?иликат)/gu,' ').replace(lithiumWord,' ').replace(/(?<![а-яё\d])(?:лития|зуб(?:ы|а|ах|ов)?|на|для|и)(?![а-яё\d])/gu,' ')
-    .replace(/(?<![\w\d])[1-4][1-8](?!\d)/gu,' ');
-  if(!/^[\s,.]*$/u.test(rest))return null;
-  return {rows:teeth.map(tooth=>({...blankRow(),tooth,material})),issues:[],hints:{}};
+  // This grammar accepts exactly one material and one list of FDI numbers.
+  // Leave dates, alternatives, bridge ranges and additional instructions to the full parser.
+  const phrase=normalized(dentalTranscript(text,'tooth'))
+    .replace(/(?<!\p{L})пожалуйста(?!\p{L})/gu,' ')
+    .replace(requestPrefix,' ').trim().replace(/^[,\s]+|[.,!\s]+$/gu,'');
+  if(/[#@]/u.test(phrase))return null;
+  const teeth=[];
+  const structure=phrase.replace(toothToken,(_,number)=>{
+    teeth.push(Number(number));
+    return ' # ';
+  }).replace(/(?<!\p{L})(?:реставраци(?:я|ю|и)\s+(?:из\s+)?)?дист?иликат(?:а|у|ом|е|ы|ов)?(?:\s+лития)?(?!\p{L})/gu,' @ ')
+    .replace(/(?<!\p{L})(?:зуб(?:ы|а|ах|ов|е|у)?|на|для)(?!\p{L})/gu,' ')
+    .replace(/\s+/gu,' ').trim();
+  const list=structure.startsWith('@')?structure.slice(1).replace(/^\s*,?/u,'')
+    :structure.endsWith('@')?structure.slice(0,-1).replace(/,?\s*$/u,''):'';
+  if(!/^#(?:\s*(?:,\s*и|,|и|\s)\s*#)*$/u.test(list.trim()))return null;
+  const matches=catalogReplies('material','дисиликат лития',catalog.materials);
+  if(matches.length!==1)return null;
+  return {rows:[...new Set(teeth)].map(tooth=>({...blankRow(),tooth,material:matches[0]})),issues:[],hints:{}};
 }
 export function plainTeeth(text){
-  const words=toothWords(String(text)).replace(/\d{1,2}(?:-го)?\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?!\p{L})/giu,' ').replace(/\d{1,4}[./:]\d{1,2}(?:[./:]\d{2,4})?|\d[\d \u00a0]*(?:₽|руб\p{L}*)/gu,' ');
+  const words=toothWords(String(text)).replace(/(?<!\d)\d+(?:[-‐‑](?:й|ый|го))?\s+(?:день|дней|дня|час(?:а|ов)?|штук(?:и)?|недел(?:и|ь|ю)|число)(?!\p{L})/giu,' ').replace(/\d{1,2}(?:-го)?\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?!\p{L})/giu,' ').replace(/\d{1,4}[./:]\d{1,2}(?:[./:]\d{2,4})?|\d[\d \u00a0]*(?:₽|руб\p{L}*)/gu,' ');
   return [...new Set((words.match(/(?<![\p{L}\d])[1-4][1-8](?!\d)/gu)||[]).map(Number))];
 }
 
 export const requiresScheme=text=>/(?:^|[^а-яё])(?:мост(?:ы|а|ов|ом|ами|у|ик|овидн[а-яё]*)?|(?:вс[юяеё]|цел[а-яё]+|полн[а-яё]+)\s+(?:(?:верхн|нижн)[а-яё]+\s+)?челюст[а-яёь]*)(?![а-яё])/iu.test(text);
+
+// Check the words immediately before each citation as well as the quote itself.
+function affirmedQuote(text,quote){
+  if(!quote||/(?:^|[^\p{L}])(?:не|нет|вместо|или|кроме)(?!\p{L})/u.test(quote))return false;
+  const source=normalized(text);
+  return source.split(quote).slice(0,-1).some(prefix=>
+    !/(?:^|[^\p{L}])(?:не|без|вместо|кроме)(?:\s+(?:нуж\p{L}*|хочу|надо|берите|берем|заказыва\p{L}*|систем[уы]|материал))?\s*$/u.test(prefix));
+}
 
 function supportedEvidence(field,value,quote,values,text) {
   if(!quote)return false;
@@ -136,11 +199,29 @@ export function proposal(text,data,catalog){
     const number=Number(entry.tooth);
     if(numbers.includes(number))row.tooth=number;
     else if(number)issues.add('Уточните номер зуба по исходной фразе.');
+    const categoryQuote=normalized(entry.categoryQuote);
+    if(entry.category==='Реставрации'&&restorationNoun.test(categoryQuote)&&affirmedQuote(text,categoryQuote)&&catalog.services.some(isRestoration)){
+      row.serviceCategory='Реставрации';
+    }
     for(const [field,values] of Object.entries({service:catalog.services.map(s=>s.name),material:catalog.materials,part:[...catalog.parts,noPart],system:catalog.systems})){
       const value=entry[field],evidence=normalized(entry[field+'Quote']);
       if(!value)continue;
-      if(!values.includes(value)||!evidence||!normalized(text).includes(evidence)||!supportedEvidence(field,value,evidence,values,text)||
-         (field==='system'&&/^(?:система\s+)?(?:один|1)$/i.test(evidence))){
+      if(field==='service'&&waxName.test(value)&&messengerName.test(text)&&!waxName.test(dentalTranscript(evidence))){
+        issues.add(text.slice(0,240));continue;
+      }
+      if(field==='service'&&row.serviceCategory&&evidence.replace(restorationNoun,'').trim()==='')continue;
+      const grounded=values.includes(value)&&evidence&&normalized(text).includes(evidence);
+      const positive=value===noPart||affirmedQuote(text,evidence);
+      const ambiguousNumber=field==='system'&&/^(?:система\s+)?(?:один|1)$/iu.test(evidence);
+      const explicit=grounded&&positive&&!ambiguousNumber&&supportedEvidence(field,value,evidence,values,text);
+      if(!explicit||Array.isArray(entry.confirm)&&entry.confirm.includes(field)){
+        // A paraphrase can identify a likely catalogue item even without lexical
+        // overlap. Keep it as a question, separate from confirmed order data.
+        if(grounded&&positive&&!ambiguousNumber&&value!==noPart){
+          row.suggestions??={};
+          row.suggestions[field]={value,quote:evidence};
+          continue;
+        }
         const original=String(entry[field+'Quote']||value).slice(0,100);
         hints[rows.length+':'+field]=original;
         continue;
@@ -158,7 +239,7 @@ export function proposal(text,data,catalog){
     if(target&&rows.filter(r=>r.tooth===target.tooth).length===1){
       for(let i=rows.length-1;i>=0;i--){
         const fragment=rows[i];
-        if(fragment.tooth||fragment===target||fragment.service&&target.service&&fragment.service!==target.service)continue;
+        if(fragment.suggestions||fragment.tooth||fragment===target||fragment.service&&target.service&&fragment.service!==target.service)continue;
         const fields=['service','material','part','system'];
         if(fields.some(f=>target[f]&&fragment[f]&&target[f]!==fragment[f]))continue;
         const previousHints=Object.entries(hints);
@@ -197,6 +278,29 @@ export function proposal(text,data,catalog){
       if(literal==='дисиликат лития' && catalogWords(text).includes(literal))issues.delete(issue);
     }
   }
+  // Recover an explicitly mentioned material if the model left the field empty.
+  // Limit the suggestion to one tooth in the same clause and ask the doctor.
+  const clauses=text.split(/[;!?\n]|\.(?!\d)|,\s*(?=(?:а\s+)?(?:на|для)\s+\d)/iu).map(phrase=>({phrase,teeth:plainTeeth(phrase)}));
+  for(const {phrase:clause,teeth} of clauses){
+    if(teeth.length!==1||clauses.filter(c=>c.teeth.includes(teeth[0])).length!==1||/(?:^|[^\p{L}])(?:не|без|или|вместо|раньше|был\p{L}*|кроме|абатмент\p{L}*|основани\p{L}*)(?!\p{L})/iu.test(clause))continue;
+    const targets=rows.filter(r=>r.tooth===teeth[0]);
+    const row=targets[0];
+    if(targets.length!==1||row.material||row.suggestions?.material||row.service&&!catalog.services.find(s=>s.name===row.service)?.material)continue;
+    const terms=clause.match(/(?<!\p{L})(?:дист?иликат\p{L}*(?:\s+лития)?|диоксид\p{L}*\s+циркония|циркони[йя]|zro2)(?!\p{L})/giu)||[];
+    const materials=catalogReplies('material',clause,catalog.materials);
+    if(terms.length!==1||materials.length!==1)continue;
+    row.suggestions??={};
+    row.suggestions.material={value:materials[0],quote:normalized(terms[0])};
+  }
+  // A quoted uncertainty is handled at its own field instead of asking twice.
+  for(const row of rows){
+    for(const issue of issues){
+      const service=catalog.services.find(s=>s.name===row.service);
+      const addressed=Object.entries(row.suggestions||{}).some(([field,s])=>
+        s.quote===normalized(issue)&&(!service||field==='service'||(field==='material'?service.material:needsPart(service))));
+      if(addressed)issues.delete(issue);
+    }
+  }
   return {rows,issues:[...issues],hints};
 }
 
@@ -204,6 +308,7 @@ export function missing(rows,cat){
   for(const [index,row] of rows.entries()){
     if(!toothNumbers.includes(row.tooth))return {index,field:'tooth'};
     const service=cat.services.find(s=>s.name===row.service);
+    if(!service&&!row.suggestions?.service&&row.suggestions?.material&&!row.material)return {index,field:'material'};
     if(!service)return {index,field:'service'};
     if(service.material&&!cat.materials.includes(row.material))return {index,field:'material'};
     if(needsPart(service)){

@@ -1,6 +1,7 @@
-import {dentalTranscript} from './order-assistant-vocabulary.js?v=voice2';
-import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=voice2';
-import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,materialOnlyDraft,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-voice2';
+import {renderCorrection} from './order-assistant-feedback.js?v=3';
+import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=terms5';
+import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-terms5';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -43,9 +44,12 @@ export function openOrderAssistant(api){
   const session=api.session;
   const conversation=session.messages??=[];
   let {text='',rows=[],issues=[],notes=[],resolving=false,edit=null,error='',view='speak',help='',hints={},perTooth=false,reply='',writing=false}=session.draft||{};
+  let sourceTurn=session.draft?.sourceTurn??-1,feedbackForm=session.draft?.feedbackForm||null;
+  let entryMode=session.draft?.entryMode||'text';
+  let parsedText=session.draft?.parsedText??(rows.length?text:'');
   let busy=false,applied=false,scrollFrame=0;
   function remember(){
-    if(!applied)session.draft={text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(!applied)session.draft={entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
     if(applied)delete session.scrollTop;
   }
   body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
@@ -57,10 +61,18 @@ export function openOrderAssistant(api){
     const thread=el('div','ai-thread');
     thread.setAttribute('role','list');
     thread.setAttribute('aria-label','Переписка по заказу');
-    for(const {role,copy} of conversation){
+    for(const [i,{role,copy}] of conversation.entries()){
       const turn=el('div','ai-turn '+role);
       turn.setAttribute('role','listitem');
       turn.append(el('span','ai-speaker',role==='user'?'Вы':'Гарри ИИ'),el('p','',copy));
+      if(i===sourceTurn&&role==='user'&&!busy&&!feedbackForm&&text===copy){
+        turn.append(button('Гарри не так понял',()=>{
+          const words=[...copy.matchAll(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)];
+          const hit=words.find(m=>m[0].toLowerCase()===issues[0]?.toLowerCase())||(words.length===1?words[0]:null);
+          feedbackForm={offset:hit?String(hit.index):'',kind:'word',word:'',service:'',target:'',attempt:null};
+          paint();
+        },'link ai-feedback-link'));
+      }
       thread.append(turn);
     }
     body.append(thread);
@@ -88,6 +100,10 @@ export function openOrderAssistant(api){
       if(!needsPart(chosen)){row.part='';row.system='';}
     }
     if(field==='part'&&row.part!==value)row.system='';
+    if(row.suggestions){
+      delete row.suggestions[field];
+      if(field==='part'&&value===noPart)delete row.suggestions.system;
+    }
     row[field]=value;
   }
   function change(indices,field,value,question,label){
@@ -108,18 +124,24 @@ export function openOrderAssistant(api){
     document.dispatchEvent(new Event('clinic-assistant-composer'));
     return {wrap,input,send};
   }
-  async function parse(value){
+  async function parse(value,confirmedWax=false){
     if(!value||busy)return;
     text=value;
     if(!conversation.length)message('assistant','Привет! Я Гарри ИИ. Продиктуйте заказ своими словами. Если чего-то не хватит, я уточню.');
-    if(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value)message('user',value);
+    if(!confirmedWax&&(conversation.at(-1)?.role!=='user'||conversation.at(-1).copy!==value))message('user',value);
+    if(!confirmedWax){
+      sourceTurn=conversation.length-1;
+      conversation[sourceTurn].inputMode=entryMode;
+    }
     if(requiresScheme(text)){view='scheme';paint();return;}
+    const wax=waxClarification(text,cat);
+    if(wax&&!confirmedWax){view='wax';paint();return;}
     busy=true;error='';paint();
     try{
-      const interpretation=dentalTranscript(text);
-      const parsed=materialOnlyDraft(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
+      const interpretation=dentalTranscript(confirmedWax&&wax?wax.corrected:text);
+      const parsed=materialOnlyDraft(interpretation,cat)||restorationRequest(interpretation,cat)||waxRequest(interpretation,cat)||proposal(interpretation,await api.interpret(interpretation,controller.signal),cat);
       if(!dialog.open)return;
-      reply='';perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
+      parsedText=text;reply='';perTooth=false;rows=parsed.rows;issues=parsed.issues;hints=parsed.hints;notes=[];resolving=false;view='review';edit=null;
     }catch{if(dialog.open)error='Не удалось разобрать фразу. Текст сохранён. Попробуйте ещё раз.';}
     finally{busy=false;if(dialog.open)paint();}
   }
@@ -169,6 +191,8 @@ export function openOrderAssistant(api){
     }
     const {wrap,input,send}=compose('Например, дисиликат лития на 17 и 18',text,provisional,parse,'Разобрать фразу',body);
     const label=el('label','ai-word-label','Ваши слова');
+    input.addEventListener('clinic-transcript',e=>{entryMode=e.detail.mixed?'mixed':'dictation';});
+    input.addEventListener('input',e=>{if(e.isTrusted)entryMode=entryMode==='text'||!input.value?'text':'mixed';});
     input.id='ai-spoken-words';label.htmlFor=input.id;wrap.prepend(label);
     const greeting=el('div','ai-greeting');
     function openComposer(focus){
@@ -250,23 +274,27 @@ export function openOrderAssistant(api){
   }
   function choice(q){
     const {index,field}=q,row=rows[index];
-    const values=field==='service'&&row.material&&!row.service?cat.services.filter(s=>s.material).map(s=>s.name):fieldOptions(field,q.required);
-    const headings={tooth:'Для какого зуба эта услуга?',service:'Какую услугу добавить',material:'Какой материал выбрать',part:'Какая комплектующая нужна',system:'Какая система имплантатов'};
-    const compactService=field==='service' && row.material && !row.service;
+    const restoration=row.serviceCategory==='Реставрации';
+    const choosingRestoration=field==='service'&&!row.service&&(restoration||row.material);
+    const choosingWax=field==='service'&&!row.service&&row.serviceFamily==='Wax up';
+    const values=choosingWax?cat.services.filter(s=>/\bwax[\s-]*up\b/iu.test(s.name)).map(s=>s.name):choosingRestoration?cat.services.filter(s=>(!restoration||s.category===row.serviceCategory)&&(!row.material||s.material)).map(s=>s.name):fieldOptions(field,q.required);
+    const headings={tooth:restoration?'Для какого зуба нужна реставрация?':'Для какого зуба эта услуга?',service:'Какую услугу добавить',material:'Какой материал выбрать',part:'Какая комплектующая нужна',system:'Какая система имплантатов'};
+    const compactService=choosingRestoration;
+    const suggestion=row.suggestions?.[field];
     const candidates=[index];
-    if(field==='service'&&!edit&&!resolving&&!row.service&&row.material){
+    if(field==='service'&&!suggestion&&!edit&&!resolving&&!row.service&&row.material){
       rows.forEach((other,i)=>{
-        if(i!==index&&!other.service&&other.material===row.material&&toothNumbers.includes(other.tooth)&&
+        if(i!==index&&other.serviceCategory===row.serviceCategory&&!other.service&&!other.suggestions?.service&&other.material===row.material&&toothNumbers.includes(other.tooth)&&
           !candidates.some(n=>rows[n].tooth===other.tooth)&&hints[i+':service']===hints[index+':service'])candidates.push(i);
       });
     }
     const indices=perTooth?[index]:candidates;
     const teeth=indices.map(i=>rows[i].tooth);
     const target=(teeth.length>1?'для зубов ':'для зуба ')+teeth.join(', ');
-    const question=(compactService?'Какую реставрацию выбираем':headings[field])+(field==='tooth'?'':' '+target+'?');
+    const question=(choosingWax?'Какой вариант Wax up выбираем':compactService?'Какую реставрацию выбираем':headings[field])+(field==='tooth'?'':' '+target+'?');
     dialog.dataset.question=field;
     body.append(el('span','ai-author','✧  Гарри ИИ'),el('h2','',question));
-    if(compactService)note('Материал · '+row.material);
+    if(compactService&&row.material)note('Материал · '+row.material);
     if(!compactService&&hints[index+':'+field])note('Вы сказали «'+hints[index+':'+field]+'». Выберите вариант.');
     if(q.required)note('Для этой реставрации нужна хотя бы одна комплектующая.');
     if(candidates.length>1)body.append(button(perTooth?'Выбрать для всех указанных зубов':'Выбирать по одному зубу',()=>{reply='';perTooth=!perTooth;paint();},'link'));
@@ -276,7 +304,10 @@ export function openOrderAssistant(api){
     }
     if(field==='system'&&row.part)body.append(el('p','ai-subtotal','Выбрано работ и комплектующих · '+api.price(draftLines(rows,cat),true)));
     const list=el('div',field==='tooth'?'teeth':'options ai-options');
-    const choices=values.map(value=>{
+    const suggest=!!suggestion&&values.includes(suggestion.value);
+    if(suggest)note('Вы сказали «'+suggestion.quote+'». Подходит вариант «'+suggestion.value+'»?');
+    const ordered=suggest?[suggestion.value,...values.filter(v=>v!==suggestion.value)]:values;
+    const choices=ordered.map(value=>{
       const match=compactService && value.match(/^Реставрация из дисиликата? лития\s*\/\s*ZrO2\s+(?:\((стандарт|мастер)\)(?:\s*[-–—]\s*(.+))?|(по Славичеку))$/iu);
       const short=match&&(match[1]||match[3]);
       const label=short?short[0].toUpperCase()+short.slice(1):String(value);
@@ -317,6 +348,13 @@ export function openOrderAssistant(api){
     if(compactService&&values.every(v=>needsPart(cat.services.find(s=>s.name===v))))note('Комплектующая оплачивается отдельно.');
     const {input,send}=compose('Ответить Гарри ИИ…',reply,v=>{reply=v;filter(v);send.hidden=!v.trim();},value=>{
       const clean=value.replace(/[.!?]+$/,'').trim();if(!clean)return;
+      if(suggest&&/^(?:да|верно|подходит|вс[её] верно|подтверждаю)$/iu.test(clean)){
+        choices.find(c=>c.value===suggestion.value).select();return;
+      }
+      if(suggest&&/^(?:нет|не подходит)$/iu.test(clean)){
+        message('assistant','Подходит вариант «'+suggestion.value+'»?');message('user',clean);
+        delete row.suggestions[field];reply='';help='';edit={index,field};paint();return;
+      }
       const matches=filter(clean);
       const exact=definiteCatalogReply(field,clean,matches);
       if(exact!==undefined)choices.find(c=>c.value===exact).select();
@@ -338,7 +376,7 @@ export function openOrderAssistant(api){
       top.append(el('strong','',row.tooth?'Зуб '+row.tooth:'Зуб не указан'),button('Изменить',()=>{
         view='fields';edit={index};paint();
       },'link'));card.append(top);
-      for(const [key,val] of Object.entries(row))if(key!=='tooth'&&val)card.append(el('div',key==='service'?'service':'detail',key==='system'?'Система · '+val:val));
+      for(const [key,val] of Object.entries(row))if(key!=='tooth'&&key!=='suggestions'&&key!=='serviceCategory'&&key!=='serviceFamily'&&val)card.append(el('div',key==='service'?'service':'detail',key==='system'?'Система · '+val:val));
       body.append(card);
     });
     body.append(button('+ Добавить позицию',()=>{rows.push(blankRow());view='review';edit={index:rows.length-1,field:'tooth'};paint();},'link'));
@@ -351,12 +389,63 @@ export function openOrderAssistant(api){
     body.append(button('Удалить эту позицию',()=>{message('user','Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));rows.splice(edit.index,1);if(!rows.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
     footer.append(button('К составу',()=>{reply='';edit=null;view='edit';paint();},'primary'));
   }
+  function correction(){
+    const state=feedbackForm,source=conversation[sourceTurn]?.copy;
+    if(!source){feedbackForm=null;paint();return;}
+    const teeth=plainTeeth(source);
+    const targets=parsedText===source&&rows.length?rows:(teeth.length?teeth:[0]).map(tooth=>({...blankRow(),tooth}));
+    renderCorrection({body,footer,state,source,catalog:cat,targets,cancel:()=>{feedbackForm=null;paint();},save:async()=>{
+      const offset=Number(state.offset);
+      const heard=source.slice(offset).match(/^[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/u)?.[0];
+      if(!heard)throw Error('Выберите слово в расшифровке.');
+      const corrected=state[state.kind].trim(),key=JSON.stringify([state.kind,heard,corrected]);
+      if(state.attempt?.key!==key)state.attempt={id:crypto.randomUUID(),key};
+      await api.feedback({id:state.attempt.id,kind:state.kind,heard,corrected,inputMode:conversation[sourceTurn]?.inputMode||'unknown'},controller.signal);
+      if(!dialog.open||!api.alive())return;
+      message('user','Исправление: «'+heard+'» → «'+corrected+'»');
+      feedbackForm=null;error='';reply='';help='';edit=null;resolving=false;perTooth=false;
+      if(state.kind==='word'){
+        text=source.slice(0,offset)+corrected+source.slice(offset+heard.length);
+        message('assistant','Исправление сохранено. Проверьте фразу и нажмите «Разобрать фразу».');
+        entryMode=entryMode==='text'?'text':'mixed';writing=true;view='speak';
+      }else if(requiresScheme(source)){
+        message('assistant','Исправление сохранено. Для этой конструкции подтвердите зубы на схеме.');
+        view='scheme';
+      }else{
+        const index=Number(state.target||0);
+        if(parsedText!==source){
+          // A failed interpretation can contain other instructions. Keep them
+          // visible for review when binding the corrected service to a tooth.
+          issues=view==='wax'?[]:[source];hints={};
+        }
+        rows=targets;parsedText=source;
+        const row=rows[index];
+        applyAnswer(row,'service',corrected);delete row.serviceCategory;delete row.serviceFamily;
+        issues=issues.filter(issue=>issue.trim().toLowerCase()!==heard.toLowerCase());
+        message('assistant','Исправление сохранено. Услуга в черновике обновлена.');
+        view='review';
+      }
+      paint();
+    }});
+  }
   function paint(restored){
     endEntry();
     delete dialog.dataset.question;
-    dialog.toggleAttribute('data-entry',view==='speak');
-    body.replaceChildren();footer.replaceChildren();history();moveToCurrent(restored);
+    dialog.toggleAttribute('data-entry',view==='speak'&&!feedbackForm);
+    body.replaceChildren();footer.replaceChildren();
+    if(feedbackForm){body.scrollTop=0;correction();return;}
+    history();moveToCurrent(restored);
     if(view==='speak'){start();return;}
+    if(view==='wax'){
+      const wax=waxClarification(text,cat);
+      if(!wax){view='speak';start();return;}
+      const question='Вы имели в виду услугу Wax up?';
+      body.append(el('h2','',question));note('В расшифровке — «'+wax.heard+'».');
+      const actions=el('div','ai-action-pair');
+      actions.append(button('Исправить фразу',()=>{writing=true;view='speak';paint();},'ai-secondary'),
+        button('Да, Wax up',()=>{message('assistant',question);message('user','Да, Wax up');void parse(text,true);},'primary'));
+      body.append(actions);return;
+    }
     if(view==='scheme'){body.append(el('h2','','Укажите конструкцию на схеме'));note('Для моста или целой челюсти откройте услугу в обычной форме и отметьте конструкцию на схеме зубов.');body.append(button('Исправить фразу',()=>{view='speak';paint();},'link'));footer.append(button('К ручному выбору услуги',close,'primary'));return;}
     if(view==='fields'){fields();return;}
     if(issues.length&&!resolving){

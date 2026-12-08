@@ -1,6 +1,6 @@
-import {dentalTranscript} from './order-assistant-vocabulary.js?v=voice2';
+import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
 // Display-only preview of explicit mentions. Final positions use catalog validation.
-import {plainTeeth} from './order-assistant-model.js?v=69-voice2';
+import {plainTeeth,restorationNoun} from './order-assistant-model.js?v=69-terms5';
 
 // Offer an explicit correction for observed ASR renderings; never replace the doctor's words automatically.
 export function unclearLithium(text){
@@ -22,7 +22,7 @@ export function spokenPreview(text){
       if(!uncertain&&/^\s*(?:оба|обе)\s+(?:из|с)\s+/u.test(clause)&&materials.length===1&&previous?.[0].includes(', ')&&previous[0].split(', ').length===2&&previous[1].startsWith('Реставрация')&&!previous[2])previous[2]=materials[0];
       continue;
     }
-    const restoration=/реставрац/iu.test(clause);
+    const restoration=restorationNoun.test(clause);
     const part=/абатмент/iu.test(clause);
     if(uncertain){cards.push([teeth,'Нужно уточнить','']);continue;}
     if(restoration||!part){

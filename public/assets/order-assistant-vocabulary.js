@@ -1,4 +1,4 @@
-import {pronunciations,contextualTerms} from './order-assistant-pronunciations.js';
+import {pronunciations,contextualTerms} from './order-assistant-pronunciations.js?v=speech4';
 
 const letter='[\\p{L}\\p{N}]';
 const separators=/[\s\p{Pd}]+/u;
@@ -15,7 +15,7 @@ const systemCue=/(?:^|[^\p{L}])(?:систем[ауыое]|системой|пл
 
 // Preserve case endings, tooth numbers, punctuation and neighbouring instructions.
 export function normalizeLithium(text) {
-  return text.replace(/(?<![\p{L}\p{N}])(?:десятили|дистили|д[иеэ]с{1,2}[иеэ]л[иеэ]|десяли)[ \t-]*к[ао][ \t-]*т(ом|у|е|а)?[ \t-]*лит(?:ия|иа|ья|ьи)(?![\p{L}\p{N}])/giu,
+  return text.replace(/(?<![\p{L}\p{N}])(?:десятили|д[иеэ]ст[иеэ]л[иеэ]|д[иеэ]с{1,2}[иеэ]л[иеэ]|десяли)[ \t-]*к[ао][ \t-]*т(ом|у|е|а)?[ \t-]*лит(?:ия|иа|ья|ьи)(?![\p{L}\p{N}])/giu,
     (word,ending)=>(word[0]==='Д'?'Дисиликат':'дисиликат')+(ending||'')+' лития')
     .replace(/(?<![\p{L}\p{N}])(?:д[ие]сс?[еия]л[ие]к[ \t-]*[оа]т[ \t-]*лит[ьи]я|десялик[ \t-]*от[ \t-]*лити[яь]|деселико[ \t-]*тлитья|деселейкотлити|дисселей котлетия)(?![\p{L}\p{N}])/giu,'дисиликат лития')
     .replace(/(?<![\p{L}\p{N}])д[ие]сс?ел[ие]й?[ \t-]*католития(?![\p{L}\p{N}])/giu,'дисиликата лития')
@@ -39,8 +39,8 @@ const monthAfter=/^\s+(?:января|февраля|марта|апреля|м�
 export function toothWords(text,field){
   return text.replace(ordinal,(whole,_,offset)=>{
     const left=text.slice(0,offset),right=text.slice(offset+whole.length);
-    if(monthAfter.test(right))return whole;
-    if(field!=='tooth'&&!/^\s+зуб(?:а|у|е|ом|ы|ов|ах)?(?!\p{L})/iu.test(right)&&!/(?:^|[^\p{L}])зуб(?:а|у|ы|ов|ах)?\s+$/iu.test(left))return whole;
+    if(monthAfter.test(right)||/^\s+(?:день|дня|дней|час\p{L}*|руб\p{L}*|штук\p{L}*|недел\p{L}*|число)(?!\p{L})/iu.test(right))return whole;
+    if(field!=='tooth'&&!/^\s+зуб(?:а|у|е|ом|ы|ов|ах)?(?!\p{L})/iu.test(right)&&!/(?:^|[^\p{L}])(?:зуб(?:а|у|ы|ов|ах)?|на|для)\s+$/iu.test(left)&&!/^\s*[,—–:]/u.test(right))return whole;
     return String(teethInWords.get(normalizeKey(whole)));
   });
 }
@@ -79,6 +79,17 @@ function distance(a,b){
     row=next;
   }
   return row[b.length];
+}
+// Approximate one spoken catalogue word while the clinician is choosing a service.
+export function similarServiceWord(word,label){
+  if(!/^[а-яё]{5,32}$/iu.test(word))return false;
+  const query=sound(word);
+  return label.split(' ').some(token=>{
+    if(token.length<5)return false;
+    const candidate=sound(token);
+    const tolerance=query.length>=9?2:1;
+    return query[0]===candidate[0]&&Math.abs(query.length-candidate.length)<=tolerance&&distance(query,candidate)<=tolerance;
+  });
 }
 export function similarSystems(phrase,values){
   const query=sound(phrase);

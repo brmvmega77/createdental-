@@ -50,6 +50,7 @@
     s.last = next;
     input.value = s.last;
     input.setSelectionRange(s.prefix.length + addition.length, s.prefix.length + addition.length);
+    if(input.form?.id==='order-ai-input')input.dispatchEvent(new CustomEvent('clinic-transcript',{detail:{mixed:Boolean(s.prefix.trim()||s.suffix.trim())}}));
     input.dispatchEvent(new Event('input', {bubbles:true}));
     if (addition.length < before.length + text.length + after.length) finish(s,'Достигнут лимит сообщения.');
   }

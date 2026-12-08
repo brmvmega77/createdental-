@@ -137,3 +137,139 @@ test('Неточное совпадение предлагает систему 
  assert.equal(suggest(full,'Osstem Multi-Unit','Osstem Multi-Unit'),'Osstem Multi-Unit');
  assert.equal(suggest('На 17 не Osstem','Osstem','Osstem'),'');
 });
+
+test('Разговорный заказ с материалом сразу переходит к выбору исполнения',async()=>{
+ const {materialOnlyDraft}=await import('../public/assets/order-assistant-model.js');
+ for(const [phrase,teeth] of [
+   ['Дестиликат лития на 17-й зуб.',[17]],
+   ['мне нужен дистиликат лития на 18 зуб',[18]],
+   ['Мне нужна реставрация из дестиликата лития для 18-го зуба',[18]],
+   ['На восемнадцатый зуб нужен дисиликат лития',[18]],
+   ['Сделайте, пожалуйста, дисиликат лития на 17‑й и 18‑й зубы',[17,18]],
+   ['На зубы № 17, 18 и 27 дисиликат лития',[17,18,27]],
+   ['Мне нужен дисиликат лития на семнадцатый и восемнадцатый',[17,18]],
+ ]){
+   const draft=materialOnlyDraft(phrase,cat);
+   assert.deepEqual(draft?.rows,teeth.map(tooth=>({...blankRow(),tooth,material:cat.materials[0]})),phrase);
+   assert.deepEqual(draft.issues,[]);
+   assert.equal(missing(draft.rows,cat).field,'service');
+ }
+ for(const phrase of [
+   'Мне не нужен дисиликат лития на 18 зуб','Дисиликат на 17-й или 18-й зуб',
+   'Дисиликат лития на 18 зуб и на 17 цирконий','Дисиликат лития на 18 зуб, нужен абатмент',
+   'Мне нужен дисиликат лития на 18 декабря','Дисиликат лития за 18 рублей',
+   'Дисиликат лития на 18-й зуб, мастер','Дисиликат лития на 17–18',
+   'Дисиликат лития на 19 зуб','@ на зуб 18','Дисиликат лития на #',
+ ])assert.equal(materialOnlyDraft(phrase,cat),null,phrase);
+});
+
+test('Свободное описание техники сохраняет материал и предлагает исполнение для подтверждения',()=>{
+ const text='Коллеги, на восемнадцатый хочу из дисиликата лития. Сделайте с послойной облицовкой.';
+ const master='Реставрация · мастер';
+ const catalog={...cat,services:[...cat.services,{name:master,category:'Реставрации',material:true}]};
+ const draft=proposal(text,{rows:[{tooth:18,service:master,serviceQuote:'с послойной облицовкой',material:cat.materials[0],materialQuote:'дисиликата лития'}],unresolved:['с послойной облицовкой']},catalog);
+ assert.deepEqual(draft.issues,[]);
+ assert.equal(draft.rows[0].tooth,18);
+ assert.equal(draft.rows[0].material,cat.materials[0]);
+ assert.equal(draft.rows[0].service,'');
+ assert.equal(draft.rows[0].suggestions.service.value,master);
+ assert.equal(missing(draft.rows,catalog).field,'service');
+ for(const [text,quote] of [['На 18 не мастер, а стандарт','мастер'],['На 18 только стандарт','облицовка']]){
+   const row=proposal(text,{rows:[{tooth:18,service:master,serviceQuote:quote}]},catalog).rows[0];
+   assert.equal(row.service,'');assert.equal(row.suggestions?.service,undefined);
+ }
+});
+
+test('Для пропущенных моделью материалов Гарри предлагает сверку по каждому зубу',()=>{
+ const draft=proposal('Слушай, для семнадцатого давай дисиликат лития, а на 18 я бы взял диоксид циркония.',{rows:[],unresolved:['дисиликат лития','диоксид циркония']},cat);
+ assert.deepEqual(draft.rows.map(r=>[r.tooth,r.material,r.suggestions.material.value]),[[17,'',cat.materials[0]],[18,'',cat.materials[1]]]);
+ assert.deepEqual(draft.issues,[]);assert.equal(missing(draft.rows,cat).field,'material');
+ for(const text of ['17 и 18, на один цирконий','На 18 не дисиликат лития','На 18 дисиликат или цирконий','На 17 дисиликат лития. На 17 диоксид циркония.']){
+   assert.ok(proposal(text,{rows:[]},cat).rows.every(r=>!r.material&&!r.suggestions?.material),text);
+ }
+});
+
+test('Модель может запросить подтверждение даже при буквальном совпадении',()=>{
+ const draft=proposal('На 18, может быть, стандарт. Цвет C2.',{rows:[{tooth:18,service:standard,serviceQuote:'стандарт',confirm:['service']}],unresolved:['стандарт','Цвет C2.']},cat);
+ assert.equal(draft.rows[0].service,'');assert.equal(draft.rows[0].suggestions.service.value,standard);
+ assert.deepEqual(draft.issues,['Цвет C2.']);
+ assert.deepEqual(plainTeeth('Для семнадцатого, через 18 дней. Контроль на восемнадцатый день.'),[17]);
+});
+
+test('Коронка и реставрация задают раздел каталога, исполнение выбирает врач',async()=>{
+ const {restorationRequest,catalogReplies}=await import('../public/assets/order-assistant-model.js');
+ for(const [phrase,tooth] of [['Слушай, ну мне нужна реставрация на 17 зуб',17],['Нужна коронка',0],['Коронку, пожалуйста, для восемнадцатого зуба',18]]){
+   const draft=restorationRequest(phrase,cat);
+   assert.deepEqual(draft.rows,[{...blankRow(),tooth,serviceCategory:'Реставрации'}]);
+   assert.equal(missing(draft.rows,cat).field,tooth?'service':'tooth');
+ }
+ for(const phrase of ['Снимите коронку на 17','Не нужна коронка','Нужна коронка на 17, цвет C2','Коронка или вкладка на 17','Нужна временная коронка на 17','Коронка на 17–18']){
+   assert.equal(restorationRequest(phrase,cat),null,phrase);
+ }
+ for(const answer of ['на 17-й','семнадцатый','для 17-го зуба'])assert.deepEqual(catalogReplies('tooth',answer,[17,27]),[17]);
+ const data={rows:[{tooth:17,category:'Реставрации',categoryQuote:'коронку',service:standard,serviceQuote:'коронку'}]};
+ const draft=proposal('Коллеги, закажите коронку на 17, по цвету позже.',data,cat);
+ assert.equal(draft.rows[0].serviceCategory,'Реставрации');assert.equal(draft.rows[0].service,'');assert.equal(draft.rows[0].suggestions,undefined);
+});
+
+test('Wax up и WhatsApp различаются по заказу и действию врача',async()=>{
+ const {waxRequest,waxClarification}=await import('../public/assets/order-assistant-model.js');
+ const {dentalTranscript}=await import('../public/assets/order-assistant-vocabulary.js');
+ const catalog={...cat,services:['Wax up цифровой','Wax up аналоговый','Wax up по Славичеку'].map(name=>({name,category:'Планирование и диагностика'}))};
+ for(const word of ['воксап','вокс-ап','ваксап']){
+   const draft=waxRequest('Нужен '+word+' на 17 зуб',catalog);
+   assert.equal(draft.rows[0].tooth,17);assert.equal(draft.rows[0].serviceFamily,'Wax up');assert.equal(draft.rows[0].service,'');
+ }
+ for(const word of ['whatapp','WhatsApp','ватсап','воксоп']){
+   const text='Нужен '+word+' на семнадцатый зуб.';
+   assert.ok(dentalTranscript(text).includes(word));
+   const check=waxClarification(text,catalog);
+   assert.equal(check.heard,word);assert.equal(waxRequest(check.corrected,catalog).rows[0].tooth,17);
+ }
+ assert.equal(waxRequest('Сделайте цифровой воксап на 18-й зуб.',catalog).rows[0].service,'Wax up цифровой');
+ for(const text of ['Пришлите фото в WhatsApp','На 17 зуб пришлите фото в whatapp','В WhatsApp обсудили 18 зуб','Нужен не ватсап','Воксап на 17, фото в WhatsApp']){
+   assert.equal(waxClarification(text,catalog),null,text);
+ }
+ assert.equal(waxClarification('Нужен whatapp на 17',cat),null);
+ const d=proposal('На 17 зуб пришлите фото в WhatsApp',{rows:[{tooth:17,service:catalog.services[0].name,serviceQuote:'WhatsApp'}]},catalog);
+ assert.equal(d.rows[0].service,'');assert.equal(d.rows[0].suggestions,undefined);assert.ok(d.issues.length);
+});
+
+test('Поправки врача записываются один раз, с коротким фрагментом и проверкой каталога клиники',async t=>{
+ const {saveOrderFeedback}=await import('../order-assistant-feedback.js');
+ const fs=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+ const directory=await fs.mkdtemp(join(tmpdir(),'garry-feedback-'));
+ t.after(()=>fs.rm(directory,{force:true,recursive:true}));
+ const call=(value,user={role:'clinic',subjectId:'demo'},method='POST')=>saveOrderFeedback({method},null,{
+   directory,user,readBody:async()=>value,json:(_,status)=>status,pricing:()=>({workCatalog:[{name:'Планирование',options:[{name:'Wax up цифровой'}]}]})
+ });
+ const word={id:crypto.randomUUID(),kind:'word',heard:'whatapp',corrected:'воксап',inputMode:'dictation',text:'Исходное сообщение',patient:'Данные пациента'};
+ assert.equal(await call(word,null),401);assert.equal(await call(word,{role:'worker'}),403);assert.equal(await call(word,undefined,'GET'),405);
+ assert.deepEqual(await Promise.all([call(word),call(word)]),[200,200]);
+ assert.deepEqual(await fs.readdir(directory),[word.id+'.json']);
+ assert.deepEqual(JSON.parse(await fs.readFile(join(directory,word.id+'.json'),'utf8')),{kind:'word',inputMode:'dictation',heard:'whatapp',corrected:'воксап'});
+ assert.equal(await call({...word,corrected:'другой термин'}),409);
+ assert.equal(await call({...word,id:'bad'}),400);
+ assert.equal(await call({...word,corrected:'whatapp'}),400);
+ assert.equal(await call({...word,kind:'service',corrected:'Чужая услуга'}),400);
+ assert.equal(await call({...word,id:crypto.randomUUID(),kind:'service',corrected:'Wax up цифровой'}),200);
+});
+
+test('Вариант произношения и название конструкции указывают на реставрации без выбора техники',async()=>{
+ const {restorationRequest,catalogReplies,definiteCatalogReply}=await import('../public/assets/order-assistant-model.js');
+ const {spokenPreview}=await import('../public/assets/order-assistant-preview.js');
+ for(const [text,tooth] of [['ристафрация',0],['Нужна ристафрация на 17 зуб',17],['Слушай, мне нужна реставрация на 17-й зуб.',17],['Нужен винир',0],['Нужен винер на одиннадцатый зуб.',11],['Виниры на 11 зуб',11]]){
+   const draft=restorationRequest(text,cat);
+   assert.deepEqual(draft?.rows,[{...blankRow(),tooth,serviceCategory:'Реставрации'}],text);
+   assert.equal(missing(draft.rows,cat).field,tooth?'service':'tooth');
+   if(tooth)assert.equal(spokenPreview(text)[0][1],'Реставрация',text);
+ }
+ for(const text of ['Винер просил перезвонить','Нужна регистрация на 17','Не нужен винир','Винир на 11, материал ещё не решили','Винир на рефракторе на 11']){
+   assert.equal(restorationRequest(text,cat),null,text);
+ }
+ const options=['Композитная реставрация','Временная реставрация PMMA'];
+ const matches=catalogReplies('service','компазитная',options);
+ assert.deepEqual(matches,[options[0]]);
+ assert.equal(definiteCatalogReply('service','компазитная',matches),undefined);
+ assert.deepEqual(catalogReplies('service','не компазитная',options),[]);
+});

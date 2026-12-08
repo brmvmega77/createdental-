@@ -85,3 +85,37 @@ html #order-ai .ai-analyse:not([hidden]) {margin-top:8px}
 html #order-ai .ai-correction {display:block;margin:8px 0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:500 14px/1.35 system-ui;cursor:pointer}
 html #order-ai .ai-correction:disabled {opacity:.65}
 html #order-ai [hidden] {display:none!important}
+
+html #order-ai .ai-feedback-link {display:block;margin-left:auto;min-height:44px;color:var(--ai-muted);font-size:14px}
+html #order-ai .ai-feedback {display:grid;gap:16px;margin-top:16px}
+html #order-ai .ai-feedback label {display:grid;gap:8px;font-size:15px;font-weight:600}
+html #order-ai .ai-feedback :is(input,select) {width:100%;min-width:0;box-sizing:border-box;height:48px;padding:0 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:400 16px system-ui}
+html #order-ai .ai-feedback-modes {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--ai-fill);border-radius:12px}
+html #order-ai .ai-feedback-modes button {min-height:44px;text-align:center;border:0;border-radius:8px;background:transparent;color:var(--ai-muted)}
+html #order-ai .ai-feedback-modes [aria-pressed=true] {background:var(--ai-paper);color:var(--ai-ink);font-weight:600}
+html #order-ai .ai-feedback p {margin:0}
+
+html #order-ai .ai-action-pair {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+html #order-ai section > .ai-action-pair {margin-top:16px}
+html #order-ai .ai-form-actions {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+html #order-ai .ai-action-pair button {
+  box-sizing:border-box;
+  width:100%;
+  min-height:48px;
+  margin:0;
+  padding:8px;
+  border-radius:12px;
+  font:600 16px/1.25 system-ui;
+  text-align:center;
+}
+html #order-ai .ai-secondary {
+  border:1px solid var(--ai-line);
+  background:var(--ai-paper);
+  color:var(--ai-ink);
+  cursor:pointer;
+}
+html #order-ai .ai-secondary:active {background:var(--ai-fill)}

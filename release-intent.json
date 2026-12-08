@@ -1,20 +1,24 @@
 {
-  "task": "Стоматологическая диктовка и переписка с Гарри ИИ в черновике заказа",
-  "baseRelease": "20261207T234919Z-b3af357b9fe8",
-  "baseCommit": "b3af357b9fe8c8fc3f5c465d7bd4698aeb568ae9",
+  "task": "Гарри ИИ: разбор заказа, созвучные услуги и исправления врача",
+  "baseRelease": "20261208T003416Z-73235271f4fd",
+  "baseCommit": "73235271f4fda69a64992cd3a475bccf32fccf2c",
   "files": [
     "app.js",
     "index.html",
+    "order-assistant-feedback.js",
+    "order-assistant.js",
     "public/assets/chat-dictation.js",
     "public/assets/clinic-order-assistant.css",
+    "public/assets/order-assistant-feedback.js",
     "public/assets/order-assistant-model.js",
     "public/assets/order-assistant-preview.js",
     "public/assets/order-assistant-pronunciations.js",
     "public/assets/order-assistant-vocabulary.js",
     "public/assets/order-assistant.js",
     "release-intent.json",
-    "speech/dictation.mjs",
-    "tools/order-assistant.test.mjs"
+    "server.js",
+    "tools/order-assistant.test.mjs",
+    "tools/review-order-feedback.mjs"
   ],
   "removals": []
 }

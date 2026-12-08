@@ -2496,7 +2496,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-thread1');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-terms5');
     if(!alive())return;
     openOrderAssistant({session,alive,catalog,validate,
       promoCode:activePromoCode,
@@ -2506,6 +2506,12 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
       },
       snapshot:()=>({key:fingerprint(),describe:state.orderVariants.map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),
       price:(lines,includeCart=false)=>{const values=(includeCart?[...state.orderVariants,...lines]:lines).map(variantEstimate);return values.every(Number.isFinite)?rubles(values.reduce((a,b)=>a+b,0)):'По запросу';},
+      feedback:async(payload,signal)=>{
+        if(!alive())throw Error('Откройте текущий заказ заново.');
+        const res=await fetch('/api/clinic/order-assistant/feedback',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':owner},body:JSON.stringify(payload)});
+        const result=await res.json();
+        if(!res.ok||!result.saved)throw Error(result.error||'Не удалось сохранить исправление.');
+      },
       interpret:async(text,signal)=>{
         const res=await fetch('/api/clinic/order-assistant',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text})});
         if(!res.ok)throw Error('Сервис недоступен');return res.json();
