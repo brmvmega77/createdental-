@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {readChiefLeads,changeChiefLeads} from './portal-data.js';
 import {isValidIsoDate} from './work-catalog.js';
 
-const states=new Set(['open','won','excluded']);
+const states=new Set(['unprocessed','open','won','excluded']);
 const channels=new Set(['email','call','message','meeting','other']);
 const registryTags=['Армяне','Ортодонты','Москва'];
 const fields={name:180,clinic:200,address:300,phone:100,website:2000,map:2000};
@@ -62,6 +62,17 @@ const seedPath=process.env.CHIEF_LEADS_IMPORT_FILE||path.join(path.dirname(proce
 let seedImport;
 export async function initializeChiefLeads(){
   const snapshot=await readChiefLeads();
+  if(!snapshot.closedLeadsSorted){
+    await changeChiefLeads(draft=>{
+      if(draft.closedLeadsSorted)return;
+      for(const row of draft.rows){
+        if(row.status!=='won')continue;
+        row.status='unprocessed';
+        row.revision=(row.revision??0)+1;
+      }
+      draft.closedLeadsSorted=true;
+    });
+  }
   if(snapshot.imported&&snapshot.registryTagsApplied)return;
   if(seedImport)return seedImport;
   seedImport=(async()=>{
@@ -167,7 +178,8 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
       if(Object.hasOwn(body,'status')){
         if(!states.has(body.status))throw invalid('Выберите статус лида.');
         current.status=body.status;
-      }else{
+      }
+      if(!Object.hasOwn(body,'status')||Object.hasOwn(body,'name')){
         const updated=leadFields(body);
         if(rows.some(item=>item.id!==id&&identity(item)===identity(updated)))throw conflict('Лид с таким ФИО и адресом уже есть в базе.');
         Object.assign(current,updated);

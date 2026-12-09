@@ -1,18 +1,15 @@
 {
-  "task": "Гарри: голосовой черновик с мостами, одиночками и капами",
-  "baseCommit": "f21cfa625c3c16aaf6f7d45b0f21c68e174e4bbf",
-  "baseRelease": "20261209T000820Z-f21cfa625c3c",
+  "task": "Разовый перенос закрытых сделок в Неразобранное и переименование группы нецелевых лидов",
+  "baseRelease": "20261209T003323Z-076e5d5b1dff",
+  "baseCommit": "076e5d5b1dffa74c5f20964c700afdbcd34ab928",
   "files": [
     "app.js",
+    "chief-leads.js",
+    "chief-leads.test.js",
     "index.html",
-    "public/assets/order-assistant-constructions.js",
-    "public/assets/order-assistant-context.js",
-    "public/assets/order-assistant-jaws.js",
-    "public/assets/order-assistant-model.js",
-    "public/assets/order-assistant-preview.js",
-    "public/assets/order-assistant.js",
+    "public/assets/chief-leads.js",
     "release-intent.json",
-    "tools/order-assistant.test.mjs"
+    "technician.js"
   ],
   "removals": []
 }

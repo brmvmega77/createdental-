@@ -1,7 +1,7 @@
 import {mountVisitMap} from './chief-visit-map.js?v=open-houses-1';
 import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
 
-const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
+const statuses={unprocessed:'Неразобранное',open:'В работе',won:'Сделка закрыта',excluded:'Нецелевые лиды'};
 const channels={email:'Письмо',call:'Звонок',message:'Сообщение',meeting:'Встреча',other:'Другое'};
 const fields=[
   ['name','ФИО врача',180,'text',true],['clinic','Клиника',200,'text',true],
@@ -52,7 +52,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   function actions(lead){
     return `<div class="chief-lead-actions">
       ${action('check',lead.id,lead.status==='won'?'Вернуть в работу':'Отметить сделку закрытой',lead.status==='won')}
-      ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Вычеркнуть лид',lead.status==='excluded')}
+      ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Отнести к нецелевым лидам',lead.status==='excluded')}
       ${action('edit',lead.id,'Редактировать лид')}
     </div>`;
   }
@@ -220,6 +220,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     dialog.innerHTML=`<form data-lead-editor class="chief-lead-form">
       <header><h2 id="chief-lead-dialog-title">${lead?'Редактировать лид':'Добавить лид'}</h2><button type="button" class="chief-lead-icon" data-lead-cancel aria-label="Закрыть">${icon('x')}</button></header>
       <div class="chief-lead-form-grid">${fields.map(([key,label,max,type,required])=>`<label>${label}<input name="${key}" type="${type}" maxlength="${max}" value="${safe(lead?.[key]||'')}" ${required?'required':''}></label>`).join('')}</div>
+      ${lead?`<label>Статус<select name="status">${Object.entries(statuses).map(([value,label])=>`<option value="${value}" ${lead.status===value?'selected':''}>${label}</option>`).join('')}</select></label>`:''}
       <label>Теги <input name="tags" type="text" maxlength="1000" placeholder="Через запятую" value="${safe((lead?.tags||[]).join(', '))}"></label>
       <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
       <footer><button type="button" class="btn outline" data-lead-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></footer>

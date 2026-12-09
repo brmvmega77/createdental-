@@ -78,6 +78,24 @@ test('chief lead registry survives restart, deduplicates, and preserves concurre
   assert.deepEqual(persisted.find(item=>item.id===lead.id).tags,['Москва','Повторный контакт']);
   assert.deepEqual(persisted.find(item=>item.id===created.data.lead.id).tags,[]);
   assert.deepEqual(persisted.find(item=>item.id===lead.id).communications.map(item=>item.note).sort(),['Отправили письмо','Позвонили']);
+  // Simulate records created before the one-time regrouping.
+  await stop();
+  const file=path.join(directory,'portal.json');
+  const before=JSON.parse(await fs.readFile(file,'utf8'));
+  delete before.chiefLeads.closedLeadsSorted;
+  const closed=before.chiefLeads.rows.find(row=>row.id===lead.id);
+  closed.status='won';
+  const untouched=before.chiefLeads.rows.find(row=>row.id!==lead.id);
+  await fs.writeFile(file,JSON.stringify(before));
+  await start();
+  const regrouped=(await request()).data.leads;
+  assert.deepEqual(regrouped.find(row=>row.id===closed.id),{...closed,status:'unprocessed',revision:closed.revision+1});
+  assert.deepEqual(regrouped.find(row=>row.id===untouched.id),untouched);
+  const reopened=await request(id,'PATCH',{...seed,status:'won',revision:closed.revision+1,phone:closed.phone,tags:closed.tags});
+  assert.equal(reopened.data.lead.status,'won');
+  await stop();
+  await start();
+  assert.equal((await request()).data.leads.find(row=>row.id===closed.id).status,'won');
   // Recreate the saved state from the release immediately before tags.
   await stop();
   const registryPath=path.join(directory,'portal.json');
