@@ -384,7 +384,7 @@ test('Переход с главной сохраняет текст заказ�
  const {homeOrderDraft}=await import('../public/assets/home-order-assistant.js');
  const raw='Пациент Иванов Иван Иванович, реставрация на 18, цвет BL2';
  assert.deepEqual(homeOrderDraft(raw),{raw,patient:{surname:'Иванов',initials:'Иван',patronymic:'Иванович'},instruction:'реставрация на 18, цвет BL2'});
- for(const phrase of ['Коронка на 18','Пациент просит реставрацию на 18','Цвет D4']){
+ for(const phrase of ['Коронка на 18','Пациент просит реставрацию на 18','Пациент без аллергии, коронка на 18','Цвет D4']){
    assert.deepEqual(homeOrderDraft(phrase),{raw:phrase,patient:{},instruction:phrase});
  }
 });

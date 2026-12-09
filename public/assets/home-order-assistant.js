@@ -50,7 +50,11 @@ export function homeOrderDraft(raw){
   const label=new RegExp('(?:^|[\\s,;])(?:пациент(?:ка)?|фио пациента)\\s*[:—-]?\\s+'+name+'\\s+'+name+'(?:\\s+([А-ЯЁа-яё-]+(?:вич|вна|ична)))?'+boundary,'iu');
   const match=text.match(label);
   let instruction=text;
-  if(match&&!/(?:нуж|сдела|заказ|коронк|зуб|цвет|реставрац|прошу|хочет|просит|будет|хочу)/iu.test(match.slice(1).join(' '))){
+  // Do not populate identity fields from an ordinary sentence beginning with «пациент».
+  const named=match&&(/фио пациента/iu.test(match[0])||
+    [match[1],match[2]].every(word=>/^[А-ЯЁ][а-яё-]+$/u.test(word))||
+    /(?:ова?|ева?|ёва?|ина?|ский|ская|цкий|цкая|енко|ян)$/iu.test(match[1]));
+  if(named&&!/(?:нуж|сдела|заказ|коронк|зуб|цвет|реставрац|прошу|хочет|просит|будет|хочу)/iu.test(match.slice(1).join(' '))){
     const cap=value=>value.split('-').map(part=>part[0].toUpperCase()+part.slice(1).toLowerCase()).join('-');
     patient.surname=cap(match[1]);patient.initials=cap(match[2]);
     if(match[3])patient.patronymic=cap(match[3]);
