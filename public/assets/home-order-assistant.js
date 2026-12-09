@@ -42,18 +42,35 @@ export function lookupStatus(text,orders,selectedId=''){
   return {kind:statusIntent.test(text)||terms.length<=3?'missing':'unknown'};
 }
 
+// Explicit patient labels only. Keep the raw note visible on the patient step.
+export function homeOrderDraft(raw){
+  const text=raw.trim(), patient={};
+  const boundary='(?=\\s*(?:[,;.!?]|$)|\\s+(?:на\\s+\\d|нуж|заказ|реставрац|цифров|аналогов|сдела|материал|цвет))';
+  const name='([А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)?)';
+  const label=new RegExp('(?:^|[\\s,;])(?:пациент(?:ка)?|фио пациента)\\s*[:—-]?\\s+'+name+'\\s+'+name+'(?:\\s+([А-ЯЁа-яё-]+(?:вич|вна|ична)))?'+boundary,'iu');
+  const match=text.match(label);
+  let instruction=text;
+  if(match&&!/(?:нуж|сдела|заказ|коронк|зуб|цвет|реставрац|прошу|хочет|просит|будет|хочу)/iu.test(match.slice(1).join(' '))){
+    const cap=value=>value.split('-').map(part=>part[0].toUpperCase()+part.slice(1).toLowerCase()).join('-');
+    patient.surname=cap(match[1]);patient.initials=cap(match[2]);
+    if(match[3])patient.patronymic=cap(match[3]);
+    instruction=instruction.replace(match[0],' ');
+  }
+  return {raw:text,patient,instruction:instruction.replace(/^[\s,;:.—-]+|[\s,;:.—-]+$/gu,'').trim()};
+}
+
 export function homeConversation({body,footer,dialog,el,button,close,api}){
   let mode='welcome',selectedId='',busy=false;
   const alive=()=>dialog.open&&api.alive();
   function turn(text,role='assistant'){
     const turn=el('div','ai-turn '+role);
     turn.append(el('span','ai-speaker',role==='user'?'Вы':'Гарри ИИ'),el('p','',text));
-    body.append(turn);turn.scrollIntoView({block:'nearest'});
+    body.append(turn);body.scrollTop=body.scrollHeight;
   }
   function actions(items){
     const group=el('div','ai-home-actions');
     for(const [label,run] of items)group.append(button(label,run,'choice'));
-    body.append(group);group.scrollIntoView({block:'nearest'});
+    body.append(group);body.scrollTop=body.scrollHeight;
   }
   function support(message){
     turn(message+' Можете задать вопрос нашей службе поддержки.');
@@ -91,28 +108,38 @@ export function homeConversation({body,footer,dialog,el,button,close,api}){
     }catch{if(alive())support('Не удалось загрузить актуальный статус. Попробуйте ещё раз.');}
     finally{loading.remove();busy=false;}
   }
-  function select(kind){
+  function select(kind,initial=''){
     mode=kind;body.replaceChildren();footer.replaceChildren();
-    turn(kind==='create'?'Создать заказ':kind==='status'?'Узнать статус заказа':'Написать','user');
     turn(kind==='create'?'Продиктуйте услуги, зубы и материалы. После заполнения данных пациента продолжим с этой фразы.':kind==='status'?'Назовите ФИО пациента или номер заказа.':'Чем могу помочь?');
     const form=el('form'),wrap=el('div','composer'),input=el('textarea');
     if(kind!=='write')form.id='order-ai-input';
-    input.rows=2;input.maxLength=2000;
+    input.rows=2;input.maxLength=2000;input.value=initial;
+    let inputMode='text';
+    if(kind==='create')form.dataset.finishDictation='continue';
+    input.addEventListener('clinic-transcript',e=>{inputMode=e.detail.mixed?'mixed':'dictation';});
+    input.addEventListener('input',e=>{if(e.isTrusted&&inputMode==='dictation')inputMode='mixed';});
     input.placeholder=kind==='create'?'Опишите заказ':kind==='status'?'ФИО или номер заказа':'Ваш вопрос';
     input.setAttribute('aria-label',input.placeholder);
     const send=button(kind==='create'?'К данным пациента':'Отправить',()=>{},'primary');send.type='submit';
+    const updateSend=()=>{send.disabled=!input.value.trim()&&!wrap.querySelector('.dictate-button[aria-pressed=true]');};
+    input.addEventListener('input',updateSend);
+    const recordingChanges=new MutationObserver(()=>{if(!form.isConnected){recordingChanges.disconnect();return;}updateSend();});
+    recordingChanges.observe(wrap,{attributes:true,subtree:true,attributeFilter:['aria-pressed']});
+    updateSend();
     form.onsubmit=e=>{
       e.preventDefault();const text=input.value.trim();
       if(busy||!alive()||wrap.querySelector('[aria-pressed=true]'))return;
-      if(mode==='create'){close();api.create(text);return;}
+      if(mode==='create'){if(!text)return;input.blur();api.create(text,inputMode);close();return;}
       if(!text)return;
       input.value='';
       if(mode==='write'&&/^(?:хочу\s+)?(?:создать|сделать|оформить)\s+(?:новый\s+)?заказ[.!]?$/iu.test(text)){select('create');return;}
+      if(mode==='write'&&!statusIntent.test(text)&&!unsupported.test(text)&&/реставрац|коронк|дисиликат|винир|(?:создать|оформить|сделать) (?:новый )?заказ/iu.test(text)){select('create',text);return;}
       if(mode==='write'&&statusIntent.test(text)){select('status');}
+      updateSend();
       turn(text,'user');void search(text);
     };
     wrap.append(input,send);form.append(wrap);footer.append(form);
-    footer.append(button('К выбору действия',welcome,'link'));
+    body.prepend(button('‹ К выбору действия',welcome,'link'));
     document.dispatchEvent(new Event('clinic-assistant-composer'));
   }
   function welcome(){

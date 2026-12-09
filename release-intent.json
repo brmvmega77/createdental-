@@ -1,21 +1,15 @@
 {
-  "task": "Гарри ИИ: контекст заказа, запуск с главной и словарь вариантов произношения по прайсу и сохранение продиктованного цвета заказа",
-  "baseRelease": "20261208T195147Z-9b7952841957",
-  "baseCommit": "9b7952841957e398741c610f93dac08d965ff246",
+  "task": "Гарри: диктовка с главной, черновик пациента и чат с клавиатурой",
+  "baseCommit": "f93e4dfa887254718b4633dc2aa665abf7699445",
+  "baseRelease": "20261208T233901Z-f93e4dfa8872",
   "files": [
     "app.js",
     "index.html",
-    "order-assistant.js",
+    "public/assets/chat-dictation.js",
     "public/assets/clinic-order-assistant.css",
     "public/assets/home-order-assistant.js",
-    "public/assets/order-assistant-context.js",
-    "public/assets/order-assistant-model.js",
-    "public/assets/order-assistant-preview.js",
-    "public/assets/order-assistant-shades.js",
     "public/assets/order-assistant.js",
-    "public/assets/order-price-lexicon.js",
     "release-intent.json",
-    "tools/clinic-header.test.mjs",
     "tools/order-assistant.test.mjs"
   ],
   "removals": []

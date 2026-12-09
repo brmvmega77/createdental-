@@ -96,7 +96,10 @@
       if (active===s && s.flushed) {
         const {text}=await request(s,'finish');
         update(s,text);
+        const form=s.input.form;
+        const proceed=active===s&&s.submitAfterFinish&&form?.isConnected&&s.input.value.trim()&&context(s.input)===s.key;
         finish(s,text?'':'Речь не распознана. Попробуйте ещё раз.');
+        if(proceed)form.requestSubmit();
       }
     } catch(error) {finish(s,error.message);}
     finally {s.sending=false;}
@@ -212,12 +215,16 @@
   document.addEventListener('beforeinput', e => { if (active?.input === e.target) finish(active); }, true);
   document.addEventListener('submit', e => {
     if (active && e.target === active.input.form) {
-      e.preventDefault(); e.stopImmediatePropagation(); stopListening(active);
+      e.preventDefault(); e.stopImmediatePropagation();
+      if(active.input.form?.dataset.finishDictation==='continue')active.submitAfterFinish=true;
+      stopListening(active);
     }
   }, true);
   document.addEventListener('keydown', e => {
     if (active && e.target === active.input && e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault(); e.stopImmediatePropagation(); stopListening(active);
+      e.preventDefault(); e.stopImmediatePropagation();
+      if(active.input.form?.dataset.finishDictation==='continue')active.submitAfterFinish=true;
+      stopListening(active);
     }
   }, true);
   window.addEventListener('pagehide', () => { if (active) finish(active); });

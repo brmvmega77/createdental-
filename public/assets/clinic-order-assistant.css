@@ -130,3 +130,10 @@ html #order-ai[data-home] .ai-turn + .ai-turn {margin-top:16px}
 html #order-ai[data-home] .ai-turn.user {margin-left:auto;width:fit-content}
 html #order-ai[data-home] footer:empty {display:none}
 html #order-ai[data-home] footer .link {min-height:44px}
+
+html #order-ai[data-home] form:not(#order-ai-input) .composer {grid-template-columns:minmax(0,1fr)}
+html #order-ai[data-home] textarea {box-sizing:border-box;min-width:0;font-size:16px}
+html #order-ai[data-home] footer .primary:disabled {opacity:.5}
+html #order-ai[data-home] section > .link:first-child {margin:0 0 12px}
+.garry-patient-note {margin:0 0 16px;padding:12px 16px;border:1px solid var(--cd-night-edge,#dededd);border-radius:12px}
+.garry-patient-note p {margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

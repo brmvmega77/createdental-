@@ -379,3 +379,12 @@ test('Гарри узнаёт голосовые оттенки из палит�
  assert.deepEqual(orderShadePhrase('цвет BL2', ['D4']),null);
  assert.deepEqual(orderShadePhrase('поменяй цвет на ди4',allowed),{values:['D4'],rest:'',clarify:false});
 });
+
+test('Переход с главной сохраняет текст заказа и переносит явно названного пациента в форму',async()=>{
+ const {homeOrderDraft}=await import('../public/assets/home-order-assistant.js');
+ const raw='Пациент Иванов Иван Иванович, реставрация на 18, цвет BL2';
+ assert.deepEqual(homeOrderDraft(raw),{raw,patient:{surname:'Иванов',initials:'Иван',patronymic:'Иванович'},instruction:'реставрация на 18, цвет BL2'});
+ for(const phrase of ['Коронка на 18','Пациент просит реставрацию на 18','Цвет D4']){
+   assert.deepEqual(homeOrderDraft(phrase),{raw:phrase,patient:{},instruction:phrase});
+ }
+});

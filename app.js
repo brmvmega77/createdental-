@@ -1038,7 +1038,8 @@ function doctorChoice(){
 function patientFullName(form){
   return [form.surname, form.initials, form.patronymic].map(part => (part || '').trim()).filter(Boolean).join(' ');
 }
-function patientStep(){return `<h2>Данные пациента</h2><div class="order-type-choice"><div><h3>Тип работы</h3><p>Выберите, по какому маршруту пойдёт заказ.</p></div><div class="order-type-options"><button type="button" class="${state.form.orderType==='digital'?'selected':''}" data-action="order-type" data-value="digital"><strong>Цифровой</strong><small>Заказ по интраоральным сканам / STL-файлам</small></button><button type="button" class="${state.form.orderType==='analog'?'selected':''}" data-action="order-type" data-value="analog"><strong>Аналоговый</strong><small>Заказ по традиционным оттискам (слепкам)</small></button></div></div><div class="form-grid patient-fields patient-name-fields">${field('Фамилия пациента · обязательно',textInput(state.form.surname,'Фамилия','surname'))}${field('Имя пациента · обязательно',textInput(state.form.initials,'Имя','initials'))}${field('Отчество пациента · необязательно',textInput(state.form.patronymic,'Отчество','patronymic'))}</div><div class="form-grid patient-fields">${doctorChoice()}${field('Дата рождения · необязательно',datePickerControl('birth'))}</div><div class="info-note">Фамилия и имя обязательны. Отчество можно указать по желанию.</div>`}
+function patientStep(){const note=clinicAssistantSession.owner===portalToken()&&clinicAssistantSession.homeNote;
+  return `<h2>Данные пациента</h2>${note?`<aside class="garry-patient-note"><strong>Ваш черновик заказа</strong><p>${escapeHtml(note)}</p></aside>`:''}<div class="order-type-choice"><div><h3>Тип работы</h3><p>Выберите, по какому маршруту пойдёт заказ.</p></div><div class="order-type-options"><button type="button" class="${state.form.orderType==='digital'?'selected':''}" data-action="order-type" data-value="digital"><strong>Цифровой</strong><small>Заказ по интраоральным сканам / STL-файлам</small></button><button type="button" class="${state.form.orderType==='analog'?'selected':''}" data-action="order-type" data-value="analog"><strong>Аналоговый</strong><small>Заказ по традиционным оттискам (слепкам)</small></button></div></div><div class="form-grid patient-fields patient-name-fields">${field('Фамилия пациента · обязательно',textInput(state.form.surname,'Фамилия','surname'))}${field('Имя пациента · обязательно',textInput(state.form.initials,'Имя','initials'))}${field('Отчество пациента · необязательно',textInput(state.form.patronymic,'Отчество','patronymic'))}</div><div class="form-grid patient-fields">${doctorChoice()}${field('Дата рождения · необязательно',datePickerControl('birth'))}</div><div class="info-note">Фамилия и имя обязательны. Отчество можно указать по желанию.</div>`}
 function workChooser(){
   const cartButton=(name,added=false,needsMaterial=false)=>{
     const label=needsMaterial?'Сначала выберите материал для каждого зуба':added?'Уже в заказе':('Добавить в заказ · '+(name||state.work));
@@ -2482,8 +2483,8 @@ async function openHomeGarry(){
   const alive=()=>Boolean(owner&&clinicId&&portalReady&&portalToken()===owner&&portalUser?.role==='clinic'&&portalUser.subjectId===clinicId&&state.page==='home'&&window.createDentalOrderAssistant===true);
   if(!alive())return;
   try{
-    const [{openOrderAssistant},{homeConversation}]=await Promise.all([
-      import('/assets/order-assistant.js?v=69-shade1'),import('/assets/home-order-assistant.js?v=1')
+    const [{openOrderAssistant},{homeConversation,homeOrderDraft}]=await Promise.all([
+      import('/assets/order-assistant.js?v=70-handoff1'),import('/assets/home-order-assistant.js?v=handoff1')
     ]);
     if(!alive())return;
     openOrderAssistant({home:homeConversation,alive,
@@ -2499,9 +2500,11 @@ async function openHomeGarry(){
       },
       detail:id=>{if(alive()){state.orderId=id;state.page='detail';state.filesFor='';navigate(pathFor('clinic','detail',id));render();}},
       support:()=>{if(alive())openGarrySupport();},
-      create:text=>{
+      create:(text,inputMode)=>{
         if(!alive())return;
-        resetOrderDraft();clinicAssistantSession={owner,fromHome:true,draft:{text,writing:Boolean(text),view:'speak'}};
+        const handoff=homeOrderDraft(text);
+        resetOrderDraft();Object.assign(state.form,handoff.patient);
+        clinicAssistantSession={owner,homeNote:handoff.raw,fromHome:true,autoParse:handoff.instruction,draft:{text:handoff.instruction,entryMode:inputMode,writing:Boolean(handoff.instruction),view:'speak'}};
         state.page='new';navigate(pathFor('clinic','new'));render();
       }
     });
@@ -2542,7 +2545,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=69-shade1');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=70-handoff1');
     if(!alive())return;
     openOrderAssistant({session,alive,catalog,validate,support:()=>{if(alive())openGarrySupport();},
       shadeOptions:restorationShadeGroups.flatMap(([,values])=>values),

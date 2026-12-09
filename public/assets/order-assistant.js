@@ -29,12 +29,12 @@ export function openOrderAssistant(api){
   // navigation and scans the underlying order on every bubbling input event.
   for(const name of ['input','change'])dialog.addEventListener(name,event=>event.stopPropagation());
   const viewport=window.visualViewport;
-  let frame=0,baseHeight=window.innerHeight;
+  let frame=0;
   function fit(){
     frame=0;
     const visible=viewport?.height||window.innerHeight;
-    if(!dialog.contains(document.activeElement)||!document.activeElement.matches('textarea,input'))baseHeight=window.innerHeight;
-    const inset=Math.min(48,Math.round(baseHeight*.08));
+    const editing=dialog.contains(document.activeElement)&&document.activeElement.matches('textarea,input');
+    const inset=editing?0:Math.min(48,Math.round(visible*.08));
     dialog.style.top=((viewport?.offsetTop||0)+inset)+'px';
     dialog.style.bottom='auto';
     dialog.style.setProperty('--assistant-room',Math.max(1,visible-inset)+'px');
@@ -42,6 +42,7 @@ export function openOrderAssistant(api){
   }
   function scheduleFit(){if(!frame)frame=requestAnimationFrame(fit);}
   for(const event of ['resize','scroll'])viewport?.addEventListener(event,scheduleFit,{signal:controller.signal});
+  for(const event of ['focusin','focusout'])dialog.addEventListener(event,scheduleFit);
   window.addEventListener('resize',scheduleFit,{signal:controller.signal});
   let cleanup=()=>{};
   const lifeCheck=setInterval(()=>{if(!api.alive())close();},300);
@@ -614,4 +615,8 @@ export function openOrderAssistant(api){
     }catch(e){body.append(el('p','issue',e.message));}
   }
   fit();dialog.showModal();paint(session.scrollTop);
+  if(session.autoParse){
+    const initial=session.autoParse;delete session.autoParse;
+    sendPhrase(initial,parse);
+  }
 }
