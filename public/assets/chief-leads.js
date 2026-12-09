@@ -51,6 +51,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   const action=(name,id,label,pressed)=>`<button type="button" class="chief-lead-icon" data-lead-action="${name}" data-lead-id="${safe(id)}" aria-label="${label}" title="${label}" ${pressed===undefined?'':`aria-pressed="${pressed}"`}>${icon(name)}</button>`;
   function actions(lead){
     return `<div class="chief-lead-actions">
+      ${lead.status==='unprocessed'?`<button type="button" class="chief-lead-start" data-lead-action="start" data-lead-id="${safe(lead.id)}">Взять в работу</button>`:''}
       ${action('check',lead.id,lead.status==='won'?'Вернуть в работу':'Отметить сделку закрытой',lead.status==='won')}
       ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Отнести к нецелевым лидам',lead.status==='excluded')}
       ${action('edit',lead.id,'Редактировать лид')}
@@ -304,7 +305,8 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   async function setStatus(lead,actionName,button){
-    const target=actionName==='check'?'won':'excluded';
+    const target={start:'open',check:'won',x:'excluded'}[actionName];
+    if(!target)return;
     const status=lead.status===target?'open':target;
     const activeToken=token;
     const container=root;
@@ -315,7 +317,9 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       if(token!==activeToken)return;
       replaceLead(result.lead);
       if(root!==container||!root.isConnected)return;
-      render({focus:`[data-lead-id="${lead.id}"][data-lead-action="${actionName}"]`});
+      const focus=actionName==='start'&&filter==='unprocessed'&&!requestedId?'[data-lead-filter="unprocessed"]':
+        `[data-lead-id="${lead.id}"][data-lead-action="${actionName==='start'?'edit':actionName}"]`;
+      render({focus});
       announce(statuses[status]);
     }catch(failure){
       if(root!==container||!root.isConnected)return;

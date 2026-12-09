@@ -1,12 +1,13 @@
 {
-  "task": "Разовый перенос закрытых сделок в Неразобранное и переименование группы нецелевых лидов",
-  "baseRelease": "20261209T003323Z-076e5d5b1dff",
-  "baseCommit": "076e5d5b1dffa74c5f20964c700afdbcd34ab928",
+  "task": "Новые лиды в Неразобранном и кнопка Взять в работу",
+  "baseRelease": "20261209T225408Z-8034ed4f967c",
+  "baseCommit": "8034ed4f967c4dee1a4fee2cf9d5193cc7ee564c",
   "files": [
     "app.js",
     "chief-leads.js",
     "chief-leads.test.js",
     "index.html",
+    "public/assets/chief-leads.css",
     "public/assets/chief-leads.js",
     "release-intent.json",
     "technician.js"

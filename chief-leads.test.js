@@ -45,12 +45,17 @@ test('chief lead registry survives restart, deduplicates, and preserves concurre
   const {leads}= (await request()).data;
   assert.equal(leads.length,1);
   const [lead]=leads;
+  assert.equal(lead.status,'unprocessed');
   assert.equal(lead.website,seed.website);
   assert.deepEqual(lead.tags,['Армяне','Ортодонты','Москва']);
   assert.equal((await request('','POST',{...seed,address:'Тестовая улица, 1'})).status,409);
   assert.equal((await request('','POST',{...seed,website:'javascript:alert(1)'})).status,400);
   const created=await request('','POST',{...seed,address:'Тестовая улица, 2'});
   assert.equal(created.status,201);
+  assert.equal(created.data.lead.status,'unprocessed');
+  const started=await request('/'+created.data.lead.id,'PATCH',{status:'open',revision:created.data.lead.revision});
+  assert.equal(started.status,200);
+  assert.deepEqual(started.data.lead,{...created.data.lead,status:'open',revision:created.data.lead.revision+1});
   assert.deepEqual(created.data.lead.tags,[]);
   const id='/'+lead.id;
   const won=(await request(id,'PATCH',{status:'won',revision:lead.revision})).data.lead;

@@ -53,7 +53,7 @@ function identity({name,clinic,address}){
 }
 function addLead(rows,fields,id=randomUUID()){
   if(rows.some(lead=>identity(lead)===identity(fields)))throw conflict('Лид с таким ФИО и адресом уже есть в базе.');
-  const lead={tags:[],...fields,id,status:'open',revision:1,communications:[]};
+  const lead={tags:[],...fields,id,status:'unprocessed',revision:1,communications:[]};
   rows.push(lead);
   return lead;
 }
