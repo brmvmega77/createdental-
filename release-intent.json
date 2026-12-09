@@ -1,11 +1,9 @@
 {
-  "task": "Новые лиды в Неразобранном и кнопка Взять в работу",
-  "baseRelease": "20261209T225408Z-8034ed4f967c",
-  "baseCommit": "8034ed4f967c4dee1a4fee2cf9d5193cc7ee564c",
+  "task": "Количество лидов у каждого статуса",
+  "baseRelease": "20261209T231428Z-6bad0ca8ee99",
+  "baseCommit": "6bad0ca8ee9978fc66e9e9edeec3a2fe33e58f06",
   "files": [
     "app.js",
-    "chief-leads.js",
-    "chief-leads.test.js",
     "index.html",
     "public/assets/chief-leads.css",
     "public/assets/chief-leads.js",

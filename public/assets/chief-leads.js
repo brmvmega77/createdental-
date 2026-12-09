@@ -158,10 +158,12 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     if(delay)mapTimer=setTimeout(show,delay);else show();
   }
   function list(){
+    const totals=new Map();
+    for(const lead of rows)totals.set(lead.status,(totals.get(lead.status)||0)+1);
     return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><div class="visit-heading-actions"><button class="btn outline" type="button" data-visit-toggle aria-pressed="${mapView}">${icon('map')} ${mapView?'Вернуться к списку':'Посмотреть на карте'}</button><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div></div>
       <section class="chief-lead-list" aria-label="База лидов">
         <div class="chief-lead-toolbar">
-          <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join('')}</div>
+          <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label} <span class="chief-lead-filter-count">${value==='all'?rows.length:(totals.get(value)||0)}</span></button>`).join('')}</div>
           <div class="chief-lead-toolbar-actions"><label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>${tagFilterMarkup()}</div>
         </div>
         <div data-lead-results>${mapView?'':listResults()}</div>
