@@ -1,10 +1,10 @@
-import {catalogReplies, needsPart, noPart, toothNumbers} from './order-assistant-model.js?v=jaw1';
+import {catalogReplies, needsPart, noPart, toothNumbers} from './order-assistant-model.js?v=mixed1';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
 
 export const editLabels={material:'Материал',service:'Услуга',part:'Комплектующая',system:'Система имплантатов'};
 export function editableValues(row,field,cat){
   const service=cat.services.find(item=>item.name===row.service);
-  if(field==='service')return cat.services.map(item=>item.name);
+  if(field==='service')return cat.services.filter(s=>!row.bridgeRange||s.category==='Реставрации').map(item=>item.name);
   if(field==='material'&&(service?.material||!service&&(row.serviceCategory==='Реставрации'||row.material)))return cat.materials;
   if(field==='part'&&needsPart(service))return [...cat.parts,noPart];
   if(field==='system'&&needsPart(service)&&cat.parts.includes(row.part))return cat.systems;
@@ -57,8 +57,20 @@ export function previewEdits(rows,changes,cat){
     if(seen.has(key))throw Error('Для одного параметра получено несколько значений.');
     seen.add(key);
   }
+  // A bridge has one service, while its materials and components can vary by tooth.
+  const expanded=[...changes];
+  for(const {index,field,value} of changes){
+    const range=rows[index].bridgeRange;
+    if(field!=='service'||!range)continue;
+    for(const [i,row] of rows.entries()){
+      if(String(row.bridgeRange)!==String(range))continue;
+      const previous=expanded.find(c=>c.index===i&&c.field===field);
+      if(previous&&previous.value!==value)throw Error('Для одного моста выберите одну услугу.');
+      if(!previous)expanded.push({index:i,field,value});
+    }
+  }
   for(const field of fields){
-    for(const {index,value} of changes.filter(item=>item.field===field)){
+    for(const {index,value} of expanded.filter(item=>item.field===field)){
       if(!editableValues(result[index],field,cat).includes(value))throw Error('Проверьте вариант по каталогу.');
       assignField(result[index],field,value,cat);
     }

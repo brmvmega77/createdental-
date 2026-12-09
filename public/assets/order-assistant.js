@@ -1,11 +1,12 @@
-import {capRequest,trailingCapRequest,capMatches,jawAnswer,jawLabels,jawLine} from './order-assistant-jaws.js?v=1';
+import {constructionRequests,bridgeEndpoints,rangeLabel} from './order-assistant-constructions.js?v=mixed1';
+import {capRequest,trailingCapRequest,capMatches,jawAnswer,jawLabels,jawLine} from './order-assistant-jaws.js?v=mixed1';
 import {orderShadePhrase} from './order-assistant-shades.js?v=1';
 import {isWaxService} from './order-price-lexicon.js?v=1';
-import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=jaw1';
+import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=mixed1';
 import {renderCorrection} from './order-assistant-feedback.js?v=3';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
-import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=jaw1';
-import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,priceServiceRequest,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=jaw1';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=mixed1';
+import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,priceServiceRequest,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=mixed1';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -61,6 +62,7 @@ export function openOrderAssistant(api){
   let entryMode=session.draft?.entryMode||'text';
   let parsedText=session.draft?.parsedText??(rows.length?text:'');
   let caps=structuredClone(session.draft?.caps??session.applied?.caps??[]);
+  let pendingWork=session.draft?.pendingWork||[];
   let capPicker=session.draft?.capPicker||null;
   let revision=session.draft?.revision||null;
   let pendingShade=session.draft?.pendingShade||null;
@@ -69,7 +71,7 @@ export function openOrderAssistant(api){
   let activeQuestion=null;
   let busy=false,applied=false,scrollFrame=0;
   function remember(){
-    if(!applied)session.draft={caps,capPicker,pendingShade,revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(!applied)session.draft={caps,pendingWork,capPicker,pendingShade,revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
     if(applied)delete session.scrollTop;
   }
   body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
@@ -155,8 +157,93 @@ export function openOrderAssistant(api){
     if(edit?.field==='tooth'&&!rows[edit.index]?.tooth&&!rows[edit.index]?.service&&!rows[edit.index]?.serviceCategory&&!rows[edit.index]?.material&&!rows[edit.index]?.suggestions)rows.splice(edit.index,1);
     capPicker=null;revision=null;edit=null;reply='';help='';view='review';paint();
   }
+  function setBridge(item,ends){
+    const range=ends&&api.bridgeRange(...ends);
+    if(!range||range.length<2){
+      item.error='Укажите два разных зуба одной челюсти.';
+      return false;
+    }
+    const occupied=range.find(tooth=>rows.some(row=>row.tooth===tooth));
+    if(occupied){
+      item.error='Зуб '+occupied+' уже указан в другой позиции. Уточните границы моста.';
+      return false;
+    }
+    rows.push(...range.map(tooth=>({...blankRow(),serviceCategory:'Реставрации',tooth,bridgeRange:range})));
+    return true;
+  }
+  function constructionSummary(){
+    const ranges=new Set(rows.filter(r=>r.bridgeRange).map(r=>rangeLabel(r.bridgeRange)));
+    const lines=[...(saved.structures||[]),...[...ranges].map(label=>'Мост '+label)];
+    const singles=rows.filter(r=>!r.bridgeRange&&r.tooth).map(r=>r.tooth);
+    if(singles.length)lines.push('Одиночки · '+singles.join(', '));
+    for(const item of [...caps,...pendingWork,...(capPicker?[capPicker]:[])]){
+      if(item.kind==='bridge')lines.push('Мост · уточняем границы');
+      else lines.push((item.name||'Капа')+' · '+(jawLabels[item.jaw]||'уточняем челюсть'));
+    }
+    if(lines.length){
+      const summary=el('div','ai-card');
+      summary.append(el('strong','','Черновик заказа'));
+      for(const line of lines)summary.append(el('div','detail',line));
+      body.append(summary);
+    }
+  }
+  function acceptConstructions(items,value){
+    message('user',value);
+    const placeholder=edit?.field==='tooth'&&rows[edit.index];
+    if(placeholder&&!placeholder.tooth&&!placeholder.service&&!placeholder.material&&!placeholder.serviceCategory&&!placeholder.suggestions)rows.splice(edit.index,1);
+    // Reserve explicitly named singles before checking bridge ranges for overlap.
+    for(const item of items.filter(item=>item.kind==='single')){
+      for(const tooth of item.teeth){
+        if(rows.some(row=>row.tooth===tooth)){
+          message('assistant','Зуб '+tooth+' уже есть в заказе. Повторную позицию не добавил.');
+        }else rows.push({...blankRow(),tooth,serviceCategory:'Реставрации'});
+      }
+    }
+    const awaitingRange=!capPicker&&pendingWork[0]?.kind==='bridge'?pendingWork[0]:null;
+    let answeredRange=false;
+    for(const item of items){
+      if(awaitingRange&&!answeredRange&&item.kind==='bridge'&&item.ends){
+        answeredRange=true;
+        if(setBridge(awaitingRange,item.ends))pendingWork.shift();
+        continue;
+      }
+      if(item.kind==='cap'){
+        if(cat.caps?.length)pendingWork.push(item);
+        else message('assistant','В каталоге клиники нет доступных кап.');
+      }else if(item.kind==='bridge'&&(!item.ends||!setBridge(item,item.ends)))pendingWork.push(item);
+    }
+    revision=null;edit=null;reply='';help='';error='';view='review';paint();
+  }
+  function askRange(item){
+    const question='С какого по какой зуб поставить мост?';
+    body.append(el('h2','',question));
+    if(item.error)note(item.error);
+    compose('Например, с 14 по 16','',()=>{},value=>{
+      if(!value)return;
+      message('user',value);
+      if(setBridge(item,bridgeEndpoints(value)))pendingWork.shift();
+      paint();
+    },'Отправить');
+    body.append(button('Убрать этот мост',()=>{pendingWork.shift();paint();},'link'));
+  }
   function chooseCap(){
     dialog.removeAttribute('data-entry');
+    if(capPicker.confirmBoth){
+      const prompt='На верхнюю и нижнюю челюсти?';
+      body.append(el('h2','',prompt));
+      const confirm=(jaw,label)=>{
+        message('user',label);delete capPicker.confirmBoth;capPicker.jaw=jaw;
+        if(jaw&&capPicker.name)addCap();else paint();
+      };
+      body.append(button('Да, на обе',()=>confirm('both','Да, на обе')),button('Выбрать челюсть',()=>confirm('','Выбрать челюсть')));
+      compose('Ответить Гарри ИИ…','',()=>{},v=>{
+        const answer=v.trim().toLowerCase().replace(/[.!]$/u,'');
+        const jaw=/^(?:да|да,? на обе)$/u.test(answer)?'both':jawAnswer(v);
+        if(jaw||answer==='нет')confirm(jaw,v);
+        else{message('user',v);message('assistant',prompt);paint();}
+      },'Отправить');
+      return;
+    }
     const selectingJaw=!capPicker.jaw;
     const options=selectingJaw?Object.entries(jawLabels).map(([key,label])=>({key,label})):
       cat.caps.map(({name})=>({key:name,label:name}));
@@ -188,7 +275,11 @@ export function openOrderAssistant(api){
     if(request.jaw&&request.name)addCap();else paint();
   }
   function sendPhrase(value,onSend){
-    if(capPicker){onSend(value);return;}
+    const items=constructionRequests(value,cat.caps||[]);
+    if(items&&(items.length>1||items[0].kind!=='cap'||!capPicker)){
+      acceptConstructions(items,value);return;
+    }
+    if(capPicker||pendingWork.length){onSend(value);return;}
     const compound=onSend===parse&&!rows.length&&cat.caps?.length&&trailingCapRequest(value,cat.caps);
     if(compound){
       if(requiresScheme(compound.prior)||waxClarification(compound.prior,cat)){onSend(value);return;}
@@ -450,29 +541,30 @@ export function openOrderAssistant(api){
   function choice(q){
     const {index,field}=q,row=rows[index];
     const restoration=row.serviceCategory==='Реставрации';
-    const choosingRestoration=field==='service'&&!row.service&&(restoration||row.material);
+    const choosingRestoration=field==='service'&&(row.bridgeRange||!row.service&&(restoration||row.material));
     const choosingWax=field==='service'&&!row.service&&row.serviceFamily==='Wax up';
     const values=choosingWax?cat.services.filter(s=>isWaxService(s.name)).map(s=>s.name):choosingRestoration?cat.services.filter(s=>(!restoration||s.category===row.serviceCategory)&&(!row.material||s.material)).map(s=>s.name):fieldOptions(field,q.required);
     const headings={tooth:restoration?'Для какого зуба нужна реставрация?':'Для какого зуба эта услуга?',service:'Какую услугу добавить',material:'Какой материал выбрать',part:'Какая комплектующая нужна',system:'Какая система имплантатов'};
     const compactService=choosingRestoration;
     const suggestion=row.suggestions?.[field];
-    const candidates=[index];
-    if(field==='service'&&!suggestion&&!edit&&!resolving&&!row.service&&row.material){
+    const sameBridge=(r)=>row.bridgeRange&&String(r.bridgeRange)===String(row.bridgeRange);
+    const candidates=field==='service'&&row.bridgeRange?rows.flatMap((r,i)=>sameBridge(r)?[i]:[]):[index];
+    if(field==='service'&&!row.bridgeRange&&!suggestion&&!edit&&!resolving&&!row.service&&row.material){
       rows.forEach((other,i)=>{
-        if(i!==index&&other.serviceCategory===row.serviceCategory&&!other.service&&!other.suggestions?.service&&other.material===row.material&&toothNumbers.includes(other.tooth)&&
+        if(i!==index&&!other.bridgeRange&&other.serviceCategory===row.serviceCategory&&!other.service&&!other.suggestions?.service&&other.material===row.material&&toothNumbers.includes(other.tooth)&&
           !candidates.some(n=>rows[n].tooth===other.tooth)&&hints[i+':service']===hints[index+':service'])candidates.push(i);
       });
     }
-    const indices=perTooth?[index]:candidates;
+    const indices=perTooth&&!row.bridgeRange?[index]:candidates;
     const teeth=indices.map(i=>rows[i].tooth);
-    const target=(teeth.length>1?'для зубов ':'для зуба ')+teeth.join(', ');
+    const target=row.bridgeRange&&field==='service'?'для моста '+rangeLabel(row.bridgeRange):(teeth.length>1?'для зубов ':'для зуба ')+teeth.join(', ');
     const question=(choosingWax?'Какой вариант Wax up выбираем':compactService?'Какую реставрацию выбираем':headings[field])+(field==='tooth'?'':' '+target+'?');
     dialog.dataset.question=field;
     body.append(el('span','ai-author','✧  Гарри ИИ'),el('h2','',question));
     if(compactService&&row.material)note('Материал · '+row.material);
     if(!compactService&&hints[index+':'+field])note('Вы сказали «'+hints[index+':'+field]+'». Выберите вариант.');
     if(q.required)note('Для этой реставрации нужна хотя бы одна комплектующая.');
-    if(candidates.length>1)body.append(button(perTooth?'Выбрать для всех указанных зубов':'Выбирать по одному зубу',()=>{reply='';perTooth=!perTooth;paint();},'link'));
+    if(candidates.length>1&&!row.bridgeRange)body.append(button(perTooth?'Выбрать для всех указанных зубов':'Выбирать по одному зубу',()=>{reply='';perTooth=!perTooth;paint();},'link'));
     if(field==='service'||field==='part'){
       const units=field==='service'?('За '+(teeth.length===1?'зуб '+teeth[0]:'зубы '+teeth.join(', '))):'Комплектующая для зуба '+row.tooth;
       body.append(el('p','ai-tariff',units+(api.promoCode?' · Промокод '+api.promoCode:'')));
@@ -494,7 +586,7 @@ export function openOrderAssistant(api){
       if(short)node.title=value;
       if(field==='service'||field==='part'){
         const service=field==='service'?cat.services.find(s=>s.name===value):null;
-        const quote=value===noPart?null:api.quote({work:service?.category||'Протетика',workOption:value,selectedTeeth:teeth,toothMode:'Одиночка',bridgeRanges:[]});
+        const quote=value===noPart?null:api.quote({work:service?.category||'Протетика',workOption:value,selectedTeeth:teeth,toothMode:field==='service'&&row.bridgeRange?'Мост':'Одиночка',bridgeRanges:field==='service'&&row.bridgeRange?[row.bridgeRange]:[]});
         if(quote){
           receipt=label+' · '+quote.price;
           const price=el('span','ai-rate',quote.price);
@@ -562,7 +654,7 @@ export function openOrderAssistant(api){
       top.append(el('strong','',row.tooth?'Зуб '+row.tooth:'Зуб не указан'),button('Изменить',()=>{
         view='fields';edit={index};paint();
       },'link'));card.append(top);
-      for(const [key,val] of Object.entries(row))if(key!=='tooth'&&key!=='suggestions'&&key!=='serviceCategory'&&key!=='serviceFamily'&&val)card.append(el('div',key==='service'?'service':'detail',key==='system'?'Система · '+val:val));
+      for(const [key,val] of Object.entries(row))if(key!=='tooth'&&key!=='bridgeRange'&&key!=='suggestions'&&key!=='serviceCategory'&&key!=='serviceFamily'&&val)card.append(el('div',key==='service'?'service':'detail',key==='system'?'Система · '+val:val));
       body.append(card);
     });
     for(const [index,item] of caps.entries()){
@@ -576,9 +668,11 @@ export function openOrderAssistant(api){
   function fields(){
     const row=rows[edit.index],svc=cat.services.find(s=>s.name===row.service);
     body.append(el('h2','',row.tooth?'Изменить · зуб '+row.tooth:'Изменить позицию'));
-    const keys=['tooth','service',...(svc?.material?['material']:[]),...(needsPart(svc)?['part']:[]),...(row.part&&row.part!==noPart&&needsPart(svc)?['system']:[])];
+    const keys=[...(row.bridgeRange?[]:['tooth']),'service',...(svc?.material?['material']:[]),...(needsPart(svc)?['part']:[]),...(row.part&&row.part!==noPart&&needsPart(svc)?['system']:[])];
     for(const field of keys)body.append(button(labels[field]+' · '+(row[field]||'Выбрать'),()=>{view='review';edit={index:edit.index,field};paint();}));
-    body.append(button('Удалить эту позицию',()=>{message('user','Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));rows.splice(edit.index,1);if(!rows.length&&!caps.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
+    body.append(button(row.bridgeRange?'Удалить мост '+rangeLabel(row.bridgeRange):'Удалить эту позицию',()=>{
+      message('user',row.bridgeRange?'Удалить мост '+rangeLabel(row.bridgeRange):'Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));
+      if(row.bridgeRange)rows=rows.filter(r=>String(r.bridgeRange)!==String(row.bridgeRange));else rows.splice(edit.index,1);if(!rows.length&&!caps.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
     footer.append(button('К составу',()=>{reply='';edit=null;view='edit';paint();},'primary'));
   }
   function correction(){
@@ -628,7 +722,14 @@ export function openOrderAssistant(api){
     if(feedbackForm){body.scrollTop=0;correction();return;}
     history();moveToCurrent(restored);
     resumeComposer=null;
-    if(capPicker){chooseCap();return;}
+    if(!capPicker&&pendingWork[0]?.kind==='cap')capPicker=pendingWork.shift();
+    if(capPicker||pendingWork.length||rows.some(row=>row.bridgeRange))constructionSummary();
+    if(capPicker){
+      if(capPicker.jaw&&capPicker.name){addCap();return;}
+      chooseCap();return;
+    }
+    if(pendingWork.length){askRange(pendingWork[0]);return;}
+    if(view==='review'&&!rows.length&&!caps.length&&!issues.length)view='speak';
     if(pendingShade){
       dialog.removeAttribute('data-entry');
       body.append(el('h2','','Какой цвет указать для всего заказа?'));

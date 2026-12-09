@@ -417,3 +417,32 @@ test('Капа на челюсть дополняет заказ на 17 и 18 �
    assert.equal(priceUnitsForSelection(record.work,record.selectedTeeth,undefined,undefined,record.workOption),jaw==='both'?2:1);
  }
 });
+
+test('Смешанная диктовка сохраняет границы каждой конструкции и уточняет сокращения',async()=>{
+ const {constructionRequests,bridgeEndpoints}=await import('../public/assets/order-assistant-constructions.js');
+ const caps=[{name:'Каппа ретенционная',category:'Каппы'}];
+ assert.deepEqual(constructionRequests('Мост 14–16, одиночки 17 и 18, капа на обе челюсти',caps),[
+   {kind:'bridge',ends:[14,16]},{kind:'single',teeth:[17,18]},{kind:'cap',jaw:'both',name:''}]);
+ assert.deepEqual(constructionRequests('Ещё нужен мост',caps),[{kind:'bridge',ends:null}]);
+ for(const spelling of ['две','2']){
+   assert.deepEqual(constructionRequests('капу на '+spelling,caps),[{kind:'cap',jaw:'',name:'',confirmBoth:true}]);
+   assert.equal(constructionRequests('капу на '+spelling+' челюсти',caps)[0].jaw,'both');
+ }
+ assert.deepEqual(bridgeEndpoints('с четырнадцатого по шестнадцатый'),[14,16]);
+ for(const phrase of ['не нужен мост 14–16','мост 14–16 кроме 15','мост 14–16 за 20000','что такое мост?'])
+   assert.equal(constructionRequests(phrase,caps),null);
+});
+
+test('Мост и одиночки одного тарифа образуют разные позиции и комплектуются отдельно',async()=>{
+ const {previewEdits}=await import('../public/assets/order-assistant-context.js');
+ const bridge=[14,15,16].map(tooth=>({...item(tooth,'ADIN'),bridgeRange:[14,15,16]}));
+ const singles=[item(17,'ADIN'),item(18,'Alpha-Bio Internal')];
+ const rows=[...bridge,...singles];
+ const lines=buildLines(rows,cat).filter(line=>line.work==='Реставрации');
+ assert.deepEqual(lines.map(l=>[l.toothMode,l.selectedTeeth,l.bridgeRanges]),[
+   ['Мост',[14,15,16],[[14,15,16]]],['Одиночка',[17,18],[]]]);
+ assert.equal(missing([...bridge.map(r=>({...r,part:noPart})),...singles],cat).required,true);
+ const edited=previewEdits(rows,[{index:1,field:'service',value:refractory}],cat).result;
+ assert.deepEqual(edited.map(r=>r.service),[refractory,refractory,refractory,standard,standard]);
+ assert.throws(()=>buildLines([...bridge.slice(1),...singles],cat),/границы/);
+});

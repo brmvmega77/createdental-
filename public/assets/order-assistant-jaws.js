@@ -4,7 +4,7 @@ export const jawLabels={lower:'Нижняя челюсть',upper:'Верхня�
 const cap=/(?<!\p{L})капп?[ауые](?!\p{L})/iu;
 const lower=/(?<!\p{L})(?:нижн(?:яя|юю|ей|ие)|низ|внизу|снизу|нч|н\/ч)(?!\p{L})/iu;
 const upper=/(?<!\p{L})(?:верхн(?:яя|юю|ей|ие)|верх|вверху|сверху|вч|в\/ч)(?!\p{L})/iu;
-const both=/(?<!\p{L})(?:обе|обоих|обеих|две)(?!\p{L})/iu;
+const both=/(?<!\p{L})(?:обе|обоих|обеих|две|2)(?![\p{L}\d])/iu;
 const archWords=/(?<!\p{L})(?:на|для|по|всей|всю|вся|все|целиком|целую|полную|челюст(?:ь|и|ях|ей)|и)(?!\p{L})/giu;
 const preamble=/^(?:(?:а|и|еще|потом|также|пожалуйста|теперь|мне|нам|нужна|нужны|нужно|надо|хочу|добавь(?:те)?|добавить|сделай(?:те)?|заказать|поставь(?:те)?)\s+)+/iu;
 
@@ -28,13 +28,15 @@ export function capMatches(text,options){
 export function capRequest(text,options){
   const phrase=text.toLowerCase().replace(/ё/g,'е').trim().replace(/[.!]+$/u,'').replace(preamble,'');
   if(!cap.test(phrase)||/[?]|(?<!\p{L})(?:не|без|или|вместо|кроме|убери|удали)(?!\p{L})/iu.test(phrase))return null;
-  const jawPart=phrase.match(/(?:^|\s)(?:(?:на|для|по)\s+)?(?:(?:всю|вся|всей|полную|целую)\s+)?(?:нижн\p{L}*|верхн\p{L}*|обе\p{L}*|две|нч|вч|н\/ч|в\/ч|снизу|сверху|внизу|вверху|низ|верх)(?:\s+(?:челюст[ьи]|и|верхн\p{L}*|нижн\p{L}*|целиком))*(?=$|[\s,.])/iu);
+  const jawPart=phrase.match(/(?:^|\s)(?:(?:на|для|по)\s+)?(?:(?:всю|вся|всей|полную|целую)\s+)?(?:нижн\p{L}*|верхн\p{L}*|обе\p{L}*|две|2|нч|вч|н\/ч|в\/ч|снизу|сверху|внизу|вверху|низ|верх)(?:\s+(?:челюст[ьи]|и|верхн\p{L}*|нижн\p{L}*|целиком))*(?=$|[\s,.])/iu);
   const jaw=jawPart?jawAnswer(jawPart[0]):'';
   if(jawPart&&!jaw)return null;
   const description=(jawPart?phrase.replace(jawPart[0],' '):phrase).replace(/^[\s,]+|[\s,]+$/gu,'');
-  if(cap.test(description)&&description.replace(cap,'').trim()==='')return {jaw,name:''};
+  const confirmBoth=jaw==='both'&&/^(?:на\s+)?(?:две|2)$/iu.test(jawPart[0].trim());
+  const scope=confirmBoth?{jaw:'',confirmBoth:true}:{jaw};
+  if(cap.test(description)&&description.replace(cap,'').trim()==='')return {...scope,name:''};
   const matches=capMatches(description,options);
-  return matches.length===1?{jaw,name:matches[0].name}:null;
+  return matches.length===1?{...scope,name:matches[0].name}:null;
 }
 
 export function jawLine(item,catalog){

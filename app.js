@@ -2484,7 +2484,7 @@ async function openHomeGarry(){
   if(!alive())return;
   try{
     const [{openOrderAssistant},{homeConversation,homeOrderDraft}]=await Promise.all([
-      import('/assets/order-assistant.js?v=70-jaw1'),import('/assets/home-order-assistant.js?v=handoff1')
+      import('/assets/order-assistant.js?v=70-mixed1'),import('/assets/home-order-assistant.js?v=handoff1')
     ]);
     if(!alive())return;
     openOrderAssistant({home:homeConversation,alive,
@@ -2547,9 +2547,9 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=70-jaw1');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=70-mixed1');
     if(!alive())return;
-    openOrderAssistant({session,alive,catalog,validate,support:()=>{if(alive())openGarrySupport();},
+    openOrderAssistant({session,alive,catalog,bridgeRange,validate,support:()=>{if(alive())openGarrySupport();},
       shadeOptions:restorationShadeGroups.flatMap(([,values])=>values),
       getShade:()=>state.form.shade,
       setShade:value=>{if(alive()&&restorationShadeGroups.some(([,values])=>values.includes(value)))state.form.shade=value;},
@@ -2558,7 +2558,19 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
         const {amount,baseAmount}=estimateWithPromo(line);
         return {price:Number.isFinite(amount)?rubles(amount):'По запросу',previous:Number.isFinite(amount)&&Number.isFinite(baseAmount)&&baseAmount>amount?rubles(baseAmount):''};
       },
-      snapshot:()=>({key:fingerprint(),describe:otherLines().map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:''))}),
+      snapshot:()=>{
+        const prior=otherLines();
+        return {key:fingerprint(),describe:prior.map(l=>(l.selectedTeeth||[]).join(', ')+' · '+l.workOption+(l.implantSystem?' · '+l.implantSystem:'')),
+          structures:prior.map(line=>{
+            const teeth=line.selectedTeeth||[];
+            if(line.toothMode==='Мост'&&line.bridgeRanges?.length)return 'Мост '+line.bridgeRanges.map(range=>range[0]+'–'+range.at(-1)).join(', ')+' · '+line.workOption;
+            if(line.toothMode==='Челюсть'){
+              const jaws=[upperTeeth,lowerTeeth].map(arch=>arch.every(tooth=>teeth.includes(tooth)));
+              if(jaws.some(Boolean))return line.workOption+' · '+(jaws.every(Boolean)?'Обе челюсти':jaws[0]?'Верхняя челюсть':'Нижняя челюсть');
+            }
+            return [line.workOption,teeth.join(', ')].filter(Boolean).join(' · ');
+          })};
+      },
       price:(lines,includeCart=false)=>{const values=(includeCart?[...otherLines(),...lines]:lines).map(variantEstimate);return values.every(Number.isFinite)?rubles(values.reduce((a,b)=>a+b,0)):'По запросу';},
       feedback:async(payload,signal)=>{
         if(!alive())throw Error('Откройте текущий заказ заново.');

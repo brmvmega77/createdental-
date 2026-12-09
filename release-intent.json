@@ -1,10 +1,11 @@
 {
-  "task": "Гарри: добавление капы на целую челюсть к черновику заказа",
+  "task": "Гарри: голосовой черновик с мостами, одиночками и капами",
   "baseCommit": "f21cfa625c3c16aaf6f7d45b0f21c68e174e4bbf",
   "baseRelease": "20261209T000820Z-f21cfa625c3c",
   "files": [
     "app.js",
     "index.html",
+    "public/assets/order-assistant-constructions.js",
     "public/assets/order-assistant-context.js",
     "public/assets/order-assistant-jaws.js",
     "public/assets/order-assistant-model.js",

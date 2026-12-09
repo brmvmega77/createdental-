@@ -336,12 +336,15 @@ export function missing(rows,cat){
   }
   for(const [index,row] of rows.entries()){
     const s=cat.services.find(s=>s.name===row.service);
-    if(needsPart(s)&&!rows.some(r=>r.service===row.service&&cat.parts.includes(r.part)))return {index,field:'part',required:true};
+    if(needsPart(s)&&!rows.some(r=>r.service===row.service&&String(r.bridgeRange||'')===String(row.bridgeRange||'')&&cat.parts.includes(r.part)))return {index,field:'part',required:true};
   }
   return null;
 }
 export function buildLines(rows,cat){
   if(!rows.length||missing(rows,cat))throw Error('Заполните обязательные поля.');
+  for(const row of rows.filter(r=>r.bridgeRange)){
+    if(!row.bridgeRange.every(tooth=>rows.some(r=>r.tooth===tooth&&r.service===row.service&&String(r.bridgeRange)===String(row.bridgeRange))))throw Error('Проверьте границы и услугу моста.');
+  }
   const lines=draftLines(rows,cat);
   if(lines.some(line=>new Set(line.selectedTeeth).size!==line.selectedTeeth.length))throw Error('Одна услуга указана дважды для одного зуба. Исправьте или удалите повтор.');
   return lines;
@@ -351,21 +354,30 @@ export function buildLines(rows,cat){
 export function draftLines(rows,cat){
   const result=[];
   for(const service of cat.services){
-    const members=rows.filter(r=>r.service===service.name);
-    if(!members.length)continue;
-    const teeth=members.map(r=>r.tooth).sort((a,b)=>a-b);
-    const make=(work,workOption,selectedTeeth)=>({work,workOption,selectedTeeth,toothMode:'Одиночка',bridgeRanges:[]});
-    const line=make(service.category,service.name,teeth);
-    if(service.material)line.restorationMaterialsByTooth=Object.fromEntries(members.map(r=>[r.tooth,r.material]));
-    result.push(line);
-    if(!needsPart(service))continue;
-    const extras=new Map();
-    for(const r of members.filter(r=>cat.parts.includes(r.part))){
-      const key=JSON.stringify([r.part,r.system]);
-      if(!extras.has(key))extras.set(key,{...make('Протетика',r.part,[]),implantSystem:r.system});
-      extras.get(key).selectedTeeth.push(r.tooth);
+    const groups=new Map();
+    for(const row of rows.filter(r=>r.service===service.name)){
+      const key=String(row.bridgeRange||'');
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
     }
-    result.push(...extras.values());
+    for(const members of groups.values())result.push(...groupLines(service,members,cat));
   }
   return result;
+}
+
+function groupLines(service,members,cat){
+  const teeth=members.map(r=>r.tooth).sort((a,b)=>a-b);
+  const make=(work,workOption,selectedTeeth)=>({work,workOption,selectedTeeth,toothMode:'Одиночка',bridgeRanges:[]});
+  const line=make(service.category,service.name,teeth);
+  const range=members[0].bridgeRange;
+  if(range){line.toothMode='Мост';line.bridgeRanges=[[...range]];}
+  if(service.material)line.restorationMaterialsByTooth=Object.fromEntries(members.map(r=>[r.tooth,r.material]));
+  if(!needsPart(service))return [line];
+  const extras=new Map();
+  for(const r of members.filter(r=>cat.parts.includes(r.part))){
+    const key=JSON.stringify([r.part,r.system]);
+    if(!extras.has(key))extras.set(key,{...make('Протетика',r.part,[]),implantSystem:r.system});
+    extras.get(key).selectedTeeth.push(r.tooth);
+  }
+  return [line,...extras.values()];
 }
