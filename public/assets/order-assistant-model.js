@@ -79,6 +79,7 @@ const messengerName=new RegExp('(?<![\\p{L}\\d])(?:whats?[ -]?app|в[ао]тс[ 
 function simpleWorkTeeth(phrase,noun){
   const teeth=[];
   const rest=phrase.replace(noun,' ').replace(requestPrefix,' ')
+    .replace(/(?<=\d)\s+и\s+(?=[1-4][1-8](?!\d))/gu,' ')
     .replace(toothToken,(_,number)=>{teeth.push(Number(number));return ' ';})
     .replace(/(?<![\p{L}\d])(?:слушай(?:те)?|ну|пожалуйста|давай(?:те)?|мне|нам|на|для|зуб(?:ы|а|ов|ах|е)?)(?![\p{L}\d])/gu,' ');
   if(!/^[\s,]*[.!?]?$/u.test(rest.trim()))return null;

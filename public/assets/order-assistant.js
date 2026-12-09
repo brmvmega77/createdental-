@@ -1,10 +1,11 @@
+import {capRequest,trailingCapRequest,capMatches,jawAnswer,jawLabels,jawLine} from './order-assistant-jaws.js?v=1';
 import {orderShadePhrase} from './order-assistant-shades.js?v=1';
 import {isWaxService} from './order-price-lexicon.js?v=1';
-import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=lexicon1';
+import {assignField,editableValues,editLabels,materialCommand,previewEdits} from './order-assistant-context.js?v=jaw1';
 import {renderCorrection} from './order-assistant-feedback.js?v=3';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
-import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=lexicon1';
-import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,priceServiceRequest,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=69-lexicon1';
+import {spokenPreview,unclearLithium} from './order-assistant-preview.js?v=jaw1';
+import {blankRow,buildLines,draftLines,catalogReplies,definiteCatalogReply,priceServiceRequest,materialOnlyDraft,restorationRequest,waxRequest,waxClarification,missing,needsPart,noPart,plainTeeth,proposal,requiresScheme,toothNumbers} from './order-assistant-model.js?v=jaw1';
 
 const labels={tooth:'Зуб',service:'Услуга',material:'Материал',part:'Комплектующая',system:'Система имплантатов'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
@@ -59,6 +60,8 @@ export function openOrderAssistant(api){
   let sourceTurn=session.draft?.sourceTurn??-1,feedbackForm=session.draft?.feedbackForm||null;
   let entryMode=session.draft?.entryMode||'text';
   let parsedText=session.draft?.parsedText??(rows.length?text:'');
+  let caps=structuredClone(session.draft?.caps??session.applied?.caps??[]);
+  let capPicker=session.draft?.capPicker||null;
   let revision=session.draft?.revision||null;
   let pendingShade=session.draft?.pendingShade||null;
   let resumeComposer=null;
@@ -66,7 +69,7 @@ export function openOrderAssistant(api){
   let activeQuestion=null;
   let busy=false,applied=false,scrollFrame=0;
   function remember(){
-    if(!applied)session.draft={pendingShade,revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
+    if(!applied)session.draft={caps,capPicker,pendingShade,revision,entryMode,sourceTurn,feedbackForm,parsedText,text,rows,issues,notes,resolving,edit,error,view,help,hints,perTooth,reply,writing};
     if(applied)delete session.scrollTop;
   }
   body.addEventListener('scroll',()=>{if(dialog.open)session.scrollTop=body.scrollTop;},{signal:controller.signal});
@@ -139,7 +142,65 @@ export function openOrderAssistant(api){
     originalInput=request.raw;
     try{onSend?.(request.rest);}finally{originalInput='';}
   }
+  function capLines(){return caps.map(item=>jawLine(item,cat));}
+  function orderLines(){return [...(rows.length||!caps.length?buildLines(rows,cat):[]),...capLines()];}
+  function addCap(){
+    const {name,jaw}=capPicker;
+    const existing=caps.find(item=>item.name===name);
+    if(existing&&(existing.jaw===jaw||existing.jaw==='both'))message('assistant','Эта капа уже добавлена · '+jawLabels[existing.jaw]);
+    else {
+      if(existing)existing.jaw='both';else caps.push({name,jaw});
+      message('assistant',name+' · '+jawLabels[existing?.jaw||jaw]+' · добавлено в черновик');
+    }
+    if(edit?.field==='tooth'&&!rows[edit.index]?.tooth&&!rows[edit.index]?.service&&!rows[edit.index]?.serviceCategory&&!rows[edit.index]?.material&&!rows[edit.index]?.suggestions)rows.splice(edit.index,1);
+    capPicker=null;revision=null;edit=null;reply='';help='';view='review';paint();
+  }
+  function chooseCap(){
+    dialog.removeAttribute('data-entry');
+    const selectingJaw=!capPicker.jaw;
+    const options=selectingJaw?Object.entries(jawLabels).map(([key,label])=>({key,label})):
+      cat.caps.map(({name})=>({key:name,label:name}));
+    const prompt=selectingJaw?'На какую челюсть нужна капа?':'Какую капу добавить?';
+    body.append(el('h2','',prompt));
+    if(capPicker.jaw)note(jawLabels[capPicker.jaw]);
+    if(capPicker.name)note(capPicker.name);
+    const answer=key=>{
+      if(selectingJaw)capPicker.jaw=key;else capPicker.name=key;
+      message('user',selectingJaw?jawLabels[key]:key);
+      if(capPicker.jaw&&capPicker.name)addCap();else paint();
+    };
+    for(const {key,label} of options){
+      const price=selectingJaw?'':api.quote(jawLine({name:key,jaw:capPicker.jaw},cat)).price;
+      body.append(button(label+(price?' · '+price:''),()=>answer(key)));
+    }
+    compose('Ответить Гарри ИИ…','',()=>{},v=>{
+      const key=selectingJaw?jawAnswer(v):capMatches(v,cat.caps);
+      if(selectingJaw&&key)answer(key);
+      else if(!selectingJaw&&key.length===1)answer(key[0].name);
+      else {message('user',v);message('assistant',prompt);paint();}
+    },'Отправить');
+    body.append(button('Отмена',()=>{capPicker=null;paint();},'link'));
+  }
+  function beginCap(request,value){
+    message('user',value);
+    if(!cat.caps?.length){message('assistant','В каталоге клиники нет доступных кап.');paint();return;}
+    capPicker=request;
+    if(request.jaw&&request.name)addCap();else paint();
+  }
   function sendPhrase(value,onSend){
+    if(capPicker){onSend(value);return;}
+    const compound=onSend===parse&&!rows.length&&cat.caps?.length&&trailingCapRequest(value,cat.caps);
+    if(compound){
+      if(requiresScheme(compound.prior)||waxClarification(compound.prior,cat)){onSend(value);return;}
+      Promise.resolve(parse(compound.prior)).then(()=>{
+        if(!dialog.open||!api.alive())return;
+        if(error||!rows.length){text=value;paint();return;}
+        beginCap(compound.cap,compound.clause);
+      });
+      return;
+    }
+    const cap=capRequest(value,cat.caps||[]);
+    if(cap){beginCap(cap,value);return;}
     const found=orderShadePhrase(value,api.shadeOptions||[]);
     if(!found){onSend(value);return;}
     const request={...found,raw:value};
@@ -416,7 +477,7 @@ export function openOrderAssistant(api){
       const units=field==='service'?('За '+(teeth.length===1?'зуб '+teeth[0]:'зубы '+teeth.join(', '))):'Комплектующая для зуба '+row.tooth;
       body.append(el('p','ai-tariff',units+(api.promoCode?' · Промокод '+api.promoCode:'')));
     }
-    if(field==='system'&&row.part)body.append(el('p','ai-subtotal','Выбрано работ и комплектующих · '+api.price(draftLines(rows,cat),true)));
+    if(field==='system'&&row.part)body.append(el('p','ai-subtotal','Выбрано работ и комплектующих · '+api.price([...draftLines(rows,cat),...capLines()],true)));
     const list=el('div',field==='tooth'?'teeth':'options ai-options');
     const suggest=!!suggestion&&values.includes(suggestion.value);
     if(suggest)note('Вы сказали «'+suggestion.quote+'». Подходит вариант «'+suggestion.value+'»?');
@@ -442,7 +503,7 @@ export function openOrderAssistant(api){
         }
         if(field==='part'){
           const projected=rows.map((r,i)=>i===index?{...r,part:value,system:r.part===value?r.system:''}:r);
-          node.append(el('small','ai-projected','С выбранными работами · '+api.price(draftLines(projected,cat),true)));
+          node.append(el('small','ai-projected','С выбранными работами · '+api.price([...draftLines(projected,cat),...capLines()],true)));
         }
       }
       return {value,node,select};
@@ -504,6 +565,12 @@ export function openOrderAssistant(api){
       for(const [key,val] of Object.entries(row))if(key!=='tooth'&&key!=='suggestions'&&key!=='serviceCategory'&&key!=='serviceFamily'&&val)card.append(el('div',key==='service'?'service':'detail',key==='system'?'Система · '+val:val));
       body.append(card);
     });
+    for(const [index,item] of caps.entries()){
+      const card=el('div','ai-card'),top=el('div','ai-row');
+      top.append(el('strong','',jawLabels[item.jaw]),button('Убрать',()=>{caps.splice(index,1);if(!caps.length&&!rows.length)view='speak';paint();},'link'));
+      card.append(top,el('div','service',item.name),el('div','detail',api.quote(jawLine(item,cat)).price));
+      body.append(card);
+    }
     body.append(button('+ Добавить позицию',()=>{rows.push(blankRow());view='review';edit={index:rows.length-1,field:'tooth'};paint();},'link'));
   }
   function fields(){
@@ -511,7 +578,7 @@ export function openOrderAssistant(api){
     body.append(el('h2','',row.tooth?'Изменить · зуб '+row.tooth:'Изменить позицию'));
     const keys=['tooth','service',...(svc?.material?['material']:[]),...(needsPart(svc)?['part']:[]),...(row.part&&row.part!==noPart&&needsPart(svc)?['system']:[])];
     for(const field of keys)body.append(button(labels[field]+' · '+(row[field]||'Выбрать'),()=>{view='review';edit={index:edit.index,field};paint();}));
-    body.append(button('Удалить эту позицию',()=>{message('user','Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));rows.splice(edit.index,1);if(!rows.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
+    body.append(button('Удалить эту позицию',()=>{message('user','Удалить позицию · '+(row.tooth?'зуб '+row.tooth:'без номера зуба'));rows.splice(edit.index,1);if(!rows.length&&!caps.length)rows.push(blankRow());edit=null;view='edit';paint();},'link'));
     footer.append(button('К составу',()=>{reply='';edit=null;view='edit';paint();},'primary'));
   }
   function correction(){
@@ -561,6 +628,7 @@ export function openOrderAssistant(api){
     if(feedbackForm){body.scrollTop=0;correction();return;}
     history();moveToCurrent(restored);
     resumeComposer=null;
+    if(capPicker){chooseCap();return;}
     if(pendingShade){
       dialog.removeAttribute('data-entry');
       body.append(el('h2','','Какой цвет указать для всего заказа?'));
@@ -570,7 +638,7 @@ export function openOrderAssistant(api){
     }
     if(revision){dialog.removeAttribute('data-entry');revisionForm();return;}
     activeQuestion=null;
-    if(rows.some(row=>row.tooth)&&!busy){
+    if((rows.some(row=>row.tooth)||caps.length)&&!busy){
       body.append(button('Поправить заказ голосом или текстом',openRevision,'link'));
     }
     if(view==='speak'){start();return;}
@@ -597,7 +665,7 @@ export function openOrderAssistant(api){
     if(resolving&&view==='edit'){body.append(el('h2','','К какой позиции относится уточнение?'),el('p','quote',issues[0]));cards();return;}
     const q=edit||missing(rows,cat);
     if(view!=='edit'&&q){choice(q);return;}
-    body.append(el('h2','','Состав по каждому зубу'));cards();
+    body.append(el('h2','',caps.length?'Состав заказа':'Состав по каждому зубу'));cards();
     if(api.getShade?.())note('Цвет заказа · '+api.getShade());
     if(text)body.append(button('Поправить исходную фразу',()=>{reply='';view='speak';paint();},'link'));
     if(notes.length){body.append(el('strong','','В комментарий к заказу'));for(const noteText of notes)note(noteText);}
@@ -605,12 +673,14 @@ export function openOrderAssistant(api){
     if(error)body.append(el('p','issue',error));
     if(q){footer.append(button('Уточнить · '+labels[q.field],()=>{view='review';paint();},'primary'));return;}
     try{
-      const lines=buildLines(rows,cat);
+      const lines=orderLines();
       api.validate(lines,saved);
       const total=api.price(lines);
       footer.append(el('div','total','Сумма добавляемых работ · '+total));
-      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(buildLines(rows,cat),saved,notes,rows);
-        message('assistant','Состав заказа обновлён · '+total+'\n'+rows.map(row=>['Зуб '+row.tooth,row.service,row.material,row.part,row.system].filter(Boolean).join(' · ')).join('\n'));
+      footer.append(button('Применить и перейти к сроку',()=>{try{api.apply(orderLines(),saved,notes,rows,caps);
+        const summary=rows.map(row=>['Зуб '+row.tooth,row.service,row.material,row.part,row.system].filter(Boolean).join(' · '));
+        for(const item of caps)summary.push(item.name+' · '+jawLabels[item.jaw]);
+        message('assistant','Состав заказа обновлён · '+total+'\n'+summary.join('\n'));
         applied=true;delete session.draft;close();}catch(e){error=e.message;paint();}},'primary'));
     }catch(e){body.append(el('p','issue',e.message));}
   }

@@ -2484,7 +2484,7 @@ async function openHomeGarry(){
   if(!alive())return;
   try{
     const [{openOrderAssistant},{homeConversation,homeOrderDraft}]=await Promise.all([
-      import('/assets/order-assistant.js?v=70-handoff1'),import('/assets/home-order-assistant.js?v=handoff1')
+      import('/assets/order-assistant.js?v=70-jaw1'),import('/assets/home-order-assistant.js?v=handoff1')
     ]);
     if(!alive())return;
     openOrderAssistant({home:homeConversation,alive,
@@ -2525,6 +2525,8 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     services:workCatalog.filter(c=>c.name!=='Протетика').flatMap(c=>c.options.map(workOptionName)
       .filter(name=>name&&!isJawSplitSelection(c.name,name)&&!isNoTeethSelection(c.name,name)&&!(c.name===SURGICAL_TEMPLATE_CATEGORY&&name===SURGICAL_SOCKET_OPTION))
       .map(name=>({name,category:c.name,material:requiresRestorationMaterial({work:c.name,workOption:name})}))),
+    caps:workCatalog.filter(c=>c.name==='Каппы'||c.aliases?.includes('Каппы')).flatMap(c=>c.options.map(workOptionName).map(name=>({category:c.name,name}))),
+    arches:{upper:upperTeeth,lower:lowerTeeth},
     parts:(workCatalog.find(c=>c.name==='Протетика')?.options||[]).map(workOptionName),
     systems:[...implantSystems],materials:[...restorationMaterials]
   });
@@ -2545,7 +2547,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');
   };
   try{
-    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=70-handoff1');
+    const {openOrderAssistant}=await import('/assets/order-assistant.js?v=70-jaw1');
     if(!alive())return;
     openOrderAssistant({session,alive,catalog,validate,support:()=>{if(alive())openGarrySupport();},
       shadeOptions:restorationShadeGroups.flatMap(([,values])=>values),
@@ -2568,11 +2570,11 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
         const res=await fetch('/api/clinic/order-assistant',{method:'POST',signal,headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({text,context})});
         if(!res.ok)throw Error('Сервис недоступен');return res.json();
       },
-      apply:(lines,saved,notes,draftRows)=>{
+      apply:(lines,saved,notes,draftRows,caps=[])=>{
         validate(lines,saved);
         const previous={orderVariants:state.orderVariants,step:state.step,work:state.work,workOption:state.workOption,selectedTeeth:state.selectedTeeth,toothMode:state.toothMode,bridgeRanges:state.bridgeRanges,bridgeStart:state.bridgeStart,form:state.form,restorationChoices:state.restorationChoices,currentVariantBase:state.currentVariantBase,prostheticAddonDraft:state.prostheticAddonDraft,workOptionCollapsed:state.workOptionCollapsed};
         state.form={...state.form,comment:[state.form.comment,...notes].filter(Boolean).join('\n')};state.orderVariants=[...otherLines(),...lines];resetCurrentVariant();
-        try{if(!advanceOrderStep())throw Error('Проверьте параметры заказа.');render();session.applied={lines,key:JSON.stringify(lines),rows:structuredClone(draftRows)};}
+        try{if(!advanceOrderStep())throw Error('Проверьте параметры заказа.');render();session.applied={lines,key:JSON.stringify(lines),rows:structuredClone(draftRows),caps:structuredClone(caps)};}
         catch(e){Object.assign(state,previous);render();throw e;}
       }
     });

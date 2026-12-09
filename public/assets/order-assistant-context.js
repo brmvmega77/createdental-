@@ -1,4 +1,4 @@
-import {catalogReplies, needsPart, noPart, toothNumbers} from './order-assistant-model.js?v=69-lexicon1';
+import {catalogReplies, needsPart, noPart, toothNumbers} from './order-assistant-model.js?v=jaw1';
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
 
 export const editLabels={material:'Материал',service:'Услуга',part:'Комплектующая',system:'Система имплантатов'};

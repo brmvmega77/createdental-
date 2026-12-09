@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blankRow,buildLines,missing,noPart,plainTeeth,proposal,requiresScheme} from '../public/assets/order-assistant-model.js';
+import {blankRow,buildLines,missing,noPart,plainTeeth,proposal,requiresScheme,restorationRequest} from '../public/assets/order-assistant-model.js';
 import {interpretOrder} from '../order-assistant.js';
 
 const standard='Реставрация стандарт', refractory='На рефракторе', part='Титановый абатмент';
@@ -386,5 +386,34 @@ test('Переход с главной сохраняет текст заказ�
  assert.deepEqual(homeOrderDraft(raw),{raw,patient:{surname:'Иванов',initials:'Иван',patronymic:'Иванович'},instruction:'реставрация на 18, цвет BL2'});
  for(const phrase of ['Коронка на 18','Пациент просит реставрацию на 18','Пациент без аллергии, коронка на 18','Цвет D4']){
    assert.deepEqual(homeOrderDraft(phrase),{raw:phrase,patient:{},instruction:phrase});
+ }
+});
+
+test('Капа на челюсть дополняет заказ на 17 и 18 и считается по челюстям',async()=>{
+ const {capRequest,jawAnswer,capMatches,trailingCapRequest,jawLine}=await import('../public/assets/order-assistant-jaws.js');
+ const {priceUnitsForSelection}=await import('../work-catalog.js');
+ const catalog={...cat,caps:['Каппа ретенционная','Каппа для отбеливания'].map(name=>({name,category:'Каппы'})),
+   arches:{upper:Array.from({length:16},(_,i)=>i<8?11+i:21+i-8),lower:Array.from({length:16},(_,i)=>i<8?31+i:41+i-8)}};
+ const rows=[item(17,'ADIN'),item(18,'Alpha-Bio Internal')],prior=buildLines(rows,catalog);
+ for(const phrase of ['Нужна капа на всю нижнюю челюсть','а ещё каппу на нижнюю','капа снизу']){
+   assert.deepEqual(capRequest(phrase,catalog.caps),{jaw:'lower',name:''});
+ }
+ assert.equal(jawAnswer('вся нижняя челюсть'),'lower');
+ assert.equal(jawAnswer('на обе челюсти'),'both');
+ assert.equal(capMatches('ретенционную',catalog.caps)[0].name,'Каппа ретенционная');
+ assert.equal(capRequest('верхняя челюсть',catalog.caps),null);
+ for(const phrase of ['не нужна капа на всю нижнюю челюсть','капа на нижнюю челюсть кроме 38','сколько стоит капа на обе челюсти?']){
+   assert.equal(capRequest(phrase,catalog.caps),null);
+ }
+ const combo=trailingCapRequest('реставрация на 17 и 18, а ещё капа на всю нижнюю челюсть',catalog.caps);
+ assert.deepEqual(restorationRequest(combo.prior,catalog).rows.map(row=>row.tooth),[17,18]);
+ assert.deepEqual(combo.cap,{jaw:'lower',name:''});
+ for(const jaw of ['lower','upper','both']){
+   const record=jawLine({name:catalog.caps[0].name,jaw},catalog);
+   const combined=[...buildLines(rows,catalog),record];
+   assert.deepEqual(combined.slice(0,-1),prior);
+   assert.equal(record.toothMode,'Челюсть');
+   assert.equal(record.selectedTeeth.length,jaw==='both'?32:16);
+   assert.equal(priceUnitsForSelection(record.work,record.selectedTeeth,undefined,undefined,record.workOption),jaw==='both'?2:1);
  }
 });

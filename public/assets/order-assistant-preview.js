@@ -1,6 +1,6 @@
 import {dentalTranscript} from './order-assistant-vocabulary.js?v=terms5';
 // Display-only preview of explicit mentions. Final positions use catalog validation.
-import {plainTeeth,restorationNoun} from './order-assistant-model.js?v=69-lexicon1';
+import {plainTeeth,restorationNoun} from './order-assistant-model.js?v=jaw1';
 
 // Offer an explicit correction for observed ASR renderings; never replace the doctor's words automatically.
 export function unclearLithium(text){
