@@ -844,11 +844,21 @@ async function readSecret(name){
 }
 
 const shipmentDayMs=86400000;
+const moscowNotificationHour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',hour:'2-digit',hourCycle:'h23'});
+
+export function nextClinicNotificationTime(now){
+  const hour=Number(moscowNotificationHour.format(now));
+  if(hour>=9&&hour<21)return now;
+  const hoursToMorning=hour<9?9-hour:24-hour+9;
+  return now-now%3600000+hoursToMorning*3600000;
+}
+
 function shipmentButton(shipment){
   const key=createHash('sha256').update(JSON.stringify([shipment.clinicId,shipment.id,shipment.sentAt])).digest('base64url');
   return {text:'Подтвердить получение',callback_data:'receipt:'+key};
 }
 export function deliveryNotice(shipment,previous,enabledAt,now,publicUrl){
+  if(nextClinicNotificationTime(now)>now)return null;
   const {id,sentAt}=shipment;
   const day=[7,5,2,0].find(day=>sentAt+day*shipmentDayMs<=now);
   if(day===undefined||sentAt+day*shipmentDayMs<enabledAt||
@@ -1196,6 +1206,8 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,acceptDel
         const [current]=await clinicShipments(shipment.id);
         const chatId=passwordChat(shipment.clinicId);
         if(!chatId||current?.sentAt!==shipment.sentAt||current.clinicId!==shipment.clinicId||stopped)continue;
+        const now=Date.now();
+        if(nextClinicNotificationTime(now)>now)return;
         try{
           await send(chatId,notice.text,notice.extra,false);
           ledger[shipment.id]={sentAt:shipment.sentAt,day:notice.day};
@@ -1329,7 +1341,8 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,acceptDel
       for(const [key,item] of Object.entries(state.cadOutbox||{})){
         const ticket=cad.find(key,item.clinicId);
         if(ticket){
-          if(item.nextAttempt>Date.now())continue;
+          const now=Date.now();
+          if(item.nextAttempt>now||nextClinicNotificationTime(now)>now)continue;
           try{await notifyOrderStage(ticket.order,'Согласование CAD')}
           catch(error){
             item.attempts=(item.attempts||0)+1;
@@ -1345,7 +1358,9 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,acceptDel
       clearTimeout(cadRetryTimer);
       if(pending.length){
         await saveState();
-        cadRetryTimer=setTimeout(flushCadOutbox,Math.max(1000,Math.min(...pending.map(item=>item.nextAttempt||0))-Date.now()));
+        const now=Date.now();
+        const retryAt=Math.min(...pending.map(item=>nextClinicNotificationTime(Math.max(now,item.nextAttempt||0))));
+        cadRetryTimer=setTimeout(flushCadOutbox,Math.max(1000,retryAt-now));
         cadRetryTimer.unref();
       }
     }).catch(error=>console.error('Telegram CAD outbox:',error.message));

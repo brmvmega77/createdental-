@@ -34,8 +34,16 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await fs.writeFile(fixture,`
     import net from 'node:net';
     const probe=net.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));process.env.PORT=String(port);
+    // Run order notifications in a deterministic Moscow daytime window.
+    const realNow=Date.now,started=realNow();
+    const noon=new Date(started-86400000).setUTCHours(9,0,0,0);
+    let quiet=false;
+    Date.now=()=>quiet?noon-3*3600000-1000:noon+realNow()-started;
     const queue=[],native=fetch;let messageId=0;
-    process.on('message',m=>queue.push(m));
+    process.on('message',m=>{
+      if(typeof m.quiet==='boolean'){quiet=m.quiet;process.send({quiet});return}
+      queue.push(m);
+    });
     globalThis.fetch=async (url,options={})=>{
       if(!String(url).startsWith('https://api.telegram.org/')){if(!String(url).startsWith('http://127.0.0.1'))throw Error('External call blocked by fixture');return native(url,options)}
       const method=String(url).split('/').at(-1),body=JSON.parse(options.body||'{}');
@@ -50,8 +58,8 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   `);
   const child=fork(fixture,[],{cwd:dir,silent:true,env:{...process.env,PORTAL_DATABASE_URL:'',DATABASE_URL:'',HOST:'127.0.0.1',DATA_DIR:data,TELEGRAM_STATE_FILE:path.join(data,'telegram-bot.json'),TELEGRAM_HTTP_PROXY_URL:'',TELEGRAM_BOT_TOKEN:'test',EMPLOYEE_TELEGRAM_BOT_TOKEN:'',FINANCE_TELEGRAM_BOT_TOKEN:'',YANDEX_DISK_TOKEN:''}});
   t.after(async()=>{if(child.exitCode===null){const exited=once(child,'exit');child.kill();await exited}await fs.rm(dir,{recursive:true,force:true})});
-  const calls=[];let port,stderr='';
-  child.on('message',m=>{if(m.port)port=m.port;else calls.push(m)});child.stderr.on('data',v=>stderr+=v);
+  const calls=[];let port,quietClock,stderr='';
+  child.on('message',m=>{if(m.port)port=m.port;else if(typeof m.quiet==='boolean')quietClock=m.quiet;else calls.push(m)});child.stderr.on('data',v=>stderr+=v);
   const until=async fn=>{for(let n=0;n<300;n++){const result=fn();if(result)return result;await delay(15)}throw Error('Timed out: '+stderr)};
   await until(()=>port&&calls.some(c=>c.method==='setMyCommands'));
   const api=async(route,user='tech',method='GET',body)=>{const response=await fetch('http://127.0.0.1:'+port+route,{method,headers:{'X-Portal-Token':user,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}};
@@ -130,7 +138,17 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await toReview('SKIP');
   assert.equal((await api('/api/portal')).data.orderOverrides.SKIP.stage,'Изготовление');
   assert.equal(cards().length,0);
+  child.send({quiet:true});
+  await until(()=>quietClock===true);
   await toReview('APPROVE');
+  for(let n=0;n<100;n++){
+    const saved=JSON.parse(await fs.readFile(path.join(data,'telegram-bot.json'),'utf8'));
+    if(Object.keys(saved.cadOutbox||{}).length)break;
+    await delay(15);
+  }
+  assert.ok(Object.keys(JSON.parse(await fs.readFile(path.join(data,'telegram-bot.json'),'utf8')).cadOutbox||{}).length);
+  assert.equal(cards().length,0);
+  child.send({quiet:false});
   const first=await until(()=>cards()[0]),keys=first.body.reply_markup.inline_keyboard.flat();
   assert.deepEqual(keys.map(b=>b.text),['Открыть КАД','Согласовать КАД','Отправить КАД на доработку']);
   const previewUrl=new URL('/assets/cad-example.html',keys[0].url).href;

@@ -1,22 +1,12 @@
 {
-  "task": "Групповое назначение специалистов, приёмка доставки в Telegram и согласование сохранённой CAD-модели",
-  "baseRelease": "20261209T231658Z-7d16a8b9ffcb",
-  "baseCommit": "7d16a8b9ffcbeabceab565e6b91e1488a22844fb",
+  "task": "Тихие часы Гарри с 21:00 до 09:00 по Москве",
+  "baseRelease": "20261210T152416Z-34f59b1433c7",
+  "baseCommit": "34f59b1433c757cd3cc8acacb09866addb974c8e",
   "files": [
-    "app.js",
-    "employee-telegram-bot.js",
-    "index.html",
-    "order-assignment.js",
-    "portal-data.js",
     "release-intent.json",
-    "server.js",
-    "technician.js",
     "telegram-bot.js",
-    "telegram-cad.js",
-    "tools/order-assignment.test.mjs",
-    "tools/telegram-cad.test.mjs",
-    "tools/worker-cad-card.test.mjs",
-    "worker.js"
+    "tools/clinic-delivery-reminders.test.mjs",
+    "tools/telegram-cad.test.mjs"
   ],
   "removals": []
 }

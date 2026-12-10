@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pendingClinicShipments} from '../portal-data.js';
-import {deliveryNotice} from '../telegram-bot.js';
+import {deliveryNotice,nextClinicNotificationTime} from '../telegram-bot.js';
 
 const day=86400000, start=Date.parse('2026-12-01T10:00:00Z');
 const shipment={id:'CD-123',clinicId:'c',sentAt:start};
@@ -35,4 +35,17 @@ test('only the dispatched parent goes to the clinic, until acceptance or rework'
   assert.equal(pendingClinicShipments(snapshot)[0].sentAt,start+day);
   detail.doctorAcceptedAt=new Date(start+2*day).toISOString();
   assert.deepEqual(pendingClinicShipments(snapshot),[]);
+});
+
+test('Moscow quiet hours defer an overnight shipment until 09:00 including across New Year',()=>{
+  const at=text=>Date.parse(text+'+03:00');
+  const evening=at('2026-12-31T20:59:59.999'),morning=at('2027-01-01T09:00:00');
+  assert.equal(nextClinicNotificationTime(evening),evening);
+  const overnight={...shipment,sentAt:evening+1};
+  for(const now of [evening+1,at('2027-01-01T00:00:00'),at('2027-01-01T04:19:00'),morning-1]){
+    assert.equal(nextClinicNotificationTime(now),morning);
+    assert.equal(deliveryNotice(overnight,null,evening,now,'https://example.test'),null);
+  }
+  assert.equal(deliveryNotice(overnight,null,evening,morning,'https://example.test').day,0);
+  assert.equal(deliveryNotice(overnight,{sentAt:overnight.sentAt,day:0},evening,morning+60000,'https://example.test'),null);
 });
