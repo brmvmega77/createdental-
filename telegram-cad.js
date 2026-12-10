@@ -126,7 +126,7 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
   async function requestReason(ticket,user,originalId){
     prune();
     const mention='<a href="tg://user?id='+encodeURIComponent(user.id)+'">'+escape(ticket.order.doctor||'Доктор')+'</a>';
-    const prompt=await send(ticket.chatId,mention+', что нужно изменить в CAD заказа '+escape(label(ticket.order.parentOrderId||ticket.order.id))+'? Ответьте на это сообщение.',{parse_mode:'HTML',reply_markup:{force_reply:true,selective:true,input_field_placeholder:'Комментарий главному технику'}},false);
+    const prompt=await send(ticket.chatId,mention+', что нужно изменить в CAD заказа '+escape(label(ticket.order.parentOrderId||ticket.order.id))+(ticket.order.patient?' ('+escape(ticket.order.patient)+')':'')+'? Ответьте на это сообщение.',{parse_mode:'HTML',reply_markup:{force_reply:true,selective:true,input_field_placeholder:'Комментарий главному технику'}},false);
     prompts()[promptKey(ticket.chatId,prompt.message_id)]={key:ticket.key,userId:String(user.id),originalId,expires:Date.now()+7*86400000};
     await persist();
   }
@@ -146,7 +146,7 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
       if(entry.messageId===originalId)return;
       await persist();
       const result=review.status==='approved'?'CAD согласован':'CAD отправлен на доработку';
-      const text=result+' · заказ '+label(order.parentOrderId||order.id)+' · версия '+ticket.review.revision+'\n'+review.reviewedBy+(review.comment?'\n\n'+review.comment:'');
+      const text=result+' · заказ '+label(order.parentOrderId||order.id)+' · версия '+ticket.review.revision+(order.patient?'\nПациент: '+order.patient:'')+'\n'+review.reviewedBy+(review.comment?'\n\n'+review.comment:'');
       const extra={reply_markup:{inline_keyboard:[[{text:'Открыть КАД',url:baseUrl+'/cad-preview.html?token='+token}]]}};
       try{await edit(chatId,originalId,text,extra)}
       catch(error){if(!/message is not modified/i.test(error.message))await send(chatId,text,extra,false)}
@@ -203,5 +203,5 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
     await receipt(ticket,entry.originalId,{status:'returned',reviewedBy:doctor,comment});
     return true;
   }
-  return {doctorConnection,claim,ticketFor,find,resolveCadPreview,card,callback,handleReply,rememberCard,syncDecision};
+  return {authorizeButton,doctorConnection,claim,ticketFor,find,resolveCadPreview,card,callback,handleReply,rememberCard,syncDecision};
 }

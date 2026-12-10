@@ -1422,23 +1422,22 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     return {stage,status:status||'Ожидает начала',person:person||work.participantLabel||'Не назначен'};
   }
   const parentAssignmentDefinitions=[
-    {role:'cad',routeRole:'cad',label:'CAD оператор',key:'cadOperatorKey',matches:isCadOperatorEmployee}
+    {role:'cad',routeRole:'cad',label:'CAD оператор',key:'cadOperatorKey',matches:isCadOperatorEmployee},
+    {role:'preprod',routeRole:'preprod',label:'Препрод техник',key:'preprodTechnicianKey',matches:isPreprodEmployee},
+    {role:'frame',routeRole:'cam',label:'CAM оператор',key:'frameTechnicianKey',matches:isFrameEmployee},
+    {role:'category1',routeRole:'category1',label:'Техник первой категории',key:'category1TechnicianKey',matches:isCategory1Employee},
+    {role:'painter',routeRole:'esthetic',label:'Эстетист',key:'painterKey',matches:isPainterEmployee}
   ];
   function parentAssignmentValue(work,definition){
     if(definition.role==='frame')return work.frameTechnicianKey||work.technicianKey||'';
     if(definition.role==='painter')return work.painterKey||work.ceramicistKey||'';
     return work[definition.key]||'';
   }
-  function parentAssignmentChange(work,role,name){
-    const value=String(name||'');
-    if(role==='cad')return {cadOperator:value,assignee:work.frameTechnicianKey||work.painterKey||value||''};
-    if(role==='preprod')return {preprodTechnician:value,assignee:value||work.cadOperatorKey||''};
-    if(role==='frame'){
-      const reset=value!==work.frameTechnicianKey?{frameTechnicianStatus:'',technicianStatus:'',qualityRequest:null,workerAcceptances:Object.fromEntries(Object.entries(work.workerAcceptances||{}).filter(([,item])=>item?.role!=='frame'))}:{};
-      return {...reset,frameTechnician:value,technician:value,assignee:value||work.painterKey||work.cadOperatorKey||''};
-    }
-    if(role==='category1')return {category1Technician:value,assignee:value||work.painterKey||work.frameTechnicianKey||work.cadOperatorKey||''};
-    return {painter:value,ceramicist:value,assignee:work.frameTechnicianKey||value||work.cadOperatorKey||''};
+  async function parentAssignmentChange(parentId,role,name,revisions){
+    const response=await fetch(`/api/orders/${encodeURIComponent(parentId)}/group-assignment`,{method:'POST',headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({role,name,revisions})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Не удалось сохранить назначение');
+    return result;
   }
   function skipOption(works,role,group=false){
     if(!works.length)return '';
@@ -1450,7 +1449,8 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
     const definitions=parentAssignmentDefinitions;
     if(!definitions.length)return '';
     const rows=definitions.map(definition=>{
-      const relevant=definition.role==='cad'?works:works.filter(work=>routeForOrder(work).roles.includes(definition.routeRole));
+      const relevant=works.filter(work=>routeForOrder(work).roles.includes(definition.routeRole));
+      if(!relevant.length)return '';
       const assignable=relevant.filter(work=>productionAssignmentAllowed(work,definition.role));
       const affected=assignable.map(work=>displayOrderId(work)).join(', ');
       const values=[...new Set(assignable.map(work=>parentAssignmentValue(work,definition)))];
@@ -1459,9 +1459,9 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const options=[...activeTeam(),...chiefWorkbenches].filter(definition.matches);
       const mixed=values.length>1;
       const status=assignable.length?`Доступно для назначения: ${assignable.length} из ${works.length}`:'Сейчас нет подзаказов для назначения';
-      return `<label class="parent-assignment-field"><span>${affected?`<small>Для: ${safe(affected)}</small>`:''}<small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${skipOption(assignable,definition.role,true)}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
+      return `<label class="parent-assignment-field"><span><strong>${safe(definition.label)}</strong>${affected?`<small>Для: ${safe(affected)}</small>`:''}<small>${status}</small></span><select data-tech-parent-assign="${safe(order.id)}" data-tech-parent-role="${definition.role}" ${assignable.length?'':'disabled'}><option value="">${mixed?'Несколько сотрудников':'Не назначен'}</option>${definition.role==='cad'?skipOption(assignable,definition.role,true):''}${currentEmployee&&!options.some(employee=>employee.originalName===current)?`<option value="${safe(current)}" selected disabled>${safe(currentEmployee.name||current)} · недоступен</option>`:''}${options.map(employee=>`<option value="${safe(employee.originalName)}" ${current===employee.originalName?'selected':''}>${safe(employee.name)}</option>`).join('')}</select></label>`;
     }).join('');
-    return `<div class="parent-control-section parent-assignment-section"><div class="parent-assignment-heading"><h3>CAD оператор</h3></div><div class="parent-assignment-grid">${rows}</div></div>`;
+    return `<div class="parent-control-section parent-assignment-section"><div class="parent-assignment-heading"><h3>Назначить специалиста на услуги</h3></div><div class="parent-assignment-grid">${rows}</div></div>`;
   }
   function chiefOrderEventLabel(order,event){
     if(event.action==='stage_changed')return event.from&&event.to?`Статус: ${event.from} → ${event.to}`:event.to?`Статус изменён на «${event.to}»`:'Статус заказа изменён';
@@ -1494,9 +1494,10 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
         <button type="button" class="parent-resource-action" data-tech-order-action="open-upload" data-id="${safe(order.id)}">${icon('upload',18)}<span>Загрузить файлы</span>${icon('chevron',14)}</button>
         ${cad?`<button type="button" class="parent-resource-action" data-tech-order-action="open-cad" data-id="${safe(order.id)}" data-file-id="${safe(cad.id)}">${icon('file',18)}<span>Открыть CAD</span>${icon('chevron',14)}</button>`:''}${folder}
       </div></div>
+      ${works.filter(work=>work.stage==='Контроль качества'&&work.qualityRequest?.kind==='cad').map(work=>`<div class="parent-control-section"><h3>Проверка CAD</h3><p>${safe(work.cadReview?.fileName||displayOrderId(work))}</p><div class="order-folder-actions"><button class="btn outline" data-tech-order-action="open-cad" data-id="${safe(order.id)}" data-file-id="${safe(work.cadReview?.fileId)}">Открыть CAD</button>${qualityApproveButton(work,'Одобрить CAD')}<button class="btn outline" data-tech-action="rework" data-id="${safe(work.id)}">На доработку</button></div></div>`).join('')}
       <div class="parent-control-section parent-single-milling"><div class="parent-milling-heading"><h3>Фрезеровка</h3><p>Одна отправка для всех подзаказов.</p></div>
         <div class="parent-milling-state" role="status">${icon(receipt?.status==='sent'?'check':'clock',18)}<div><strong>${millingStatus}</strong>${!receipt&&millingExplanation?`<p id="parent-milling-help">${safe(millingExplanation)}</p>`:''}${receipt?.sentAt?`<p>${safe(new Date(receipt.sentAt).toLocaleString('ru-RU'))}</p>`:''}${millingFiles.length&&!receipt?`<p>Производственных файлов: ${millingFiles.length}</p>`:''}</div></div>
-        <p class="parent-milling-resend-help">Назначьте CAM-оператора в подзаказе. Он примет работу, отправит файлы на фрезеровку и после её завершения передаст работу вам на ОТК.</p>
+        <p class="parent-milling-resend-help">Назначьте CAM-оператора на услуги с этапом CAM. Он примет работу, отправит файлы на фрезеровку и после её завершения передаст работу вам на ОТК.</p>
         ${notice?`<p class="parent-action-feedback" role="${notice.error?'alert':'status'}">${safe(notice.text)}</p>`:''}
       </div>
       ${deliveryPanel}`;
@@ -3064,26 +3065,14 @@ export function createTechnicianCabinet({root,orders,assets,logo,icon,toothChart
       const definition=parentAssignmentDefinitions.find(item=>item.role===role);
       if(!parent?.serviceWorks?.length||!definition)return;
       if(name&&![...activeTeam(),...chiefWorkbenches].some(employee=>employee.originalName===name&&definition.matches(employee)))return;
-      if(role==='cad'){
-        select.disabled=true;
-        (async()=>{
-          const response=await fetch(`/api/orders/${encodeURIComponent(parentId)}/group-cad`,{method:'POST',headers:{'Content-Type':'application/json','X-Portal-Token':portalToken()},body:JSON.stringify({name})});
-          const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось сохранить назначение');
-          overrides=result.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
-          toast(`CAD оператор ${name?'назначен':'снят'} · подзаказов: ${result.count}`);
-        })().catch(error=>toast(error.message)).finally(()=>{render()});
-        return;
-      }
-      const works=parent.serviceWorks.filter(work=>routeForOrder(work).roles.includes(definition.routeRole)&&productionAssignmentAllowed(work,role));
-      if(!works.length){render();toast('Назначение станет доступно, когда подзаказ перейдёт на этот этап.');return;}
+      const token=portalToken();
       select.disabled=true;
-      (async()=>{
-        const next={...overrides};
-        for(const work of works)next[work.id]={...(next[work.id]||{}),...parentAssignmentChange(work,role,name)};
-        await savePortal('orderOverrides',next);
-        overrides=next;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
-        toast(`${definition.label} назначен${name?'':' снят'} в ${works.length} подзаказ${works.length===1?'':'ах'}`);
-      })().catch(error=>toast('Не удалось назначить сотрудника: '+error.message)).finally(()=>{if(select.isConnected)select.disabled=false;render()});
+      const revisions=Object.fromEntries(parent.serviceWorks.filter(work=>productionAssignmentAllowed(work,role)).map(work=>[work.id,overrides[work.id]?._revision||0]));
+      parentAssignmentChange(parentId,role,name,revisions).then(result=>{
+        if(token!==portalToken()||!isActive())return;
+        overrides=result.orderOverrides;localStorage.setItem('create-dental-tech-orders',JSON.stringify(overrides));
+        toast(`${definition.label} · ${name?'назначение сохранено':'назначение снято'}. Услуг: ${result.count}`);
+      }).catch(error=>toast(error.message)).finally(()=>{if(token===portalToken()&&isActive())render()});
       return;
     }
     if(event.target.matches('[data-tech-assign]')){

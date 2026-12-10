@@ -349,7 +349,7 @@ export function pendingClinicShipments(snapshot,orderId){
   return pending.map(order=>{
     const detail=snapshot.orderOverrides[order.id]||{};
     const sentAt=Date.parse(detail.groupDeliveryAt||latest.get(order.id)||detail.finalQualityApprovedAt||detail.completedAt);
-    return {id:order.id,clinicId:order.clinicId,sentAt};
+    return {id:order.id,clinicId:order.clinicId,sentAt,...(order.patient?{patient:order.patient}:{})};
   }).filter(order=>Number.isFinite(order.sentAt));
 }
 export async function readChiefLeads(){

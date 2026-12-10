@@ -26,7 +26,8 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await fs.writeFile(path.join(data,'order-files',revisedId),'Revised model');
   await write('order-files.json',files);
   await write('accounts.json',[{id:'ac',role:'clinic',subjectId:'c',email:'clinic@example.test',passwordHash:'inactive-fixture-hash'}]);
-  await write('portal.json',{orders,orderOverrides:Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
+  const shipment={...orders[0],id:'DELIVERY',patient:'Пациент Тестовый Иванович',status:'В пути к вам'};
+  await write('portal.json',{orders:[...orders,shipment],orderOverrides:{...Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),DELIVERY:{stage:'В доставке',groupDeliveryAt:new Date().toISOString()}},employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
   await write('sessions.json',['tech','chief','c','w','foreign'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role:({tech:'technician',chief:'technician',w:'worker'})[id]||'clinic',expires:Date.now()+120000}]));
   await write('telegram-bot.json',{bindings:{c:{chatId:'-1001'},foreign:{chatId:'-1002'}}});
   const fixture=path.join(dir,'fixture.mjs');
@@ -188,5 +189,20 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.equal(await (await fetch(await receiptLink(revised,2))).text(),'Revised model');
   assert.equal(await (await fetch(oldPreview)).text(),html);
   assert.match((await press(second,10,chat,'ok')).body.text,/закрыта/);
+  const delivery=await pickMenuButton(picker,10,'tgorder:status:DELIVERY');
+  assert.match(delivery.body.text,/Пациент Тестовый Иванович/);
+  const receiptButton=delivery.body.reply_markup.inline_keyboard.flat().find(button=>button.text==='Подтвердить получение');
+  assert.ok(receiptButton);
+  async function receive(from,where){
+    const id=String(++seq),start=calls.length;
+    child.send({update_id:seq,callback_query:{id,from:tgUser(from),message:{chat:where,message_id:delivery.messageId},data:receiptButton.callback_data}});
+    return sendAndMatch(start,call=>call.method==='answerCallbackQuery'&&call.body.callback_query_id===id);
+  }
+  assert.match((await receive(20,chat)).body.text,/врач заказа/);
+  assert.match((await receive(10,{...chat,id:-1002})).body.text,/устарела/);
+  assert.equal((await api('/api/portal')).data.orderOverrides.DELIVERY.stage,'В доставке');
+  assert.match((await receive(10,chat)).body.text,/Получение подтверждено/);
+  assert.equal((await api('/api/portal')).data.orderOverrides.DELIVERY.stage,'Принято доктором');
+  assert.match((await receive(10,chat)).body.text,/уже принята/);
   assert.equal((await act('unlink')).data.state,'none');
 });

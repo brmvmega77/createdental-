@@ -117,3 +117,17 @@ test('sent commercial order leaves the accepted queue even while individual serv
  assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:42Z')).overdue,false);
  assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:43Z')).overdue,true);
 });
+
+test('one CAM assignment covers both eligible services, skips final QC and can be retried',()=>{
+ const parent={id:'P',labWorkIds:['A','B','C']};
+ const orders=parent.labWorkIds.map(id=>({...record(id),parentOrderId:parent.id}));
+ const stage={stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста'};
+ const snapshot={orders,employees:[{id:'cam',name:'CAM',originalName:'CAM',specialty:'CAM оператор',status:'active'}],orderOverrides:{A:{...stage},B:{...stage},C:{stage:'Контроль качества'}}};
+ const result=groupCadAssignmentChanges(snapshot,parent,'CAM','frame');
+ assert.equal(result.count,2);
+ assert.deepEqual(Object.keys(result.changes),['A','B']);
+ for(const work of Object.values(result.changes))assert.equal(work.frameTechnician,'CAM');
+ Object.assign(snapshot.orderOverrides,result.changes);
+ assert.deepEqual(groupCadAssignmentChanges(snapshot,parent,'CAM','frame').changes,{});
+ assert.throws(()=>groupCadAssignmentChanges(snapshot,parent,'CAM','painter'),/специализации/);
+});

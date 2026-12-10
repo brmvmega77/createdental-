@@ -24,18 +24,27 @@ export function orderAssignmentUpdate(snapshot,id,input){
  return {order,before,next:assignmentChange(before,{...before,...change},order)};
 }
 
-export function groupCadAssignmentChanges(snapshot,parent,name){
+export function groupCadAssignmentChanges(snapshot,parent,name,role='cad',revisions){
+ if(!Object.hasOwn(roles,role))throw failure(400,'invalid_role','Неизвестная специализация');
+ const employee=name&&[...(snapshot.employees||[]),...chiefWorkbenches].find(item=>item.originalName===name&&item.status==='active'&&!item.deleted&&employeeFlowRole(item)===roles[role].flow);
+ if(role!=='cad'&&name&&!employee)throw failure(400,'employee_unavailable','Сотрудник недоступен для этой специализации');
  const changes={};
  let count=0;
  for(const id of parent.labWorkIds){
   const work=snapshot.orders.find(item=>item.id===id&&item.parentOrderId===parent.id);
   if(!work)throw failure(409,'assignment_conflict','Состав заказа изменился. Обновите страницу.');
   const before=snapshot.orderOverrides[id]||{};
-  if(!productionAssignmentAllowed({...work,...before},'cad'))continue;
+  if(!productionAssignmentAllowed({...work,...before},role))continue;
+  if(revisions&&revisions[id]!== (before._revision||0))throw failure(409,'assignment_conflict','Подзаказ изменился. Обновите страницу и повторите назначение.');
   count++;
+  if(role!=='cad'){
+   if((before[roles[role].field]||'')!==name)changes[id]=orderAssignmentUpdate(snapshot,id,{role,employeeId:employee?.id||'',expectedRevision:before._revision||0}).next;
+   continue;
+  }
   if((before.cadOperator||'')!==name)changes[id]=assignmentChange(before,{...before,cadOperator:name},work);
  }
- if(!count)throw failure(409,'assignment_stage_unavailable','Сейчас ни в одном подзаказе нельзя назначить CAD-оператора.');
+ if(revisions&&Object.keys(revisions).length!==count)throw failure(409,'assignment_conflict','Состав доступных услуг изменился. Обновите страницу.');
+ if(!count)throw failure(409,'assignment_stage_unavailable','Сейчас ни в одном подзаказе нельзя назначить специалиста.');
  return {changes,count};
 }
 

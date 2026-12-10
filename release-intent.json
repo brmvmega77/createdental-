@@ -1,14 +1,22 @@
 {
-  "task": "Количество лидов у каждого статуса",
-  "baseRelease": "20261209T231428Z-6bad0ca8ee99",
-  "baseCommit": "6bad0ca8ee9978fc66e9e9edeec3a2fe33e58f06",
+  "task": "Групповое назначение специалистов, приёмка доставки в Telegram и согласование сохранённой CAD-модели",
+  "baseRelease": "20261209T231658Z-7d16a8b9ffcb",
+  "baseCommit": "7d16a8b9ffcbeabceab565e6b91e1488a22844fb",
   "files": [
     "app.js",
+    "employee-telegram-bot.js",
     "index.html",
-    "public/assets/chief-leads.css",
-    "public/assets/chief-leads.js",
+    "order-assignment.js",
+    "portal-data.js",
     "release-intent.json",
-    "technician.js"
+    "server.js",
+    "technician.js",
+    "telegram-bot.js",
+    "telegram-cad.js",
+    "tools/order-assignment.test.mjs",
+    "tools/telegram-cad.test.mjs",
+    "tools/worker-cad-card.test.mjs",
+    "worker.js"
   ],
   "removals": []
 }

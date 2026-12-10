@@ -844,6 +844,10 @@ async function readSecret(name){
 }
 
 const shipmentDayMs=86400000;
+function shipmentButton(shipment){
+  const key=createHash('sha256').update(JSON.stringify([shipment.clinicId,shipment.id,shipment.sentAt])).digest('base64url');
+  return {text:'Подтвердить получение',callback_data:'receipt:'+key};
+}
 export function deliveryNotice(shipment,previous,enabledAt,now,publicUrl){
   const {id,sentAt}=shipment;
   const day=[7,5,2,0].find(day=>sentAt+day*shipmentDayMs<=now);
@@ -851,16 +855,16 @@ export function deliveryNotice(shipment,previous,enabledAt,now,publicUrl){
     (previous?.sentAt===sentAt&&previous.day>=day))return null;
   const number='Заказ №'+displayOrderId(id);
   const text={
-    0:number+' в пути. Когда получите работу, подтвердите получение в кабинете.',
-    2:number+' отправлен 2 дня назад. Получили работу? Подтвердите в кабинете. Если ещё ждёте, напишите нам.',
+    0:number+' в пути. Когда получите работу, подтвердите получение.',
+    2:number+' отправлен 2 дня назад. Получили работу? Подтвердите получение. Если ещё ждёте, напишите нам.',
     5:number+' отправлен 5 дней назад. Если работа уже у вас, подтвердите получение. Если ещё ждёте, напишите нам.',
     7:number+' отправлен неделю назад. Подтвердите получение или напишите нам — проверим доставку.'
   }[day];
   const url=new URL(pathFor('clinic','detail',id),publicUrl).href;
-  return {day,text,extra:{reply_markup:{inline_keyboard:[[{text:'Открыть заказ',url}]]}}};
+  return {day,text:text+(shipment.patient?'\nПациент: '+shipment.patient:''),extra:{reply_markup:{inline_keyboard:[[{text:'Открыть заказ',url}],[shipmentButton(shipment)]]}}};
 }
 
-export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
+export function createTelegramBridge({passwordRequests,saveCadDecision,acceptDelivery,publicUrl='https://createdental.io',onClinicMessage=async()=>{},onBotMessage=async()=>{},loadClinicAttachment=async()=>null}={}){
   let token='',speechKey='',gptKey='',folderId='';
   let botIdentity={};
   let stopped=false,polling=false,state={offset:0,bindings:{},bindingRequests:{},pending:{},completed:{},contexts:{},guided:{},carts:{},messageActions:{},inbox:{}};
@@ -1007,12 +1011,15 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     const action='выбирает заказ №'+displayOrderId(order.id);
     if(source){
       // The CAD card is edited after a decision. Keep the menu action in the chat history.
-      if(actor)await send(chatId,`${actor} ${action}.`);
+      if(actor)await send(chatId,`${actor} ${action}.${order.patient?' Пациент: '+order.patient:''}`);
       const {text,extra}=cad.card(cad.ticketFor(snapshot,source));
       return send(chatId,text,extra,false);
     }
+    const [shipment]=await clinicShipments(order.id);
+    const buttons=quickMenuMarkup();
+    if(shipment)buttons.inline_keyboard=[[shipmentButton(shipment)],...buttons.inline_keyboard];
     const heading=actor?`${actor} ${action}.`:`Заказ ${order.id}`;
-    return send(chatId,`${heading}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:quickMenuMarkup()});
+    return send(chatId,`${heading}\nПациент: ${order.patient}${orderDoctorText(order)}\nСтатус: ${orderStage(snapshot,order)}\nСрок: ${order.date||'не указан'}${clinicProductionText(snapshot,order)}`,{reply_markup:buttons});
   }
   function orderStatusCallback(id){
     const data=`tgorder:status:${id}`;
@@ -1041,6 +1048,17 @@ export function createTelegramBridge({passwordRequests,saveCadDecision,publicUrl
     const message=callback.message,clinic=boundClinicForMessage(message||{});
     if(!clinic)return answerCallback(callback.id,'Чат не подключён');
     const data=String(callback.data||''),chatId=message.chat.id;
+    if(data.startsWith('receipt:')){
+      const shipment=(await clinicShipments()).find(item=>item.clinicId===clinic.id&&shipmentButton(item).callback_data===data);
+      if(!shipment)return answerCallback(callback.id,'Доставка уже принята или кнопка устарела.');
+      const order=portalSnapshot().orders.find(item=>item.id===shipment.id&&item.clinicId===clinic.id);
+      if(!order||!await cad.authorizeButton({order},clinic,callback.from))return answerCallback(callback.id,'Подтверждает врач заказа с привязанным Telegram. Также можно принять в кабинете клиники.');
+      const result=await acceptDelivery(clinic.id,order.id,{role:'clinic',name:order.doctor||callback.from.first_name},shipment.sentAt,order.doctorId);
+      if(!result.ok)return answerCallback(callback.id,result.error);
+      await answerCallback(callback.id,'Получение подтверждено');
+      const url=new URL(pathFor('clinic','detail',order.id),publicUrl).href;
+      return api('editMessageText',{chat_id:chatId,message_id:message.message_id,text:'Получение подтверждено · заказ №'+displayOrderId(order.id)+(order.patient?'\nПациент: '+order.patient:'')+'\nПринял(а): '+(order.doctor||callback.from.first_name),reply_markup:{inline_keyboard:[[{text:'Открыть заказ',url}]]}});
+    }
     const passwordDecision=/^pw:([yn]):(p[a-f0-9]{32})$/.exec(data);
     if(passwordDecision){
       const ok=!callback.from?.is_bot&&['group','supergroup'].includes(message.chat.type)&&await passwordRequests?.decide('harry',String(chatId),passwordDecision[2],passwordDecision[1]==='y');

@@ -33,7 +33,7 @@ import {spawn} from 'node:child_process';
 import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
-import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
+import {onCommittedOrders,removePortalOrder,pendingClinicShipments,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
 import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
@@ -1605,12 +1605,19 @@ async function handleOrderFiles(req,res,url){
     if(req.method==='GET'){
       let folderUrl='';
       const snapshot=portalSnapshot(),fileIds=relatedFileOrderIds(order,snapshot.orders,{all:user.role!=='worker'}),approved=approvedWorkerCadFile(user,order,snapshot);
+      const cadEmployee=user.role==='worker'?portalEmployee(user.subjectId):null;
+      if(order.parentOrderId&&isCadOperatorEmployee(cadEmployee)){
+        for(const sibling of snapshot.orders.filter(item=>item.parentOrderId===order.parentOrderId)){
+          const detail=snapshot.orderOverrides[sibling.id]||{};
+          if((detail.cadOperator||detail.assignee)===cadEmployee.originalName&&!fileIds.includes(sibling.id))fileIds.push(sibling.id);
+        }
+      }
       if(approved&&!fileIds.includes(approved.orderId))fileIds.push(approved.orderId);
       for(const id of fileIds)try{await ensureOrderFilesOnDisk(id)}catch(error){console.error('Order file migration failed:',error.message)}
       try{folderUrl=await ensurePublicOrderFolder(order.parentOrderId||orderId)}catch(error){console.error('Yandex Disk folder publication failed:',error.message)}
       const rawFiles=[...new Map(fileIds.flatMap(id=>(orderFiles[id]||[]).filter(file=>canAccessOrderFile(user,{orderId:id,file},snapshot))).map(file=>[file.id,file])).values()];
       for(const file of rawFiles.filter(item=>item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html'))void readCadHtml({file}).catch(error=>console.error('CAD prefetch failed:',error.message));
-      const visibleFiles=rawFiles.map(file=>{const {id,name,size,type,uploadedAt,uploadedBy,purpose}=file,ownerId=fileIds.find(key=>(orderFiles[key]||[]).some(item=>item.id===id)),owner=snapshot.orders.find(item=>item.id===ownerId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;return {id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file',canDeleteCad:!cadFileRemovalReason(user,owner,file,snapshot,employee,isCadOperatorEmployee(employee))};});
+      const visibleFiles=rawFiles.map(file=>{const {id,name,size,type,uploadedAt,uploadedBy,purpose}=file,ownerId=fileIds.find(key=>(orderFiles[key]||[]).some(item=>item.id===id)),owner=snapshot.orders.find(item=>item.id===ownerId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;return {id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file',submitOrderId:purpose==='cad-review'&&isCadOperatorEmployee(employee)&&(snapshot.orderOverrides[ownerId]?.cadOperator||snapshot.orderOverrides[ownerId]?.assignee)===employee.originalName&&snapshot.orderOverrides[ownerId]?.stage==='Моделирование'?ownerId:undefined,canDeleteCad:!cadFileRemovalReason(user,owner,file,snapshot,employee,isCadOperatorEmployee(employee))};});
       return json(res,200,{folderUrl,files:visibleFiles});
     }
     if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
@@ -1695,19 +1702,21 @@ async function handleGroupCadAssignment(req,res,url){
  if(user.role!=='technician')return json(res,403,{error:'Назначать CAD-оператора может только главный техник'});
  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
  let body;try{body=await readBody(req,4000)}catch{return json(res,400,{error:'Неверные данные назначения'})}
- if(typeof body?.name!=='string')return json(res,400,{error:'Выберите CAD-оператора'});
+ const role=url.pathname.endsWith('/group-cad')?'cad':body?.role;
+ if(!['cad','preprod','frame','category1','painter'].includes(role))return json(res,400,{error:'Выберите специализацию'});
+ if(typeof body?.name!=='string')return json(res,400,{error:'Выберите специалиста'});
  const name=body.name,snapshot=portalSnapshot(),id=url.pathname.split('/')[3],parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Главный заказ не найден'});
- if(name&&![...snapshot.employees,...chiefWorkbenches].some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
+ if(role==='cad'&&name&&![...snapshot.employees,...chiefWorkbenches].some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
  if(['Отменён','Принято доктором','В доставке','Работа принята'].includes(snapshot.orderOverrides[id]?.stage))return json(res,409,{error:'Заказ уже завершён или отменён'});
  try{
-  const {changes,count}=groupCadAssignmentChanges(snapshot,parent,name);
+  const {changes,count}=groupCadAssignmentChanges(snapshot,parent,name,role,body.revisions);
   if(Object.keys(changes).length)await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,...changes},{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
   return json(res,200,{ok:true,count,orderOverrides:(await portalViewForUser(user)).orderOverrides});
  }catch(error){
-  if(error.status===409)return json(res,409,{error:error.message});
+  if(error.status)return json(res,error.status,{error:error.message});
   if(error.message==='collection_conflict')return json(res,409,{error:'Заказ изменился. Обновите страницу и повторите назначение.'});
-  return json(res,500,{error:'Не удалось сохранить назначение CAD-оператора.'});
+  return json(res,500,{error:'Не удалось сохранить назначение специалиста.'});
  }
 }
 
@@ -1822,19 +1831,21 @@ async function handleCadReview(req,res,url){
   if(isLabGroup(order))return json(res,409,{error:'Выберите CAD конкретной услуги в общем заказе'});
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
   if(body.action==='submit'){
-    if(hasSiblingCad(order,snapshot))return json(res,409,{error:'Для пациента уже отправлен CAD. Используйте один CAD на весь заказ'});
     const employee=user.role==='worker'?portalEmployee(user.subjectId):null;
     if(!employee||!isCadOperatorEmployee(employee)||(details.cadOperator||details.assignee)!==employee.originalName)return json(res,403,{error:'CAD может отправить только назначенный CAD оператор'});
+    if(details.cadReview?.status==='pending'&&details.cadReview.fileId===body.fileId)return json(res,200,{ok:true,orderOverride:details});
+    if(cadProductionSiblings(order,snapshot).some(item=>{const review=snapshot.orderOverrides[item.id]?.cadReview;return review?.fileId&&!review.sharedFrom&&['pending','approved'].includes(review.status)}))return json(res,409,{error:'Общая модель уже передана на согласование'});
+    if(details.cadReview?.status==='returned'&&details.cadReview.fileId===body.fileId)return json(res,409,{error:'Загрузите исправленную версию CAD'});
     if(details.stage!=='Моделирование')return json(res,409,{error:'CAD можно отправить только на этапе «Моделирование»'});
     const file=(orderFiles[orderId]||[]).find(item=>item.id===String(body.fileId||'')&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
     if(!file)return json(res,404,{error:'CAD HTML не найден'});
     const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now,sentBy:employee.name,employeeId:employee.id,revision:Math.max(Number(details.cadReview?.revision)||0,Number(details.cadRevision)||0)+1,comment:''};
     const next={...snapshot.orderOverrides,[orderId]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad',employeeId:user.subjectId,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now,next:order.doctorCadApproval===false?'Следующий этап производства':'CAD на согласование у врача'},cadReview:review}};
     try{
-      await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name});
+      await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
       await recordPortalEvent(orderId,{role:'worker',name:employee.name},'cad_review_requested',{clinicId:order.clinicId,summary:`CAD передан главному технику на ОТК · версия ${review.revision}`,fileId:file.id,fileName:file.name}).catch(()=>{});
       return json(res,201,{ok:true,orderOverride:portalSnapshot().orderOverrides[orderId]});
-    }catch(error){console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
+    }catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Заказ обновился. Повторите отправку.'});console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
   }
   if(user.chiefVisit||user.role!=='clinic'||order.clinicId!==user.subjectId)return json(res,403,{error:'Решение может принять только врач этой клиники'});
   try{
@@ -2095,26 +2106,32 @@ async function handleDeliveryReceipt(req,res,url){
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
   const id=url.pathname.split('/')[3];
   const actor={role:user.chiefVisit?'technician':'clinic',name:actorName(user)};
+  const {status,...result}=await acceptClinicDelivery(user.subjectId,id,actor);
+  return json(res,status,result);
+}
+
+async function acceptClinicDelivery(clinicId,id,actor,expectedShipment,doctorId){
   for(let attempt=0;attempt<3;attempt++){
     const snapshot=portalSnapshot();
-    const order=snapshot.orders.find(item=>item.id===id&&item.clinicId===user.subjectId&&!isLabWork(item));
-    if(!order)return json(res,404,{error:'Заказ не найден'});
+    const order=snapshot.orders.find(item=>item.id===id&&item.clinicId===clinicId&&!isLabWork(item));
+    if(!order)return {status:404,error:'Заказ не найден'};
     const detail=snapshot.orderOverrides[id]||{};
-    const stage=detail.stage||order.status;
-    if(order.status==='Отменён')return json(res,409,{error:'Заказ отменён'});
-    if(['Принято доктором','Принято'].includes(stage))return json(res,200,{ok:true});
-    if(!['В доставке','В пути к вам'].includes(stage))return json(res,409,{error:'Принять работу можно после передачи в доставку'});
+    const stage=detail.stage||order.stage||order.status;
+    if(order.status==='Отменён')return {status:409,error:'Заказ отменён'};
+    if(['Принято доктором','Принято'].includes(stage))return {status:200,ok:true};
+    if(!['В доставке','В пути к вам'].includes(stage))return {status:409,error:'Принять работу можно после передачи в доставку'};
+    if(expectedShipment!==undefined&&(order.doctorId!==doctorId||pendingClinicShipments(snapshot,id)[0]?.sentAt!==expectedShipment))return {status:409,error:'Эта доставка уже неактуальна'};
     const receipt={...detail,stage:'Принято доктором',doctorAcceptedAt:new Date().toISOString()};
     try{
       await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:receipt},actor,{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
-      return json(res,200,{ok:true});
+      return {status:200,ok:true};
     }catch(error){
       if(error.message==='collection_conflict')continue;
       console.error('Delivery receipt failed:',error.message);
-      return json(res,500,{error:'Не удалось сохранить приёмку'});
+      return {status:500,error:'Не удалось сохранить приёмку'};
     }
   }
-  return json(res,409,{error:'Заказ обновляется. Повторите приёмку.'});
+  return {status:409,error:'Заказ обновляется. Повторите приёмку.'};
 }
 
 async function handleOrderRework(req,res,url){
@@ -2691,7 +2708,7 @@ const requestHandler=async (req,res) => {
     try{return await handleClinicMessageFiles(req,res,url)}catch{return json(res,500,{error:'Ошибка файла сообщения'})}
   }
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/cad-preview-link$/.test(url.pathname))return handleCadPreviewLink(req,res,url);
-  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/group-cad$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
+  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/(?:group-cad|group-assignment)$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/confirm$/.test(url.pathname))return handleOrderConfirmation(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/accept-delivery$/.test(url.pathname))return handleDeliveryReceipt(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/assignment$/.test(url.pathname))return handleOrderAssignment(req,res,url);
@@ -2736,7 +2753,7 @@ await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(uploadDir,0o700);
 await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(clinicMessageUploadDir,0o700);
-telegramBridge=createTelegramBridge({passwordRequests,saveCadDecision:saveClinicCadDecision,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
+telegramBridge=createTelegramBridge({passwordRequests,saveCadDecision:saveClinicCadDecision,acceptDelivery:acceptClinicDelivery,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
 onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,

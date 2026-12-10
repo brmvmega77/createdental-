@@ -20,7 +20,11 @@ import {taskStatuses,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './task
 
 function workerCadModelFiles(order,files,cadOperator=false){
  const models=files.filter(file=>file.purpose==='cad-review'&&/\.html$/i.test(file.name));
- if(cadOperator)return models.slice(-1);
+ if(cadOperator){
+  if(order.stage==='Моделирование')return models;
+  const submitted=models.find(file=>file.id===order.cadReview?.fileId);
+  return submitted?[submitted]:models.slice(-1);
+ }
  return order.cadReview?.status==='approved'?models.filter(file=>file.id===order.cadReview.fileId).slice(0,1):[];
 }
 function workerCadReturnIsChief(order){
@@ -165,7 +169,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       group.items.push(order);groups.set(key,group);
     }
     return [...groups.values()].map(group=>{
-      const first=group.items.find(item=>!item.handoffStatus&&productionAssignmentVisible(item,current()))||group.items.find(item=>!item.handoffStatus)||group.items.find(item=>item.handoffStatus!=='Архив')||group.items[0];
+      const first=group.items.find(item=>item.cadReview?.fileId&&!item.cadReview.sharedFrom&&['Моделирование','Контроль качества','Согласование CAD'].includes(item.stage))||group.items.find(item=>!item.handoffStatus&&productionAssignmentVisible(item,current()))||group.items.find(item=>!item.handoffStatus)||group.items.find(item=>item.handoffStatus!=='Архив')||group.items[0];
       return group.items.length>1||first.parentOrderId?{...first,cadGroupId:group.key,cadGroupIds:group.items.map(item=>item.id),cadGroupOrders:group.items,cadGroupCount:group.items.length}:first;
     });
   }
@@ -324,7 +328,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
   function ordersPage(){const all=myOrders(),list=filteredWorkerOrders(all),statusLabels=workerOrderStatusLabels();return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Мои заказы</h1><p>Работы, назначенные вам главным техником.</p></div></div><section class="tech-panel"><div class="tech-order-tools worker-order-tools">${mobileUI.controlsMarkup()}<div class="tech-segment">${statusLabels.map(key=>`<button data-worker-order-filter="${safe(key)}" class="${state.orderStatusFilter===key?'active':''}" aria-pressed="${state.orderStatusFilter===key}">${safe(key)}</button>`).join('')}</div><div class="tech-order-searchbar">${workerOrderFilterPanel(all)}<label class="worker-mobile-search">${icon('search',20)}<input id="tech-search" aria-label="Поиск заказов" placeholder="Заказ, пациент или тип работы" value="${safe(state.orderSearch)}"></label></div></div>${orderList(list)}</section>`}
   function workerOrderUploadDialog(){
     const dialog=state.orderUpload;
-    if(!dialog||dialog.hidden||!orderMatches({id:dialog.orderId},state.orderId)||!Array.isArray(dialog.files))return '';
+    if(!dialog||dialog.hidden||findMyOrder(state.orderId)?.id!==dialog.orderId||!Array.isArray(dialog.files))return '';
     const cadMode=dialog.mode==='cad';
     const rows=dialog.files.map((item,index)=>`<article class="upload-progress-file ${safe(item.status||'waiting')}" data-worker-upload-row="${index}"><div><strong>${safe(item.file?.name||'Файл')}</strong><small data-worker-upload-label>${item.status==='success'?uploadedFileLabel(item):item.status==='error'?safe(item.error||'Не удалось загрузить'):item.status==='uploading'?(item.progress>=99?'Сохраняем на Яндекс Диске…':item.progress?`Загрузка · ${item.progress}%`:'Подготавливаем загрузку…'):'Ожидает загрузки'}</small></div>${!dialog.uploading&&item.status!=='success'?`<button type="button" class="upload-queue-remove" data-worker-action="remove-upload" data-index="${index}" aria-label="Убрать файл ${safe(item.file.name)}">${icon('x',16)}</button>`:''}<div class="upload-progress-track"><i data-worker-upload-bar style="width:${item.progress||0}%"></i></div></article>`).join('');
     const total=dialog.files.length?Math.floor(dialog.files.reduce((sum,item)=>sum+(item.progress||0),0)/dialog.files.length):0;
@@ -425,7 +429,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
   function detailPage(){
     const order=findMyOrder(state.orderId);
     if(!order)return ordersPage();
-    if(state.filesFor!==order.id){state.filesFor=order.id;state.orderFiles=[];state.orderFolderUrl='';loadOrderFiles(order.id).then(result=>{if(orderMatches({id:state.orderId},order.id)&&isActive()){state.orderFiles=result.files||[];state.orderFolderUrl=result.folderUrl||'';render()}}).catch(()=>{})}
+    if(state.filesFor!==order.id){state.filesFor=order.id;state.loadingOrderFiles=true;state.orderFiles=[];state.orderFolderUrl='';loadOrderFiles(order.id).then(result=>{if(state.filesFor===order.id&&findMyOrder(state.orderId)?.id===order.id&&isActive()){state.loadingOrderFiles=false;state.orderFiles=result.files||[];state.orderFolderUrl=result.folderUrl||'';render()}}).catch(()=>{if(state.filesFor===order.id){state.loadingOrderFiles=false;render()}})}
     // Keep the detail timeline compact and role-specific. The previous legacy
     // list exposed every internal hand-off, making the card show duplicate
     // stages that are not actionable for the current employee.
@@ -457,11 +461,12 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       :'';
     const cad=order.cadReview||{},cadReturned=cad.status==='returned',cadReturnFromChief=workerCadReturnIsChief(order);
     const reviewAttachments=(cadReturnFromChief?order.qualityDecision?.photos||[]:cad.attachments||[]).map(file=>`<button type="button" class="tech-review-attachment" ${isPreviewImage(file)?photoAttributes('order',file):`data-worker-file="${safe(file.id)}"`}><span>📎</span><strong>${safe(file.name)}</strong><small>${safe(file.type||'Файл')}</small></button>`).join('');
-    const cadUpload=order.stage==='Моделирование'?`<section class="tech-panel cad-worker-panel ${cadReturned?'returned':''}"><h3>${cadReturned?(cadReturnFromChief?'Главный техник вернул CAD':'Врач вернул CAD'):order.doctorCadApproval===false?'Проверка CAD в лаборатории':'Согласование CAD с врачом'}</h3>${cadReturned?`<p><strong>${cadReturnFromChief?'Комментарий главного техника:':'Комментарий врача:'}</strong> ${safe(cad.comment||'Нужно внести изменения')}</p>${reviewAttachments?`<div class="tech-review-attachments"><span>Прикреплённые файлы</span>${reviewAttachments}</div>`:''}`:order.doctorCadApproval===false?'<p>Загрузите HTML-файл для ОТК главного техника.</p>':'<p>Загрузите готовый HTML-файл. Сначала его проверит главный техник, затем файл уйдёт врачу.</p>'}<button type="button" class="btn primary" data-worker-action="upload-cad">${cadReturned?'Загрузить исправленный CAD':'Загрузить HTML и отправить на ОТК'}</button></section>`:'';
+    const hasSavedModel=state.orderFiles.some(file=>file.purpose==='cad-review'&&/\.html$/i.test(file.name));
+    const cadUpload=cadWorker&&!state.loadingOrderFiles&&order.stage==='Моделирование'&&!hasSavedModel?`<section class="tech-panel cad-worker-panel ${cadReturned?'returned':''}"><h3>${cadReturned?(cadReturnFromChief?'Главный техник вернул CAD':'Врач вернул CAD'):order.doctorCadApproval===false?'Проверка CAD в лаборатории':'Согласование CAD с врачом'}</h3>${cadReturned?`<p><strong>${cadReturnFromChief?'Комментарий главного техника:':'Комментарий врача:'}</strong> ${safe(cad.comment||'Нужно внести изменения')}</p>${reviewAttachments?`<div class="tech-review-attachments"><span>Прикреплённые файлы</span>${reviewAttachments}</div>`:''}`:order.doctorCadApproval===false?'<p>Загрузите HTML-файл для ОТК главного техника.</p>':'<p>Загрузите готовый HTML-файл. Сначала его проверит главный техник, затем файл уйдёт врачу.</p>'}<button type="button" class="btn primary" data-worker-action="upload-cad">${cadReturned?'Загрузить исправленный CAD':'Загрузить HTML и отправить на ОТК'}</button></section>`:'';
     const orderUploadMessage=state.orderUpload?.orderId===order.id&&state.orderUpload.message?`<small class="tech-order-upload-status ${safe(state.orderUpload.status)}">${safe(state.orderUpload.message)}</small>`:'';
     const orderFolderMarkup=`<div class="tech-order-files"><h3>Файлы заказа</h3><div class="order-folder-link"><div><strong>Папка заказа на Яндекс Диске</strong><small>Все файлы заказа собраны в одном месте</small></div><div class="order-folder-actions">${state.orderFolderUrl?`<a class="btn outline" href="${safe(state.orderFolderUrl)}" target="_blank" rel="noopener noreferrer">Открыть папку</a>`:'<span class="tech-empty">Папка создаётся…</span>'}<button type="button" class="btn outline" data-worker-action="upload-files">Загрузить файлы</button></div></div>${orderUploadMessage}</div>`;
     const cadFiles=workerCadModelFiles(order,state.orderFiles,cadWorker);
-    const cadModelMarkup=cadFiles.length?`<section class="tech-panel tech-cad-model"><div class="tech-panel-heading"><div><h3>CAD-модель</h3>${cadWorker?'<p>Загруженный HTML-файл для повторного просмотра.</p>':''}</div><span class="tech-stage ${order.cadReview?.status==='approved'?'ready':order.cadReview?.status==='returned'?'review':'work'}">${order.cadReview?.status==='approved'?'Подтверждено':order.cadReview?.status==='returned'?'Доработка и эстетика':'CAD на согласовании у врача'}</span></div>${cadFiles.slice(-1).map(file=>`<div class="tech-cad-file"><strong>${safe(file.name)}</strong><small>${file.uploadedAt?new Date(file.uploadedAt).toLocaleString('ru-RU'):'CAD-файл'}</small><div class="order-folder-actions"><button class="btn outline" data-worker-action="open-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}">Открыть CAD</button>${cadWorker&&file.canDeleteCad?`<button type="button" class="btn outline" data-worker-action="remove-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}" ${state.cadRemoving?'disabled':''}>Удалить HTML</button>`:''}</div></div>`).join('')}</section>`:'';
+    const cadModelMarkup=cadFiles.length?`<section class="tech-panel tech-cad-model"><div class="tech-panel-heading"><div><h3>CAD-модель</h3>${cadWorker?'<p>Загруженный HTML-файл для повторного просмотра.</p>':''}</div><span class="tech-stage ${order.cadReview?.status==='approved'?'ready':order.cadReview?.status==='returned'?'review':'work'}">${order.cadReview?.status==='approved'?'Подтверждено':order.cadReview?.status==='returned'?'Возвращено на доработку':order.stage==='Контроль качества'?'На проверке главного техника':order.stage==='Согласование CAD'?'CAD на согласовании у врача':'Загружено'}</span></div>${cadFiles.map(file=>`<div class="tech-cad-file"><strong>${safe(file.name)}</strong><small>${file.uploadedAt?new Date(file.uploadedAt).toLocaleString('ru-RU'):'CAD-файл'}</small><div class="order-folder-actions"><button class="btn outline" data-worker-action="open-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}">Открыть CAD</button>${cadWorker&&order.stage==='Моделирование'&&file.submitOrderId&&!(order.cadReview?.status==='returned'&&order.cadReview.fileId===file.id)?`<button type="button" class="btn primary" data-worker-action="submit-saved-cad" data-order-id="${safe(file.submitOrderId)}" data-file-id="${safe(file.id)}">Отправить на ОТК</button>`:''}${cadWorker&&file.canDeleteCad?`<button type="button" class="btn outline" data-worker-action="remove-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}" ${state.cadRemoving?'disabled':''}>Удалить HTML</button>`:''}</div></div>`).join('')}${cadWorker&&order.stage==='Моделирование'&&order.cadReview?.status==='returned'?`<p>${safe(order.cadReview.comment||'Требуется исправленная версия CAD.')}</p><button class="btn outline" data-worker-action="upload-cad">Загрузить исправленный CAD</button>`:''}</section>`:'';
     const cadPreview=state.cadPreview&&orderMatches({id:state.cadPreview.orderId},order.id)?`<div class="cad-preview-backdrop" data-worker-modal="cad-preview"><section class="cad-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-cad-preview-title"><header><div><h2 id="worker-cad-preview-title">${safe(state.cadPreview.name||'CAD')}</h2><p>Интерактивный предпросмотр из HTML-файла</p></div><button data-worker-action="close-cad" aria-label="Закрыть">×</button></header><iframe id="worker-cad-preview-frame" src="${safe(state.cadPreview.url||'')}" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="Предпросмотр CAD"></iframe></section></div>`:'';
     const removingFile=state.orderFiles.find(file=>file.id===state.cadRemovalConfirm?.fileId);
     const cadRemovalDialog=removingFile&&state.cadRemovalConfirm.orderId===order.id?`<div class="tech-dialog-backdrop" data-worker-modal="cad-remove"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-remove-cad-title" ${state.cadRemoving?'aria-busy="true"':''}><h2 id="worker-remove-cad-title">Удалить HTML-файл?</h2><p><strong>${safe(removingFile.name)}</strong></p><p>Проверка этого CAD будет отменена во всём заказе. После удаления можно загрузить правильный файл.</p><div class="order-folder-actions"><button type="button" class="btn outline" data-worker-action="cancel-remove-cad" ${state.cadRemoving?'disabled':''}>Отмена</button><button type="button" class="btn primary" data-worker-action="confirm-remove-cad" ${state.cadRemoving?'disabled':''}>${state.cadRemoving?'Удаляем…':'Удалить HTML'}</button></div></section></div>`:'';
@@ -603,10 +608,17 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       if(['upload-files','upload-cad'].includes(action.dataset.workerAction)){
         const mode=action.dataset.workerAction==='upload-cad'?'cad':'files';
         const previous=state.orderUpload;
-        if(previous?.orderId===state.orderId&&previous.mode===mode&&(previous.uploading||(mode==='cad'&&!previous.sent)))previous.hidden=false;
-        else state.orderUpload={orderId:state.orderId,mode,files:[]};
+        if(previous?.orderId===findMyOrder(state.orderId)?.id&&previous.mode===mode&&!previous.hiddenSaved&&(previous.uploading||(mode==='cad'&&!previous.sent)))previous.hidden=false;
+        else state.orderUpload={orderId:findMyOrder(state.orderId)?.id||state.orderId,mode,files:[]};
         render();
         return;
+      }
+      if(action.dataset.workerAction==='submit-saved-cad'){
+        if(state.orderUpload?.sending)return;
+        const file=state.orderFiles.find(item=>item.id===action.dataset.fileId&&item.submitOrderId===action.dataset.orderId);
+        if(!file)return;
+        state.orderUpload={mode:'cad',orderId:file.submitOrderId,hidden:true,hiddenSaved:true,files:[{uploaded:file,status:'success',progress:100}]};
+        await sendUploadedCad();return;
       }
       if(action.dataset.workerAction==='send-uploaded-cad'){sendUploadedCad();return}
       if(action.dataset.workerAction==='start-upload'){startWorkerOrderUpload();return}
