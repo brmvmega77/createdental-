@@ -10,6 +10,17 @@ test('non-service edits preserve total, delivery, agreed unit prices and legacy 
  const result=reviseOrderVariants(order,[{...variant,unitPrice:4000}]);assert.equal(result.sum,order.sum);assert.equal(result.deliveryFee,500);assert.equal(result.variants[0].unitPrice,3500);
  const legacy={work:variant.work,material:variant.workOption,teeth:[11],sum:'3 500 ₽',deliveryFee:0};const revised=reviseOrderServices(legacy,{teeth:[11,21]});assert.equal(revised.variants[0].unitPrice,3500);assert.equal(revised.servicesTotal,7000);
 });
+test('a revised lab analog may cover a tooth with a base and another tooth alone',()=>{
+ const base={work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[36],unitPrice:4500,toothMode:'Одиночка'};
+ const analog={...base,workOption:'Аналог имплантата (лабораторный)',selectedTeeth:[37],unitPrice:1850};
+ const order={variants:[base,analog],servicesTotal:6350,deliveryFee:0};
+ for(const variants of [[base,analog],[analog,base]]){
+  const edited=variants.map(line=>line===analog?{...line,selectedTeeth:[36,37]}:line);
+  const revised=reviseOrderVariants({...order,variants},edited);
+  assert.deepEqual(revised.variants.find(line=>line.workOption===analog.workOption).selectedTeeth,[36,37]);
+  assert.equal(revised.servicesTotal,8200);
+ }
+});
 test('tooth and bridge edits keep agreed prices even after a promotion is removed',()=>{
  const order={variants:[variant],servicesTotal:3500,deliveryFee:500,sum:'4 000 ₽'};
  const revised=reviseOrderServices(order,{teeth:[11,21]});assert.equal(revised.variants[0].unitPrice,3500);assert.equal(revised.servicesTotal,7000);assert.equal(revised.quantity,2);

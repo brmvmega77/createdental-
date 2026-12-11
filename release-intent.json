@@ -1,12 +1,15 @@
 {
-  "task": "Тихие часы Гарри с 21:00 до 09:00 по Москве",
-  "baseRelease": "20261210T152416Z-34f59b1433c7",
-  "baseCommit": "34f59b1433c757cd3cc8acacb09866addb974c8e",
+  "task": "Независимый выбор зубов для лабораторного аналога имплантата при создании и редактировании заказа",
+  "baseRelease": "20261210T153842Z-d35ade1cb10e",
+  "baseCommit": "d35ade1cb10ef1f20c03031b8c93a924ddefa0c6",
   "files": [
+    "app.js",
+    "catalog-order.test.js",
+    "index.html",
+    "order-revision.test.js",
     "release-intent.json",
-    "telegram-bot.js",
-    "tools/clinic-delivery-reminders.test.mjs",
-    "tools/telegram-cad.test.mjs"
+    "tools/clinic-work-options.test.mjs",
+    "work-catalog.js"
   ],
   "removals": []
 }

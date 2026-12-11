@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {requiresRestorationShade,restorationToothConflict,requiresRestorationMaterial,restorationMaterialError,restorationMaterialLabel,requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
+import {isLabImplantAnalog,requiresRestorationShade,restorationToothConflict,requiresRestorationMaterial,restorationMaterialError,restorationMaterialLabel,requiresImplantSystem,implantSystems,prostheticSelectionError,workCatalog,productionDaysForOrder,productionDaysForSelection,normalizeWorkCatalog,reorderCatalogService,reorderCatalogCategory,restoreBuiltInAdditionalWorkOptions,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,priceUnitsForSelection,estimateWork,siliconeKeySelectionError} from './work-catalog.js';
 import {orderVariantConstructionLabel,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 test('human-facing order ids use compact format while preserving readable suffix',()=>{
@@ -96,7 +96,7 @@ test('titanium base add-ons are complete visible cart items with an initial quan
  const action=source.slice(source.indexOf('function activeProstheticAddon('),source.indexOf('function addPlanningAddon('));
  for(const optionName of ['Титановое основание Geo Medi','Титановое основание Аналог']){
   const crown={work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[23,24],bridgeRanges:[],toothMode:'Одиночка'};
-  const context={requiresImplantSystem,implantSystems,workCatalog:structuredClone(workCatalog),isQuantityOnlyAdditionalWork,state:{orderVariants:[structuredClone(crown)]},currentVariantSaved:()=>true,currentVariant:()=>structuredClone(crown),workOptionName:o=>o.name,orderServiceCount:v=>v.length,allVariants:()=>context.state.orderVariants.length?context.state.orderVariants:[crown],notify:()=>{},resetCurrentVariant:()=>{},persistCurrentVariant:()=>{context.state.orderVariants.push(structuredClone(crown));return true}};
+  const context={isLabImplantAnalog,requiresImplantSystem,implantSystems,workCatalog:structuredClone(workCatalog),isQuantityOnlyAdditionalWork,state:{orderVariants:[structuredClone(crown)]},currentVariantSaved:()=>true,currentVariant:()=>structuredClone(crown),workOptionName:o=>o.name,orderServiceCount:v=>v.length,allVariants:()=>context.state.orderVariants.length?context.state.orderVariants:[crown],notify:()=>{},resetCurrentVariant:()=>{},persistCurrentVariant:()=>{context.state.orderVariants.push(structuredClone(crown));return true}};
   vm.createContext(context);vm.runInContext(declarations+'\n'+action,context);context.addProstheticAddon(optionName);assert.equal(context.state.orderVariants.length,1);context.toggleProstheticAddonTooth(23);context.state.prostheticAddonDraft.implantSystem='ADIN';context.confirmProstheticAddon();
   const cart=JSON.parse(vm.runInContext('JSON.stringify(state.orderVariants.filter(variantIsComplete))',context));
   assert.equal(cart.length,2);assert.deepEqual(cart[0],crown);assert.equal(cart[1].workOption,optionName);assert.equal(cart[1].units,1);assert.deepEqual(cart[1].selectedTeeth,[23]);
@@ -207,7 +207,7 @@ test('different restorations keep independent teeth in either selection order',(
  const reset=source.slice(source.indexOf('function resetCurrentVariant('),source.indexOf('function resetOrderDraft('));
  const removal=source.slice(source.indexOf('function removeOrderVariant(index){'),source.indexOf('function addCurrentOrderToCart()'));
  const create=()=>{
-  const context={state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},render:()=>{},currentProductionDays:()=>7,escapeHtml:String,workCatalog:[{name:'Протетика',options:['Абатмент','Другой абатмент','Титановое основание Geo Medi','Титановое основание Аналог']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
+  const context={isLabImplantAnalog,state:{work:'Реставрации',workOption:'',selectedTeeth:[],bridgeRanges:[],bridgeStart:null,toothMode:'Одиночка',currentVariantBase:null,orderVariants:[],form:{}},upperTeeth:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lowerTeeth:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38],variantIsComplete:v=>Boolean(v?.work&&v?.workOption&&v?.selectedTeeth?.length),currentSurgicalGuideIncluded:()=>false,isNoTeethSelection:()=>false,currentUsesJawSplit:()=>false,isSurgicalTemplate:()=>false,orderServiceCount:vs=>vs.length,notify:()=>{},render:()=>{},currentProductionDays:()=>7,escapeHtml:String,workCatalog:[{name:'Протетика',options:['Аналог имплантата (лабораторный)','Абатмент','Другой абатмент','Титановое основание Geo Medi','Титановое основание Аналог']},{name:'Дополнительные работы',options:['Силиконовый ключ']}],workOptionName:o=>o,refreshOrderBuilder:()=>{},notifyWithoutRender:()=>{}};
   context.requiresRestorationShade=requiresRestorationShade;context.requiresRestorationMaterial=requiresRestorationMaterial;context.restorationMaterialError=restorationMaterialError;context.requiresImplantSystem=requiresImplantSystem;context.implantSystems=implantSystems;context.isQuantityOnlyAdditionalWork=isQuantityOnlyAdditionalWork;
   context.siliconeKeySelectionError=siliconeKeySelectionError;
   vm.createContext(context);vm.runInContext(constants+'\n'+source.slice(source.indexOf('const currentVariant ='),source.indexOf('const variantSignature'))+projection+'\n'+reset+'\n'+actions+'\n'+addons+'\n'+teethActions+'\n'+removal,context);
@@ -266,6 +266,20 @@ test('different restorations keep independent teeth in either selection order',(
  accessory.toggleProstheticAddonTooth(26);assert.match(accessory.prostheticAddonEditor('Другой абатмент',1),/implant-system-select/);accessory.confirmProstheticAddon();assert.equal(accessory.cart().length,2);accessory.state.prostheticAddonDraft.implantSystem='ADIN';accessory.confirmProstheticAddon();
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21],[26]]);
  assert.deepEqual(accessory.cart().slice(1).map(v=>v.implantSystem),['Astra Tech EV','ADIN']);
+ const analog='Аналог имплантата (лабораторный)';
+ const independent=create();independent.chooseOrderWork('');
+ independent.addProstheticAddon(analog);independent.toggleProstheticAddonTooth(37);
+ independent.activeProstheticAddon().implantSystem='ADIN';independent.confirmProstheticAddon();
+ assert.deepEqual(independent.cart().map(v=>v.selectedTeeth),[[37]]);
+ independent.toggleProstheticAddonTooth(37);
+ assert.deepEqual(Array.from(independent.activeProstheticAddon().selectedTeeth),[]);
+ const overlap=create();overlap.clickTooth(21);overlap.addPriceOptionToCart(slav);
+ overlap.addProstheticAddon('Абатмент');overlap.toggleProstheticAddonTooth(21);overlap.activeProstheticAddon().implantSystem='ADIN';overlap.confirmProstheticAddon();
+ overlap.addProstheticAddon(analog);overlap.toggleProstheticAddonTooth(21);overlap.toggleProstheticAddonTooth(37);
+ overlap.activeProstheticAddon().implantSystem='ADIN';overlap.confirmProstheticAddon();
+ assert.deepEqual(overlap.cart().at(-1).selectedTeeth,[21,37]);
+ assert.equal(prostheticSelectionError(overlap.cart(),{requireTeeth:true,requireSystem:true}),'');
+ assert.match(prostheticSelectionError([...overlap.cart(),overlap.cart().at(-1)]),/уже выбран аналог/);
  const pmma='PMMA коронка CAD/CAM';
  for(const tooth of [17,11])accessory.clickTooth(tooth);
  accessory.addPriceOptionToCart(pmma);

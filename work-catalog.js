@@ -182,14 +182,24 @@ export function requiresImplantSystem(optionValue){
   return normalizeCatalogText(optionValue)===normalizeCatalogText('Титановое основание (Geo, Корея)')||Boolean(resolveWorkSelection('Протетика',optionValue).option);
 }
 
+export function isLabImplantAnalog(optionValue){
+  const {option}=resolveWorkSelection('Протетика',optionValue);
+  return [optionValue,option?.name,...(option?.aliases||[])].some(name=>
+    /^(?:лабораторный )?аналог имплант(?:а|ата|анта)(?: лабораторный)?$/.test(normalizeCatalogText(name))
+  );
+}
+
 export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false}={}){
-  const occupied=new Set();
+  const components=new Set(),analogs=new Set();
   for(const variant of variants||[]){
     if(!isProstheticVariant(variant))continue;
+    const analog=isLabImplantAnalog(variant.serviceId||variant.workOption);
+    const occupied=analog?analogs:components;
     const teeth=[...new Set((variant.selectedTeeth||[]).map(Number))];
     if(requireSystem&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для каждой комплектующей.';
     if(requireTeeth&&!teeth.length)return 'Выберите зубы для каждой комплектующей.';
     for(const tooth of teeth){
+      if(occupied.has(tooth)&&analog)return `Для зуба ${tooth} уже выбран аналог имплантата.`;
       if(occupied.has(tooth))return `Для зуба ${tooth} уже выбрана комплектующая. Удалите её, чтобы выбрать другую.`;
       occupied.add(tooth);
     }
