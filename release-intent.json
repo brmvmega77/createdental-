@@ -1,15 +1,14 @@
 {
-  "task": "Независимый выбор зубов для лабораторного аналога имплантата при создании и редактировании заказа",
-  "baseRelease": "20261210T153842Z-d35ade1cb10e",
-  "baseCommit": "d35ade1cb10ef1f20c03031b8c93a924ddefa0c6",
+  "task": "Выбор аналога только для зубов реставрации и автоподстановка системы по каждому зубу с ручной заменой",
+  "baseRelease": null,
+  "baseCommit": "79e44ad75d9ab73c713d9740ac6eb9b0cba604f9",
+  "publicationBlocker": "Актуальный серверный current.json недоступен. Перед выпуском сверить его commit с базой правки, указать точный baseRelease и повторить штатные проверки. Успешный check:scope подтверждает только область изменений относительно Git-базы, не принятую версию сервера.",
   "files": [
     "app.js",
     "catalog-order.test.js",
     "index.html",
-    "order-revision.test.js",
     "release-intent.json",
-    "tools/clinic-work-options.test.mjs",
-    "work-catalog.js"
+    "tools/clinic-work-options.test.mjs"
   ],
   "removals": []
 }
