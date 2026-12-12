@@ -267,19 +267,65 @@ test('different restorations keep independent teeth in either selection order',(
  assert.deepEqual(accessory.cart().map(v=>v.selectedTeeth),[[21,26],[21],[26]]);
  assert.deepEqual(accessory.cart().slice(1).map(v=>v.implantSystem),['Astra Tech EV','ADIN']);
  const analog='Аналог имплантата (лабораторный)';
+ // The direct menu entry cannot add analogs without selected restorations.
  const independent=create();independent.chooseOrderWork('');
  independent.addProstheticAddon(analog);independent.toggleProstheticAddonTooth(37);
- independent.activeProstheticAddon().implantSystem='ADIN';independent.confirmProstheticAddon();
- assert.deepEqual(independent.cart().map(v=>v.selectedTeeth),[[37]]);
- independent.toggleProstheticAddonTooth(37);
- assert.deepEqual(Array.from(independent.activeProstheticAddon().selectedTeeth),[]);
+ independent.setProstheticAddonSystem('ADIN',37);independent.confirmProstheticAddon();
+ assert.deepEqual(Array.from(independent.prostheticAddonTeeth(analog)),[]);
+ assert.deepEqual(independent.cart(),[]);
  const overlap=create();overlap.clickTooth(21);overlap.addPriceOptionToCart(slav);
  overlap.addProstheticAddon('Абатмент');overlap.toggleProstheticAddonTooth(21);overlap.activeProstheticAddon().implantSystem='ADIN';overlap.confirmProstheticAddon();
  overlap.addProstheticAddon(analog);overlap.toggleProstheticAddonTooth(21);overlap.toggleProstheticAddonTooth(37);
- overlap.activeProstheticAddon().implantSystem='ADIN';overlap.confirmProstheticAddon();
- assert.deepEqual(overlap.cart().at(-1).selectedTeeth,[21,37]);
+ assert.deepEqual(Array.from(overlap.activeProstheticAddon().selectedTeeth),[21]);
+ assert.equal(overlap.prostheticAddonSystem(overlap.activeProstheticAddon(),21),'ADIN');
+ overlap.confirmProstheticAddon();
+ assert.deepEqual(overlap.cart().at(-1).selectedTeeth,[21]);
  assert.equal(prostheticSelectionError(overlap.cart(),{requireTeeth:true,requireSystem:true}),'');
  assert.match(prostheticSelectionError([...overlap.cart(),overlap.cart().at(-1)]),/уже выбран аналог/);
+ overlap.toggleProstheticAddonTooth(21);assert.deepEqual(Array.from(overlap.activeProstheticAddon().selectedTeeth),[]);
+ // Systems are inherited by tooth, never from another tooth or for the whole order.
+ const scoped=create();[13,14,26].forEach(tooth=>scoped.clickTooth(tooth));scoped.addPriceOptionToCart(slav);
+ scoped.addProstheticAddon('Титановое основание Geo Medi');scoped.toggleProstheticAddonTooth(26);scoped.setProstheticAddonSystem('Ankylos');scoped.confirmProstheticAddon();
+ scoped.addProstheticAddon('Другой абатмент');scoped.toggleProstheticAddonTooth(13);scoped.setProstheticAddonSystem('ADIN');scoped.confirmProstheticAddon();
+ scoped.addProstheticAddon(analog);
+ assert.deepEqual(Array.from(scoped.prostheticAddonTeeth(analog)),[13,14,26]);
+ assert.deepEqual(Array.from(scoped.prostheticAddonEditor(analog,1).matchAll(/data-action="prosthetic-addon-tooth" data-value="(\d+)"/g),match=>Number(match[1])),[13,14,26]);
+ assert.equal(scoped.cart().length,3);assert.deepEqual(Array.from(scoped.activeProstheticAddon().selectedTeeth),[]);
+ [26,13,14,37].forEach(tooth=>scoped.toggleProstheticAddonTooth(tooth));
+ assert.deepEqual(Array.from(scoped.activeProstheticAddon().selectedTeeth),[13,14,26]);
+ assert.equal(scoped.prostheticAddonSystem(scoped.activeProstheticAddon(),26),'Ankylos');
+ assert.equal(scoped.prostheticAddonSystem(scoped.activeProstheticAddon(),13),'ADIN');
+ assert.equal(scoped.prostheticAddonSystem(scoped.activeProstheticAddon(),14),'');
+ scoped.confirmProstheticAddon();assert.equal(scoped.cart().length,3);
+ scoped.setProstheticAddonSystem('Ankylos',14);scoped.confirmProstheticAddon();
+ const mixedAnalogs=scoped.cart().filter(variant=>isLabImplantAnalog(variant.workOption));
+ assert.deepEqual(mixedAnalogs.map(variant=>[variant.implantSystem,variant.selectedTeeth]).sort(),[['ADIN',[13]],['Ankylos',[14,26]]]);
+ assert.ok(mixedAnalogs.every(variant=>variant.toothMode==='Одиночка'&&variant.bridgeRanges.length===0));
+ assert.equal(prostheticSelectionError(scoped.cart(),{requireTeeth:true,requireSystem:true}),'');
+ assert.deepEqual(scoped.cart().filter(variant=>!isLabImplantAnalog(variant.workOption)).map(variant=>variant.selectedTeeth),[[13,14,26],[26],[13]]);
+ // Manual corrections survive rendering and deselection/reselection of the tooth.
+ const overridden=create();[13,26].forEach(tooth=>overridden.clickTooth(tooth));overridden.addPriceOptionToCart(slav);
+ overridden.addProstheticAddon('Абатмент');overridden.toggleProstheticAddonTooth(26);overridden.setProstheticAddonSystem('Ankylos');overridden.confirmProstheticAddon();
+ overridden.addProstheticAddon(analog);overridden.toggleProstheticAddonTooth(26);overridden.setProstheticAddonSystem('Osstem',26);
+ overridden.prostheticAddonEditor(analog,1);overridden.toggleProstheticAddonTooth(26);overridden.toggleProstheticAddonTooth(26);overridden.toggleProstheticAddonTooth(13);
+ assert.equal(overridden.prostheticAddonSystem(overridden.activeProstheticAddon(),26),'Osstem');
+ assert.equal(overridden.prostheticAddonSystem(overridden.activeProstheticAddon(),13),'');
+ overridden.toggleProstheticAddonTooth(13);overridden.confirmProstheticAddon();
+ assert.equal(overridden.cart().at(-1).implantSystem,'Osstem');assert.equal(overridden.cart()[1].implantSystem,'Ankylos');
+ // A stale tooth in the draft cannot bypass the visible selection boundary.
+ const stale=create();stale.clickTooth(26);stale.addPriceOptionToCart(slav);stale.addProstheticAddon(analog);stale.toggleProstheticAddonTooth(26);stale.setProstheticAddonSystem('Ankylos',26);
+ stale.activeProstheticAddon().selectedTeeth.push(37);stale.confirmProstheticAddon();
+ assert.deepEqual(stale.cart().at(-1).selectedTeeth,[26]);
+ // Splitting an analog by system observes the ten-service limit atomically.
+ const limited=create();[13,26].forEach(tooth=>limited.clickTooth(tooth));limited.addPriceOptionToCart(slav);
+ for(let index=0;index<8;index++)limited.state.orderVariants.push({work:'Планирование и диагностика',workOption:'Wax up '+index,selectedTeeth:[11],bridgeRanges:[],toothMode:'Одиночка'});
+ limited.addProstheticAddon(analog);limited.toggleProstheticAddonTooth(13);limited.toggleProstheticAddonTooth(26);limited.setProstheticAddonSystem('ADIN',13);limited.setProstheticAddonSystem('Ankylos',26);
+ limited.confirmProstheticAddon();assert.equal(limited.cart().length,9);assert.ok(limited.cart().every(variant=>!isLabImplantAnalog(variant.workOption)));
+ limited.setProstheticAddonSystem('Ankylos',13);limited.confirmProstheticAddon();assert.equal(limited.cart().length,10);assert.deepEqual(limited.cart().at(-1).selectedTeeth,[13,26]);
+ // The direct entry reuses saved restoration teeth across separate service lines.
+ const direct=create();direct.clickTooth(26);direct.addPriceOptionToCart(slav);direct.clickTooth(13);direct.addPriceOptionToCart(zirconia);direct.chooseOrderWork('');
+ direct.addProstheticAddon(analog);assert.deepEqual(Array.from(direct.prostheticAddonTeeth(analog)).sort((a,b)=>a-b),[13,26]);
+ direct.toggleProstheticAddonTooth(26);direct.setProstheticAddonSystem('Ankylos',26);direct.confirmProstheticAddon();assert.deepEqual(direct.cart().at(-1).selectedTeeth,[26]);
  const pmma='PMMA коронка CAD/CAM';
  for(const tooth of [17,11])accessory.clickTooth(tooth);
  accessory.addPriceOptionToCart(pmma);

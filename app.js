@@ -1825,11 +1825,49 @@ function allowsProstheticAddons(variant){
   return variant.work==='Реставрации'&&Boolean(variant.workOption)&&!/рефрактор/iu.test(variant.workOption);
 }
 function prostheticAddonTeeth(optionName){
-  return isLabImplantAnalog(optionName)?[...upperTeeth,...lowerTeeth]:currentVariant().selectedTeeth;
+  const current=currentVariant();
+  if(!isLabImplantAnalog(optionName))return current.selectedTeeth;
+  const restorations=current.work?[current]:allVariants();
+  return [...new Set(restorations.filter(allowsProstheticAddons).flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b);
 }
 function prostheticOccupiedTeeth(optionName){
   const analog=isLabImplantAnalog(optionName);
   return new Set(allVariants().filter(variant=>variant.work==='Протетика'&&isLabImplantAnalog(variant.serviceId||variant.workOption)===analog).flatMap(variant=>variant.selectedTeeth||[]));
+}
+function inheritedProstheticSystem(tooth){
+  const systems=new Set(allVariants().filter(variant=>variant.work==='Протетика'&&!isLabImplantAnalog(variant.serviceId||variant.workOption)&&variant.selectedTeeth?.includes(tooth)&&implantSystems.includes(variant.implantSystem)).map(variant=>variant.implantSystem));
+  return systems.size===1?[...systems][0]:'';
+}
+function prostheticAddonSystem(draft,tooth){
+  return isLabImplantAnalog(draft.optionName)?draft.implantSystemsByTooth?.[tooth]??inheritedProstheticSystem(tooth):draft.implantSystem;
+}
+function setProstheticAddonSystem(value,tooth){
+  const draft=activeProstheticAddon();
+  if(!draft)return;
+  const system=implantSystems.includes(value)?value:'';
+  if(isLabImplantAnalog(draft.optionName)){
+    tooth=Number(tooth);
+    if(!draft.selectedTeeth.includes(tooth))return;
+    draft.implantSystemsByTooth||={};
+    draft.implantSystemsByTooth[tooth]=system;
+  }else draft.implantSystem=system;
+}
+function prostheticAddonSelectedTeeth(draft){
+  const occupied=prostheticOccupiedTeeth(draft.optionName),available=prostheticAddonTeeth(draft.optionName);
+  return draft.selectedTeeth.filter(tooth=>available.includes(tooth)&&!occupied.has(tooth));
+}
+function prostheticAddonGroups(draft,teeth){
+  const groups=new Map();
+  for(const tooth of teeth){
+    const system=prostheticAddonSystem(draft,tooth);
+    if(!groups.has(system))groups.set(system,[]);
+    groups.get(system).push(tooth);
+  }
+  return [...groups].map(([implantSystem,selectedTeeth])=>({work:'Протетика',workOption:draft.optionName,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth,implantSystem,...(isQuantityOnlySelection('Протетика',draft.optionName)?{units:selectedTeeth.length}:{})}));
+}
+function prostheticAddonCanConfirm(draft){
+  const teeth=prostheticAddonSelectedTeeth(draft);
+  return teeth.length>0&&teeth.every(tooth=>implantSystems.includes(prostheticAddonSystem(draft,tooth)))&&orderServiceCount(allVariants().filter(variantIsComplete))+prostheticAddonGroups(draft,teeth).length<=10;
 }
 function addProstheticAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Протетика'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
@@ -1839,7 +1877,7 @@ function addProstheticAddon(optionName){
   if(!option)return notify('Не удалось найти выбранную позицию протетики');
   if(!standalone&&!variantIsComplete(current))return notify('Сначала выберите зубы и исполнение текущей услуги');
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
-  state.prostheticAddonDraft={optionName,implantSystem:'',sourceSignature:variantSignature(current),selectedTeeth:[]};
+  state.prostheticAddonDraft={optionName,implantSystem:'',implantSystemsByTooth:{},sourceSignature:variantSignature(current),selectedTeeth:[]};
 }
 function toggleProstheticAddonTooth(tooth){
   const draft=activeProstheticAddon();
@@ -1849,33 +1887,37 @@ function toggleProstheticAddonTooth(tooth){
 function confirmProstheticAddon(){
   const draft=activeProstheticAddon(),current=currentVariant();
   if(!draft||(current.work&&!currentVariantSaved()))return notify('Выберите комплектующую заново');
-  const occupied=prostheticOccupiedTeeth(draft.optionName),available=prostheticAddonTeeth(draft.optionName);
-  const teeth=draft.selectedTeeth.filter(tooth=>available.includes(tooth)&&!occupied.has(tooth));
+  const teeth=prostheticAddonSelectedTeeth(draft);
   if(!teeth.length)return notify('Выберите зубы для комплектующей');
-  if(!implantSystems.includes(draft.implantSystem))return notify('Выберите систему имплантатов');
-  if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
-  const addon={work:'Протетика',workOption:draft.optionName,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth:[...teeth]};
-  addon.implantSystem=draft.implantSystem;
-  if(isQuantityOnlySelection(addon.work,addon.workOption))addon.units=teeth.length;
-  state.orderVariants=[...(state.orderVariants||[]),addon];
+  if(!teeth.every(tooth=>implantSystems.includes(prostheticAddonSystem(draft,tooth))))return notify('Выберите систему имплантатов для каждого зуба');
+  const addons=prostheticAddonGroups(draft,teeth);
+  if(orderServiceCount(allVariants().filter(variantIsComplete))+addons.length>10)return notify('В одном заказе можно добавить до 10 услуг');
+  state.orderVariants=[...(state.orderVariants||[]),...addons];
   draft.selectedTeeth=[];
   draft.implantSystem='';
-  notify('Комплектующая добавлена в заказ');
+  draft.implantSystemsByTooth={};
+  notify(addons.length===1?'Комплектующая добавлена в заказ':'Комплектующие добавлены в заказ');
 }
 function prostheticAddonEditor(optionName,index){
   const draft=activeProstheticAddon();
   if(!draft||draft.optionName!==optionName)return '';
-  const occupied=prostheticOccupiedTeeth(optionName),teeth=[...prostheticAddonTeeth(optionName)].sort((a,b)=>a-b);
-  const alreadyAdded=isLabImplantAnalog(optionName)?'Для этого зуба уже добавлен аналог имплантата':'Для этого зуба уже добавлена комплектующая';
+  const occupied=prostheticOccupiedTeeth(optionName),teeth=[...prostheticAddonTeeth(optionName)].sort((a,b)=>a-b),selected=prostheticAddonSelectedTeeth(draft),analog=isLabImplantAnalog(optionName);
+  const alreadyAdded=analog?'Для этого зуба уже добавлен аналог имплантата':'Для этого зуба уже добавлена комплектующая';
+  const limitReached=selected.length>0&&orderServiceCount(allVariants().filter(variantIsComplete))+prostheticAddonGroups(draft,selected).length>10;
+  const systemField=tooth=>{
+    const system=prostheticAddonSystem(draft,tooth),label=analog?`Система имплантатов · зуб ${tooth}`:'Система имплантатов';
+    return `<label class="prosthetic-field"><span class="prosthetic-label">${label}</span><select class="implant-system-select" ${analog?`data-prosthetic-tooth="${tooth}"`:''} aria-label="${label}" required ${selected.length?'':'disabled'}><option value="" disabled hidden ${system?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===system?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>`;
+  };
   return `<div class="prosthetic-tooth-editor" id="prosthetic-addon-editor-${index}">
     <div class="prosthetic-fields">
-      <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${draft.selectedTeeth.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${draft.selectedTeeth.includes(tooth)}" ${occupied.has(tooth)?`disabled title="${alreadyAdded}"`:''}>${tooth}</button>`).join('')}</div>${teeth.some(tooth=>occupied.has(tooth))? `<small>${isLabImplantAnalog(optionName)?'На зачёркнутые зубы уже добавлен аналог имплантата.':'Зачёркнутые зубы уже имеют комплектующую.'}</small>`:''}</div>
-      <label class="prosthetic-field"><span class="prosthetic-label">Система имплантатов</span><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>
+      <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${selected.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${selected.includes(tooth)}" ${occupied.has(tooth)?`disabled title="${alreadyAdded}"`:''}>${tooth}</button>`).join('')}</div>${!teeth.length?'<small>Сначала отметьте зубы и добавьте реставрацию.</small>':''}${teeth.some(tooth=>occupied.has(tooth))? `<small>${analog?'На зачёркнутые зубы уже добавлен аналог имплантата.':'Зачёркнутые зубы уже имеют комплектующую.'}</small>`:''}</div>
+      ${analog?`<div class="prosthetic-field">${selected.length?selected.map(systemField).join(''):'<span class="prosthetic-label">Система имплантатов</span><small>Выберите зубы для аналога.</small>'}</div>`:systemField()}
     </div>
     <div class="prosthetic-tooth-actions">
       <button type="button" data-action="prosthetic-addon-cancel">Отмена</button>
-      <button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&implantSystems.includes(draft.implantSystem)?'':'disabled'}>Добавить в заказ</button>
+      <button type="button" data-action="prosthetic-addon-confirm" ${prostheticAddonCanConfirm(draft)?'':'disabled'}>Добавить в заказ</button>
     </div>
+    ${limitReached?'<small>В одном заказе можно добавить до 10 услуг. Аналоги разных систем добавляются отдельными позициями.</small>':''}
   </div>`;
 }
 function addPlanningAddon(optionName){
@@ -2345,9 +2387,9 @@ document.addEventListener('change',async event=>{
   if(event.target.matches('.implant-system-select')){
     const draft=activeProstheticAddon();
     if(!draft)return;
-    draft.implantSystem=implantSystems.includes(event.target.value)?event.target.value:'';
+    setProstheticAddonSystem(event.target.value,event.target.dataset.prostheticTooth);
     const confirm=event.target.closest('.prosthetic-tooth-editor').querySelector('[data-action="prosthetic-addon-confirm"]');
-    confirm.disabled=!draft.selectedTeeth.length||!draft.implantSystem;
+    confirm.disabled=!prostheticAddonCanConfirm(draft);
     return;
   }
   if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;
