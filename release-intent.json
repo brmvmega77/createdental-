@@ -1,14 +1,47 @@
 {
-  "task": "Выбор аналога только для зубов реставрации и автоподстановка системы по каждому зубу с ручной заменой",
+  "task": "Необязательная финальная ОТК, препрод перед CAD, цвет только для реставраций и аналог имплантата как дополнение на выбранных зубах с автоподстановкой системы",
   "baseRelease": null,
   "baseCommit": "79e44ad75d9ab73c713d9740ac6eb9b0cba604f9",
-  "publicationBlocker": "Актуальный серверный current.json недоступен. Перед выпуском сверить его commit с базой правки, указать точный baseRelease и повторить штатные проверки. Успешный check:scope подтверждает только область изменений относительно Git-базы, не принятую версию сервера.",
+  "publicationBlocker": "Актуальный серверный /root/create-dental-release-control/current.json и SSH-подключение недоступны. Перед выпуском сверить его commit с базой правки, перенести изменения при необходимости, указать точный baseRelease и повторить штатные проверки и упаковку. check:scope подтверждает область изменений относительно Git-базы, не принятую версию сервера.",
   "files": [
     "app.js",
     "catalog-order.test.js",
+    "flow-rules.js",
     "index.html",
+    "lab-orders.js",
+    "order-revision.js",
+    "production-routes.js",
+    "production-routes.test.js",
     "release-intent.json",
-    "tools/clinic-work-options.test.mjs"
+    "server.js",
+    "technician.js",
+    "tools/chief-order-form.test.mjs",
+    "tools/clinic-draft-upload.test.mjs",
+    "tools/clinic-work-options.test.mjs",
+    "tools/optional-quality.test.mjs",
+    "tools/order-creation-loading.test.mjs",
+    "tools/order-shade-analog-api.test.mjs",
+    "tools/production-flexible-stages.test.mjs",
+    "tools/urgent-work-api.test.mjs",
+    "work-catalog.js",
+    "worker.js"
   ],
-  "removals": []
+  "removals": [],
+  "requestedBehaviorChanges": [
+    {
+      "area": "Главный список видов работ",
+      "change": "Убрана самостоятельная кнопка лабораторного аналога; услуга сохранена в дополнениях к реставрациям и в истории заказов.",
+      "reason": "Прямой запрос пользователя: убрать лабораторный аналог из главного раздела."
+    },
+    {
+      "area": "Производственный маршрут",
+      "change": "Финальная ОТК стала отключаемой; стандартные маршруты и промежуточные проверки специалистов сохраняются.",
+      "reason": "Прямой запрос пользователя: включить возможность убирать ОТК в настройках производства."
+    },
+    {
+      "area": "Цвет заказа",
+      "change": "Без реставраций автоматически сохраняется «Не требуется»; реставрации и смешанные заказы требуют оттенок.",
+      "reason": "Прямой запрос пользователя: цвет необходим только для реставраций."
+    }
+  ]
 }

@@ -34,7 +34,7 @@ export const productionFlowContexts = [
   {id:'restorationDigital',label:'Реставрации · цифра',shortLabel:'Реставрации · цифра'},
   {id:'restorationAnalog',label:'Реставрации · аналог',shortLabel:'Реставрации · аналог'}
 ];
-export const requiredProductionStageIds = ['intake','quality','delivery','done'];
+export const requiredProductionStageIds = ['intake','delivery','done'];
 export const optionalProductionStageIds = productionStageDefinitions.map(stage=>stage.id).filter(id=>!requiredProductionStageIds.includes(id));
 
 const contextIsRestoration = context => String(context||'').startsWith('restoration');
@@ -58,7 +58,8 @@ export function normalizeProductionFlow(flow, fallback=[]){
   const allowed=new Set(productionStageDefinitions.map(stage=>stage.id));
   const unique=[];
   for(const id of source){const value=String(id||'');if(allowed.has(value)&&!unique.includes(value))unique.push(value)}
-  return ['intake',...unique.filter(id=>!requiredProductionStageIds.includes(id)),'quality','delivery','done'];
+  // Final QC is optional, but when enabled it remains after every specialist.
+  return ['intake',...unique.filter(id=>!requiredProductionStageIds.includes(id)&&id!=='quality'),...(unique.includes('quality')?['quality']:[]),'delivery','done'];
 }
 
 export function orderServices(order = {}) {
@@ -203,7 +204,7 @@ export function routeForOrder(order = {}) {
 
 export function nextProductionRole(order = {}) {
   const route = routeForOrder(order);
-  return route.flow.slice(route.flow.indexOf('cam')+1).find(id=>['category1','esthetic','cad','preprod','quality'].includes(id))||'quality';
+  return route.flow.slice(route.flow.indexOf('cam')+1).find(id=>['category1','esthetic','cad','preprod','quality','delivery'].includes(id))||'delivery';
 }
 
 

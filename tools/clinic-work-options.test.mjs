@@ -20,14 +20,16 @@ test('clinic work menu hides standalone prosthetics without removing its shared 
  for(const category of catalog.filter(item=>item.name!=='Протетика'))assert.ok(html.includes(`data-value="${category.name}"`));
  assert.ok(catalog.find(item=>item.name==='Протетика').options.length);
 });
-test('a configured lab analog is directly accessible from the clinic work menu',()=>{
+test('a configured lab analog is available as a crown addition but not a main work category',()=>{
  const name='Аналог имплантата (лабораторный)';
  const {html,context}=chooser('','',{name,price:1850});
- assert.ok(html.includes('data-action="add-prosthetic-addon" data-value="'+name+'"'));
+ assert.doesNotMatch(html,/data-action="add-prosthetic-addon"/);
  assert.doesNotMatch(html,/data-value="Титановое основание Аналог"/);
  assert.deepEqual(Array.from(context.prostheticAddonTeeth(name)),[]);
+ const addition=chooser('Реставрации','PMMA коронка CAD/CAM',{name,price:1850});
+ assert.ok(addition.html.includes('data-action="add-prosthetic-addon" data-value="'+name+'"'));
 });
-test('direct analog entry offers only teeth of saved eligible restorations',()=>{
+test('main work selection does not expose an analog editor even when restorations are saved',()=>{
  const saved=[
   {work:'Реставрации',workOption:'PMMA коронка CAD/CAM',selectedTeeth:[13,26]},
   {work:'Реставрации',workOption:'Цирконий',selectedTeeth:[14]},
@@ -35,7 +37,8 @@ test('direct analog entry offers only teeth of saved eligible restorations',()=>
   {work:'Планирование и диагностика',workOption:'Wax up',selectedTeeth:[37]},
  ];
  const {context}=chooser('','',undefined,saved);
- assert.deepEqual(Array.from(context.prostheticAddonTeeth('Аналог имплантата (лабораторный)')).sort((a,b)=>a-b),[13,14,26]);
+ assert.deepEqual(Array.from(context.prostheticAddonTeeth('Аналог имплантата (лабораторный)')),[]);
+ assert.doesNotMatch(context.workChooser(),/data-action="add-prosthetic-addon"|prosthetic-tooth-editor/);
 });
 test('refractory restoration has no crown additions; other restorations still offer components',()=>{
  for(const name of ['Реставрация на рефракторе','Коронка, винир на рефракторе']){
