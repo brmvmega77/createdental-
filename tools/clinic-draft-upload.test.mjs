@@ -126,7 +126,7 @@ test('clinic uploads are private and durable until placed in a single order, wit
   }
   const saved=expectStatus(result,200).saved;
   assert.equal(saved.length,1);
-  assert.equal(saved[0].shade,'');
+  assert.equal(saved[0].shade,'Не требуется');
   assert(!Object.hasOwn(saved[0],'draftUploadIds'));
   expectStatus(await api('/api/portal/orders','own','PUT',[draftOrder('CD-REUSE','own',ids),saved[0]]),409);
   expectStatus(await api('/api/orders/CD-FILES/files','other'),404);

@@ -11,11 +11,11 @@ import { seedOrders } from './seed-orders.js?v=mobile-fast-1';
 import {portalToken,setPortalToken,clearPortalToken,loadPortal,loadPortalSection,savePortal,authRequest,uploadOrderFile,uploadClinicDraftFile,discardClinicDraftFile,loadOrderFiles,loadOrderFilePreview,acceptDelivery,requestOrderRework,uploadClinicMessageFile,downloadClinicMessageFile,decideCadReview,loadCadReviewHtml,loadCadPreviewSource} from './portal-client.js?v=delivery-receipt-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
 import {notificationCenterMarkup,refreshNotificationCenter,markNotificationCenterRead,toggleNotificationCenter,closeNotificationCenter,notificationCenterState} from './notification-center.js?v=preprod-notifications-20261119-2';
-import {implantSystems,isLabImplantAnalog,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,requiresRestorationMaterial,restorationToothConflict,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
+import {implantSystems,isLabImplantAnalog,implantAnalogRestorationTeeth,prostheticSelectionError,restorationMaterialLabel,restorationShadeGroups,restorationMaterials,requiresRestorationShade,normalizeOrderShade,restorationShadeError,requiresRestorationMaterial,restorationToothConflict,restorationMaterialError,workCatalog,rubles,productionDaysForOrder,earliestDueDateForOrder,isoDateLocal,estimateWork,priceUnitsForSelection,isAdditionalJawSelection,isQuantityOnlyAdditionalWork,siliconeKeySelectionError,promoPricingEnabled,promoPriceForSelection} from './work-catalog.js';
 import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
 import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkTypes,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent,resolveOrderId} from './order-list-utils.js?v=timeline-parity-1';
 import {productionStages,compactStageLabel,clinicOrderStatus,clinicStatusPhase,clinicStatusTabs} from './production-stages.js?v=clinic-status-2';
-import {routeForOrder} from './production-routes.js?v=service-routing-1';
+import {routeForOrder} from './production-routes.js?v=order-production-20261213-1';
 import {SURGICAL_TEMPLATE_CATEGORY,SURGICAL_SOCKET_OPTION,SURGICAL_SOCKETS_PER_JAW,adjustSurgicalSockets,isSurgicalTemplate,isSurgicalSocket,hasSurgicalJaw,maxSurgicalSockets,surgicalVariantUnits,groupSurgicalSockets} from '/assets/surgical-template-utils.js?v=surgical-sockets-3';
 import './location-assist.js?v=country-cities-1';
 
@@ -1028,7 +1028,7 @@ function shadeSelectInput(){
   const label=value||'Выберите цвет / оттенок';
   const choice=o=>`<button type="button" class="vita-picker-option${value===o?' selected':''}" data-action="shade-option" data-value="${escapeHtml(o)}" aria-pressed="${value===o}">${escapeHtml(o)}</button>`;
   const customValue=value&&value!=='Не требуется'&&!restorationShadeGroups.some(([,shades])=>shades.includes(value));
-  return `<div class="shade-select" data-shade-select data-field="shade"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="${escapeHtml(value?`Цвет реставрации: ${value}`:label)}"><span>${escapeHtml(label)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${restorationShadeGroups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${customValue?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}<div class="vita-picker-none">${choice('Не требуется')}</div></div></dialog></div>`;
+  return `<div class="shade-select" data-shade-select data-field="shade"><button type="button" class="shade-select-trigger" data-action="shade-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="${escapeHtml(value?`Цвет реставрации: ${value}`:label)}"><span>${escapeHtml(label)}</span>${icon('chevron-down',18)}</button><dialog class="vita-picker" aria-labelledby="vita-picker-title"><header class="vita-picker-header"><h3 id="vita-picker-title">Цвет реставрации</h3><button type="button" class="vita-picker-close" data-action="shade-close" aria-label="Закрыть выбор оттенка">${icon('x',20)}</button></header><div class="vita-picker-body">${restorationShadeGroups.map(([name,shades])=>`<section class="vita-picker-group" aria-label="${name}"><h4>${name}</h4><div class="vita-picker-grid">${shades.map(choice).join('')}</div></section>`).join('')}${customValue?`<section class="vita-picker-group"><h4>Текущий оттенок</h4>${choice(value)}</section>`:''}</div></dialog></div>`;
 }
 const activeClinicDoctors=()=> (clinicRecord()?.doctors||[]).filter(item=>item.active!==false);
 function doctorChoice(){
@@ -1048,10 +1048,8 @@ function workChooser(){
   const work=selectedWork();
   const prostheticCategory=workCatalog.find(item=>item.name==='Протетика');
   if(!work){
-    const analog=prostheticCategory?.options.find(option=>isLabImplantAnalog(workOptionName(option)));
-    const name=analog&&workOptionName(analog);
     const categories=workCatalog.filter(item=>item!==prostheticCategory).map(item=>`<button type="button" data-action="work" data-value="${escapeHtml(item.name)}">${escapeHtml(item.name)}</button>`).join('');
-    return `<div class="order-work-grid">${categories}${name?`<button type="button" data-action="add-prosthetic-addon" data-value="${escapeHtml(name)}" aria-expanded="${activeProstheticAddon()?.optionName===name}">${escapeHtml(name)}</button>`:''}</div>${name?prostheticAddonEditor(name,'analog'):''}`;
+    return `<div class="order-work-grid">${categories}</div>`;
   }
   if(!work.options.length)return `<div class="work-detail"><button type="button" class="work-back" data-action="work-back">← Все виды работ</button><div class="work-current"><strong>${escapeHtml(work.name)}</strong><small>Категория выбрана</small>${cartButton('',currentVariantSaved())}</div></div>`;
   const extraCategory=workCatalog.find(item=>item.name==='Дополнительные работы');
@@ -1196,6 +1194,10 @@ function releaseClinicDraftFile(item,{attached=false}={}){
 function draftNeedsShade(){
   return allVariants().filter(variantIsComplete).some(requiresRestorationShade);
 }
+function syncDraftShade(){
+  state.form.shade=normalizeOrderShade(allVariants().filter(variantIsComplete),state.form.shade);
+  return state.form.shade;
+}
 function restorationFields(){
   const current=currentVariant();
   const materials=current.restorationMaterialsByTooth||{};
@@ -1210,6 +1212,7 @@ function restorationFields(){
   return `<section class="prosthetic-addons"><div class="prosthetic-addons-heading"><h3>Материал реставрации</h3><p>${hint}</p></div>${cards?`<div class="prosthetic-addon-list">${cards}</div>`:''}</section>`;
 }
 function extraStep(){
+  syncDraftShade();
   const deadline=field('Желаемый срок готовности',`<div class="order-deadline-choice">${datePickerControl('due')}
     <button type="button" class="btn outline urgency-choice ${state.form.urgent?'selected':''}" data-action="urgent-open">${state.form.urgent?'Срочная работа +'+currentUrgencyPercent()+'%':'Срочная работа'}</button>
     </div>${state.form.urgent?'<small class="hint">Срок будет подтверждён главным техником.</small>':''}`);
@@ -1230,7 +1233,7 @@ function extraStep(){
         </div>
         ${comment}
       </div>
-      ${draftNeedsShade()?`<div class="order-extra-column order-shade-material">${field('Цвет / оттенок · обязательно',shadeSelectInput())}</div>`:''}
+      <div class="order-extra-column order-shade-material">${field(draftNeedsShade()?'Цвет / оттенок · обязательно':'Цвет / оттенок',draftNeedsShade()?shadeSelectInput():'<input value="Не требуется" aria-label="Цвет / оттенок" readonly>')}</div>
     </div>${urgentWorkDialog()}`;
 }
 function urgentWorkDialog(){
@@ -1260,9 +1263,10 @@ function confirmStep(){
     return `<div class="confirmation-service-row"><span>Услуга ${index+1}</span><strong>${escapeHtml(serviceLabel)} · сумма ${promoPriceMarkup(serviceStandardTotal,serviceTotal)}</strong><small>${escapeHtml(serviceTeethLabel)}</small>${variant.implantSystem?`<small>Система: ${escapeHtml(variant.implantSystem)}</small>`:''}${restorationMaterialLabel(variant)?`<small>Материал: ${escapeHtml(restorationMaterialLabel(variant))}</small>`:''}</div>`;
   }).join('');
   const allTeeth=[...new Set(variants.flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b);
-  return `<h2>Проверьте данные заказа</h2><div class="confirmation"><div>${allTeeth.length?toothChart(false,allTeeth,[]):`<div class="no-teeth-confirmation">Номера зубов не требуются</div>`}</div><div class="summary-list"><div><span>Пациент</span><strong>${escapeHtml(patientFullName(state.form))}</strong></div><div><span>Врач</span><strong>${escapeHtml(activeClinicDoctors().find(item=>item.id===state.form.doctorId)?.name||'Не указан')}</strong></div>${state.form.birth?`<div><span>Дата рождения</span><strong>${escapeHtml(state.form.birth.split('-').reverse().join('.'))}</strong></div>`:''}<div><span>Тип работы</span><strong>${state.form.orderType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Заказы</span><strong>${orderCount}</strong></div><div><span>Услуги</span><strong>${groups.length}</strong></div><div><span>Зубы</span><strong>${escapeHtml(allTeeth.join(', ')||'Не выбираются')}</strong></div>${serviceRows}${activePromoCode?`<div><span>Промокод</span><strong>${escapeHtml(activePromoCode)}</strong></div>`:''}<div><span>Желаемый срок</span><strong>${escapeHtml(state.form.due?state.form.due.split('-').reverse().join('.'):orderDateLabel(''))}</strong></div>${promoSummaryMarkup()}<div><span>Услуги без доставки</span><strong>${escapeHtml(serviceSubtotalText())}</strong></div><div><span>Доставка</span><strong>${escapeHtml(deliveryFeeText())}</strong></div>${urgencySummaryMarkup()}<div><span>Итого с доставкой</span><strong>${escapeHtml(totalOrderEstimateText())}</strong></div>${variants.some(requiresRestorationShade)?`<div><span>Цвет</span><strong>${escapeHtml(state.form.shade)}</strong></div>`:''}<div><span>Комментарий</span><strong>${escapeHtml(state.form.comment||'—')}</strong></div><div><span>Файлы</span><strong>${state.uploaded.length}</strong></div>${attachmentTiles()}</div></div>`;
+  return `<h2>Проверьте данные заказа</h2><div class="confirmation"><div>${allTeeth.length?toothChart(false,allTeeth,[]):`<div class="no-teeth-confirmation">Номера зубов не требуются</div>`}</div><div class="summary-list"><div><span>Пациент</span><strong>${escapeHtml(patientFullName(state.form))}</strong></div><div><span>Врач</span><strong>${escapeHtml(activeClinicDoctors().find(item=>item.id===state.form.doctorId)?.name||'Не указан')}</strong></div>${state.form.birth?`<div><span>Дата рождения</span><strong>${escapeHtml(state.form.birth.split('-').reverse().join('.'))}</strong></div>`:''}<div><span>Тип работы</span><strong>${state.form.orderType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Заказы</span><strong>${orderCount}</strong></div><div><span>Услуги</span><strong>${groups.length}</strong></div><div><span>Зубы</span><strong>${escapeHtml(allTeeth.join(', ')||'Не выбираются')}</strong></div>${serviceRows}${activePromoCode?`<div><span>Промокод</span><strong>${escapeHtml(activePromoCode)}</strong></div>`:''}<div><span>Желаемый срок</span><strong>${escapeHtml(state.form.due?state.form.due.split('-').reverse().join('.'):orderDateLabel(''))}</strong></div>${promoSummaryMarkup()}<div><span>Услуги без доставки</span><strong>${escapeHtml(serviceSubtotalText())}</strong></div><div><span>Доставка</span><strong>${escapeHtml(deliveryFeeText())}</strong></div>${urgencySummaryMarkup()}<div><span>Итого с доставкой</span><strong>${escapeHtml(totalOrderEstimateText())}</strong></div><div><span>Цвет</span><strong>${escapeHtml(normalizeOrderShade(variants,state.form.shade))}</strong></div><div><span>Комментарий</span><strong>${escapeHtml(state.form.comment||'—')}</strong></div><div><span>Файлы</span><strong>${state.uploaded.length}</strong></div>${attachmentTiles()}</div></div>`;
 }
 function newOrder(){
+  syncDraftShade();
   clinicPricingMarkupPending=false;
   const previousBuilder=state.step===1?document.querySelector('.order-builder-wizard'):null;
   const scrollPosition=previousBuilder?{left:window.scrollX,top:window.scrollY}:null;
@@ -1718,11 +1722,11 @@ async function loadPortalView(background){
   const data=await loadPortal('compact');
   if(pauseBackgroundRefresh())return;
   if(data.user.role==='technician'&&!technicianCabinet){
-      const {createTechnicianCabinet}=await import('./technician.js?v=group-production-1');
+      const {createTechnicianCabinet}=await import('./technician.js?v=order-production-20261213-1');
     technicianCabinet=createTechnicianCabinet({root:()=>$('#app'),orders,assets,logo,icon,toothChart,jaws:{upper:upperTeeth,lower:lowerTeeth},bridgeRange,variantUsesJawSplit,variantNeedsNoTeeth,isActive:()=>state.role==='technician',currentUser:()=>portalUser,orderHistory:()=>portalHistory,clientRequests:()=>portalClientRequests,tasks:()=>portalTasks,deliverySettings:()=>({...deliverySettings}),onDeliverySettingsUpdate:settings=>{deliverySettings={...defaultDeliverySettings,...settings}},promoCodes:()=>portalPromoCodes,onPromoCodesUpdate:items=>{portalPromoCodes=structuredClone(items)},onUserUpdate:user=>{portalUser=user}});
   }
   if(data.user.role==='worker'&&!workerCabinet){
-    const {createWorkerCabinet}=await import('./worker.js?v=group-production-1');
+    const {createWorkerCabinet}=await import('./worker.js?v=order-production-20261213-1');
     workerCabinet=createWorkerCabinet({chiefVisitBar,root:()=>$('#app'),orders,assets,logo,icon,toothChart,isActive:()=>state.role==='worker',currentUser:()=>portalUser,orderHistory:()=>portalHistory,tasks:()=>portalTasks,onUserUpdate:user=>{portalUser=user}});
   }
   applyPortalData(data);
@@ -1741,7 +1745,7 @@ async function loadPortalView(background){
     }).catch(()=>{});
   }
 }
-function currentOrderDraft(){return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
+function currentOrderDraft(){syncDraftShade();return {form:{...state.form},variants:allVariants().filter(variantIsComplete).map(variant=>({...variant,bridgeRanges:variant.bridgeRanges.map(range=>[...range]),selectedTeeth:[...variant.selectedTeeth]})),uploaded:[...state.uploaded],estimate:totalOrderEstimateText()}}
 function resetCurrentVariant(keepWork=false){
   if(!keepWork){
     state.work='';state.toothMode='Одиночка';state.selectedTeeth=[];
@@ -1754,12 +1758,14 @@ function resetOrderDraft({attached=false}={}){state.uploaded.forEach(item=>relea
 function persistCurrentVariant(){
   const variant=currentVariant();
   if(!variantIsComplete(variant)||variant.toothMode==='Мост'&&state.bridgeStart)return false;
+  const previousTeeth=implantAnalogRestorationTeeth(state.orderVariants||[]);
   const index=currentVariantBaseIndex();
   if(index>=0)state.orderVariants[index]=cloneVariant(variant);
   else if(!currentVariantSaved()&&!currentSurgicalGuideIncluded()){
     if(orderServiceCount(state.orderVariants||[])>=10){notify('В одном заказе можно добавить до 10 услуг');return false;}
     state.orderVariants=[...(state.orderVariants||[]),cloneVariant(variant)];
   }
+  reconcileImplantAnalogTeeth(previousTeeth);
   state.currentVariantBase=cloneVariant(variant);return true;
 }
 function addOrderVariant(){
@@ -1819,27 +1825,64 @@ function activeProstheticAddon(){
   const draft=state.prostheticAddonDraft;
   const current=currentVariant();
   if(!draft||draft.sourceSignature!==variantSignature(current))return null;
-  return allowsProstheticAddons(current)||(!current.work&&isLabImplantAnalog(draft.optionName))?draft:null;
+  return allowsProstheticAddons(current)?draft:null;
 }
 function allowsProstheticAddons(variant){
   return variant.work==='Реставрации'&&Boolean(variant.workOption)&&!/рефрактор/iu.test(variant.workOption);
 }
 function prostheticAddonTeeth(optionName){
-  return isLabImplantAnalog(optionName)?[...upperTeeth,...lowerTeeth]:currentVariant().selectedTeeth;
+  const current=currentVariant();
+  if(!isLabImplantAnalog(optionName))return current.selectedTeeth;
+  const restorations=current.work?[current]:[];
+  return [...new Set(restorations.filter(allowsProstheticAddons).flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b);
 }
 function prostheticOccupiedTeeth(optionName){
   const analog=isLabImplantAnalog(optionName);
   return new Set(allVariants().filter(variant=>variant.work==='Протетика'&&isLabImplantAnalog(variant.serviceId||variant.workOption)===analog).flatMap(variant=>variant.selectedTeeth||[]));
 }
+function inheritedProstheticSystem(tooth){
+  const systems=new Set(allVariants().filter(variant=>variant.work==='Протетика'&&!isLabImplantAnalog(variant.serviceId||variant.workOption)&&variant.selectedTeeth?.includes(tooth)&&implantSystems.includes(variant.implantSystem)).map(variant=>variant.implantSystem));
+  return systems.size===1?[...systems][0]:'';
+}
+function prostheticAddonSystem(draft,tooth){
+  return isLabImplantAnalog(draft.optionName)?draft.implantSystemsByTooth?.[tooth]??inheritedProstheticSystem(tooth):draft.implantSystem;
+}
+function setProstheticAddonSystem(value,tooth){
+  const draft=activeProstheticAddon();
+  if(!draft)return;
+  const system=implantSystems.includes(value)?value:'';
+  if(isLabImplantAnalog(draft.optionName)){
+    tooth=Number(tooth);
+    if(!draft.selectedTeeth.includes(tooth))return;
+    draft.implantSystemsByTooth||={};
+    draft.implantSystemsByTooth[tooth]=system;
+  }else draft.implantSystem=system;
+}
+function prostheticAddonSelectedTeeth(draft){
+  const occupied=prostheticOccupiedTeeth(draft.optionName),available=prostheticAddonTeeth(draft.optionName);
+  return draft.selectedTeeth.filter(tooth=>available.includes(tooth)&&!occupied.has(tooth));
+}
+function prostheticAddonGroups(draft,teeth){
+  const groups=new Map();
+  for(const tooth of teeth){
+    const system=prostheticAddonSystem(draft,tooth);
+    if(!groups.has(system))groups.set(system,[]);
+    groups.get(system).push(tooth);
+  }
+  return [...groups].map(([implantSystem,selectedTeeth])=>({work:'Протетика',workOption:draft.optionName,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth,implantSystem,...(isQuantityOnlySelection('Протетика',draft.optionName)?{units:selectedTeeth.length}:{})}));
+}
+function prostheticAddonCanConfirm(draft){
+  const teeth=prostheticAddonSelectedTeeth(draft);
+  return teeth.length>0&&teeth.every(tooth=>implantSystems.includes(prostheticAddonSystem(draft,tooth)))&&orderServiceCount(allVariants().filter(variantIsComplete))+prostheticAddonGroups(draft,teeth).length<=10;
+}
 function addProstheticAddon(optionName){
   const category=workCatalog.find(item=>item.name==='Протетика'),option=category?.options.find(item=>workOptionName(item)===optionName),current=currentVariant();
-  const standalone=!current.work&&isLabImplantAnalog(optionName);
-  if(!standalone&&(!allowsProstheticAddons(current)||!currentVariantSaved()))return;
+  if(!allowsProstheticAddons(current)||!currentVariantSaved())return;
   if(activeProstheticAddon()?.optionName===optionName){state.prostheticAddonDraft=null;return}
   if(!option)return notify('Не удалось найти выбранную позицию протетики');
-  if(!standalone&&!variantIsComplete(current))return notify('Сначала выберите зубы и исполнение текущей услуги');
+  if(!variantIsComplete(current))return notify('Сначала выберите зубы и исполнение текущей услуги');
   if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
-  state.prostheticAddonDraft={optionName,implantSystem:'',sourceSignature:variantSignature(current),selectedTeeth:[]};
+  state.prostheticAddonDraft={optionName,implantSystem:'',implantSystemsByTooth:{},sourceSignature:variantSignature(current),selectedTeeth:[]};
 }
 function toggleProstheticAddonTooth(tooth){
   const draft=activeProstheticAddon();
@@ -1849,33 +1892,37 @@ function toggleProstheticAddonTooth(tooth){
 function confirmProstheticAddon(){
   const draft=activeProstheticAddon(),current=currentVariant();
   if(!draft||(current.work&&!currentVariantSaved()))return notify('Выберите комплектующую заново');
-  const occupied=prostheticOccupiedTeeth(draft.optionName),available=prostheticAddonTeeth(draft.optionName);
-  const teeth=draft.selectedTeeth.filter(tooth=>available.includes(tooth)&&!occupied.has(tooth));
+  const teeth=prostheticAddonSelectedTeeth(draft);
   if(!teeth.length)return notify('Выберите зубы для комплектующей');
-  if(!implantSystems.includes(draft.implantSystem))return notify('Выберите систему имплантатов');
-  if(orderServiceCount(allVariants().filter(variantIsComplete))+1>10)return notify('В одном заказе можно добавить до 10 услуг');
-  const addon={work:'Протетика',workOption:draft.optionName,toothMode:'Одиночка',bridgeRanges:[],selectedTeeth:[...teeth]};
-  addon.implantSystem=draft.implantSystem;
-  if(isQuantityOnlySelection(addon.work,addon.workOption))addon.units=teeth.length;
-  state.orderVariants=[...(state.orderVariants||[]),addon];
+  if(!teeth.every(tooth=>implantSystems.includes(prostheticAddonSystem(draft,tooth))))return notify('Выберите систему имплантатов для каждого зуба');
+  const addons=prostheticAddonGroups(draft,teeth);
+  if(orderServiceCount(allVariants().filter(variantIsComplete))+addons.length>10)return notify('В одном заказе можно добавить до 10 услуг');
+  state.orderVariants=[...(state.orderVariants||[]),...addons];
   draft.selectedTeeth=[];
   draft.implantSystem='';
-  notify('Комплектующая добавлена в заказ');
+  draft.implantSystemsByTooth={};
+  notify(addons.length===1?'Комплектующая добавлена в заказ':'Комплектующие добавлены в заказ');
 }
 function prostheticAddonEditor(optionName,index){
   const draft=activeProstheticAddon();
   if(!draft||draft.optionName!==optionName)return '';
-  const occupied=prostheticOccupiedTeeth(optionName),teeth=[...prostheticAddonTeeth(optionName)].sort((a,b)=>a-b);
-  const alreadyAdded=isLabImplantAnalog(optionName)?'Для этого зуба уже добавлен аналог имплантата':'Для этого зуба уже добавлена комплектующая';
+  const occupied=prostheticOccupiedTeeth(optionName),teeth=[...prostheticAddonTeeth(optionName)].sort((a,b)=>a-b),selected=prostheticAddonSelectedTeeth(draft),analog=isLabImplantAnalog(optionName);
+  const alreadyAdded=analog?'Для этого зуба уже добавлен аналог имплантата':'Для этого зуба уже добавлена комплектующая';
+  const limitReached=selected.length>0&&orderServiceCount(allVariants().filter(variantIsComplete))+prostheticAddonGroups(draft,selected).length>10;
+  const systemField=tooth=>{
+    const system=prostheticAddonSystem(draft,tooth),label=analog?`Система имплантатов · зуб ${tooth}`:'Система имплантатов';
+    return `<label class="prosthetic-field"><span class="prosthetic-label">${label}</span><select class="implant-system-select" ${analog?`data-prosthetic-tooth="${tooth}"`:''} aria-label="${label}" required ${selected.length?'':'disabled'}><option value="" disabled hidden ${system?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===system?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>`;
+  };
   return `<div class="prosthetic-tooth-editor" id="prosthetic-addon-editor-${index}">
     <div class="prosthetic-fields">
-      <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${draft.selectedTeeth.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${draft.selectedTeeth.includes(tooth)}" ${occupied.has(tooth)?`disabled title="${alreadyAdded}"`:''}>${tooth}</button>`).join('')}</div>${teeth.some(tooth=>occupied.has(tooth))? `<small>${isLabImplantAnalog(optionName)?'На зачёркнутые зубы уже добавлен аналог имплантата.':'Зачёркнутые зубы уже имеют комплектующую.'}</small>`:''}</div>
-      <label class="prosthetic-field"><span class="prosthetic-label">Система имплантатов</span><select class="implant-system-select" aria-label="Система имплантатов" required ${draft.selectedTeeth.length?'':'disabled'}><option value="" disabled hidden ${draft.implantSystem?'':'selected'}>Выберите систему</option>${implantSystems.map(name=>`<option value="${escapeHtml(name)}" ${name===draft.implantSystem?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>
+      <div class="prosthetic-field"><span class="prosthetic-label">Зубы для комплектующей</span><div class="prosthetic-tooth-options" role="group" aria-label="Зубы для комплектующей">${teeth.map(tooth=>`<button type="button" class="${selected.includes(tooth)?'selected':''}" data-action="prosthetic-addon-tooth" data-value="${tooth}" aria-label="Зуб ${tooth} для комплектующей" aria-pressed="${selected.includes(tooth)}" ${occupied.has(tooth)?`disabled title="${alreadyAdded}"`:''}>${tooth}</button>`).join('')}</div>${!teeth.length?'<small>Сначала отметьте зубы и добавьте реставрацию.</small>':''}${teeth.some(tooth=>occupied.has(tooth))? `<small>${analog?'На зачёркнутые зубы уже добавлен аналог имплантата.':'Зачёркнутые зубы уже имеют комплектующую.'}</small>`:''}</div>
+      ${analog?`<div class="prosthetic-field">${selected.length?selected.map(systemField).join(''):'<span class="prosthetic-label">Система имплантатов</span><small>Выберите зубы для аналога.</small>'}</div>`:systemField()}
     </div>
     <div class="prosthetic-tooth-actions">
       <button type="button" data-action="prosthetic-addon-cancel">Отмена</button>
-      <button type="button" data-action="prosthetic-addon-confirm" ${draft.selectedTeeth.length&&implantSystems.includes(draft.implantSystem)?'':'disabled'}>Добавить в заказ</button>
+      <button type="button" data-action="prosthetic-addon-confirm" ${prostheticAddonCanConfirm(draft)?'':'disabled'}>Добавить в заказ</button>
     </div>
+    ${limitReached?'<small>В одном заказе можно добавить до 10 услуг. Аналоги разных систем добавляются отдельными позициями.</small>':''}
   </div>`;
 }
 function addPlanningAddon(optionName){
@@ -1926,17 +1973,31 @@ function changeCartQuantity(index,delta){
   else saved[index]={...variant,units:next};
   render();
 }
+function reconcileImplantAnalogTeeth(previousTeeth){
+  const available=implantAnalogRestorationTeeth(state.orderVariants||[]);
+  const removed=new Set([...previousTeeth].filter(tooth=>!available.has(tooth)));
+  if(!removed.size)return;
+  state.orderVariants=state.orderVariants.flatMap(variant=>{
+    if(!isLabImplantAnalog(variant.serviceId||variant.workOption))return [variant];
+    const selectedTeeth=(variant.selectedTeeth||[]).filter(tooth=>!removed.has(Number(tooth)));
+    if(selectedTeeth.length===(variant.selectedTeeth||[]).length)return [variant];
+    if(!selectedTeeth.length)return [];
+    return [{...variant,selectedTeeth,...(variant.units!==undefined?{units:selectedTeeth.length}:{}),...(Number.isFinite(variant.unitPrice)&&variant.amount!==undefined?{amount:Math.round(variant.unitPrice*selectedTeeth.length*100)/100}:{})}];
+  });
+}
 function removeOrderVariant(index){
   if(index===(state.orderVariants||[]).length&&variantIsComplete(currentVariant())&&!currentSurgicalGuideIncluded()){
     resetCurrentVariant();return;
   }
   const variant=state.orderVariants?.[index];
   if(!variant)return;
+  const previousTeeth=implantAnalogRestorationTeeth(state.orderVariants);
   const clearsCurrent=state.currentVariantBase?variantSignature(variant)===variantSignature(state.currentVariantBase):currentVariantSaved()&&variantSignature(variant)===variantSignature(currentVariant());
   if(isSurgicalTemplate(variant)){
     const jaws=['upper','lower'].filter(jaw=>hasSurgicalJaw(variant,jaw));
     state.orderVariants=state.orderVariants.filter((item,itemIndex)=>itemIndex!==index&&!(isSurgicalSocket(item)&&jaws.some(jaw=>hasSurgicalJaw(item,jaw))));
   }else state.orderVariants.splice(index,1);
+  reconcileImplantAnalogTeeth(previousTeeth);
   if(clearsCurrent)resetCurrentVariant(true);
 }
 function addCurrentOrderToCart(){if(state.cart.length>=19)return notify('За один раз можно оформить до 20 заказов');state.cart.push(currentOrderDraft());resetOrderDraft();notify('Заказ добавлен в корзину. Заполните следующий заказ.')}
@@ -1949,7 +2010,7 @@ let clinicAssistantSession={};
 function orderFromDraft(draft){
   clinicOrderIdentity??={id:`CD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,4).toUpperCase()}`,createdAt:new Date().toISOString()};
   const variants=draft.variants?.length?draft.variants:[{toothMode:draft.toothMode,bridgeRanges:draft.bridgeRanges||[],selectedTeeth:draft.selectedTeeth||[],work:draft.form.construction,workOption:draft.form.material}],groups=groupSurgicalSockets(variants),teeth=[...new Set(variants.flatMap(variant=>variant.selectedTeeth||[]))].sort((a,b)=>a-b),estimate=variants.map(variant=>variantEstimate(variant)).every(Number.isFinite)?variants.reduce((sum,variant)=>sum+(variantEstimate(variant)||0),0):null,deliveryFee=deliveryFeeForSubtotal(estimate),grandTotal=Number.isFinite(estimate)&&Number.isFinite(deliveryFee)?estimate+deliveryFee+(draft.form.urgent?urgencyAmount(estimate+deliveryFee,currentUrgencyPercent()):0):null,quantity=variants.filter(variant=>!isSurgicalSocket(variant)).reduce((sum,variant)=>sum+variantUnits(variant),0),serviceLabels=groups.map(({variant,sockets})=>`${variant.workOption||variant.work}${sockets.length?` + ${sockets.map(({variant:socket})=>`${variantUnits(socket)} доп. гнёзд`).join(', ')}`:''}`),primary=groups[0]?.variant;
-  return {...clinicOrderIdentity,doctorId:draft.form.doctorId||'',doctor:activeClinicDoctors().find(item=>item.id===draft.form.doctorId)?.name||'',patient:patientFullName(draft.form),birth:draft.form.birth||'',work:groups.length>1?`Несколько услуг (${groups.length})`:primary?.work||draft.form.construction,material:groups.length>1?serviceLabels.join(' · '):serviceLabels[0]||draft.form.material,toothMode:groups.length>1?'Несколько услуг':primary?.toothMode||'Одиночка',bridgeRanges:variants.flatMap(variant=>variant.bridgeRanges||[]).map(range=>[...range]),quantity:Math.max(1,quantity),date:draft.form.due.split('-').reverse().join('.'),urgent:draft.form.urgent===true,status:'Новый',productionType:draft.form.orderType==='analog'?'analog':'digital',servicesTotal:estimate,deliveryFee:deliveryFee,promoCode:activePromoCode,sum:grandTotal===null?'Стоимость уточняется':rubles(grandTotal),image:'tooth.png',clinicId:portalUser.subjectId,clinic:clinicRecord()?.name||'Клиника',teeth,shade:variants.some(requiresRestorationShade)?draft.form.shade:'',comment:draft.form.comment,variants,draftUploadIds:draft.uploaded.map(file=>file.uploadId)};
+  return {...clinicOrderIdentity,doctorId:draft.form.doctorId||'',doctor:activeClinicDoctors().find(item=>item.id===draft.form.doctorId)?.name||'',patient:patientFullName(draft.form),birth:draft.form.birth||'',work:groups.length>1?`Несколько услуг (${groups.length})`:primary?.work||draft.form.construction,material:groups.length>1?serviceLabels.join(' · '):serviceLabels[0]||draft.form.material,toothMode:groups.length>1?'Несколько услуг':primary?.toothMode||'Одиночка',bridgeRanges:variants.flatMap(variant=>variant.bridgeRanges||[]).map(range=>[...range]),quantity:Math.max(1,quantity),date:draft.form.due.split('-').reverse().join('.'),urgent:draft.form.urgent===true,status:'Новый',productionType:draft.form.orderType==='analog'?'analog':'digital',servicesTotal:estimate,deliveryFee:deliveryFee,promoCode:activePromoCode,sum:grandTotal===null?'Стоимость уточняется':rubles(grandTotal),image:'tooth.png',clinicId:portalUser.subjectId,clinic:clinicRecord()?.name||'Клиника',teeth,shade:normalizeOrderShade(variants,draft.form.shade),comment:draft.form.comment,variants,draftUploadIds:draft.uploaded.map(file=>file.uploadId)};
 }
 function showOrderCreationLoading(){
   const app=document.querySelector('#app'),previousFocus=document.activeElement,wasInert=app?.inert||false,previousBusy=app?.getAttribute('aria-busy')??null,previousOverflow=document.body.style.overflow;
@@ -1984,9 +2045,11 @@ function requireRestorationMaterials(){
   return false;
 }
 function requireOrderShade(){
-  if(!draftNeedsShade()||state.form.shade?.trim())return true;
+  syncDraftShade();
+  const issue=restorationShadeError(allVariants().filter(variantIsComplete),state.form.shade);
+  if(!issue)return true;
   state.step=2;
-  notify('Выберите цвет / оттенок или укажите «Не требуется».');
+  notify(issue);
   document.querySelector('.shade-select-trigger')?.focus();
   return false;
 }
@@ -2107,7 +2170,7 @@ function advanceOrderStep(){
   if(state.step===0&&!state.form.orderType){notify('Выберите тип работы: цифровой или аналоговый');return false}
   if(state.step===1){
     if(!requireRestorationMaterials())return false;
-    const issue=prostheticSelectionError(state.orderVariants,{requireSystem:true});
+    const issue=prostheticSelectionError(state.orderVariants,{requireSystem:true,requireRestoration:true});
     if(issue){notify(issue+' Удалите эту комплектующую и добавьте её заново.');return false}
   }
   if(state.step===1&&currentQuantityOnly()){const value=Math.floor(Number(state.form.quantity));state.form.quantity=String(Number.isFinite(value)?Math.max(1,Math.min(99,value)):1)}
@@ -2345,9 +2408,9 @@ document.addEventListener('change',async event=>{
   if(event.target.matches('.implant-system-select')){
     const draft=activeProstheticAddon();
     if(!draft)return;
-    draft.implantSystem=implantSystems.includes(event.target.value)?event.target.value:'';
+    setProstheticAddonSystem(event.target.value,event.target.dataset.prostheticTooth);
     const confirm=event.target.closest('.prosthetic-tooth-editor').querySelector('[data-action="prosthetic-addon-confirm"]');
-    confirm.disabled=!draft.selectedTeeth.length||!draft.implantSystem;
+    confirm.disabled=!prostheticAddonCanConfirm(draft);
     return;
   }
   if(event.target.dataset.field)state.form[event.target.dataset.field]=event.target.value;
@@ -2555,7 +2618,7 @@ window.addEventListener('clinic-open-order-assistant',async()=>{
     const combined=[...otherLines(),...lines];
     if(orderServiceCount(combined)>10)throw Error('В заказе может быть не более 10 услуг вместе с комплектующими.');
     if(combined.some(l=>!variantIsComplete(l)))throw Error('Заполните незавершённую позицию в составе заказа.');
-    const issue=restorationToothConflict(combined)||restorationMaterialError(combined)||prostheticSelectionError(combined,{requireSystem:true})||siliconeKeySelectionError(combined,{requireComplete:true});
+    const issue=restorationToothConflict(combined)||restorationMaterialError(combined)||prostheticSelectionError(combined,{requireSystem:true,requireRestoration:true})||siliconeKeySelectionError(combined,{requireComplete:true});
     if(issue)throw Error(issue);
     const parts=combined.filter(l=>l.work==='Протетика');
     if(combined.some(l=>allowsProstheticAddons(l)&&!parts.some(part=>part.selectedTeeth.length&&part.selectedTeeth.every(tooth=>l.selectedTeeth.includes(tooth)))))throw Error('Для каждой реставрации, кроме рефрактора, нужна комплектующая хотя бы на один её зуб.');

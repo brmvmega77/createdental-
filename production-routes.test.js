@@ -29,8 +29,9 @@ test('direct category one services do not create CAD or CAM steps',()=>{
 });
 
 test('production builder keeps required steps and supports a custom order',()=>{
-  assert.deepEqual(normalizeProductionFlow(['cam','cad','delivery','done','intake'],[]),['intake','cam','cad','quality','delivery','done']);
-  assert.deepEqual(normalizeProductionFlow(['cad','cam'],[]),['intake','cad','cam','quality','delivery','done']);
+  assert.deepEqual(normalizeProductionFlow(['cam','cad','delivery','done','intake'],[]),['intake','cam','cad','delivery','done']);
+  assert.deepEqual(normalizeProductionFlow(['cad','cam'],[]),['intake','cad','cam','delivery','done']);
+  assert.deepEqual(normalizeProductionFlow(['quality','cad','cam'],[]),['intake','cad','cam','quality','delivery','done']);
 });
 
 
@@ -61,7 +62,7 @@ test('every catalogue service finishes with its category specialist then final Q
  }
 });
 
-test('saved custom routes preserve optional stages and their order while keeping the four required stages',()=>{
+test('saved custom routes preserve optional stages and their order while retaining enabled final QC',()=>{
  const input=[{id:'planning',name:'Планирование и диагностика',options:[{id:'wax',name:'Wax up цифровой',price:2000,productionDays:5,camMethod:'manufacturing',productionFlows:{digital:['intake','cad','cam','esthetic','quality','delivery','done'],analog:['intake','preprod','cad','category1','cam','quality','delivery','done']}}]},{name:'Реставрации',options:[{name:'Композитная коронка CAD/CAM',price:7000,productionFlows:{digital:['intake','cad','cam','category1','esthetic','quality','delivery','done']}}]},{name:'Дополнительные работы',options:[{name:'Анодирование',price:1000}]}];
  const original=structuredClone(input),updated=normalizeCatalogProductionFlows(input);
  assert.deepEqual(input,original,'normalization must not mutate the caller');
@@ -92,5 +93,5 @@ test('stored routes and runtime projection preserve the configured specialist or
    assert.equal(requiresDoctorCadApproval({work:group.name,material:option.name,productionType:'digital'}),false);
   }
  }finally{workCatalog.splice(0,workCatalog.length,...saved)}
- assert.deepEqual(normalizeServiceProductionFlow(['intake','cam','esthetic','cad','delivery'],'Протетика'),['intake','cam','esthetic','cad','quality','delivery','done']);
+ assert.deepEqual(normalizeServiceProductionFlow(['intake','cam','esthetic','cad','delivery'],'Протетика'),['intake','cam','esthetic','cad','delivery','done']);
 });

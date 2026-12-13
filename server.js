@@ -15,7 +15,7 @@ import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
 import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {availablePromoRule,promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
-import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
+import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation,productionReadyForDelivery} from './lab-orders.js';
 import {requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
@@ -39,7 +39,7 @@ import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskFolderFiles,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
-import {implantSystems,isProstheticVariant,requiresRestorationShade,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
+import {implantSystems,isProstheticVariant,requiresRestorationShade,normalizeOrderShade,restorationShadeError,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
 import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
@@ -625,11 +625,10 @@ async function handlePortal(req,res,url){
         if(additions.some(order=>!orderCatalogIsValid(order)))return json(res,400,{error:'Выберите услугу из актуального прайса'});
         for(const order of additions){
           const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material}];
-          if((chiefCreate||variants.some(requiresRestorationShade))&&(typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
-          const issue=(!chiefCreate&&restorationToothConflict(variants))||restorationMaterialError(variants);
+          const issue=restorationShadeError(variants,order.shade)||(!chiefCreate&&restorationToothConflict(variants))||restorationMaterialError(variants);
           if(issue)return json(res,400,{error:issue});
         }
-        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate})).find(Boolean);
+        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate,requireRestoration:true})).find(Boolean);
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});
@@ -662,7 +661,7 @@ async function handlePortal(req,res,url){
           }
         }
         const normalizedAdditions=additions.map(raw=>{
-          const order=stripLabProjection(raw);order.shade=typeof order.shade==='string'?order.shade.trim():'';delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
+          const order=stripLabProjection(raw);order.shade=normalizeOrderShade(order.variants?.length?order.variants:[{work:order.work,workOption:order.material}],order.shade);delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           if(chiefCreate)order.deadlineOverride=true;
           const priced=chiefCreate?order:priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===orderClinicId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
@@ -746,8 +745,14 @@ async function handlePortal(req,res,url){
       if(assignmentViolation)return json(res,409,{error:'Сначала подтвердите CAD врачом и переведите заказ на этап «Приём / Доставка». Каркасиста и красильщика можно назначить только после этого'});
       const finalQualityBypass=[...ids].find(id=>{
         const old=snapshot.orderOverrides[id]||{},next=value[id];
-        const child=snapshot.orders.some(order=>order.id===id&&isLabWork(order));
+        const order=snapshot.orders.find(order=>order.id===id),child=isLabWork(order);
         if(!next||next.stage!==(child?'Работа принята':'В доставке')||old.stage===next.stage)return false;
+        if(order&&!routeForOrder(order).flow.includes('quality')){
+          const kind=old.qualityRequest?.kind,approvedAt=next[`${kind}QualityApprovedAt`];
+          if(old.stage!=='Контроль качества'||!['cad','preprod','cam','category1','esthetic'].includes(kind)||!approvedAt||approvedAt===old[`${kind}QualityApprovedAt`])return true;
+          const expected=afterProductionStep(order,kind,approvedAt);
+          return next.stage!==expected.stage||Boolean(next.qualityRequest)||next.completedAt!==expected.completedAt;
+        }
         return old.stage!=='Контроль качества'||old.qualityRequest?.kind!=='final'||!next.finalQualityApprovedAt||next.finalQualityApprovedAt===old.finalQualityApprovedAt;
       });
       if(finalQualityBypass)return json(res,409,{error:'Сначала отдельно подтвердите финальную ОТК. Приёмка работы эстетиста не переводит заказ на доставку.'});
@@ -821,6 +826,12 @@ async function handlePortal(req,res,url){
         if(before.parentOrderId!==order.parentOrderId||before.serviceKey!==order.serviceKey||JSON.stringify(before.labWorkIds)!==JSON.stringify(order.labWorkIds))throw new Error('Связь производственной работы с заказом изменять нельзя');
         const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{allowUnitPriceEdits:true,deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
         const serviceChanged=!samePortalValue(before.variants||[],updated.variants||[]);
+        if(serviceChanged||updated.shade!==before.shade){
+          const variants=updated.variants?.length?updated.variants:[{work:updated.work,workOption:updated.material}];
+          const issue=restorationShadeError(variants,updated.shade);
+          if(issue)throw new Error(issue);
+          updated.shade=normalizeOrderShade(variants,updated.shade);
+        }
         const manualDeadline=updated.date!==before.date||updated.deadlineOverride===true&&before.deadlineOverride!==true;
         if(manualDeadline||serviceChanged){
           const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
@@ -834,8 +845,9 @@ async function handlePortal(req,res,url){
         const grouped=reconcileLabOrders({...snapshot,orders:value},snapshot,'orders');
         for(const order of grouped.orders.filter(item=>!isLabWork(item))){
           const before=snapshot.orders.find(item=>item.id===order.id);
-          if(before&&samePortalValue(before.variants||[],order.variants||[]))continue;
-          const issue=siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}]);
+          if(before&&samePortalValue(before.variants||[],order.variants||[])&&before.shade===order.shade)continue;
+          const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}];
+          const issue=restorationShadeError(variants,order.shade)||prostheticSelectionError(variants,{requireRestoration:true})||siliconeKeySelectionError(variants);
           if(issue)throw new Error(issue);
         }
       }catch(error){return json(res,400,{error:error.message})}
@@ -986,7 +998,9 @@ async function handleClientRequestCreate(req,res,url){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(`${date}T00:00:00`)))return json(res,400,{error:'Укажите новый срок'});
       changes={date:date.split('-').reverse().join('.')};requestType='deadline';summary=`Новый срок: ${changes.date}`;
     }else if(field==='shade'){
-      const shade=cleanRequestText(value,80);if(!shade)return json(res,400,{error:'Укажите цвет'});changes={shade};summary=`Цвет: ${shade}`;
+      const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material}];
+      const shade=normalizeOrderShade(variants,cleanRequestText(value,80)),issue=restorationShadeError(variants,shade);
+      if(issue)return json(res,400,{error:issue});changes={shade};summary=`Цвет: ${shade}`;
     }else if(field==='comment'){
       const comment=cleanRequestText(value);if(comment.length<3)return json(res,400,{error:'Введите новый комментарий'});changes={comment};summary='Изменение комментария к заказу';
     }else return json(res,400,{error:'Выберите, что нужно изменить'});
@@ -994,6 +1008,8 @@ async function handleClientRequestCreate(req,res,url){
   if(type==='edit'&&['teeth','mode','service'].includes(body.field)){
     const promoRule=snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode);
     try{changes=reviseOrderServices(order,changes,{variantIndex:body.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:promoRule?.prices||{}})}catch(error){return json(res,400,{error:error.message})}
+    const issue=prostheticSelectionError(changes.variants,{requireRestoration:true});
+    if(issue)return json(res,400,{error:issue});
   }
   if(changes.date||changes.variants){const issue=orderDeadlineError({...order,...changes},changes.date||order.date,{referenceDate:new Date(),notBefore:new Date(),unrestricted:order.urgent===true});if(issue)return json(res,400,{error:issue});}
   if(snapshot.clientRequests.some(item=>item.orderId===order.id&&item.type===requestType&&item.status==='pending'))return json(res,409,{error:requestType==='cancel'?'Запрос на отмену уже ожидает решения':requestType==='deadline'?'Запрос на изменение срока уже ожидает решения':'По заказу уже есть правка, ожидающая решения'});
@@ -1053,6 +1069,12 @@ async function reviewClientRequest(req,res,user,requestId,decision){
         const changes=Object.fromEntries(Object.entries(request.changes||{}).filter(([key])=>allowed.has(key)));
         if(!changes.variants&&['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const revised=reviseOrderServices(order,changes,{variantIndex:request.variantIndex??decisionBody.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices||{}});Object.assign(changes,revised);}
         const updated=reconcilePayment(order,withUrgencyPrice({...order,...changes,id:order.id,clinicId:order.clinicId,createdAt:order.createdAt,updatedAt:reviewedAt}));
+        if(hasServiceChanges(changes)||Object.hasOwn(changes,'shade')){
+          const variants=updated.variants?.length?updated.variants:[{work:updated.work,workOption:updated.material,selectedTeeth:updated.teeth||[]}];
+          const issue=restorationShadeError(variants,updated.shade)||prostheticSelectionError(variants,{requireRestoration:true});
+          if(issue)return json(res,400,{error:issue});
+          updated.shade=normalizeOrderShade(variants,updated.shade);
+        }
         if(changes.date||hasServiceChanges(changes)){
           const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
           if(issue)return json(res,400,{error:issue});
@@ -1727,7 +1749,7 @@ async function handleGroupDelivery(req,res,url){
  const id=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/delivery$/)?.[1],snapshot=portalSnapshot(),parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Заказ не найден'});
  if(snapshot.orderOverrides[id]?.groupDeliveryAt)return json(res,200,{ok:true});
- if(!parent.labWorkIds.every(id=>snapshot.orderOverrides[id]?.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(snapshot.orderOverrides[id].stage)))return json(res,409,{error:'Сначала завершите все работы и подтвердите финальную ОТК каждой услуги'});
+ if(!parent.labWorkIds.every(id=>productionReadyForDelivery(snapshot.orders.find(work=>work.id===id),snapshot.orderOverrides[id]||{})))return json(res,409,{error:'Сначала завершите все работы и подтвердите финальную ОТК там, где она включена в маршруте'});
  try{await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:{...snapshot.orderOverrides[id],groupDeliveryAt:new Date().toISOString()}},{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});return json(res,200,{ok:true});}
  catch(error){return json(res,error.message==='collection_conflict'?409:500,{error:'Данные изменились. Обновите страницу и повторите действие.'});}
 }

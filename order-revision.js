@@ -38,7 +38,7 @@ export function mergeOrderVariant(previous,next){
  if(previous&&previous.toothMode===next.toothMode&&samePortalValue(teethOf(previous),teethOf(next))&&previous.bridgeRanges?.length)merged.bridgeRanges=structuredClone(previous.bridgeRanges);
  return merged;
 }
-function shape(v){return {work:v.work,workOption:v.workOption,selectedTeeth:teethOf(v),toothMode:v.toothMode||'Одиночка',units:v.units??null,bridgeRanges:v.bridgeRanges||[]};}
+function shape(v){return {work:v.work,workOption:v.workOption,selectedTeeth:teethOf(v),toothMode:v.toothMode||'Одиночка',units:v.units??null,bridgeRanges:v.bridgeRanges||[],implantSystem:v.implantSystem||''};}
 export function reviseOrderVariants(order,incoming,{deliverySettings={freeThreshold:4000,fee:500},promoPrices={},allowUnitPriceEdits=false}={}){
  if(!Array.isArray(incoming)||!incoming.length||incoming.length>10)throw new OrderRevisionError('В заказе должно быть от 1 до 10 услуг');
  const before=orderVariants(order);
