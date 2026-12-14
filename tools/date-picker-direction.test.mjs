@@ -21,3 +21,23 @@ test('calendar CSS anchors under the field with scrollable content and has no up
 });
 
 test('urgent dialog calendar stays inline and is not repositioned over its dialog',()=>{position({querySelector:()=>({closest:selector=>selector==='.urgent-work-dialog'?{}:{querySelector:()=>({})}})},{innerHeight:800});});
+
+test('birth picker expands below the field without clipping or scrolling during year, month and day selection',()=>{
+  for(const [top,bar] of [[100,720],[490,643],[320,650],[160,400]]){
+    const trigger={dataset:{value:'birth'},getBoundingClientRect:()=>({top,bottom:top+44}),
+      closest:()=>({querySelector:()=>({getBoundingClientRect:()=>({top:bar})})}),
+      scrollIntoView:()=>assert.fail('birth date must not move the page')};
+    const pop={style:{},classList:{remove(){}},closest:s=>s==='.date-picker'?{querySelector:()=>trigger}:null};
+    for(const height of [304,292,358]){
+      pop.scrollHeight=height;
+      position({querySelector:()=>pop},{innerHeight:800});
+      assert.ok(!pop.style.bottom);
+      assert.equal(pop.style.maxHeight,'');
+    }
+  }
+});
+
+test('birth calendar uses normal document flow under its trigger',()=>{
+  const css=fs.readFileSync(new URL('../public/assets/clinic-light.css',import.meta.url),'utf8');
+  assert.match(css,/\.date-picker-trigger\[data-value="birth"\] \+ \.date-picker-popover\{[^}]*position:relative;inset:auto;[^}]*max-height:none;overflow:visible/);
+});

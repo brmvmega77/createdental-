@@ -9,6 +9,11 @@ const activeDoctor=(clinic,id)=>availableClinicDoctors(clinic).find(doctor=>doct
 const label=id=>String(id||'').replace(/^CD-/,'');
 const chatOf=binding=>typeof binding==='object'?binding?.chatId:binding;
 
+export function doctorSalutation(fullName){
+  // В карточке врача первое слово — фамилия. Если указана только она, обращаемся нейтрально.
+  return String(fullName??'').trim().split(/\s+/).slice(1).join(' ')||'Доктор';
+}
+
 function normalizeHandle(value){
   if(typeof value!=='string')return '';
   const match=value.trim().match(/^(?:(?:https?:\/\/)?t\.me\/([a-z0-9_]{1,32})\/?|@?([a-z0-9_]{1,32}))$/i);
@@ -125,7 +130,7 @@ export function createCadTelegram({state,snapshot,secret,username,baseUrl,persis
   const promptKey=(chatId,id)=>JSON.stringify([String(chatId),id]);
   async function requestReason(ticket,user,originalId){
     prune();
-    const mention='<a href="tg://user?id='+encodeURIComponent(user.id)+'">'+escape(ticket.order.doctor||'Доктор')+'</a>';
+    const mention='<a href="tg://user?id='+encodeURIComponent(user.id)+'">'+escape(doctorSalutation(ticket.order.doctor))+'</a>';
     const prompt=await send(ticket.chatId,mention+', что нужно изменить в CAD заказа '+escape(label(ticket.order.parentOrderId||ticket.order.id))+(ticket.order.patient?' ('+escape(ticket.order.patient)+')':'')+'? Ответьте на это сообщение.',{parse_mode:'HTML',reply_markup:{force_reply:true,selective:true,input_field_placeholder:'Комментарий главному технику'}},false);
     prompts()[promptKey(ticket.chatId,prompt.message_id)]={key:ticket.key,userId:String(user.id),originalId,expires:Date.now()+7*86400000};
     await persist();

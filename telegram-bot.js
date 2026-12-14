@@ -14,7 +14,7 @@ import {createRequire} from 'node:module';
 import {clinicShipments,portalSnapshot,portalClient,replacePortalCollection,recordPortalEvent} from './portal-data.js';
 import {restorationShadeGroups,catalogForPrompt,resolveWorkSelection,estimateWork,isSiliconeKeySelection,siliconeKeySelectionError,orderDeadlineError,rubles,earliestDueDateForOrder,productionDaysForOrder,isWorkingDay,isoDateLocal} from './work-catalog.js';
 import {pathFor} from './routes.js';
-import {displayOrderId,orderWorkLabel,orderExecutionLabel,orderConstructionLabel} from './order-list-utils.js';
+import {createOrderId,displayOrderId,orderWorkLabel,orderExecutionLabel,orderConstructionLabel} from './order-list-utils.js';
 
 const require=createRequire(import.meta.url);
 const execFileAsync=promisify(execFile);
@@ -196,7 +196,7 @@ function patientMatchesReference(patient,reference){
   const tokens=normalize(patient).split(' ').filter(token=>token.length>=3);
   return tokens.some(token=>surnameMatches(token,target));
 }
-function orderId(){return `CD-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`}
+function orderId(){return createOrderId()}
 function actorName(message){const user=message?.from||{};return cleanText([user.first_name,user.last_name].filter(Boolean).join(' ')||user.username||'Клиент Telegram',120)}
 function normalizedUsername(value){return String(value||'').trim().replace(/^@/,'').toLowerCase()}
 function isSupportUsername(value){
@@ -848,7 +848,7 @@ const moscowNotificationHour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/M
 
 export function nextClinicNotificationTime(now){
   const hour=Number(moscowNotificationHour.format(now));
-  if(hour>=9&&hour<21)return now;
+  if(hour>=9&&hour<23)return now;
   const hoursToMorning=hour<9?9-hour:24-hour+9;
   return now-now%3600000+hoursToMorning*3600000;
 }

@@ -39,8 +39,11 @@ test('only the dispatched parent goes to the clinic, until acceptance or rework'
 
 test('Moscow quiet hours defer an overnight shipment until 09:00 including across New Year',()=>{
   const at=text=>Date.parse(text+'+03:00');
-  const evening=at('2026-12-31T20:59:59.999'),morning=at('2027-01-01T09:00:00');
-  assert.equal(nextClinicNotificationTime(evening),evening);
+  const evening=at('2026-12-31T22:59:59.999'),morning=at('2027-01-01T09:00:00');
+  for(const now of [at('2026-12-31T20:59:59.999'),at('2026-12-31T21:00:00'),evening]){
+    assert.equal(nextClinicNotificationTime(now),now);
+    assert.equal(deliveryNotice({...shipment,sentAt:now},null,now,now,'https://example.test').day,0);
+  }
   const overnight={...shipment,sentAt:evening+1};
   for(const now of [evening+1,at('2027-01-01T00:00:00'),at('2027-01-01T04:19:00'),morning-1]){
     assert.equal(nextClinicNotificationTime(now),morning);

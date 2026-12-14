@@ -11,7 +11,7 @@ const counterpart=(user,record)=>members(record).find(key=>key!==readKey(user));
 const samePair=(left,right)=>members(left).join('|')===members(right).join('|');
 const authorKey=(message,thread)=>`${message.fromRole}:${message.fromId||(message.fromRole==='worker'?thread.employeeId:thread.chiefId)}`;
 const userFromKey=key=>{const [role,...id]=key.split(':');return {role,subjectId:id.join(':')}};
-export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,workerAvatar=()=>'',now=()=>new Date().toISOString()}){
+export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,workerAvatar=()=>'',now=()=>new Date().toISOString(),onMessage}){
  let state={threads:[],files:[]},queue=Promise.resolve();
  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(saved.threads))throw Error('Invalid staff chat storage');state={...saved,files:Array.isArray(saved.files)?saved.files:[]}}catch(error){if(error.code!=='ENOENT')throw error}
  const people=(data=snapshot())=>[
@@ -78,20 +78,22 @@ export function createStaffChatStore({file,snapshot,chiefs,canAccessOrder,worker
   if(typeof text!=='string'||!text.trim()&&!attachments.length||text.trim().length>4000)throw new StaffChatError('Введите сообщение до 4000 символов');
   if(typeof orderId!=='string'||orderId&&!idPattern.test(orderId))throw new StaffChatError('Неверный заказ');
   if(typeof requestId!=='string'||requestId&&!idPattern.test(requestId))throw new StaffChatError('Неверный номер сообщения');
-  return mutate(next=>{
+  const result=await mutate(next=>{
    const target=pair(user,peerId),data=snapshot(),order=orderId?orderForUser(orderId,user,data):null;
    if(orderId&&!order)throw new StaffChatError('Этот заказ недоступен отправителю',403);
    let thread=next.threads.find(thread=>samePair(thread,target));
    if(!thread){thread={id:randomUUID(),...target,messages:[],reads:{}};next.threads.push(thread)}
    const known=requestId&&thread.messages.find(message=>message.requestId===requestId&&authorKey(message,thread)===readKey(user));
-   if(known)return publicMessage(user,thread,known,data);
+   if(known)return {message:publicMessage(user,thread,known,data)};
    const files=attachments.map(id=>next.files.find(file=>file.id===id&&file.owner===readKey(user)&&samePair(file,target)));
    if(files.some(file=>!file))throw new StaffChatError('Прикреплённый файл недоступен',403);
    const author=person(readKey(user));
    const message={id:randomUUID(),sequence:(thread.messages.at(-1)?.sequence||0)+1,fromRole:user.role,fromId:user.subjectId,author:author?.name||'Сотрудник',text:text.trim(),time:now(),...(files.length?{attachments:files.map(file=>({id:file.id,name:file.name,size:file.size,type:file.type}))}:{}),...(requestId?{requestId}:{}),...(order?{orderId:order.id,orderLabel:String(order.id).replace(/^CD-/i,'').replace(/_W(\d+)$/i,'_$1')}: {})};
    thread.messages.push(message);thread.reads[readKey(user)]=message.sequence;
-   return publicMessage(user,thread,message,data);
+   return {message:publicMessage(user,thread,message,data),push:{recipientId:counterpart(user,thread),peerId:readKey(user),messageId:message.id}};
   });
+  if(result.push&&onMessage)void Promise.resolve().then(()=>onMessage(result.push)).catch(()=>console.error('Unable to deliver staff chat push'));
+  return result.message;
  }
  async function markRead(user,peerId,messageId){
   return mutate(next=>{const target=pair(user,peerId,true),thread=next.threads.find(thread=>samePair(thread,target));if(!thread)throw new StaffChatError('Диалог не найден',404);const message=thread.messages.find(message=>message.id===messageId);if(!message)throw new StaffChatError('Сообщение не найдено',404);thread.reads[readKey(user)]=Math.max(thread.reads[readKey(user)]||0,message.sequence);return {ok:true};});

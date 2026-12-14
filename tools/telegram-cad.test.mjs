@@ -8,12 +8,21 @@ import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {qualityApprovalChange} from '../technician.js';
+import {doctorSalutation} from '../telegram-cad.js';
+
+test('CAD prompts omit the surname from the doctor’s salutation',()=>{
+  assert.equal(doctorSalutation(' Петров   Сергей  Михайлович '),'Сергей Михайлович');
+  assert.equal(doctorSalutation('Петров Сергей'),'Сергей');
+  assert.equal(doctorSalutation('Соколова-Петрова Анна-Мария'),'Анна-Мария');
+  assert.equal(doctorSalutation('Петров'),'Доктор');
+  assert.equal(doctorSalutation(undefined),'Доктор');
+});
 
 test('Harry delivers one CAD card, binds the appointed doctor, accepts a revision or routes their reply to the chief', async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'harry-cad-')),data=path.join(dir,'.data');
   await fs.mkdir(path.join(data,'order-files'),{recursive:true});
   const write=(name,value)=>fs.writeFile(path.join(data,name),JSON.stringify(value));
-  const html='<html><body>Fixture model</body></html>',doctors=[{id:'d1',name:'Врач Один',active:true},{id:'d2',name:'Врач Два',active:true}];
+  const html='<html><body>Fixture model</body></html>',doctors=[{id:'d1',name:'Петров Сергей Михайлович',active:true},{id:'d2',name:'Врач Два',active:true}];
   const orders=['APPROVE','RETURN','SKIP'].map(id=>({id,clinicId:'c',clinic:'Клиника',doctorId:'d1',doctor:doctors[0].name,patient:'Тест',work:'Реставрации',material:'Композитная реставрация',date:'30.11.2026',sum:'7000 ₽',status:'В работе',teeth:[11],doctorCadApproval:id!=='SKIP'}));
   const files={};
   for(const [i,order] of orders.entries()){
@@ -180,6 +189,7 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.match((await press(second,20,chat,'fix')).body.text,/назначенному врачу/);
   await press(second,10,chat,'fix');
   const prompt=await until(()=>calls.find(c=>c.body.reply_markup?.force_reply));
+  assert.ok(prompt.body.text.startsWith('<a href="tg://user?id=10">Сергей Михайлович</a>, что нужно изменить в CAD заказа '));
   message(20,chat,'Комментарий другого участника',prompt.messageId);
   message(10,chat,'Исправить контакт у 11 зуба',prompt.messageId);
   await until(()=>calls.find(c=>c.method==='editMessageText'&&c.body.text.includes('Исправить контакт')));

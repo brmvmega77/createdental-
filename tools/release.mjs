@@ -8,7 +8,7 @@ const root=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
 const [command,...args]=process.argv.slice(2);
 const json=file=>JSON.parse(fs.readFileSync(path.resolve(file),'utf8'));
 const run=(program,options=[])=>execFileSync(program,options,{cwd:root,stdio:'inherit'});
-const check=()=>{assertCapabilities(root);run('npm',['run','check']);run(process.execPath,['--experimental-vm-modules','tools/check-modules.mjs',root]);run(process.execPath,['--test',...fs.readdirSync(path.join(root,'tools')).filter(name=>name.endsWith('.test.mjs')).sort().map(name=>'tools/'+name)]);run('npm',['test'])};
+const check=()=>{assertCapabilities(root);run('npm',['run','check']);run(process.execPath,['--experimental-vm-modules','tools/check-modules.mjs',root]);run(process.execPath,['--test',...fs.readdirSync(path.join(root,'tools')).filter(name=>name.endsWith('.test.mjs')).sort().map(name=>'tools/'+name)]);run('npm',['test']);run('npm',['run','check:browsers'])};
 if(command==='check'){check();}
 else if(command==='snapshot'){
   const id=args[0];if(!/^[a-zA-Z0-9._-]+$/.test(id||''))throw Error('Supply a snapshot release ID');

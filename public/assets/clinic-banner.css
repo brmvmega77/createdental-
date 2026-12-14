@@ -14,56 +14,52 @@
   }
 }
 
-.clinic-receipt-reminder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-block-end: 20px;
-  padding: 14px 18px;
-  border: 1px solid var(--cd-night-edge, #e3e3e3);
-  border-radius: 12px;
-  background: var(--cd-night-paper, #fff);
-  color: var(--cd-night-ink, #333);
+.clinic-summary > button.clinic-receipt-open {
+  position:relative;
+  width:100%;
+  margin-top:4px;
+  min-height:46px;
+  gap:16px;
+  transition:background-color .15s;
 }
-.clinic-receipt-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.clinic-receipt-open::before {
+  content:"";
+  position:absolute;
+  inset:0 18px auto;
+  border-top:1px solid #eee;
 }
-.clinic-receipt-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  color: var(--cd-night-alert, #9e3d3d);
-  background: var(--cd-night-alert-bg, #fff0ef);
+.receipt-date {
+  border-inline-start:1px solid #ddd;
+  padding-inline-start:16px;
+  font-size:13px;
+  color:#626262;
 }
-.clinic-receipt-heading h2 { margin: 0; font-size: 15px; line-height: 1.4; }
-.clinic-receipt-heading p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--cd-night-secondary, #626262); }
-.clinic-receipt-count { margin-inline-start: 4px; padding: 2px 7px; border-radius: 6px; background: var(--cd-night-soft, #f3f3f3); font-variant-numeric: tabular-nums; }
-.clinic-receipt-open {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 36px;
-  max-width: 100%;
-  padding: 6px 12px;
-  border: 1px solid var(--cd-night-edge, #dcdcdc);
-  border-radius: 8px;
-  background: var(--cd-night-paper, #fff);
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.receipt-link {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-inline-start:auto;
+  font-size:13px;
+  font-weight:600;
+  white-space:nowrap;
 }
-.clinic-receipt-open:hover { background: var(--cd-night-hover, #f5f5f5); }
-.clinic-receipt-mobile { display: none; }
-@media (max-width: 900px), (pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px) {
-  .clinic-receipt-reminder { display: none; }
-  .clinic-receipt-mobile { display: contents; }
+.receipt-link [aria-hidden] {font-size:17px;line-height:1}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .receipt-link [aria-hidden] {transition:transform .18s ease}
+  .clinic-receipt-open:hover .receipt-link [aria-hidden] {transform:translateX(3px)}
+}
+@container(max-width:720px){
+  .clinic-summary > button.clinic-receipt-open {
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:4px 10px;
+    padding:12px 8px;
+  }
+  .clinic-receipt-open::before {inset-inline:8px}
+  .receipt-date {grid-column:1/-1;border:0;padding:0;font-size:12px}
+  .receipt-link {grid-area:1/2;gap:5px}
+}
+@container(max-width:330px){
+  .clinic-summary > button.clinic-receipt-open {grid-template-columns:1fr}
+  .receipt-link {grid-area:auto;margin:4px 0 0}
 }

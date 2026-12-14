@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light">
+  <title>404 — Страница не найдена · Create Dental</title>
+  <link rel="icon" href="/assets/favicon.ico?v=brand-1">
+  <link rel="stylesheet" href="/landing.css?v=actions-20261213-1">
+  <style>
+    .page { min-height: 100svh; }
+    main {
+      flex: 1;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: clamp(24px, 4svh, 64px) 0 clamp(44px, 7svh, 96px);
+      pointer-events: auto;
+    }
+    main .search {
+      display: block;
+      width: min(94vw, 72svh, 760px);
+      height: auto;
+    }
+    h1 {
+      font: 600 clamp(24px, min(5.5vw, 7svh), 76px)/1.1 Raleway, sans-serif;
+      letter-spacing: -.03em;
+      margin: clamp(20px, 3.5svh, 44px) 0 clamp(24px, 4svh, 48px);
+    }
+    .actions .pill { min-height: 44px; padding-inline: 1.65em; }
+    .landing-footer { margin-block: 0; }
+    @media (max-width: 700px) {
+      main .search { width: min(110vw, 58svh, 510px); }
+      h1 { font-size: min(7.5vw, 40px); }
+      .actions .pill { font-size: 15px; }
+    }
+    /* Parent rotation at the elbow, then a smaller arc around the grip. */
+    .search { --cycle: 6s; }
+    .arm { transform-origin: 1025px 547px; }
+    .wrist { transform-origin: 1007px 508px; }
+    .head { transform-origin: 1070px 351px; }
+    .eyes { transform-origin: 967px 279px; }
+    .tooth { transform-origin: 766px 657px; }
+    .discovery { transform-origin: 592px 418px; }
+    .spark { transform-origin: 690px 336px; }
+    @media (prefers-reduced-motion: no-preference) {
+      .search g, .search .spark {
+        animation-duration: var(--cycle);
+        animation-timing-function: var(--move);
+        animation-iteration-count: infinite;
+      }
+      .arm { animation-name: reach; }
+      .wrist { animation-name: scan; }
+      .head { animation-name: follow; }
+      .gaze { animation-name: look; }
+      .eyes { animation-name: blink; }
+      .brows { animation-name: notice; }
+      .tooth { animation-name: magnify; }
+      .discovery { animation-name: found; }
+      .search .spark { animation-name: glint; animation-timing-function: var(--out); }
+    }
+    @keyframes reach {
+      0%, 67%, 100% { transform: rotate(0); }
+      16%, 21% { transform: translateX(-8px) rotate(-13deg); }
+      40%, 44% { transform: translateX(3px) rotate(20deg); }
+      55% { transform: rotate(14deg); }
+    }
+    @keyframes scan {
+      0%, 67%, 100% { transform: rotate(0); }
+      16%, 21% { transform: rotate(21deg); }
+      40%, 44% { transform: rotate(-26deg); }
+      55% { transform: rotate(-8deg); }
+    }
+    @keyframes follow {
+      0%, 72%, 100% { transform: none; }
+      18%, 22% { transform: translate(-19px, 2px) rotate(-5deg); }
+      42% { transform: translate(10px, 12px) rotate(4deg); }
+      55% { transform: translate(-5px, -6px) rotate(-2deg); }
+      63% { transform: translateY(7px) rotate(-1deg); }
+    }
+    @keyframes look {
+      0%, 62%, 100% { transform: none; }
+      7%, 20% { transform: translate(-7px, -2px); }
+      29%, 44% { transform: translate(5px, 5px); }
+      50%, 56% { transform: translate(-4px, -1px); }
+    }
+    @keyframes blink {
+      0%, 18%, 21%, 82%, 85%, 100% { transform: scaleY(1); }
+      19.5%, 83.5% { transform: scaleY(.15); }
+    }
+    @keyframes notice {
+      0%, 48%, 72%, 100% { transform: none; }
+      55%, 62% { transform: translateY(-11px); }
+    }
+    /* Slight optical parallax, opposite to the lens travel. */
+    @keyframes magnify {
+      0%, 67%, 100% { transform: none; }
+      16%, 21% { transform: translate(4px, 4px) scale(.96); }
+      40%, 44% { transform: translate(-4px, -3px) scale(.96); }
+      55% { transform: translate(1px, 6px) scale(1.09); }
+    }
+    @keyframes found {
+      0%, 56%, 95%, 100% { opacity: 0; transform: scale(.94); }
+      61%, 87% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes glint {
+      0%, 59%, 89%, 100% { opacity: 0; transform: rotate(-20deg) scale(.9); }
+      65% { opacity: 1; transform: rotate(6deg) scale(1.15); }
+      71%, 81% { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <a class="brand" href="/" aria-label="Create Dental — на главную"><img src="/assets/create-dental-logo-transparent.png" alt="Create Dental"></a>
+      <a class="login" href="/login">Войти в кабинет</a>
+    </header>
+    <main>
+      <svg class="search" viewBox="0 0 1774 887" role="img" aria-label="Ошибка 404. Артём ищет зуб с лупой."
+           fill="#101010" stroke="#101010" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Frame, shirt and apron stay anchored to the right digit. -->
+        <path stroke="none" fill-rule="evenodd" d="M408 482H492Q501 482 501 491V711H524Q535 711 535 722V787Q535 797 524 797H501V853Q501 862 492 862H409Q400 862 400 853V797H233Q223 797 223 787V728Q223 719 229 712L398 487Q402 482 408 482ZM409 603L322 712H409Z"/>
+        <path fill="white" d="M933 447Q949 400 1033 355L1149 271Q1228 231 1303 258L1395 303L1355 413L1229 463L1112 588L1086 532L1007 533L972 501Z"/>
+        <path fill="none" d="M1274 356Q1294 388 1330 397"/>
+        <path d="M1056 360L1077 346L1099 421Q1151 409 1216 376L1168 262L1190 258Q1238 385 1280 411L1246 462Q1223 465 1197 497L1113 593L1087 535Q1084 434 1056 360Z"/>
+        <text transform="translate(1118 458) rotate(-21)" fill="white" stroke="none"
+              font-family="Raleway, sans-serif" font-size="27" letter-spacing="2.2" font-weight="600">CREATE<tspan x="0" y="31">DENTAL</tspan></text>
+        <path fill="white" d="M1092 236L1159 269Q1205 292 1189 363Q1162 347 1147 353L1140 382Q1121 366 1107 366Q1099 375 1094 400L1025 342Z"/>
+        <path fill="none" d="M1152 276Q1172 307 1147 353M1107 366L1075 347"/>
+        <path stroke="none" fill-rule="evenodd" d="M1262 455H1374V708H1408Q1418 708 1418 718V788Q1418 798 1408 798H1374V853Q1374 862 1365 862H1263Q1254 862 1254 853V798H1031Q1021 798 1021 788V734Q1021 727 1026 721ZM1256 598L1161 708H1256Z"/>
+        <path fill="white" d="M1349 380C1345 318 1400 273 1446 317C1513 322 1528 443 1462 447Q1445 447 1433 438Z"/>
+        <path fill="none" d="M1369 367Q1377 339 1400 327M1413 320Q1424 315 1446 317"/>
+        <path fill="white" d="M1366 446Q1455 458 1466 422C1484 369 1431 343 1397 355L1323 387C1272 396 1249 422 1241 466Q1237 490 1262 487Q1269 508 1285 495Q1297 510 1308 497Q1329 514 1336 484C1342 460 1363 460 1369 438"/>
+        <path fill="none" stroke-width="6" d="M1262 487Q1261 460 1280 434M1285 495Q1280 469 1300 443M1308 497Q1304 477 1322 450"/>
+
+        <g class="head">
+          <path stroke="none" d="M948 245Q862 268 866 213Q858 220 858 233Q842 221 856 203Q825 201 819 174Q836 185 852 173Q815 154 831 122Q843 146 864 140Q845 120 862 100Q867 126 901 117Q869 98 889 64Q899 90 933 68Q969 52 996 56Q979 41 947 55C970 26 1026 26 1065 65Q1054 22 1000 26C1020 7 1070 24 1076 65C1123 31 1164 95 1141 105C1155 70 1104 57 1081 74Q1125 69 1158 99Q1184 119 1172 167Q1175 173 1186 168Q1185 181 1173 186Q1186 209 1171 220Q1177 237 1164 248Q1162 274 1143 278Q1146 291 1140 300Q1125 298 1116 279L1064 289Z"/>
+          <path fill="white" stroke="none" d="M899 154C938 149 959 94 999 133C966 108 942 160 899 154Z"/>
+          <path fill="white" d="M895 192C924 187 927 152 965 149C1004 124 1022 184 1073 140Q1061 166 1029 171Q1044 175 1056 167Q1045 211 1084 222L1100 247C1100 188 1159 191 1156 242Q1153 278 1111 280L1063 355L975 374Q927 352 916 302L899 236Q893 217 895 192Z"/>
+          <path d="M1085 219Q1101 218 1103 244Q1094 253 1104 257Q1110 265 1105 273Q1119 276 1111 290Q1127 307 1111 323Q1118 346 1097 352Q1102 378 1076 374Q1070 400 1051 394Q1043 412 1023 404Q1007 429 987 407Q966 411 964 388Q946 393 945 369Q923 369 927 346Q910 338 921 318L947 343L1009 327Q1067 333 1078 307Q1076 284 1092 279Q1085 268 1093 258L1085 238Z"/>
+          <path fill="white" stroke="none" d="M979 351Q1004 343 1033 335Q1010 375 979 351Z"/>
+          <path fill="white" stroke-width="7" d="M961 269Q950 297 954 310Q960 331 988 323L997 313"/>
+          <path stroke="none" d="M996 318C1029 292 1043 321 1068 304Q1053 336 992 339Q944 364 930 330Q946 348 961 331Q975 320 996 318Z"/>
+          <g class="brows" fill="none" stroke-width="10">
+            <path d="M905 226Q916 211 930 215M991 206Q1011 196 1030 211"/>
+          </g>
+          <g stroke-width="6" fill="white">
+            <path fill="none" d="M894 280L910 277M953 276Q968 259 985 272M1045 257L1089 238"/>
+            <circle cx="927" cy="279" r="31"/><circle cx="1015" cy="266" r="33"/>
+          </g>
+          <g class="gaze" stroke="none">
+            <g class="eyes">
+              <ellipse cx="924" cy="285" rx="8" ry="10"/>
+              <ellipse cx="1009" cy="273" rx="8" ry="10"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- A stationary tooth seen through the moving lens. -->
+        <g class="tooth">
+          <path fill="white" d="M766 596C747 596 742 580 717 580C678 580 665 620 685 659Q696 678 702 708C711 748 732 754 744 721C756 686 776 686 788 721C800 754 821 748 830 708Q836 678 847 659C867 620 854 580 815 580C790 580 785 596 766 596Z"/>
+        </g>
+        <g class="arm">
+          <path fill="white" d="M980 480C955 521 968 598 1037 587Q1093 577 1071 505L1036 451Z"/>
+          <path fill="white" d="M970 492C965 526 985 572 1025 556Q1056 541 1040 479Z"/>
+          <g class="wrist">
+            <path fill="white" stroke="none" d="M943 475L1025 442L1040 503L1008 535L984 516Z"/>
+            <path stroke-width="46" stroke-linecap="butt" d="M891 547L1010 450"/>
+            <circle cx="766" cy="657" r="169" fill="none" stroke-width="30"/>
+            <path fill="white" d="M905 482C897 465 902 439 922 438Q928 419 944 420Q962 389 991 414Q1009 430 1015 448L1007 460C1011 479 1000 488 989 483Q986 501 968 497Q958 517 943 499Q929 474 918 471Z"/>
+            <path fill="none" stroke-width="7" d="M944 457Q964 477 968 497M962 443Q981 460 989 483M980 429Q999 444 1007 460"/>
+            <path fill="white" d="M1041 501L1036 489C1053 467 1056 437 1040 427C1023 418 996 440 1006 456Q1012 467 1034 452Q1009 489 967 510L947 517Q961 529 982 520"/>
+            <path fill="white" stroke="none" d="M984 511L1030 492L1024 519L987 518Z"/>
+          </g>
+        </g>
+        <g class="discovery" fill="none">
+          <path stroke-width="10" d="M548 485L513 484M559 447L505 411M592 418L563 362"/>
+          <path class="spark" stroke-width="6" d="M690 289Q696 330 730 336Q696 341 690 385Q685 341 650 336Q685 330 690 289Z"/>
+        </g>
+      </svg>
+      <h1>Страница не найдена</h1>
+      <div class="actions"><a class="pill" href="/">На главную</a></div>
+    </main>
+    <footer class="landing-footer">
+      <span>© 2019–2026 Create Dental</span>
+      <span data-i18n="footerLine">Для клиник, которым важен результат</span>
+      <a href="mailto:orders@createdental.io">orders@createdental.io</a>
+      <nav class="landing-legal" aria-label="Правовые документы">
+        <a href="/assets/legal/privacy.html?v=read-2">Политика конфиденциальности</a>
+        <a href="/assets/legal/consent-data.html?v=consent-2">Согласие на обработку персональных данных</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>

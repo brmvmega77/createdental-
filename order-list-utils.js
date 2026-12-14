@@ -1,6 +1,32 @@
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const isSurgicalSocketOption = value => /дополнительное\s+гн[её]здо\s+под\s+имплантант(?:\s+в\s+хирургическом\s+шаблоне)?/i.test(clean(value).replace(/\s+/g, ' '));
 
+// Display only. Preserve unfamiliar brands and branch qualifiers.
+export function compactClinicName(fullName, manualName){
+  const manual=clean(manualName);
+  if(manual)return manual;
+  const full=clean(fullName).replace(/\s+/gu,' ');
+  if(full.length<=18)return full;
+  const unquote=name=>name.replace(/^(?:«(.+)»|"(.+)"|“(.+)”)$/u,'$1$2$3').trim();
+  const business=unquote(full.replace(/^(?:ООО|АО|ЗАО|ОАО|ИП|АНО|Общество с ограниченной ответственностью)\s+/iu,''));
+  const name=unquote(business.replace(/^(?:(?:функциональная|семейная|эстетическая|современная|детская|частная|цифровая)\s+)?(?:стоматологическая клиника|стоматологический центр|стоматологический кабинет|стоматология|клиника стоматологии|центр стоматологии|медицинский центр|клиника)\s+(?:[—–-]\s+)?/iu,''));
+  if(!name||/^(?:(?:на|в|у|для|и|при)\s|№|\d)/iu.test(name))return business||full;
+  const person=name.match(/^([А-ЯЁ][а-яё-]+) ([А-ЯЁ])[а-яё-]+ ([А-ЯЁ])[а-яё-]+(?:вич|вна|ична)$/u);
+  if(person)return `${person[1]} ${person[2]}. ${person[3]}.`;
+  // Keep the genitive in names such as «Клиника доктора Иванова».
+  if(/^доктора\s/iu.test(name)){
+    const surname=name.slice('доктора '.length);
+    return /[ая]$/iu.test(surname)?'Клиника д-ра '+surname:'Доктор '+surname;
+  }
+  return name;
+}
+
+export function staffClinicName(order){
+  const full=String(order.clinic||order.clinicOrder?.clinic||'Клиника не указана');
+  const title=escapeOrderText(full).replace(/"/g,'&quot;');
+  return `<span class="staff-clinic-name" title="${title}">${escapeOrderText(order.clinicShortName||full)}</span>`;
+}
+
 const escapeOrderText = text => text.replace(/[&<>]/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[character]));
 
 const laboratoryDay = new Intl.DateTimeFormat('sv-SE', {
@@ -38,6 +64,18 @@ export function orderDoctorCommentMarkup(comment) {
   if (!text) return '';
   const escaped = escapeOrderText(text);
   return `<section class="order-doctor-comment"><h3>Комментарий врача</h3><p data-user-content dir="auto">${escaped}</p></section>`;
+}
+
+// Only new parent orders use this format. Stored IDs and work suffixes are stable.
+const orderSuffixLength = 4;
+const newOrderPattern = new RegExp(`^CD-[A-Z0-9]+-[A-F0-9]{${orderSuffixLength}}$`);
+export function createOrderId() {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const suffix = crypto.randomUUID().slice(0, orderSuffixLength).toUpperCase();
+  return `CD-${stamp}-${suffix}`;
+}
+export function validNewOrderId(id) {
+  return typeof id === 'string' && newOrderPattern.test(id);
 }
 
 // Internal IDs keep their original form for links, storage and API calls.

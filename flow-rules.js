@@ -1,5 +1,5 @@
 import {productionAssignmentAllowed} from './production-routes.js';
-import {afterProductionStep} from './lab-orders.js?v=clinic-accordion-fix-20261112';
+import {afterProductionStep} from './lab-orders.js?v=order-production-20261213-1';
 import {samePortalValue} from './collection-concurrency.js';
 import {camCanAccept,camCanSubmitQuality} from './cam-workflow.js';
 export const completedOrderStages=new Set(['Работа принята','В доставке','Принято доктором','Готово к выдаче','Отменён','Отменен','Удалён']);

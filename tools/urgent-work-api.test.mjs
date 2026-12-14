@@ -73,25 +73,25 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  const intake=ok(await api('clinic-a'));
  assert.equal(intake.orders.find(o=>o.id==='LATE-INTAKE').date,'16.12.2024');
  assert.ok(intake.orderOverrides['LATE-INTAKE'].confirmedAt);
- const createdId='CD-TEST-A1234567',draft={id:createdId,clinicId:'clinic-b',doctorId:'dr-b',patient:'Тест создания',productionType:'analog',shade:'A3.5',date:'31.12.2099',variants:[{...variant,unitPrice:3250}]};
+ const createdId='CD-TEST-A123',draft={id:createdId,clinicId:'clinic-b',doctorId:'dr-b',patient:'Тест создания',productionType:'analog',shade:'A3.5',date:'31.12.2099',variants:[{...variant,unitPrice:3250}]};
  for(const role of ['worker','clinic-a'])assert.equal((await api(role,'/api/portal/orders','POST',draft)).status,403);
- for(const invalid of [{clinicId:'missing'},{doctorId:'foreign'},{date:'31.02.2099'}]){
+ for(const invalid of [{id:'CD-TEST-A1234'},{id:'CD-TEST-A1234567'},{clinicId:'missing'},{doctorId:'foreign'},{date:'31.02.2099'}]){
    assert.equal((await api('chief','/api/portal/orders','POST',{...draft,...invalid})).status,400);
  }
  ok(await api('chief','/api/portal/orders','POST',draft));
  assert.equal((await api('chief','/api/portal/orders','POST',draft)).status,409);
  const chiefCreated=ok(await api('clinic-b')).orders.find(order=>order.id===createdId);
- assert.equal(chiefCreated.shade,'A3.5');
+ assert.equal(chiefCreated.shade,'Не требуется');
  const prosthetics=workCatalog.find(item=>item.name==='Протетика');
- const implantDraft={...draft,id:'CD-IMPL-A1234567',variants:['ADIN','Osstem'].map((implantSystem,index)=>({...variant,work:prosthetics.name,workOption:prosthetics.options[index].name,selectedTeeth:[11+index],implantSystem}))};
+ const implantDraft={...draft,id:'CD-IMPL-A123',variants:['ADIN','Osstem'].map((implantSystem,index)=>({...variant,work:prosthetics.name,workOption:prosthetics.options[index].name,selectedTeeth:[11+index],implantSystem}))};
  assert.equal((await api('chief','/api/portal/orders','POST',{...implantDraft,variants:[{...implantDraft.variants[0],implantSystem:'invalid'}]})).status,400);
  ok(await api('chief','/api/portal/orders','POST',implantDraft));
  assert.deepEqual(ok(await api('clinic-b')).orders.find(o=>o.id===implantDraft.id).variants.map(v=>v.implantSystem),['ADIN','Osstem']);
  const chiefOrders=ok(await api('chief')).orders;
  ok(await api('chief','/api/portal/orders','PUT',chiefOrders.map(order=>order.id===createdId?{...order,shade:'BL4'}:order)));
- assert.equal(ok(await api('clinic-b')).orders.find(order=>order.id===createdId).shade,'BL4');
+ assert.equal(ok(await api('clinic-b')).orders.find(order=>order.id===createdId).shade,'Не требуется');
  assert.ok(Math.abs(Date.now()-Date.parse(chiefCreated.createdAt))<60000);
- const historical={...draft,id:'CD-PAST-A1234567',orderDay:'2024-02-29',date:'03.03.2024',variants:[draft.variants[0],{...draft.variants[0],workOption:category.options[1].name,selectedTeeth:[21]}]};
+ const historical={...draft,id:'CD-PAST-A123',orderDay:'2024-02-29',date:'03.03.2024',variants:[draft.variants[0],{...draft.variants[0],workOption:category.options[1].name,selectedTeeth:[21]}]};
  for(const override of [{orderDay:'2025-02-29'},{orderDay:null},{orderDay:''},{date:'28.02.2024'}]){
    assert.equal((await api('chief','/api/portal/orders','POST',{...historical,...override})).status,400);
  }
@@ -106,4 +106,15 @@ test('urgent approval, arbitrary chief dates, clinic pricing privacy and worker 
  assert.equal(chiefCreated.doctor,'Тестовый врач');assert.equal(chiefCreated.clinic,'Другая клиника');
  assert.equal(chiefCreated.status,'Новый');assert.equal(chiefCreated.productionType,'analog');assert.equal(chiefCreated.servicesTotal,3250);assert.equal(chiefCreated.variants[0].unitPrice,3250);
  assert.ok(!ok(await api('clinic-a')).orders.some(order=>order.id===createdId));
+});
+
+test('New order suffixes have four characters, historical URLs retain the full ID',async()=>{
+ const {createOrderId,validNewOrderId,displayOrderId,resolveOrderId}=await import('../order-list-utils.js');
+ const id=createOrderId();
+ assert.match(id,/^CD-[A-Z0-9]+-[A-F0-9]{4}$/);
+ assert.equal(validNewOrderId(id),true);
+ const old='CD-MXIW47U1-00FE3C98';
+ assert.equal(validNewOrderId(old),false);
+ assert.equal(displayOrderId(old),'MXIW47U1-00FE3C98');
+ assert.equal(resolveOrderId(displayOrderId(old),[{id:old}]),old);
 });

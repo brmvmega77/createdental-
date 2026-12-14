@@ -30,6 +30,10 @@ async function request(path,options={}){
       }
       if(!response.ok){const error=new Error(data.error||'Ошибка связи с сервером');error.status=response.status;throw error}
       if(data.collectionVersions)versionsByToken.set(portalToken(),data.collectionVersions);
+      if(path==='/api/portal/tasks'&&Number.isInteger(data.taskVersion)){
+        const token=portalToken();
+        versionsByToken.set(token,{...versionsByToken.get(token),tasks:data.taskVersion});
+      }
       return data;
     }catch(error){
       if(options.signal?.aborted)throw error;

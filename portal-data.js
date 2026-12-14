@@ -1,3 +1,4 @@
+import {recordTaskChanges} from './task-notifications.js';
 import {cadNotificationChanges} from './cad-notifications.js';
 import {preprodNotificationChanges} from './preprod-notifications.js';
 import {validUrgencySettings} from './urgent-work.js';
@@ -675,6 +676,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
         return {...rule,usedOrders:promoUsedOrders(old||rule,previousOrders)};
       });
     }
+    if(key==='tasks')next=recordTaskChanges(next,previous,actor);
     next=versionCollection(key,next,previous,options.expectedVersion,previousVersions[key]||0);
     const generated=[];
     if(key==='orderOverrides'){

@@ -1,15 +1,17 @@
 {
-  "task": "Независимый выбор зубов для лабораторного аналога имплантата при создании и редактировании заказа",
-  "baseRelease": "20261210T153842Z-d35ade1cb10e",
-  "baseCommit": "d35ade1cb10ef1f20c03031b8c93a924ddefa0c6",
+  "task": "Стабильная форма задач и аватар главного техника в поручениях",
+  "baseCommit": "01a1afe322ab1fd58c92647aaa16c1f58342256a",
+  "baseRelease": "20261214T171810Z-01a1afe322ab",
   "files": [
     "app.js",
-    "catalog-order.test.js",
     "index.html",
-    "order-revision.test.js",
+    "public/assets/worker-light.css",
     "release-intent.json",
-    "tools/clinic-work-options.test.mjs",
-    "work-catalog.js"
+    "server.js",
+    "tasks.js",
+    "technician.js",
+    "tools/task-notifications.test.mjs",
+    "worker.js"
   ],
   "removals": []
 }

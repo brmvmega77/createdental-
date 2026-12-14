@@ -12,11 +12,11 @@ async function request(path,options={}){
   return data;
 }
 export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
-  const state={data:null,draft:null,loading:false,saving:false,dirty:false,error:'',notice:'',role:'cad',search:'',tab:'rates',month:monthKey(new Date()),employee:'',loadedAt:0};
+  const state={data:null,draft:null,loading:false,saving:false,dirty:false,error:'',notice:'',role:'cad',search:'',tab:worker?'accruals':'rates',month:monthKey(new Date()),employee:'',loadedAt:0};
   let identityKey=portalToken(),generation=0;
   function ensureIdentity(){
     const next=portalToken();if(next===identityKey)return;
-    identityKey=next;generation++;Object.assign(state,{data:null,draft:null,loading:false,saving:false,dirty:false,error:'',notice:'',role:'cad',search:'',tab:'rates',month:monthKey(new Date()),employee:'',loadedAt:0});
+    identityKey=next;generation++;Object.assign(state,{data:null,draft:null,loading:false,saving:false,dirty:false,error:'',notice:'',role:'cad',search:'',tab:worker?'accruals':'rates',month:monthKey(new Date()),employee:'',loadedAt:0});
   }
   const surface=()=>root().querySelector('[data-payroll-surface]');
   const roleInfo=()=>payrollRoles.find(role=>role.key===state.role);
@@ -62,7 +62,20 @@ export function createPayrollUI({root,isActive,worker=false,onSummary=()=>{}}){
   }
   function workerMarkup(){
     const employee=state.data.employee,role=payrollRoles.find(item=>item.key===employee.role);
-    return '<div class="payroll-worker-rank"><span>'+safe(role?.label||'Сотрудник')+'</span><strong>Ранг '+employee.rank+' из 5</strong></div><p class="payroll-help">'+(employee.role==='gypsum'?'За препрод начисляется одна сумма за заказ — наибольшая ставка среди его услуг для вашего ранга.':'Сумма рассчитывается по каждой услуге и вашему рангу на момент приёмки.')+' CAD начисляется после согласования врачом, остальные работы — после приёмки главным техником.</p>'+accrualMarkup()+'<details class="payroll-own-rates"><summary>Мои текущие ставки по услугам</summary>'+state.data.rates.map(item=>'<div><span>'+safe(item.service)+'</span><strong>'+money(item.rate)+(employee.role==='gypsum'?' / заказ':' / ед.')+'</strong></div>').join('')+'</details>';
+    const rows=entries(),rates=state.data.rates||[],all=state.data.accruals||[];
+    const months=[...new Set([monthKey(new Date()),state.month,...all.map(i=>monthKey(i.at))])].filter(Boolean).sort().reverse();
+    const period=`<select aria-label="Период" data-payroll-filter="month"><option value="">За всё время</option>${months.map(m=>`<option value="${m}" ${m===state.month?'selected':''}>${new Date(m+'-15').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</option>`).join('')}</select>`;
+    const tabs=`<div class="worker-pay-tabs">${[['accruals','Начисления'],['rates','Мои ставки']].map(([id,title])=>`<button data-payroll-tab="${id}" aria-pressed="${state.tab===id}">${title}</button>`).join('')}</div>`;
+    const summary=`<div class="worker-pay-summary"><div>Начислено за период<strong>${money(rows.reduce((total,row)=>total+row.amount,0))}</strong></div><div>Начисления<strong>${rows.length}</strong></div><div>Ранг · ${safe(role?.label||'Сотрудник')}<strong>${safe(employee.rank)} из 5</strong></div></div>`;
+    const toolbar=`<div class="worker-pay-bar">${tabs}${state.tab==='accruals'?period:''}</div>`;
+    if(state.tab==='rates')return summary+toolbar+`<div class="worker-ledger">${rates.map(item=>`<div class="worker-rate"><span>${safe(item.service)}</span><strong>${money(item.rate)} / ${employee.role==='gypsum'?'заказ':'ед.'}</strong></div>`).join('')||'<p class="tech-empty">Ставки пока не назначены</p>'}</div><p class="payroll-help">${employee.role==='gypsum'?'За препрод начисляется одна сумма за заказ — наибольшая ставка среди его услуг для вашего ранга.':'Сумма рассчитывается по каждой услуге и вашему рангу на момент приёмки.'} CAD начисляется после согласования врачом, остальные работы — после приёмки главным техником.</p>`;
+    return summary+toolbar+`<div class="worker-ledger"><div class="worker-pay-row worker-pay-head"><span>Дата</span><span>ID заказа</span><span>Работа</span><span>Количество</span><span>Начислено</span></div>${rows.map(item=>{
+      const bonus=item.role==='bonus',lines=item.lines||[],units=lines.reduce((n,line)=>n+Number(line.units||0),0);
+      const label=bonus?'Доначисление':item.orderService||lines.map(l=>l.service||l.work).filter(Boolean).join(', ')||'Работа';
+      const count=bonus?'—':item.billingUnit==='order'?'1 заказ':units?units+' ед.':'—';
+      return `<details><summary class="worker-pay-row"><time>${dateLabel(item.at)}</time><strong>${safe(item.payrollOrderId||item.orderId||'—')}</strong><span>${safe(label)}</span><span>${count}</span><strong>${money(item.amount)}</strong></summary><div class="worker-pay-more">${bonus?safe(item.note||'Доначисление'):accrualOrderContext(item)+'<span>'+safe(item.employeeName||'')+' · '+safe(payrollRoles.find(r=>r.key===item.role)?.label||item.role)+' · '+(item.legacy?'Прежняя ставка':'Ранг '+safe(item.rank))+'</span>'+accrualServices(item)+suborderList(item)}</div></details>`;
+    }).join('')||'<p class="tech-empty">За выбранный период начислений нет. Они появятся после приёмки выполненных работ.</p>'}</div>`;
+
   }
   function body(){
     if(!state.data)return '<p class="payroll-loading" role="status">'+(state.loading?'Загружаем зарплаты…':'')+'</p>';

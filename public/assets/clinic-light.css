@@ -1,0 +1,993 @@
+/* Светлый кабинет клиники. Только свойства отрисовки. */
+html[data-theme=light][data-clinic-ui] body:has(#app .clinic-mobile-order-controls,#app .sidebar .nav-link[data-page=clinic]){
+ background:#f7f7f7!important;
+ color:#171717;
+}
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ --due-surface-later:#fff;
+
+ & :is(.shell,.topbar,.content){background:transparent!important}
+ & :is(.sidebar,.mobile-bottom-nav){background:#fff!important;box-shadow:0 0 0 1px #e6e6e6!important}
+ & :is(.nav-link,.role-toggle,.text-link,.btn.outline,.step.active,.step.done,.tab,.calendar-day,.field>span:first-child){color:#191919!important}
+ & :is(h1,h2,.stat strong,.section-heading,.tech-heading,.tech-heading h1,.page-title h1,.dashboard-card h2){color:#151515!important}
+ & :is(.tech-side-label,.tech-eyebrow,.page-title p,.stat span:not(.stat-icon),.hint,.profile small,.step:not(.active,.done),.calendar-weekday,.order-sort){color:#626262!important}
+ & :is(.stat.card,.dashboard-card,.wizard,.clinic-orders-panel,.clinic-form,.clinic-photo,.contacts,.conversation,.table-wrap,.order-draft,.work-picker,.card,.order-detail-card,.order-service-card){
+ background-color:#fff!important;border-color:#e1e1e1!important;border-radius:16px!important;box-shadow:inset 0 0 0 1px #1717170a!important}
+ & .hero{background:#181818!important;border-radius:16px!important}
+ & .hero :is(h1,h2,h3,p){color:#fff!important}
+ & .hero img{filter:grayscale(1)}
+ & :is(.btn,.role-toggle,.search,.nav-link,.date-picker-trigger,.contact,.work-cart-button,.tab,input:not([type=radio],[type=checkbox]),textarea,select){border-radius:10px!important;box-shadow:none!important;border-color:#dcdcdc!important}
+ & :is(.stat-icon,.recent-avatar,.contact-avatar,.help-box,.contact.active,.tech-segment,.calendar-head button){background:#f4f4f4!important;color:#1b1b1b!important;box-shadow:none!important}
+ & :is(.nav-link.active,.btn.primary,.send-btn,.avatar,.step.active b,.step.done b,.calendar-day.selected,.tab.active,.tech-segment button.active,.mobile-bottom-item.active,.order-type-options button.selected,.order-type-options button.active){
+ background:#171717!important;color:white!important;border-color:#171717!important;box-shadow:none!important}
+ & :is(.nav-link.active,.btn.primary,.mobile-bottom-item.active,.tab.active,.tech-segment button.active) :is(span,svg){color:#fff!important}
+ & .upload-zone{border-color:#aaa!important;background-color:#fff!important;border-radius:14px!important}
+ & .orders-table th{background:#f8f8f8!important;color:#555!important}
+ & .orders-table td{border-color:#eaeaea!important}
+ & .orders-table tr:has(.due-later,.due-soon){--due-surface:#fff!important}
+ & .orders-table .badge{background:#f1f1f1!important;color:#242424!important;border-radius:30px!important;box-shadow:none!important}
+ & .orders-table .badge.needs-doctor{background:#1b1b1b!important;color:white!important;box-shadow:none!important}
+ & .orders-table tr:has(.due-today) .badge{box-shadow:none!important}
+ & :is(input,textarea,select):focus-visible{outline:2px solid #222!important}
+}
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & .clinic-settings-content :is(.clinic-form,.clinic-photo){background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+ & .clinic-settings-content .field>span:first-child,.clinic-photo>span{color:#303030!important}
+ & .topbar .profile .avatar:has(>img){background:transparent!important;box-shadow:none!important;border:0}
+ & .clinic-photo img{box-shadow:0 0 0 5px white,0 0 0 6px #dedede}
+ & .clinic-settings-content :is(input:not([type=checkbox],[type=radio]),textarea,.down-select-trigger){background-color:white!important;border-color:#d6d6d6!important;color:#191919!important}
+ & :is(input,textarea)::placeholder{color:#707070!important;opacity:1}
+ & .tech-segment{border-radius:11px!important;background:#ebebeb!important}
+ & .tech-segment button{border-radius:8px!important;color:#555!important}
+ & .tech-segment button.active{background:#171717!important;color:white!important}
+ & .tech-segment:not(.clinic-status-segment) button:not(.active):hover{background:#fff!important;color:#171717!important}
+ & .clinic-status-segment button:not(.active):hover{background:transparent!important;color:#171717!important;box-shadow:none!important}
+ & .clinic-order-filter{
+  width:min(336px,calc(100vw - 32px));padding:16px;gap:14px;max-height:min(72dvh,600px);overflow:auto;
+  border-radius:15px;background:#fff;border-color:#e1e1e1;box-shadow:0 10px 32px #00000012,0 2px 6px #00000008;
+  & label{min-width:0;gap:6px;color:#444;font-size:12px;font-weight:600}
+  & .down-select{width:100%!important;grid-template-columns:minmax(0,1fr)}
+  & select,& .down-select-trigger{height:38px!important;font:500 13px/1.4 Inter,sans-serif!important;padding-inline:11px}
+  & .down-select-trigger{border-radius:8px!important;border-color:#ddd}
+  & .down-select:has(.down-select-menu){border-radius:9px;box-shadow:0 0 0 1px #bbb}
+  & .down-select-trigger[aria-expanded=true]{border-color:transparent!important;background:#fafafa;border-radius:9px 9px 0 0!important}
+  & .down-select-menu{position:static;max-height:min(184px,30dvh);border:0;border-top:1px solid #eee;border-radius:0 0 9px 9px;box-shadow:none;padding:4px}
+  & .down-select-option{min-height:34px;padding:7px 8px;font-size:13px;font-weight:400;border-radius:6px}
+  & .down-select-option[aria-selected=true]{font-weight:550;background:#f5f5f5}
+  & .down-select-option[aria-selected=true]::after{width:8px;height:5px}
+  & .down-select-option:hover,& .down-select-trigger:focus-visible ~ .down-select-menu .is-focused{background:#eee}
+  & > div{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:13px;border-top:1px solid #eee}
+  & > div .btn{min-height:37px;font-size:13px;padding:0 10px;border-radius:9px!important}
+  @media(max-height:700px){position:fixed;top:clamp(16px,100dvh - 508px,180px);right:16px;max-height:calc(100dvh - 32px)}
+ }
+ & .clinic-orders-panel .search:focus-within{border-color:#171717!important;box-shadow:0 0 0 1px #171717!important;color:#171717}
+ & .clinic-orders-panel .search #order-search:focus{outline:none!important;box-shadow:none!important}
+ & .clinic-orders-panel .search svg{flex:none}
+ & .clinic-filter-wrap>.btn:is(.active,:has(+.clinic-order-filter)){background:#171717!important;color:white!important;border-color:#171717!important}
+ & .down-select-trigger{border-radius:10px!important;color:#171717!important;background:#fff;border-color:#d6d6d6}
+ & .down-select-trigger:is(:hover,[aria-expanded=true]), & .clinic-settings-content .down-select-trigger[aria-expanded=true]{border-color:#191919!important}
+ & .down-select-trigger[aria-expanded=true]{box-shadow:none!important}
+ & .date-picker-trigger.has-value:not(:disabled) span:first-child,& .shade-select-trigger[aria-label^="Цвет реставрации:"] span{color:#181818!important}
+ & :is(.btn.outline:not(.active):not(:has(+.clinic-order-filter)),.nav-link:not(.active)):hover{border-color:#999!important;background:#eee!important}
+ & button:focus-visible{outline:2px solid #222!important;outline-offset:2px}
+}
+html[data-theme=light][data-clinic-ui] body:has(.nav-link[data-page=clinic]){
+ & .down-select-menu{padding:5px;border:1px solid #dadada;border-radius:13px;background:white;box-shadow:0 8px 24px #00000012,0 2px 4px #00000008;color:#171717}
+ & .down-select-option{border-radius:8px;font-size:14px;min-height:40px;justify-content:flex-start;text-align:left;padding-inline:12px;gap:10px}
+ & .down-select-menu[aria-label^="Система имплантатов"] .down-select-option::before{content:none}
+ & .down-select-option[aria-disabled=true]{color:#888;cursor:default}
+ & .down-select-option:is(:hover,.is-focused){background:#efefef;color:#171717}
+ & .down-select-option[aria-selected=true]{background:#f2f2f2;color:#181818;font-weight:600}
+ & .down-select-option[aria-selected=true].is-focused{background:#eaeaea}
+ & .clinic-sheet-action.primary{background:#171717;color:white}
+ & .down-select-option[aria-selected=true]::after{content:"";margin-left:auto;flex:none;width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-right:4px}
+ & .clinic-sheet-option.selected{background:#eee;color:#171717}
+}
+/* Интервалы и контраст в кабинете */
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & :is(.orders-table,.detail-heading,.page-title) .badge{
+  display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;
+  padding:6px 12px!important;line-height:1.35!important;min-height:28px!important;
+  height:auto!important;max-width:100%;white-space:normal!important;text-align:center;border-radius:20px!important;
+  box-shadow:none!important;vertical-align:middle
+ }
+ & .detail-heading .badge{color:#fff!important;background:#202020!important}
+ & .orders-table td:has(.badge){padding-block:12px!important}
+ & .order-type-options button{padding:13px 16px!important;gap:6px!important;border-radius:12px!important;line-height:1.35!important}
+ & .order-type-options button strong{color:#1b1b1b!important}
+ & .order-type-options button small{color:#585858!important;line-height:1.45!important;white-space:normal}
+ & .order-type-options button.selected strong{color:#fff!important}
+ & .order-type-options button.selected small{color:#e4e4e4!important}
+ & :is(.clinic-form,.clinic-photo,.clinic-doctors,.contacts,.conversation,.order-draft,.work-picker){box-sizing:border-box}
+ & .clinic-settings-content:is(.clinic-content) :is(.clinic-form,.clinic-photo,.clinic-doctors){
+  background:#fff!important;border-radius:16px!important;box-shadow:0 0 0 1px #e3e3e3!important;padding:22px!important;min-width:0}
+ & .clinic-settings-content.clinic-content .clinic-photo{padding:20px 10px!important;align-self:start;gap:18px!important}
+ & .clinic-photo img{width:108px!important;height:108px!important;object-fit:cover}
+ & .clinic-photo button{color:#272727!important;border:1px solid #d5d5d5!important;border-radius:9px!important;padding:9px 5px!important;background:#fff!important}
+ & .clinic-photo strong{color:#444!important}
+ & .clinic-form .form-grid{gap:20px 24px}
+ & .clinic-form .field{gap:8px}
+ & .clinic-form .save-field{grid-column:auto;justify-content:flex-end;padding-top:0;border-top:0}
+ & .clinic-form :is(input,textarea,.down-select-value){font-weight:450!important}
+ & .clinic-form .field>span:first-child{font-weight:550!important}
+ & :is(.profile small,.portal-footer,.portal-footer span,.portal-footer a,.dashboard-empty,.calendar-weekday,.order-service-count,.recent-message small,.order-draft-empty,.order-draft-empty p,.muted,.chat-empty){color:#646464!important}
+ & .order-work-grid button{border-radius:10px!important}
+ & .tech-segment button{line-height:1.4}
+ & .btn:disabled{opacity:.65}
+ & .clinic-settings-content :is(.btn.primary,.btn.outline){border-radius:10px!important}
+ & .step.active .step-label{color:#191919!important}
+ & .step.done .step-label{color:#555!important}
+}
+@media(max-width:900px){
+ html[data-theme=light][data-clinic-ui] #app .clinic-settings-content:is(.clinic-content) :is(.clinic-form,.clinic-doctors){padding:16px!important}
+ html[data-theme=light][data-clinic-ui] #app .clinic-settings-content .clinic-photo{padding:16px!important}
+ html[data-theme=light][data-clinic-ui] #app .clinic-form .form-grid{gap:16px}
+ html[data-theme=light][data-clinic-ui] #app .clinic-settings-content .save-field button{width:100%}
+ html[data-theme=light][data-clinic-ui] #app .orders-table td:has(.badge){padding-block:5px!important}
+ html[data-theme=light][data-clinic-ui] #app .orders-table .badge{padding:5px 10px!important}
+}
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & :is(.order-sort span,.clinic-dashboard-patient small,.dashboard-card-heading button,.recent-message time,.back-link,.facts span:not(.badge),.order-service-card dt,.tech-progress-head span,.step:not(.done,.active) b,.order-type-choice p,.field small,.date-picker-trigger span,.info-note,.upload-zone small,.no-teeth-confirmation,.summary-list>div>span,.attachment-add span,.contacts small,.conversation-head small,.chat-attach-button,.clinic-doctors p,.clinic-doctor-row span,.mobile-order-summary small){color:#595959!important}
+ & .order-type-options button.selected :is(small,span){color:#e4e4e4!important}
+ & .orders-table .badge{overflow-wrap:normal!important;word-break:normal!important}
+ & .clinic-settings-content .save-field{grid-column:auto}
+}
+@media(max-width:900px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .orders-table tr td:is(:has(.badge),:last-child){
+  display:flex!important;flex-direction:column;align-items:flex-start!important;justify-content:flex-start!important;gap:7px!important;padding-block:6px!important}
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .orders-table tr td .badge{padding:5px 9px!important;line-height:1.35!important}
+}
+html[data-theme=light][data-clinic-ui] #app .clinic-settings-content .clinic-photo{
+ grid-template-columns:minmax(0,1fr);justify-items:center
+}
+html[data-theme=light][data-clinic-ui] #app .clinic-settings-content .clinic-photo button{
+ min-width:0!important;max-width:100%!important;width:100%!important;white-space:normal!important;
+ padding:9px 5px!important;font-size:12px!important;height:auto!important;line-height:1.45
+}
+html[data-theme=light][data-clinic-ui] #app .clinic-settings-content .clinic-photo strong{text-align:center}
+html[data-theme=light][data-clinic-ui] #app .clinic-form .save-field{border:0;padding-top:0;background:transparent}
+/* Сохраняем полную подпись и одинаковую высоту статусов. */
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .shell table.orders-table tr td .badge{
+ white-space:nowrap!important;width:max-content!important;max-width:none!important;
+ line-height:16px!important;min-height:28px!important;padding-block:6px!important
+}
+@media(min-width:901px){
+ html[data-theme=light][data-clinic-ui] #app .shell .table-wrap>table.orders-table:is(.clinic-order-list-table,.clinic-dashboard-order-table){
+  table-layout:auto!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .table-wrap>table.orders-table :is(td,th):nth-child(n){
+  width:auto!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .table-wrap>table.orders-table :is(td,th):nth-last-child(2){
+  width:178px!important;white-space:nowrap!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .table-wrap>table.orders-table :is(td,th):last-child{
+  width:13%!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .table-wrap:has(.orders-table){overflow-x:auto}
+}
+@media(max-width:900px){
+ html[data-theme=light][data-clinic-ui] #app .shell .orders-table tbody tr:has(.badge){
+  grid-template-columns:minmax(max-content,1fr) minmax(0,1fr)!important
+ }
+}
+@media(max-width:440px){
+ html[data-theme=light][data-clinic-ui] #app .shell .clinic-order-list-table tbody tr td:is(:nth-child(4),:nth-child(5)){
+  display:flex!important;flex-direction:column;align-items:flex-start!important;justify-content:flex-start!important;gap:6px!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .orders-table tbody tr:has(.badge){
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important
+ }
+ html[data-theme=light][data-clinic-ui] #app .shell .orders-table tbody tr td:has(.badge){grid-column:1/-1!important}
+ html[data-theme=light][data-clinic-ui] #app .shell .orders-table tbody tr td:last-child{grid-column:1/-1!important}
+}
+/* Карточки заказа, календари и диалоги */
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & .order-type-choice{container-type:inline-size}
+ & .order-type-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:12px}
+ & .order-type-options button{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-width:0}
+ & .order-type-options button small{margin:0;white-space:nowrap!important}
+ & .order-type-options .short-type{display:none}
+ & .clinic-settings-content .clinic-form .save-field{grid-column:1/-1;justify-content:flex-end}
+ & .clinic-form .save-field .btn,.clinic-photo button{white-space:nowrap}
+ & .date-picker-popover{border-radius:16px;border:1px solid #dedede;padding:16px;box-shadow:0 10px 30px #00000014,0 2px 6px #0000000a}
+ & .date-picker-trigger[data-value="birth"] + .date-picker-popover{
+  position:relative;inset:auto;margin-top:9px;max-height:none;overflow:visible;z-index:auto;
+  width:min(100%,360px)
+ }
+ & .date-picker-head{color:#161616;margin-bottom:14px}
+ & .date-picker-head div{gap:7px}
+ & .date-picker-head button{border-radius:9px;color:#292929;background:#f6f6f6;border:1px solid #eee;white-space:nowrap}
+ & .date-picker-title button{font-size:12px;line-height:1.35}
+ & .date-picker-years{gap:8px;margin:0}
+ & .date-picker-year{height:38px;border-radius:9px;font-size:13px;font-weight:550;color:#222;border-color:#e3e3e3;white-space:nowrap}
+ & .date-picker-weekdays{color:#666;font-size:11px;margin-bottom:8px}
+ & .date-picker-day{height:34px;border-radius:9px;font-size:13px;color:#222;font-variant-numeric:tabular-nums}
+ & .date-picker-day.today{box-shadow:inset 0 0 0 1px #333}
+ & .date-picker-popover button:disabled{opacity:1;color:#aaa;cursor:default}
+ & .date-picker-popover :is(.date-picker-day,.date-picker-year).selected{background:#171717;color:#fff;border-color:#171717}
+ & .date-picker-foot{margin-top:14px;padding-top:10px;border-color:#e8e8e8;align-items:center}
+ & .date-picker-foot button,.date-picker-back{color:#454545;padding:6px 4px;font-size:12px;white-space:nowrap}
+ & .date-picker-hint{color:#626262;font-size:11px}
+ & .date-picker-back{margin-top:10px}
+ & .urgent-work-backdrop, & dialog.vita-picker::backdrop{background:rgb(0 0 0 / 38%)}
+ & .urgent-work-dialog,& dialog.vita-picker{border-radius:20px!important;background:white!important;border:none!important;color:#171717;box-shadow:0 18px 56px #0002!important}
+ & .urgent-work-dialog>header,& .vita-picker-header{padding:18px 22px!important;border-bottom:1px solid #ececec}
+ & .urgent-work-dialog h2,& .vita-picker-header h3{font-size:20px!important;font-weight:650!important;color:#171717!important;line-height:1.25!important}
+ & .urgent-work-close,& .vita-picker-close{background:#f3f3f3!important;border-radius:50%!important;color:#333!important}
+ & .urgent-work-body{padding:18px 22px}
+ & .urgent-work-body p{margin:0 0 16px;color:#515151;line-height:1.5;text-wrap:pretty}
+ & .urgent-work-price{align-items:center;background:#f6f6f6;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:14px}
+ & .urgent-work-price strong{font-size:16px;color:#171717}
+ & .urgent-work-body .date-picker-popover{box-shadow:none;margin-top:12px;padding:14px}
+ & .urgent-work-actions{padding:16px 22px;gap:12px}
+ & .vita-picker-body{padding:20px 22px!important}
+ & .vita-picker-group:last-child{margin-bottom:0!important}
+ & .vita-picker-group h4{color:#484848!important;margin-bottom:10px!important}
+ & .vita-picker-grid{grid-template-columns:1fr!important;gap:8px!important}
+ & dialog.vita-picker{width:min(490px,calc(100vw - 24px))!important}
+ & .vita-picker-header{border-bottom:none;padding-bottom:0!important}
+ & .vita-picker-header h3{letter-spacing:-.03em}
+ & .vita-picker-close{width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;flex-basis:32px!important}
+ & .vita-picker-group h4{display:flex;align-items:center;gap:14px;font-size:13px!important}
+ & .vita-picker-group h4::after{content:"";height:1px;flex:1;background:#e8e8e8}
+ & .shade-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+ & .shade-row .vita-picker-option:not(.selected){background:#f5f5f5!important;border-color:transparent!important}
+ & .shade-row .vita-picker-option:not(.selected):hover{background:#e8e8e8!important}
+ & .vita-picker-option{flex:1;min-width:0!important;border-radius:10px!important;font-weight:550!important;color:#202020!important;border-color:#dedede!important}
+ & .vita-picker-option.selected{background:#171717!important;border-color:#171717!important;color:white!important}
+ & :is(.vita-picker-close,.urgent-work-close,.date-picker-trigger):focus:not(:focus-visible){outline:none!important}
+ & :is(.vita-picker-close,.urgent-work-close,.date-picker-trigger):focus-visible{outline:2px solid #777!important;outline-offset:2px!important}
+}
+@container(max-width:810px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .order-type-choice .order-type-options button small .short-type{display:inline}
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .order-type-choice .order-type-options button small .full-type{display:none}
+}
+@media(max-width:600px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+  & .order-type-options{gap:8px;width:100%}
+  & .order-type-options button{padding:11px 8px!important;min-height:70px}
+  & .order-type-options button strong{font-size:14px}
+  & .order-type-options button small{font-size:11px}
+  & .urgent-work-dialog>header,& .vita-picker-header{padding:12px 16px!important}
+  & .urgent-work-body,& .urgent-work-actions,& .vita-picker-body{padding:14px 16px!important}
+  & .urgent-work-actions .btn{padding-inline:10px;white-space:nowrap}
+  & .date-picker-popover,& .urgent-work-body .date-picker-popover{padding:10px}
+  & .date-picker-head div{gap:4px}
+  & .date-picker-year-nav button{padding:0 4px}
+  & .date-picker-year-mode-title{font-size:13px}
+  & .date-picker-year{font-size:12px;padding:0 2px}
+  & .shade-row{gap:5px}
+  & .vita-picker-option{font-size:14px!important;padding:0 3px!important}
+  & dialog.vita-picker{border-radius:18px 18px 0 0!important;width:100%!important;margin:auto 0 0!important}
+ }
+}
+@media(max-width:600px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .order-type-choice .order-type-options{width:100%!important;max-width:none!important}
+}
+@media(max-width:900px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+  & .order-type-choice{display:grid!important;grid-template-columns:minmax(0,1fr);justify-content:stretch!important;width:100%}
+  & .order-type-options{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  & .order-flow :is(input,textarea,.date-picker-trigger,.shade-select-trigger,.down-select-trigger){scroll-margin-bottom:155px}
+  & .order-flow:not(.order-builder-wizard){background:transparent!important;box-shadow:none!important}
+  & .date-picker:not(.urgent-work-dialog *) .date-picker-popover{width:min(360px,100%)}
+ }
+}
+/* Обзор заказа и календарь */
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & .deadline-card .calendar-day{width:min(36px,100%);height:auto;aspect-ratio:1;line-height:1;font-variant-numeric:tabular-nums}
+ & .deadline-card .calendar-day:not(.selected):hover{background:#eee!important;color:#141414!important}
+ & .deadline-card .calendar-day .calendar-markers{height:4px;bottom:3px}
+ & .deadline-card .calendar-day .calendar-markers b{background:currentColor;width:4px;height:4px}
+ & .deadline-card .calendar-day.selected .calendar-markers b{background:white}
+ & .deadline-card .calendar-head button:hover{background:#e5e5e5!important}
+ & .deadline-card .upcoming-list{row-gap:6px}
+ & .deadline-card .upcoming-order{border:1px solid #e8e8e8;background:#fafafa;border-radius:10px;padding:12px;gap:10px;color:#191919}
+ & .deadline-card .upcoming-order:hover{background:#eee}
+ & .deadline-card .deadline-status{background:#171717}
+ & .detail-main-column>section:first-child,& .detail-side-column>section{
+  background:#fff;border:1px solid #e2e2e2;border-radius:16px;padding:20px;min-width:0}
+ & .detail-grid h3{margin:0 0 16px;font-size:17px;color:#171717}
+ & .detail-main-column .facts>div{align-items:center;padding:10px 0;gap:14px;line-height:1.45;font-size:13px;border:0;border-bottom:1px solid #eee}
+ & .detail-main-column .facts>div:last-child{padding-bottom:0;border-bottom:0}
+ & .detail-main-column .facts>div:first-child{padding-top:0}
+ & .detail-main-column .facts strong{color:#151515;overflow-wrap:anywhere;font-weight:600}
+ & .detail-main-column .order-service-card{padding:20px;box-shadow:none!important}
+ & .order-service-card>header{gap:5px;border-bottom:1px solid #eee;padding-bottom:14px}
+ & .order-service-card>header strong{color:#171717;font-size:16px}
+ & .order-service-card>header span{color:#616161!important}
+ & .order-service-body{padding-top:16px;gap:24px}
+ & .order-service-body dl{gap:0}
+ & .order-service-body dl div{padding:10px 0;align-items:center;grid-template-columns:minmax(104px,1fr) minmax(0,1.35fr);gap:10px;border-bottom:1px solid #eee}
+ & .order-service-body dl div:last-child{border:0}
+ & .order-service-body :is(dt,dd){font-size:13px;line-height:1.45}
+ & .order-service-body dd{font-weight:600;color:#171717}
+ & .order-service-chart .tooth.selected .tooth-image{filter:brightness(.25) grayscale(1)}
+ & .detail-side-column .clinic-suborder-status-main strong{font-weight:600;line-height:1.45}
+ & .detail-side-column .production-timeline{
+  --timeline-done:#181818;--timeline-done-fill:#ededed;--timeline-current:#171717;
+  --timeline-current-fill:#171717;--timeline-muted:#656565;--timeline-marker:#ccc;row-gap:0;
+  & > .tech-timeline-stage{position:relative;grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:auto!important;align-items:center;gap:12px;padding:8px 0;margin:0!important;min-height:42px}
+  & > .tech-timeline-stage:not(:last-child)::after{content:"";position:absolute;left:9px;top:calc(50% + 10px);height:calc(100% - 20px);width:2px;background:#ededed}
+  & > .done:not(:last-child)::after{background:#ccc}
+  & > .tech-timeline-stage > .tech-timeline-marker{margin:0;justify-self:center;width:18px;height:18px}
+  & > .upcoming > .tech-timeline-marker{width:10px;height:10px;background:white}
+  & > .current > .tech-timeline-marker{background:#181818;color:white;box-shadow:0 0 0 4px #eee}
+  & .tech-timeline-stage-heading{min-height:24px;gap:6px;font-size:13px;font-weight:400;line-height:1.45}
+  & .done .tech-timeline-stage-heading{font-weight:400;color:#303030}
+  & .current .tech-timeline-stage-heading{font-weight:600;color:#151515}
+  & :is(.done,.upcoming) .tech-timeline-stage-state{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+  & .current .tech-timeline-stage-state{background:#171717;color:white;border-radius:14px;padding:4px 10px;font-size:11px;font-weight:600;line-height:16px;white-space:nowrap}
+ }
+ & .detail-side-column .clinic-stage-progress{background:transparent;border:0;border-top:1px solid #eee;border-radius:0;margin-top:14px;padding:18px 0 2px;color:#171717}
+ & .clinic-stage-progress .tech-progress-head{align-items:center;font-size:13px}
+ & .clinic-stage-progress .tech-progress-head b{font-size:16px;color:#181818}
+ & .clinic-stage-progress .tech-progress-track{margin-top:12px;height:6px;background:#ededed}
+ & .detail-side-column .clinic-accept-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:18px}
+ & .detail-side-column .clinic-accept-actions>.btn{width:100%;min-height:44px;padding:0 10px;border-radius:10px;justify-content:center;text-align:center}
+ & .detail-side-column .clinic-accept-actions+.order-side-stack{margin-top:24px}
+ & .clinic-stage-progress .tech-progress-track i{background:#171717}
+}
+@media(max-width:1100px){
+ html[data-theme=light][data-clinic-ui] #app .shell .detail-main-column .order-service-body dl div{grid-template-columns:1fr;gap:2px;padding:5px 0;border:none}
+}
+@media(max-width:900px){
+ html[data-theme=light][data-clinic-ui] #app .shell .detail-grid :is(.detail-main-column>section:first-child,.detail-side-column>section,.order-service-card){padding:15px}
+ html[data-theme=light][data-clinic-ui] #app .shell .detail-main-column .facts>div{padding:9px;gap:4px;align-content:start;border:1px solid #eee}
+ html[data-theme=light][data-clinic-ui] #app .shell .order-service-body{gap:14px}
+ html[data-theme=light][data-clinic-ui] #app .shell .production-timeline .tech-timeline-stage-heading{font-size:12px}
+}
+
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .order-builder{
+ & .work-picker,& .order-draft{box-shadow:none!important;border:none!important;background:transparent!important}
+ & .tooth-mode button.selected,& .prosthetic-tooth-options button.selected{background:#181818!important;color:white!important;border-color:#181818!important;box-shadow:none!important}
+ & .tooth.selected .tooth-image{filter:grayscale(1) brightness(.28)!important}
+ & .work-category-heading{padding-inline:0!important;border:none!important}
+ & .work-price-row.selected{border:1px solid #222!important;background:#fafafa!important;border-radius:12px!important}
+ & .work-price-row.selected .work-price-option{font-weight:650!important}
+ & .prosthetic-addons{border:0!important;border-radius:14px!important;background:#f5f5f5!important;padding:16px!important}
+ & .prosthetic-addons-heading p{color:#585858!important;line-height:1.45}
+ & .prosthetic-addon-list>button[aria-expanded=true]{border-color:#d6d6d6!important;background:white!important}
+ & [aria-expanded=true] .prosthetic-addon-name svg{transform:rotate(45deg);background:#171717;color:white!important}
+ & .prosthetic-addon-name{font-weight:550!important;line-height:1.4}
+ & .prosthetic-addon-cta b{color:#191919!important;white-space:nowrap}
+ & .prosthetic-tooth-editor{background:white!important;border-color:#d6d6d6!important;padding:16px!important}
+ & .prosthetic-tooth-options{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:7px!important}
+ & .prosthetic-tooth-options button{width:100%!important;border-radius:9px!important;min-width:0!important}
+ & .prosthetic-tooth-options button:disabled{background:#f2f2f2!important;color:#777!important;opacity:1!important;border-color:transparent!important}
+ & .prosthetic-label{color:#222!important;font-weight:650!important}
+ & .estimate-extra{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:16px;font-size:13px;color:#585858;flex-wrap:wrap}
+ & .estimate-extra strong{font-size:16px;white-space:nowrap;color:#151515}
+ & .prosthetic-tooth-actions button[data-action=prosthetic-addon-confirm]:enabled{background:#181818!important;color:white!important}
+ & .order-draft{gap:16px!important}
+ & .order-draft-title span{font-size:12px!important;color:#555!important}
+ & .order-variant-card{padding:16px!important;border-radius:13px!important;border-color:#dedede!important;box-shadow:none!important}
+ & .order-variant-card :is(p,dt,.order-variant-mode),& .order-total-note{color:#606060!important;line-height:1.45}
+ & .order-variant-card dl{padding-top:10px;border-top:1px solid #eee;display:grid;gap:5px}
+ & .order-variant-card dl div:last-child dd{font-weight:750;font-size:14px}
+ & .order-variant-add{border:1px solid #ddd!important;background:#fafafa!important;color:#222!important}
+ & .order-total{border:0!important;border-radius:12px;padding:15px!important;background:#191919!important;gap:6px;flex-wrap:wrap}
+ & .order-total :is(span,strong){color:white!important;white-space:nowrap}
+ & .order-total strong{font-size:19px!important}
+}
+@media(min-width:1200px){
+ html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .order-builder .order-draft{top:0!important;padding-top:0!important;margin-top:0!important}
+}
+
+html[data-clinic-ui] #vita-picker-title:focus{outline:none}
+
+/* Состояния выбора и действия заказа */
+html[data-clinic-ui] #app {
+ & .order-flow .down-select-trigger{height:44px!important;min-height:44px!important;font-weight:500!important}
+ & .order-flow .down-select-trigger .down-select-value{font-weight:500!important}
+ & .order-flow .down-select-trigger:is(:focus,[aria-expanded=true]){outline:none!important;box-shadow:none!important;border-color:#191919!important}
+ & .order-flow .down-select-trigger:focus-visible{box-shadow:inset 0 0 0 1px #191919!important}
+ & .vita-picker-grid .shade-row .vita-picker-option:focus{outline:none!important}
+ & .vita-picker-grid .shade-row .vita-picker-option:focus-visible{box-shadow:inset 0 0 0 2px #555!important}
+ & .vita-picker-grid .shade-row .vita-picker-option.selected:focus-visible{box-shadow:inset 0 0 0 2px #171717,inset 0 0 0 4px white!important}
+ & .order-flow .draft-attachment-state[data-status=success] [data-draft-file-label]{color:#252525}
+ & .order-flow .draft-attachment-state[data-status=success] [data-draft-file-label]::before{content:"✓ ";font-weight:700}
+ & .draft-attachment progress{accent-color:#171717}
+ & .draft-attachment progress::-webkit-progress-value{background:#171717}
+ & .draft-attachment progress::-webkit-progress-bar{background:#eee}
+ & .confirmation .tooth.selected .tooth-image{filter:grayscale(1) brightness(.26)!important}
+ & .confirmation .summary-list>div:not(.attachment-grid){padding-block:10px;gap:6px 12px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+ & .confirmation .summary-list>.confirmation-service-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding:15px!important;background:#f7f7f7;border:0!important;border-radius:12px;margin:10px 0}
+ & .confirmation-service-row>span{grid-column:1/-1;font-size:12px}
+ & .confirmation-service-row strong{grid-column:1;color:#171717;font-size:14px}
+ & .confirmation-service-row .service-price{grid-column:2;grid-row:2;white-space:nowrap;font-size:14px}
+ & .confirmation-service-row small{grid-column:1/-1;color:#555;font-size:12px}
+ & .confirmation .summary-list>.review-total{display:flex;align-items:center;justify-content:space-between;background:#181818;padding:14px!important;border-radius:12px;margin:10px 0}
+ & .confirmation .summary-list>.review-total :is(span,strong){color:white!important}
+ & .review-total strong{font-size:18px;white-space:nowrap}
+}
+html[data-clinic-ui] body .down-select-menu .down-select-option{font-size:13px;min-height:40px;padding:9px 11px;line-height:1.4}
+html[data-clinic-ui] body .down-select-menu .down-select-option[aria-selected=true]{font-weight:550;background:#f3f3f3}
+html[data-clinic-ui] #app .order-extra-layout{
+ row-gap:20px;
+ & :is(.draft-comment,#order-file-limit){grid-column:1/-1}
+ &:has(.draft-file-list) #order-file-limit{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ &:not(:has(.draft-file-list [data-status=waiting],.draft-file-list [data-status=uploading])) .draft-art{display:none}
+ & .draft-attachment .attachment-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & .shade-locked{display:block;position:relative;color:#666;cursor:default}
+ & .shade-locked input:disabled{width:100%;height:44px;padding:0 42px 0 14px;border:1px solid #e5e5e5;font-size:13px;font-weight:500;background:#f6f6f6!important;border-color:#e5e5e5!important;color:#595959!important;-webkit-text-fill-color:currentColor;opacity:1;cursor:default}
+ & .shade-locked svg{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);pointer-events:none}
+ & .draft-summary{width:min(100%,290px);display:grid;justify-items:center;gap:10px;font-size:15px;color:#171717}
+ & .draft-summary>div:last-child{display:flex;width:100%;gap:14px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+ & .draft-summary progress{appearance:none;min-width:0;flex:1;height:8px;overflow:hidden;border:0;border-radius:8px;background:#ededed}
+ & .draft-summary progress::-webkit-progress-bar{background:#ededed}
+ & .draft-summary progress::-webkit-progress-value{background:#171717;border-radius:8px}
+ & .draft-summary progress::-moz-progress-bar{background:#171717}
+ & .draft-art{width:100%;aspect-ratio:2.1;background:url('/assets/artem-files-1.webp') center top/100% auto no-repeat}
+ & .draft-file-list>span{display:flex;justify-content:space-between}
+ & .draft-file-list .clinic-scan-actions{justify-content:start}
+ & .draft-file-list input[type=file]{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ & .draft-file-list .draft-attachments{gap:0}
+ & .draft-attachment{grid-template-columns:38px minmax(0,1fr) 28px;gap:10px;padding:12px 0;min-height:64px;border:0;border-bottom:1px solid #eee;border-radius:0}
+ & .draft-attachment>:is(img,.attachment-file-icon){width:38px;height:38px;font-size:11px}
+ & .draft-attachment>button{width:28px;height:28px;background:transparent}
+ & .draft-attachment-meta{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
+ & .draft-attachment-meta small{grid-column:1}
+ & .draft-attachment-state{grid-area:1/2/3/3;color:#444}
+ & .draft-attachment-state[data-status=error]{grid-area:3/1/4/-1}
+ & .draft-attachment-state progress{display:none}
+ & .draft-attachment-state[data-status=success] [data-draft-file-label]{font-size:0}
+ & .draft-attachment-state[data-status=success] [data-draft-file-label]::before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#171717;color:white;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-clinic-ui] #app .draft-summary .draft-art{display:none}
+}
+@media(min-width:901px){
+ html[data-clinic-ui] #app{
+  & .wizard.order-flow{padding:26px 28px 0!important;min-height:calc(100dvh - 180px)!important;display:flex;flex-direction:column;gap:22px;overflow:visible}
+  & .wizard.order-flow>.wizard-actions{position:sticky;bottom:0;z-index:12;display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:auto!important;padding:16px 0!important;background:white;border-top:1px solid #e8e8e8}
+  & .wizard-actions .btn{flex:none!important;min-height:44px;margin:0;white-space:nowrap}
+  & .wizard-actions [data-action=previous]{width:106px}
+  & .wizard-actions [data-action=next]{width:158px}
+  & .order-flow>.confirmation{width:100%;max-width:1060px;grid-template-columns:minmax(216px,32%) minmax(0,1fr);gap:clamp(24px,4vw,60px)}
+  & .confirmation>div:first-child{position:sticky;top:24px;align-self:start}
+ }
+}
+@media(max-width:900px){
+ html[data-clinic-ui] #app .notification-panel{position:fixed;inset:66px 10px auto auto;max-height:calc(100dvh - 150px)}
+ html[data-clinic-ui] #app .wizard-actions .draft-submit{min-width:0}
+}
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .confirmation .summary-list>.review-total>span:first-child{color:#fff!important}
+@media(min-width:901px){
+ html[data-clinic-ui]:has(.wizard.order-flow){scroll-padding-bottom:90px}
+ html[data-clinic-ui] body:has(.wizard.order-flow),
+ html[data-clinic-ui] #app:has(.wizard.order-flow),
+ html[data-clinic-ui] #app .shell:has(.wizard.order-flow){overflow:clip visible!important}
+}
+@media(max-width:900px){
+ html[data-clinic-ui] #app .wizard-actions:not(:has([data-action=previous])){display:grid;grid-template-columns:minmax(86px,.72fr) minmax(0,1.5fr);gap:9px}
+ html[data-clinic-ui] #app .wizard-actions:not(:has([data-action=previous])) [data-action=next]{grid-column:2}
+ html[data-clinic-ui] #app .confirmation .summary-list>.confirmation-service-row{background:#fff;border:1px solid #e6e6e6!important}
+ html[data-clinic-ui] #app .order-flow .draft-attachments{scroll-margin-bottom:160px}
+}
+
+
+
+/* Рисунок занимает только свободное место между навигацией и помощью. */
+.help-artem{display:none}
+@media(min-width:761px){
+ .sidebar:not(.sidebar-collapsed) .help-artem{
+  display:flex;flex:1 1 0;min-height:0;container-type:size;justify-content:center;align-items:end;
+  pointer-events:none;user-select:none
+ }
+ .help-artem svg{display:block;width:min(54%,103px);max-height:calc(82% - 10px);position:relative;bottom:-3px}
+ @container (height < 96px){.help-artem svg{display:none}}
+}
+.help-artem .artem-blink{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .help-artem .artem-smile{transform-box:fill-box;transform-origin:50% 20%}
+}
+@keyframes help-blink{
+ 0%,19%,20.5%,54%,55.5%,88%,89.5%,100%{opacity:0}
+ 19.5%,20%,54.5%,55%,88.5%,89%{opacity:1}
+}
+@keyframes help-brows{
+ 0%,36%,42%,81%,86%,100%{transform:translateY(0)}
+ 37.5%,40%{transform:translateY(-21px)}
+ 82.5%,84%{transform:translateY(-14px)}
+}
+@keyframes help-smile{
+ 0%,37%,44%,100%{transform:scale(1)}
+ 38.5%,41%{transform:scale(1.12,1.42)}
+}
+
+.help-artem .artem-joy{opacity:0}
+@media (hover:hover) and (pointer:fine){
+ .help-artem svg{pointer-events:auto}
+ :is(.help-artem svg:hover,.help-artem:has(+ .help-box:is(:hover,:focus-visible)) svg,.order-sent .help-artem svg) :is(.artem-blink,.artem-joy){animation:none;opacity:1}
+ :is(.help-artem svg:hover,.help-artem:has(+ .help-box:is(:hover,:focus-visible)) svg,.order-sent .help-artem svg) .artem-brows{animation:none;transform:translateY(-28px)}
+ :is(.help-artem svg:hover,.help-artem:has(+ .help-box:is(:hover,:focus-visible)) svg,.order-sent .help-artem svg) .artem-smile{animation:none;transform-box:fill-box;transform-origin:50% 20%;transform:scale(1.34,2)}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :is(.help-artem svg:hover,.help-artem:has(+ .help-box:is(:hover,:focus-visible)) svg,.order-sent .help-artem svg) .artem-pose{animation:help-cheer 500ms ease-out}
+ .help-artem .artem-joy{transition:opacity 150ms ease-out}
+ :is(.help-artem svg:hover,.help-artem:has(+ .help-box:is(:hover,:focus-visible)) svg,.order-sent .help-artem svg) .artem-smile{animation:help-laugh 250ms ease-out 2}
+}
+@keyframes help-cheer{
+ 0%,100%{transform:translateY(0)}
+ 28%{transform:translateY(-7px)}
+ 55%{transform:translateY(0)}
+ 76%{transform:translateY(-3px)}
+}
+@keyframes help-laugh{
+ 0%,100%{transform:scale(1.34,2)}
+ 50%{transform:scale(1.22,1.35)}
+}
+
+/* Заголовки лендинга и системный шрифт для рабочих элементов. */
+html[data-clinic-ui] #app,html[data-clinic-ui] #app :is(input,textarea,select,button,.btn,.badge,table,th,td){
+ font-family:system-ui,-apple-system,sans-serif!important;font-variant-numeric:lining-nums tabular-nums;font-synthesis:none
+}
+html[data-clinic-ui] #app :is(h1,h2,h3,h4,.hero h2,.page-title h1){
+ font-family:Raleway,sans-serif!important;font-weight:600!important;letter-spacing:-.025em!important
+}
+html[data-clinic-ui] #app:has(.hero) .page-title h1{font-size:clamp(23px,2vw,28px);line-height:1.2;text-wrap:balance}
+html[data-clinic-ui] #app .help-box strong{font-size:12px;line-height:1.25;font-weight:600!important}
+
+/* Patient step: keep the action in flow beside the name hint. */
+@media(min-width:901px){
+ html[data-clinic-ui] #app:has(.order-flow .patient-name-fields){
+  & .shell{padding-bottom:0!important}
+  & .order-flow-heading .page-title{margin-bottom:0!important}
+  & .patient-name-fields>.field{display:flex;flex-direction:column;justify-content:space-between}
+  & .doctor-manage-link{min-height:24px;padding-block:0}
+  & .stepper{margin:clamp(10px,2vh,20px) 0!important}
+  & .wizard.order-flow{
+   display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;
+   gap:clamp(12px,calc(5vh - 20px),26px) 20px;
+   min-height:0!important;padding:clamp(16px,2.7vh,28px) 28px!important
+  }
+  & .wizard.order-flow>*{grid-column:1/-1;margin:0!important}
+  & .order-type-choice{padding:10px 14px!important;gap:14px}
+  & .order-type-options button{padding:9px 14px!important}
+  & .patient-fields{width:100%;max-width:none!important;gap:16px}
+  & .wizard.order-flow>.info-note{grid-column:1;align-self:center;background:transparent!important;padding:0!important}
+  & .wizard.order-flow>.wizard-actions{grid-column:2;position:static;padding:0!important;border:0!important;align-self:center}
+  & .portal-footer{margin:10px 0 0!important;padding:9px 0!important;min-height:0!important;row-gap:6px}
+  @media(max-height:690px){
+   & .wizard.order-flow{row-gap:9px;padding-block:12px!important}
+   & .order-type-choice{padding-block:6px!important}
+   & .stepper{margin-block:8px!important}
+  }
+ }
+}
+
+html[data-clinic-ui] #app .wizard.order-flow>.order-type-choice{
+ background:transparent!important;
+ border:0!important;
+ box-shadow:none!important;
+ padding-inline:0!important;
+}
+
+html[data-theme=light][data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+ & :is(.clinic-orders-heading,.clinic-page-heading) h1{margin-top:0}
+ & dialog.birth-dialog{
+  position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:20px;
+  width:min(402px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);
+  background:white;color:#171717;box-shadow:0 20px 70px #0002;overscroll-behavior:contain;
+  &::backdrop{background:rgb(0 0 0 / 34%)}
+  & .birth-body{padding:clamp(14px,4vw,22px)}
+  & .birth-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  & .birth-header h2{margin:0;outline:none;font-size:21px}
+  & [data-close-birth]{border:0;border-radius:50%;background:#f4f4f4;color:#171717;width:36px;height:36px;font:24px/1 Arial}
+  & .date-picker-popover{position:static;inset:auto;width:100%;margin:0;padding:0;border:0;box-shadow:none;border-radius:0;max-height:none;overflow:visible}
+  & .date-picker-years{gap:7px}
+  & .date-picker-year{height:42px}
+  & .date-picker-foot{margin-top:16px}
+ }
+}
+
+/* Order doctor picker and sidebar support */
+html[data-clinic-ui] .doctor-choice-field:has(.down-select-native:required)>.doctor-manage-link{display:none}
+html[data-theme=light][data-clinic-ui] body:has(.nav-link[data-page=clinic]) .down-select-menu.doctor-menu{
+ display:flex;flex-direction:column;padding:0;overflow:hidden;border-color:#e8e8e8;
+ & [role=listbox]{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:5px}
+ & .down-select-option{display:flex;align-items:center;gap:12px;padding:9px 11px;text-align:start}
+ & .down-select-option:is(.is-focused,[aria-selected=true]){background:white}
+ & .down-select-option:hover{background:#f7f7f7}
+ & .down-select-option[aria-selected=true]::after{content:none}
+ & .doctor-avatar{flex:none;display:grid;place-items:center;width:39px;height:39px;background:#eee;border-radius:50%;font-weight:650;font-size:13px;color:#191919}
+ & .doctor-caption{display:grid;gap:2px;min-width:0}
+ & .doctor-caption strong{font-size:14px;color:#171717;font-weight:650}
+ & .doctor-caption small{font-size:13px;color:#606060;font-weight:450}
+ & .doctor-manage-link{align-self:stretch;justify-content:flex-start;flex:none;display:flex;align-items:center;gap:10px;margin:0 12px;padding:12px 6px;border:0;border-top:1px solid #ebebeb;background:white;color:#1b1b1b;font:550 13px/1.5 Inter,sans-serif}
+ & .doctor-manage-link:hover{color:#555}
+ & .doctor-manage-link:focus-visible{outline-offset:-3px}
+}
+html[data-clinic-ui] body:has(.doctor-choice-field .down-select-trigger:focus-visible) .doctor-menu .down-select-option.is-focused{outline:2px solid #555;outline-offset:-2px}
+html[data-clinic-ui] #app .sidebar.sidebar-collapsed .help-arrow{display:none}
+html[data-clinic-ui] #app #sidebar:not(.sidebar-collapsed) .help-box{
+  background:transparent!important;border:0;border-top:1px solid #ddd;border-radius:0;
+  min-height:51px;padding:0 4px;gap:8px;align-items:center;transform:none;
+  & > svg:first-child{display:none}
+  & > span:first-of-type{margin:0}
+  & small{display:block;margin-top:3px;font-size:11px;line-height:1.25;font-weight:450;color:#666!important}
+  & .help-arrow{display:grid;place-items:center;margin-inline-start:auto;flex:none;width:28px;height:28px;border-radius:50%;background:#191919;color:white}
+  @media (prefers-reduced-motion:no-preference){
+    & .help-arrow svg{transition:transform 180ms ease-out}
+    &:is(:hover,:focus-visible) .help-arrow svg{transform:translate(1.5px,-1.5px)}
+  }
+}
+html[data-clinic-ui] #app .help-artem svg{mix-blend-mode:multiply;bottom:-2px}
+
+/* Сводка заказов на главной клиники */
+.clinic-summary {
+  container-type:inline-size;
+  min-width:0;
+  padding:6px;
+  margin-bottom:22px;
+  background:#fff;
+  border:1px solid #ddd;
+  border-radius:16px;
+}
+.clinic-summary button {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  padding:14px 18px;
+  background:transparent;
+  border:0;
+  border-radius:10px;
+  font:500 14px/1.3 Inter,system-ui,sans-serif;
+  color:#171717;
+  text-align:start;
+  cursor:pointer;
+}
+.clinic-summary svg {flex:none;stroke-width:1.7}
+.clinic-summary strong {
+  margin-inline-start:auto;
+  padding:5px 10px;
+  background:#efefef;
+  border-radius:7px;
+  font:600 15px/1 Inter,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+@media (hover:hover){.clinic-summary button:hover{background:#f7f7f7}}
+.clinic-summary button:focus-visible{outline:2px solid #222;outline-offset:-2px}
+.clinic-summary>div {display:grid;grid-template-columns:1fr 1.33fr .85fr 1fr}
+@container(max-width:1110px){
+  .clinic-summary>div{grid-template-columns:1fr 1.48fr .8fr 1fr}
+  .clinic-summary button{font-size:13px;gap:8px;padding:12px 10px}
+}
+@container(max-width:910px){
+  .clinic-summary>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:620px){
+  .clinic-summary>div{grid-template-columns:1fr}
+  .clinic-summary button{padding:9px 8px}
+}
+
+/* Без логотипа форма занимает всю ширину. */
+html[data-clinic-ui] #app .clinic-settings-content:not(:has(>.clinic-photo)){
+ grid-template-columns:minmax(0,1fr)
+}
+@media(min-width:1200px){
+ html[data-clinic-ui] #app:has(.nav-link[data-page=clinic]){
+  --clinic-rail:203px;
+  & .sidebar:not(.sidebar-collapsed){width:var(--clinic-rail);padding:21px 15px}
+  & .sidebar:not(.sidebar-collapsed) .brand{height:84px}
+  & .sidebar:not(.sidebar-collapsed) .portal-logo{width:166px;height:67px}
+  & .sidebar .nav-link{height:41px;min-height:41px;font-size:13px;gap:12px;padding-inline:12px}
+  & .sidebar .nav-link svg{width:19px;height:19px}
+  & .sidebar .tech-side-label{font-size:10px;margin-bottom:22px}
+  & .shell:not(.sidebar-shell-collapsed){margin-left:var(--clinic-rail)}
+  & .shell{padding-inline:25px}
+  & .shell .topbar{height:72px}
+  & .topbar .profile strong{font-size:12px}
+  & .topbar .profile small{font-size:10px}
+  & .shell .page-title{margin:2px 0 20px}
+  & .shell :is(.page-title,.tech-heading) h1{font-size:25px;line-height:1.22}
+  & .shell :is(.page-title,.tech-heading,.clinic-orders-panel) .btn{font-size:12px;padding:0 18px;min-height:39px;height:39px}
+  & .clinic-summary{padding:5px;margin-bottom:20px}
+  & .clinic-summary button{padding:12px 16px;font-size:13px;gap:11px}
+  & .clinic-summary svg{width:19px;height:19px}
+  & .clinic-summary strong{font-size:14px;padding:4px 9px}
+  & .clinic-summary .clinic-receipt-open{min-height:41px;padding-block:10px}
+  & .clinic-summary :is(.receipt-link,.receipt-date){font-size:12px}
+  & .dashboard-grid{grid-template-columns:minmax(0,1fr) 306px;gap:20px}
+  & .hero{height:151px;margin-bottom:22px}
+  & .hero>div{padding:26px 31px}
+  & .hero h2{font-size:22px}
+  & .hero p{font-size:13px;line-height:1.6}
+  & .dashboard-card{padding:18px}
+  & :is(.dashboard-card,.dashboard-card-heading) h2{font-size:17px}
+  & .deadline-card .calendar-day{width:min(32px,100%);font-size:11px}
+  & .shell .clinic-orders-panel{padding:19px;gap:18px 12px}
+  & .clinic-orders-panel .clinic-status-segment button{padding:5px 8px;min-height:27px;font-size:11px}
+  & .clinic-orders-panel .search{width:170px;min-height:33px;height:33px}
+  & .shell .clinic-orders-panel .btn{height:33px;min-height:33px}
+  & .shell .orders-table :is(td,th){font-size:11px;padding-inline:11px}
+  & .shell .orders-table td{height:57px}
+  & .shell .orders-table th{height:47px}
+  & .shell .orders-table tr td .badge{font-size:11px!important;min-height:25px!important;line-height:15px!important;padding:5px 11px!important}
+  & .shell .clinic-content:has(>.clinic-photo){grid-template-columns:136px minmax(0,1fr);gap:30px}
+  & .shell .clinic-photo img{width:97px!important;height:97px!important}
+  & .shell .clinic-photo button{font-size:11px!important;padding-inline:2px!important}
+  & .shell .clinic-form .form-grid{gap:18px 22px}
+  & .shell .clinic-form :is(input:not([type=hidden]),.down-select-trigger,.btn){height:39px;min-height:39px;font-size:12px}
+ }
+}
+@media(max-width:900px),(pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px){
+ html[data-clinic-ui] #app:has(.nav-link[data-page=clinic]) .shell{
+  --clinic-control:48px;
+  & :is(.page-title,.tech-heading) h1{font-size:22px!important;line-height:1.25}
+  & :is(.wizard,.dashboard-card,.clinic-form,.order-detail-card) h2{font-size:18px!important;line-height:1.3}
+  & .field>span:first-child{font-size:13px!important;font-weight:600!important;line-height:18px}
+  & .field :is(input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),select:not(.down-select-native),.date-picker-trigger,.down-select-trigger,textarea,.shade-select-trigger){
+   font:500 16px/1.35 system-ui,sans-serif!important;
+   border-radius:10px!important;
+   padding-inline:13px!important
+  }
+  & .field :is(input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),select:not(.down-select-native),.date-picker-trigger,.down-select-trigger,.shade-select-trigger){
+   height:var(--clinic-control)!important;min-height:var(--clinic-control)!important
+  }
+  & .field :is(.date-picker-trigger,.down-select-trigger,.shade-select-trigger)>span{font:inherit!important}
+  & .field :is(input,textarea)::placeholder{font:inherit!important;color:#707070;opacity:1}
+  & :is(.wizard-actions,.save-field,.page-title,.tech-heading) .btn{font-size:14px!important;font-weight:600!important;min-height:var(--clinic-control)}
+  & .wizard .patient-fields{row-gap:16px!important;margin-block:0!important}
+  & .wizard.order-flow:has(.patient-name-fields){row-gap:16px!important}
+  & .order-flow :is(.urgency-choice,.upload-zone .btn){font-size:14px!important;min-height:var(--clinic-control)}
+  & .order-flow .shade-select-trigger{height:var(--clinic-control)!important;font-size:16px!important;border-radius:10px!important}
+  & .order-type-choice h3{font-size:16px!important}
+  & .order-type-options button strong{font:600 16px/1.3 system-ui,sans-serif!important}
+  & .order-type-options button small{font-size:12px!important}
+  & :is(.info-note,.order-type-choice p,.field small){font-size:13px!important;line-height:1.4}
+  & .clinic-settings-content .clinic-photo{grid-template-columns:68px minmax(0,1fr);gap:12px!important}
+  & .clinic-settings-content .clinic-photo img{width:60px!important;height:60px!important}
+ }
+}
+
+/* Единственный диалог клиники с поддержкой */
+html[data-clinic-ui] #app .shell main.content>.clinic-messages-layout{
+  grid-template-columns:minmax(0,1fr);border:0;background:transparent;box-shadow:none;
+  & > .conversation{width:100%;border:1px solid #e4e4e4}
+  & .conversation-head{padding-inline:max(20px,calc(50% - 400px));border-bottom:1px solid #eee}
+  & .conversation-head strong{font-size:14px}
+  & #chat-status{font-size:11px;line-height:1.4}
+  & .chat-bubbles{padding:20px max(20px,calc(50% - 400px));gap:10px}
+  & .chat-compose{width:min(800px,calc(100% - 40px));margin:0 auto 18px;border-radius:14px}
+  & .chat-compose:focus-within{border-color:#999}
+  & .chat-bubbles .bubble{
+    flex:none;min-width:0;max-width:min(80%,520px);padding:9px 13px;border-radius:15px 15px 15px 4px;
+    background:#f3f3f3!important;font-size:14px;--bubble-text:#202020;--bubble-muted:#666;
+    &.me{background:#1b1b1b!important;border-radius:15px 15px 4px 15px;--bubble-text:white;--bubble-muted:#c6c6c6}
+    & p{line-height:1.45;min-width:0}
+    & time{margin:4px 0 0;font-size:10px;white-space:nowrap}
+    &:not(.bot)>.message-author{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    &:not(.bot):has(>p + time):not(:has(.clinic-message-order)){display:flex;align-items:flex-end;gap:12px}
+    & p + time{margin-bottom:2px}
+  }
+  @media(max-width:760px){
+    & .conversation-head{padding-inline:14px}
+    & .chat-bubbles{padding:14px 12px}
+    & .chat-bubbles .bubble{max-width:92%;padding:8px 11px}
+    & .chat-compose{width:calc(100% - 20px);margin:0 auto 10px}
+  }
+}
+@media(min-width:1000px){
+  html[data-clinic-ui] #app .shell main.content>.clinic-messages-layout{
+    width:100%;max-width:1040px;align-self:flex-start;
+    & .conversation-head{padding-inline:24px}
+    & .conversation-head .contact-avatar{background:#191919!important;color:white!important}
+    & .conversation-head strong{font-size:15px}
+    & #chat-status{font-size:12px}
+    & .chat-bubbles{padding:24px;gap:14px}
+    & .chat-bubbles>:first-child{margin-top:auto}
+    & .chat-compose{width:calc(100% - 44px);margin:0 auto 20px}
+  }
+}
+
+/* Общая линия заголовков основных разделов клиники */
+html[data-clinic-ui] #app .shell main.content{
+  & > :is(.page-title,.clinic-orders-heading,.clinic-page-heading),
+  & > .order-flow-heading > .page-title{
+    align-items:flex-start;
+    margin-top:2px!important;
+    & h1{margin:0;font-size:25px;line-height:1.22}
+    @media(max-width:900px){
+      margin-top:10px!important;
+      & h1{font-size:22px;line-height:1.25}
+    }
+  }
+  @media(max-width:900px) and (min-height:561px){
+    &:has(>.clinic-messages-layout)>.page-title{display:flex;margin-bottom:12px}
+  }
+}
+
+@media (min-width:901px) and (not ((pointer:coarse) and (hover:none) and (orientation:landscape) and (max-height:560px))){
+/* The first track gives the status buttons their actual available width. */
+html[data-clinic-ui] #app .shell .clinic-orders-panel:has(>clinic-order-tabs){
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:16px 12px;align-items:center;
+  & > :is(.table-wrap,.active-date-filter){grid-column:1/-1}
+  & > clinic-order-tabs{
+    display:flex!important;grid-area:1/1;align-items:center;gap:2px;flex-wrap:nowrap;
+    width:max-content;max-width:100%;height:auto;margin:0;padding:3px;overflow:visible;
+    & > button{flex:none;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 9px;min-height:30px;font-size:12px}
+    & > button.icon-only{width:38px}
+    & > button.icon-only span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+    &:has(.icon-only) > button.active{display:block;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+    & > button[hidden]{display:none!important}
+    &:has(:popover-open) [popovertarget] svg{transform:rotate(180deg)}
+  }
+  & > .toolbar{grid-area:1/2;display:flex;gap:10px;width:auto;max-width:none;height:auto;margin:0;align-items:center}
+  & .toolbar .search,& .toolbar .clinic-filter-wrap>.btn{height:36px!important;min-height:36px!important;padding-inline:12px}
+  & .toolbar .search{width:224px;min-width:0;gap:8px}
+  & .toolbar .search input{width:100%;min-width:0}
+  & .clinic-filter-wrap>.btn b{border-radius:20px;background:white;color:#171717;padding:2px 6px;font-size:11px}
+  &.short-search .search{width:128px}
+  &.compact-tools{
+    & .toolbar{gap:7px}
+    & .toolbar .search,& .clinic-filter-wrap>.btn{width:36px;padding:0!important;justify-content:center;gap:0;position:relative;cursor:pointer}
+    & .clinic-filter-wrap>.btn span,& .search:not(:focus-within) input{position:absolute;width:1px;height:1px;opacity:0;padding:0;overflow:hidden}
+    & .clinic-filter-wrap>.btn b{position:absolute;top:-6px;right:-5px;padding:2px 5px;background:#171717;color:white;border:1px solid white;border-radius:20px;font-size:10px}
+    & .search:has(input:not(:placeholder-shown)){border-color:#171717!important;background:#eee!important}
+    &:has(.search:focus-within) > clinic-order-tabs{visibility:hidden}
+    &:has(.search:focus-within) > .toolbar{grid-column:1/3;justify-self:stretch}
+    & .toolbar .search:focus-within{flex:1;gap:8px;padding-inline:10px!important}
+  }
+}
+#app #clinic-more-statuses{
+  position:fixed;inset:auto;margin:0;width:max-content;min-width:180px;max-width:calc(100vw - 16px);
+  padding:5px;overflow:auto;overscroll-behavior:contain;border:1px solid #e6e6e6;border-radius:13px;
+  background:white;color:#171717;box-shadow:0 8px 28px #0001,0 2px 6px #0000000a;
+  & button{display:block;width:100%;height:auto;text-align:start;padding:9px 12px;font-size:13px;font-weight:550;white-space:normal;color:inherit!important}
+  & button:is(:hover,:focus-visible){background:#f3f3f3!important;color:#171717!important}
+}
+}
+
+/* Desktop clinic profile and editors. Mobile keeps the section forms. */
+html[data-clinic-ui] #app .shell .profile-overview {
+  display:grid;grid-template-columns:minmax(165px,26%) minmax(0,1fr);
+  gap:clamp(36px,6vw,92px);max-width:980px;padding:clamp(23px,2.7vw,40px);
+  border:1px solid #e1e1e1;border-radius:16px;background:#fff;color:#191919;
+  font-size:13px;line-height:1.45;overflow-wrap:anywhere;
+  & .profile-intro{display:flex;align-items:flex-start;flex-direction:column;min-width:0}
+  & h2{margin:0 0 18px;font-size:19px!important;letter-spacing:-.035em;font-weight:650;line-height:1.28}
+  & .profile-intro img{display:block;width:60px;height:60px;object-fit:cover;border-radius:50%;margin-bottom:16px}
+  & img+h2{font-size:23px!important}
+  & .profile-intro p{margin:-10px 0 22px;max-width:205px;color:#666;font-size:13px;line-height:1.6}
+  & .profile-intro .btn{min-height:36px;height:auto;padding:8px 14px;font-size:12px;border-radius:9px;gap:7px}
+  & .profile-intro button+button{margin-top:16px}
+  & button:not(.btn){color:inherit;font-size:12px;font-weight:550;background:none;border:0;padding:0}
+  & button:not(.btn):hover{text-decoration:underline;text-underline-offset:3px}
+  & dl{margin:0}
+  & dl>div{display:grid;grid-template-columns:37% minmax(0,1fr);gap:14px;padding:15px 0;border-bottom:1px solid #eee}
+  & dl>div:first-child{padding-top:2px}
+  & dl>div:last-child{padding-bottom:2px;border:0}
+  & dt,& small,& [data-archive]{color:#676767}
+  & dd{margin:0;font-weight:550;white-space:pre-line}
+  & button.profile-password{display:block;margin-top:18px;border-top:1px solid #eee;padding-top:16px;width:100%;text-align:start;font-size:13px}
+  & article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);gap:12px 24px;padding:24px 0;border-top:1px solid #eaeaea}
+  & article:first-child{padding-top:0;border:0}
+  & article:last-child{padding-bottom:0}
+  & .profile-person{display:flex;gap:12px;align-items:center;font-size:14px}
+  & .profile-person b{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#f3f3f3;font-size:12px}
+  & small{display:block;font-size:12px}
+  & .profile-cad small{margin-bottom:3px}
+  & .clinic-doctor-actions{grid-column:2;grid-row:2;display:flex;gap:18px;flex-wrap:wrap;justify-content:start;align-self:start}
+  & .clinic-doctor-actions button:last-child{color:#686868}
+  & .doctor-telegram{grid-row:2;grid-column:1;margin:0 0 0 50px;min-width:0}
+  & .doctor-telegram[open]{grid-column:1/-1;grid-row:3}
+  & .doctor-telegram summary{cursor:pointer;font-size:12px;color:#666}
+}
+html[data-theme=light][data-clinic-ui] #app .shell dialog.profile-editor{
+  width:min(660px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;
+  border:1px solid #ddd;border-radius:18px;padding:28px;background:white;color:#191919;
+  &::backdrop{background:rgb(0 0 0 / 28%)}
+  & header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+  & header h2{margin:0;font-size:19px!important}
+  & header button{border:0;background:transparent;color:inherit;font-size:24px;width:34px;height:34px}
+  & [role=alert]:not(:empty){margin-bottom:14px;color:#a52828;font-size:13px}
+  & .profile-logo{display:flex;flex-direction:row;align-items:center;gap:16px;padding:0!important;margin-bottom:22px;border:0!important;box-shadow:none!important}
+  & .profile-logo strong{display:none}
+  & .profile-logo img{width:60px!important;height:60px!important;object-fit:cover;padding:0;border:0;border-radius:50%}
+  & .profile-logo button{width:auto;padding:8px 12px}
+  & form{margin:0;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important}
+  & .form-grid,& #clinic-doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+  & .field{display:flex;flex-direction:column;gap:3px;min-width:0}
+  & .field:has(textarea,select[name=cadApproval],select[name=cadApprovalRule]),& .profile-actions{grid-column:1/-1}
+  & .field>span:first-child{font-size:12px;font-weight:500;color:#676767}
+  & form[id] .field :is(input,textarea,.down-select-trigger){
+    font:inherit!important;font-size:14px!important;font-weight:450!important;width:100%;min-width:0;min-height:40px;
+    background-color:#fff!important;color:#191919!important;padding:8px 0!important;
+    border:0!important;border-bottom:1px solid #ccc!important;border-radius:0!important;
+    outline:none!important;box-shadow:none!important;
+  }
+  & form[id] .field :is(input,textarea,.down-select-trigger):focus{outline:none!important;border-bottom-color:#171717!important;box-shadow:0 1px 0 #171717!important}
+  & .field small{margin-top:5px;font-size:12px;font-weight:400;line-height:1.45;color:#666}
+  & .field:has([name=paymentTerms],[name=securityPhone]){grid-column:1/-1}
+  & .field textarea{height:60px;resize:vertical}
+  & .profile-logo{justify-content:flex-start}
+  & .profile-logo img{outline:none!important;box-shadow:none!important;margin:0}
+  & .profile-logo button{font:inherit;font-size:13px;font-weight:550;border:1px solid #ddd;border-radius:9px;background:white;color:inherit;cursor:pointer}
+  & .profile-logo button:hover,& header button:hover{background:#f5f5f5}
+  & form[id] .field :is(input,.down-select-trigger){height:40px!important;box-sizing:border-box}
+  & .down-select-option{font-size:13px;min-height:34px;padding:7px 10px}
+  & .down-select-menu{background:white;color:#191919}
+  & .down-select-option:is(.is-focused,:hover){background:#f3f3f3}
+  & .profile-actions{width:100%;align-items:center;display:flex;justify-content:flex-end;gap:10px;margin:0;border:0;padding:4px 0 0}
+  & .btn{min-height:38px;height:auto;padding:9px 16px;font-size:13px}
+}
+@media(max-width:1100px){
+  html[data-clinic-ui] #app .shell .profile-overview{
+    grid-template-columns:155px minmax(0,1fr);gap:30px;
+    & article{column-gap:12px}
+    & .profile-person{gap:8px;font-size:13px}
+    & .profile-person b{width:30px;height:30px;font-size:11px}
+    & .doctor-telegram{margin-inline-start:38px}
+    & .clinic-doctor-actions{gap:10px}
+  }
+}
+
+#app clinic-order-tabs.wrapped-statuses [hidden]{display:none!important}
+@media(min-width:901px){
+  #app .shell .clinic-orders-panel > clinic-order-tabs.wrapped-statuses{
+    display:flex!important;flex-wrap:wrap!important;width:100%!important;
+    min-width:0;height:auto!important;gap:4px;overflow:visible;
+  }
+  #app .shell .clinic-orders-panel > clinic-order-tabs.wrapped-statuses button{
+    max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;
+  }
+}
+
+
+:where(html[data-clinic-ui]) #app .notification-center, #app .staff-notices {
+ & .bell i{background:#191919}
+ & .notification-panel{width:min(312px,calc(100vw - 20px));border:1px solid #e6e6e6;border-radius:13px;box-shadow:0 6px 20px #0000000a;max-height:min(480px,72dvh)}
+ & .notification-heading{height:42px;padding:0 13px;font-size:14px;letter-spacing:-.02em}
+ & .notification-heading button{border-radius:50%;background:transparent;color:#333;width:26px;height:26px;display:grid;place-items:center;line-height:1;font-size:18px}
+ & .notification-heading button:hover{background:#f5f5f5}
+ & .notification-list{padding:0 12px;scrollbar-width:thin;overscroll-behavior:contain}
+ & .notice-group{
+  display:flex;flex-wrap:wrap;align-items:center;padding:9px 0;padding-inline-start:34px;gap:1px 10px;
+  & + .notice-group{border-top:1px solid #eee}
+  & button{display:flex;align-items:center;min-width:0;background:transparent;border:none;padding:0;text-align:start;color:#181818;cursor:pointer;line-height:1.45}
+  & button:focus-visible{outline:2px solid #555;outline-offset:1px;border-radius:4px}
+  & .notice-current{flex:0 0 calc(100% + 34px);margin-inline-start:-34px;align-items:start;gap:8px;min-height:19px}
+  & .notice-symbol{position:relative;display:grid;place-items:center;width:26px;height:26px;margin:7px 0 -14px;flex:none;border-radius:8px;background:#f3f3f3}
+  & .notice-symbol svg{width:16px;height:16px}
+  &.unread .notice-symbol:after{content:'';position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;background:#191919;border:1px solid white}
+  & strong{font-size:12.5px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+  & time{color:#686868;font-size:10px;font-weight:400;white-space:nowrap;margin-inline-start:auto;line-height:18px}
+  & .notice-order,& .notice-toggle{font-size:11px;gap:3px;min-height:22px;color:#565656}
+  & .notice-order{max-width:100%;font-weight:500;overflow-wrap:anywhere}
+  & .notice-order svg{display:none}
+  & .notice-toggle{margin-inline-start:auto;white-space:nowrap;gap:2px;color:#666}
+  & .notice-toggle svg{width:13px;height:13px}
+  & .notice-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+  & button:is(:hover,:focus-visible),& .notice-toggle[aria-expanded=true]{color:#111;text-decoration:none}
+  & .notice-current:hover .notice-symbol{background:#e8e8e8}
+  & .notice-log{flex:1 0 100%;min-width:0;margin:8px 0 0;padding-inline-start:4px;list-style:none}
+  & li{position:relative;padding:0 0 9px 13px;font-size:11.5px;line-height:1.45;color:#454545;overflow-wrap:anywhere}
+  & li:last-child{padding-bottom:0}
+  & li:not(:last-child):before{content:'';position:absolute;left:0;top:8px;bottom:-8px;width:1px;background:#ddd}
+  & li:after{content:'';width:5px;height:5px;position:absolute;top:6px;left:-2px;border-radius:50%;background:#aaa;box-shadow:0 0 0 3px white}
+  & li time{display:block}
+  @media(pointer:coarse){& .notice-order,& .notice-toggle{min-height:32px}}
+ }
+
+ & .notice-task{width:100%;font-size:12px;line-height:1.45}
+ & .notice-task svg{display:block;flex:none;margin-inline-start:auto}
+ & .notice-group:not(:has(.notice-order)) .notice-symbol{margin:0}
+}
+html[data-theme="dark"] #app .staff-notices {
+ & .notification-panel,& .notice-group + .notice-group{border-color:#343a41}
+ & .notification-heading button:hover,& .notice-current:hover .notice-symbol{background:#414950}
+ & .notice-group button:is(:hover,:focus-visible),& .notice-group .notice-toggle[aria-expanded=true]{color:white}
+ & .notice-group li:after{box-shadow:0 0 0 3px #202428}
+ & .notice-group li:not(:last-child):before{background:#53595f}
+ & .notice-group button,& .notification-heading button{color:#f5f5f5}
+ & .notice-group :is(time,li,.notice-order,.notice-toggle){color:#c3c8cc}
+ & .notice-group .notice-symbol,& .notification-heading button:hover{background:#343a41}
+}
+@media(max-width:900px){
+ #app .staff-notices .notification-panel{position:fixed;inset:66px 10px auto auto;max-height:calc(100dvh - 150px)}
+}
+#app .task-card[tabindex="-1"]:focus{outline:2px solid currentColor;outline-offset:2px}

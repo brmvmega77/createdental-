@@ -1,22 +1,23 @@
+const {cadStageMarkup,showCadFrame}=await import(import.meta.url.startsWith('file:')?'./public/assets/cad-viewer.js':'./assets/cad-viewer.js?v=1');
 const {isPreviewImage,photoAttributes,qualityPhotosMarkup}=await import(import.meta.url.startsWith('file:')?'./public/assets/photo-preview.js':'/assets/photo-preview.js?v=2');
-import {workerHandoffStatus} from './lab-orders.js?v=worker-archive-1';
-import {productionAssignmentAllowed} from './production-routes.js?v=service-routing-1';
-const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=chat-dictation-1');
+import {workerHandoffStatus} from './lab-orders.js?v=order-production-20261213-1';
+import {productionAssignmentAllowed} from './production-routes.js?v=order-production-20261213-1';
+const {createStaffChat}=await import(import.meta.url.startsWith('file:')?'./public/assets/staff-chat-ui.js':'/assets/staff-chat-ui.js?v=worker-pages-3');
 const {appendUploadQueue,removeUploadQueueItem,uploadSummary,uploadedFileLabel,bindOrderFileDrop,drainOrderUploads}=await import(import.meta.url.startsWith('file:')?'./public/assets/order-upload-queue.js':'/assets/order-upload-queue.js?v=order-file-sha-1');
-import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=password-eye-20261116-1';
+import {createWorkerMobileUI} from './assets/worker-mobile-ui.js?v=worker-pages-3';
 import {isCategory1Employee,category1WorkerStatus,category1WorkerChange} from './assets/category1-workflow.js?v=category1-cabinet-20261113-1';
 import {workerCadPreviewSource} from './assets/worker-cad-preview.js?v=1';
-import {createPayrollUI} from './payroll-ui.js?v=payroll-order-context-1';
+import {createPayrollUI} from './payroll-ui.js?v=worker-pages-3';
 import {employeeRank} from './payroll.js?v=specialty-label-20261119-1';
 import {camWorkflowStagesForOrder,camWorkflowStatus,camWorkflowProgress,camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling} from './cam-workflow.js?v=cam-operator-milling-20261118-1';
-import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=tooth-material-1';
-import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=order-file-sha-1';
+import {loadEmployees,seedDetails,stages,productionStages,productionStageIndex,productionStageLabel,manufacturingStatuses} from './technician.js?v=order-production-20261213-1';
+import {portalToken,savePortal,authRequest,loadPortal,previewOrderMilling,sendOrderToMilling,completeOrderMilling,loadOrderFiles,loadCadReviewHtml,uploadOrderFile,submitCadReview,downloadOrderFile} from './portal-client.js?v=task-notices-1';
 import {routeFromPath,pathFor,navigate} from './routes.js?v=chief-create-1';
-import {notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter,markNotificationCenterRead} from './notification-center.js?v=preprod-notifications-20261119-2';
+import {toggleNoticeHistory,openTaskNotice,notificationCenterMarkup,toggleNotificationCenter,closeNotificationCenter} from './notification-center.js?v=task-notices-1';
 import {workCatalog,rubles,estimateWork,priceUnitsForSelection,restorationMaterialLabel} from './work-catalog.js';
-import {themeToggleMarkup,languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
-import {timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=timeline-parity-1';
-import {taskStatuses,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=task-flow-4';
+import {languageSwitcherMarkup} from './theme.js?v=cabinet-night-1';
+import {compactClinicName,staffClinicName,timelineStageMarkup,orderDeadline,orderDoctorCommentMarkup,orderWorkLabel,orderEventSummary,isVisibleOrderHistoryEvent} from './order-list-utils.js?v=short-clinic-2';
+import {mountTaskFiles,taskFileCount,openTaskPicker,taskStatuses,taskPriorities,taskPriorityLabel,taskDateLabel,taskIsOverdue} from './tasks.js?v=6bd4cebcd9c640e7';
 
 function workerCadModelFiles(order,files,cadOperator=false){
  const models=files.filter(file=>file.purpose==='cad-review'&&/\.html$/i.test(file.name));
@@ -60,7 +61,7 @@ const cadOperatorStages=[
   {label:'Согласование с врачом',matches:['Согласование CAD']},
   {label:'Передал дальше',matches:['Изготовление','Работа принята','В доставке','Принято доктором']}
 ];
-export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,logo,icon,toothChart,isActive,currentUser,orderHistory=()=>[],tasks=()=>[],onUserUpdate=()=>{}}){
+export function createWorkerCabinet({clinicHelpArtem=()=>'',chiefVisitBar=()=>'',root,orders,assets,logo,icon,toothChart,isActive,currentUser,orderHistory=()=>[],tasks=()=>[],onUserUpdate=()=>{}}){
   const initialRoute=routeFromPath(location.pathname);
   const state={page:initialRoute.role==='worker'?initialRoute.page:'overview',employeeId:'',orderId:initialRoute.orderId||'',sortKey:'createdAt',sortDirection:'desc',orderStatusFilter:'Все',orderClinicFilter:'',orderMonthFilter:'',orderFilterOpen:false,orderSearch:'',profile:null,toast:'',telegramPairing:null,filesFor:'',orderFiles:[],orderFolderUrl:'',orderUpload:{orderId:'',status:'',message:''},cadUpload:{orderId:'',status:'',message:''},cadPreview:null,millingMail:null};
   const staffChat=createStaffChat({root,specialtyLabel:person=>person.role==='worker'&&person.specialty?workerSpecialtyDisplayLabel(person):person.specialty,role:'worker',isActive,isPage:()=>state.page==='staff-messages',onNavigate:()=>setPage('staff-messages'),onOpenOrder:id=>{state.orderId=id;setPage('detail')}});
@@ -206,7 +207,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const employee=current();if(!employee)return [];
     const overrides=readOrders(),role=workerRole(employee);
     return orders.map(order=>workerOrderData(order,overrides)).filter(order=>assignedToEmployee(order,employee))
-      .map(order=>({...order,handoffStatus:workerHandoffStatus(order,role)}));
+      .map(order=>({...order,clinicShortName:compactClinicName(order.clinic,order.clinicShortName),handoffStatus:workerHandoffStatus(order,role)}));
   }
   function technicianStatus(order){if(order.handoffStatus)return 'Передал дальше';if(isCategory1Employee(current()))return category1WorkerStatus(order);if(isFrameEmployee(current()))return camWorkflowStatus(order);if(isCadOperator())return workerStageLabel(order);if(isPreprodEmployee(current())){if(order.stage==='Контроль качества')return 'ОТК';if(['Изготовление','Работа принята','В доставке','Принято доктором'].includes(order.stage))return 'Работа сдана';if(order.preprodTechnicianStatus)return order.preprodTechnicianStatus;return 'Ожидает принятия';} if(order.stage==='Контроль качества')return 'ОТК';if(['Работа принята','В доставке','Принято доктором','Готово к выдаче'].includes(order.stage))return 'Работа сдана';const status=isPainterEmployee(current())?(order.painterStatus||order.ceramicistStatus):order.frameTechnicianStatus;if(status)return status;if(order.technicianStatus)return order.technicianStatus;return 'Ожидает принятия'}
   function salaryItems(){return (payrollUI.summary()?.accruals||[]).map(item=>({...item,date:new Date(item.at),units:item.lines.reduce((sum,line)=>sum+line.units,0)}))}
@@ -219,7 +220,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       let x=a[key]??'',y=b[key]??'';
       if(key==='date'){x=dateKey(x);y=dateKey(y)}
       if(key==='createdAt'){x=Date.parse(x)||0;y=Date.parse(y)||0;return (x-y)*sign}
-      if(key==='clinic'){x=`${a.clinic} ${a.patient}`;y=`${b.clinic} ${b.patient}`}
+      if(key==='clinic'){x=`${a.clinicShortName||a.clinic} ${a.patient}`;y=`${b.clinicShortName||b.clinic} ${b.patient}`}
       if(key==='work'){x=`${a.work} ${a.patient}`;y=`${b.work} ${b.patient}`}
       return String(x).localeCompare(String(y),'ru',{numeric:true})*sign;
     });
@@ -234,17 +235,24 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       if(state.orderWorkFilter&&order.work!==state.orderWorkFilter)return false;
       if(state.orderClinicFilter&&order.clinic!==state.orderClinicFilter)return false;
       if(state.orderMonthFilter&&orderMonthKey(order)!==state.orderMonthFilter)return false;
-      if(state.orderSearch&&!['id','clinic','work','patient','date','stage','assignee'].some(key=>String(order[key]||'').toLowerCase().includes(state.orderSearch.toLowerCase())))return false;
+      if(state.orderSearch&&!['id','clinic','clinicShortName','work','patient','date','stage','assignee'].some(key=>String(order[key]||'').toLowerCase().includes(state.orderSearch.toLowerCase())))return false;
       return true;
     });
   }
   function workerOrderFilterPanel(all){
     const clinics=[...new Set(all.map(order=>order.clinic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
     const months=[...new Set(all.map(orderMonthKey))].filter(Boolean).sort().reverse();
-    const activeCount=(state.orderClinicFilter?1:0)+(state.orderMonthFilter?1:0)+(state.orderWorkFilter?1:0);
-    const button=`<button type="button" class="btn outline tech-filter-button ${activeCount?'active':''}" data-worker-filter-panel="toggle">Фильтр${activeCount?` · ${activeCount}`:''}</button>`;
+    const works=[...new Set(all.map(order=>order.work).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+    const count=[state.orderClinicFilter,state.orderMonthFilter,state.orderWorkFilter,state.orderStatusFilter!=='Все'].filter(Boolean).length;
+    const field=(key,label,empty,values,selected,display=v=>v)=>`<label>${label}<select data-worker-order-${key}-filter><option value="">${empty}</option>${values.map(value=>`<option value="${safe(value)}" ${selected===value?'selected':''}>${safe(display(value))}</option>`).join('')}</select></label>`;
+    const button=`<button type="button" class="btn outline tech-filter-button ${count?'active':''}" aria-expanded="${state.orderFilterOpen}" data-worker-filter-panel="toggle">${icon('filter',15)}Фильтр${count?' · '+count:''}</button>`;
     if(!state.orderFilterOpen)return button;
-    return `${button}<div class="tech-order-filter-panel"><div><strong>Клиника</strong><select data-worker-order-clinic-filter><option value="">Все клиники</option>${clinics.map(clinic=>`<option value="${safe(clinic)}" ${state.orderClinicFilter===clinic?'selected':''}>${safe(clinic)}</option>`).join('')}</select></div><div><strong>Месяц заказа</strong><select data-worker-order-month-filter><option value="">Все месяцы</option>${months.map(month=>`<option value="${month}" ${state.orderMonthFilter===month?'selected':''}>${orderMonthLabel(month)}</option>`).join('')}</select></div><div class="tech-order-filter-actions"><button type="button" class="btn outline" data-worker-filter-panel="reset">Сбросить</button><button type="button" class="btn primary" data-worker-filter-panel="close">Готово</button></div></div>`;
+    return `${button}<div class="tech-order-filter-panel clinic-order-filter">
+      ${field('work','Тип работы','Все типы работ',works,state.orderWorkFilter)}
+      ${field('status','Статус','Все статусы',workerOrderStatusLabels().slice(1),state.orderStatusFilter)}
+      ${field('month','Месяц заказа','Все месяцы',months,state.orderMonthFilter,orderMonthLabel)}
+      ${field('clinic','Клиника','Все клиники',clinics,state.orderClinicFilter)}
+      <div class="tech-order-filter-actions"><button type="button" class="btn outline" data-worker-filter-panel="reset">Сбросить</button><button type="button" class="btn primary" data-worker-filter-panel="close">Готово</button></div></div>`;
   }
   function workerOrderStatusLabels(){
     return ['Все','Ожидает принятия','В работе','ОТК',...(isCadOperator()?['Согласование с врачом']:[]),returnedForRework,'Передал дальше','Архив'];
@@ -262,6 +270,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     return status;
   }
   function setPage(page){
+    state.orderFilterOpen=false;
     if(page!=='detail')state.millingMail=null;
     state.page=page;
     navigate(pathFor('worker',page,state.orderId));
@@ -299,16 +308,44 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     });
     return [...new Set(values.map(value=>String(value).trim()).filter(Boolean))].join(', ');
   }
+  const listPages={overview:1,orders:1,tasks:1};
+  let lastOrderQuery='';
+  function pagedList(list,kind){
+    const pageSize=kind==='overview'?10:20;
+    const total=list.length,pages=Math.ceil(total/pageSize);
+    const page=listPages[kind]=Math.max(1,Math.min(pages,listPages[kind]));
+    if(pages<=1)return {items:list,pager:''};
+    const start=(page-1)*pageSize,items=list.slice(start,start+pageSize);
+    const arrow=next=>`<button type="button" data-list-page="${page+(next?1:-1)}" aria-label="${next?'Следующая':'Предыдущая'} страница" ${(next?page===pages:page===1)?'disabled':''}><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${next?'M6 3.5 10.5 8 6 12.5':'M10 3.5 5.5 8 10 12.5'}"/></svg></button>`;
+    const numbers=[];
+    const first=pages<=7||page<=4?1:page>=pages-3?pages-4:page-1;
+    const last=pages<=7||page>=pages-3?pages:page<=4?5:page+1;
+    if(first>1)numbers.push(1,'…');
+    for(let n=first;n<=last;n++)numbers.push(n);
+    if(last<pages)numbers.push('…',pages);
+    const links=numbers.map(n=>n==='…'?'<span aria-hidden="true">…</span>':`<button type="button" data-list-page="${n}" aria-label="Страница ${n}" ${n===page?'aria-current="page"':''}>${n}</button>`).join('');
+    const pager=`<nav class="worker-pager" aria-label="${kind==='tasks'?'Страницы задач':'Страницы заказов'}">
+      <span>${start+1}–${start+items.length} из ${total}</span>
+      <div>${arrow(false)}<div class="worker-pager-links">${links}</div><span class="worker-pager-position">${page} / ${pages}</span>${arrow(true)}</div>
+    </nav>`;
+    return {items,pager};
+  }
   function orderList(list){
-    const rows=sortedOrders(list);
+    const overview=state.page==='overview';
+    if(!overview){
+      const query=JSON.stringify([state.orderSearch,state.orderStatusFilter,state.orderWorkFilter,state.orderClinicFilter,state.orderMonthFilter,state.sortKey,state.sortDirection]);
+      if(query!==lastOrderQuery)listPages.orders=1;
+      lastOrderQuery=query;
+    }
+    const {items:rows,pager}=pagedList(sortedOrders(list),overview?'overview':'orders');
     const mobileRows=rows.map(order=>{
       const teeth=orderTeethLabel(order),status=workerOrderStatus(order);
-      return `<a class="worker-mobile-order-card" data-worker-order="${safe(order.id)}" href="${safe(pathFor('worker','detail',order.id))}" aria-label="Открыть заказ ${safe(workerListOrderId(order))}"><div class="worker-mobile-order-top"><strong>${safe(workerListOrderId(order))}</strong><span class="tech-stage">${safe(status)}</span></div><h3>${safe(order.patient||'Пациент не указан')}</h3><p class="worker-mobile-order-work">${safe(workerOrderWorkLabel(order)||'Работа не указана')}</p><div class="worker-mobile-order-meta"><span>${safe(order.clinic||'Клиника не указана')}</span>${teeth?`<span>Зубы: ${safe(teeth)}</span>`:''}</div><div class="worker-mobile-order-footer"><span>Срок</span><strong>${orderDeadline(order.date,'Не указан')}</strong><span class="worker-mobile-order-arrow" aria-hidden="true">→</span></div></a>`;
+      return `<a class="worker-mobile-order-card" data-worker-order="${safe(order.id)}" href="${safe(pathFor('worker','detail',order.id))}" aria-label="Открыть заказ ${safe(workerListOrderId(order))}"><div class="worker-mobile-order-top"><strong>${safe(workerListOrderId(order))}</strong><span class="tech-stage">${safe(status)}</span></div><h3>${safe(order.patient||'Пациент не указан')}</h3><p class="worker-mobile-order-work">${safe(workerOrderWorkLabel(order)||'Работа не указана')}</p><div class="worker-mobile-order-meta">${staffClinicName(order)}${teeth?`<span>Зубы: ${safe(teeth)}</span>`:''}</div><div class="worker-mobile-order-footer"><span>Срок</span><strong>${orderDeadline(order.date,'Не указан')}</strong><span class="worker-mobile-order-arrow" aria-hidden="true">→</span></div></a>`;
     }).join('');
     const emptyText=state.orderStatusFilter==='Архив'?'Принятых врачом заказов по выбранным фильтрам нет':state.page==='orders'&&state.orderStatusFilter===returnedForRework?'Нет заказов на доработку по выбранным фильтрам':'Назначенных заказов пока нет';
     const mobileEmpty=`<div class="tech-empty">${emptyText}</div>`;
-    const desktop=`<div class="worker-desktop-order-table"><table class="tech-table worker-table"><thead><tr><th>Заказ / клиника</th>${sortHeading('createdAt','Создан')}${sortHeading('work','Работа / пациент')}${sortHeading('date','Срок')}${sortHeading('stage','Этап')}<th></th></tr></thead><tbody>${rows.map(order=>`<tr data-worker-order="${safe(order.id)}" tabindex="0" class="tech-order-row"><td><strong>${safe(workerListOrderId(order))}</strong><small>${safe(order.clinic)}</small></td><td>${shortDate(order.createdAt)}</td><td>${safe(workerOrderWorkLabel(order))}<small>${safe(order.patient)}</small></td><td>${orderDeadline(order.date)}</td><td><span class="tech-stage">${safe(workerOrderStatus(order))}</span></td><td><button class="tech-link" data-worker-order="${safe(order.id)}">Открыть →</button></td></tr>`).join('')||`<tr><td colspan="6" class="tech-empty">${emptyText}</td></tr>`}</tbody></table></div>`;
-    return `<div class="tech-table-wrap worker-orders-wrap" data-order-deadlines><div class="worker-mobile-order-list">${mobileRows||mobileEmpty}</div>${desktop}</div>`;
+    const desktop=`<div class="worker-desktop-order-table"><table class="tech-table worker-table"><thead><tr>${sortHeading('id','ID заказа')}${sortHeading('clinic','Клиника')}${sortHeading('work','Работа / пациент')}${sortHeading('createdAt','Создан')}${sortHeading('date','Срок')}${sortHeading('stage','Этап')}<th></th></tr></thead><tbody>${rows.map(order=>`<tr data-worker-order="${safe(order.id)}" tabindex="0" class="tech-order-row"><td><strong>${safe(workerListOrderId(order))}</strong></td><td>${staffClinicName(order)}</td><td>${safe(workerOrderWorkLabel(order))}<small>${safe(order.patient)}</small></td><td>${shortDate(order.createdAt)}</td><td>${orderDeadline(order.date)}</td><td><span class="tech-stage">${safe(workerOrderStatus(order))}</span></td><td><button class="tech-link" data-worker-order="${safe(order.id)}">Открыть →</button></td></tr>`).join('')||`<tr><td colspan="7" class="tech-empty">${emptyText}</td></tr>`}</tbody></table></div>`;
+    return `<div class="tech-table-wrap worker-orders-wrap" data-order-deadlines><div class="worker-mobile-order-list">${mobileRows||mobileEmpty}</div>${desktop}</div>${pager}`;
   }
   function overview(){
     const employee=current();
@@ -317,15 +354,116 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const checking=list.filter(order=>(isCadOperator()?workerStageLabel(order):technicianStatus(order))==='ОТК');
     const done=list.filter(order=>['Работа сдана','Передал дальше'].includes(isCadOperator()?workerStageLabel(order):technicianStatus(order)));
     const earnings=salaryItems(),monthKey=salaryMonthKey(new Date()),currentEarnings=earnings.filter(item=>salaryMonthKey(item.date)===monthKey).reduce((sum,item)=>sum+item.amount,0);
-    const salaryCard=`<article class="worker-earnings-card"><span>Доход за месяц</span><strong>${payrollUI.summary()?rubles(currentEarnings):'Загрузка…'}</strong><small>${earnings.length?`${earnings.filter(item=>salaryMonthKey(item.date)===monthKey).length} начислений`:'Начислений пока нет'} · <button data-worker-page="salary">Подробнее →</button></small></article>`;
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">МОЙ РАБОЧИЙ КАБИНЕТ</span><h1>Здравствуйте, ${safe(employee.name.split(' ')[0])}</h1><p>Ваши задания и текущие этапы производства.</p></div><span class="tech-demo-note">Личный кабинет</span></div><div class="worker-stats"><article><span>В работе</span><strong>${working.length}</strong><small>Нужно выполнить</small></article><article><span>На проверке</span><strong>${checking.length}</strong><small>У врача или главного техника</small></article><article><span>Готово</span><strong>${done.length}</strong><small>Передал дальше</small></article>${salaryCard}</div><section class="tech-panel"><div class="tech-panel-heading"><div><h2>Мои текущие заказы</h2><p>Откройте работу, чтобы посмотреть детали и сменить этап</p></div><button class="tech-link" data-worker-page="orders">Все мои заказы →</button></div>${orderList(list.filter(order=>!['Работа сдана','Передал дальше'].includes(isCadOperator()?workerStageLabel(order):technicianStatus(order))))}</section>`;
+    const salaryCard=`<article class="worker-earnings-card"><span>${icon('wallet',16)}Доход за месяц</span><strong>${payrollUI.summary()?rubles(currentEarnings):'Загрузка…'}</strong><small>${earnings.length?`${earnings.filter(item=>salaryMonthKey(item.date)===monthKey).length} начислений`:'Начислений пока нет'} · <button data-worker-page="salary">Подробнее →</button></small></article>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">МОЙ РАБОЧИЙ КАБИНЕТ</span><h1>Здравствуйте, ${safe(employee.name.split(' ')[0])}!</h1><p>Ваши задания и текущие этапы производства.</p></div><span class="tech-demo-note">Личный кабинет</span></div><div class="worker-stats"><article><span>${icon('orders',16)}В работе</span><strong>${working.length}</strong><small>Нужно выполнить</small></article><article><span>${icon('clock',16)}На проверке</span><strong>${checking.length}</strong><small>У врача или главного техника</small></article><article><span>${icon('check',16)}Готово</span><strong>${done.length}</strong><small>Передал дальше</small></article>${salaryCard}</div><section class="tech-panel"><div class="tech-panel-heading"><div><h2>Мои текущие заказы</h2><p>Откройте работу, чтобы посмотреть детали и сменить этап</p></div><button class="tech-link" data-worker-page="orders">Все мои заказы →</button></div>${orderList(list.filter(order=>!['Работа сдана','Передал дальше'].includes(isCadOperator()?workerStageLabel(order):technicianStatus(order))))}</section>`;
   }
   function salaryPage(){return payrollUI.markup()}
-  function tasksPage(){
-    const mine=tasks().filter(task=>task.assigneeId===current()?.id),card=task=>`<article class="task-card ${taskIsOverdue(task)?'is-overdue':''}"><header><span class="task-priority ${safe(task.priority)}">${safe(taskPriorityLabel(task.priority))}</span><time>${safe(taskDateLabel(task.dueDate))}</time></header><h3>${safe(task.title)}</h3>${task.orderId?`<div class="task-order-ref">${safe(displayWorkerOrderId(task.orderId))}${task.work?` · ${safe(task.work)}`:''}</div>`:''}${task.clinic||task.patient?`<div class="task-order-meta">${safe([task.clinic,task.patient].filter(Boolean).join(' · '))}</div>`:''}${task.description?`<p>${safe(task.description)}</p>`:''}<footer><span>Главный техник</span><select data-worker-task-status="${safe(task.id)}" aria-label="Статус задачи ${safe(task.title)}">${taskStatuses.map(status=>`<option value="${status.key}" ${task.status===status.key?'selected':''}>${status.label}</option>`).join('')}</select></footer></article>`;
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">РАБОЧИЙ КОНТУР</span><h1>Мои задачи</h1><p>Выполняйте поручения главного техника и переводите их по этапам.</p></div></div><section class="task-board worker-task-board">${taskStatuses.map(status=>{const items=mine.filter(task=>task.status===status.key);return `<section class="task-column" data-task-column="${status.key}"><header><h2>${status.label}</h2><b>${items.length}</b></header><div>${items.map(card).join('')||'<p class="task-column-empty">Задач нет</p>'}</div></section>`}).join('')}</section>`;
+  let taskSource=0;
+  const esc=safe;
+  const paths={orders:'M5 3H19V21H5ZM9 8H15M9 12H15M9 16H13',next:'M9 5 16 12 9 19',plus:'M4 12H20M12 4V20',date:'M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7',close:'M5 5 19 19M5 19 19 5',backlog:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12Z',progress:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 3V21A9 9 0 0 0 12 3Z',review:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z',done:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM8 12 11 15 16 9'}
+  const ic=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+  const states=taskStatuses.map(s=>s.label),levels=taskPriorities.map(p=>p.label);
+  function day(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+  function date(x,full=false){return !x?'Без срока':!full&&x===day()?'Сегодня':!full&&x===day(1)?'Завтра':new Date(x+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:full?'long':'short',...(full||x.slice(0,4)!==day().slice(0,4)?{year:'numeric'}:{})}).replace(/\sг\.$/,'').replace(/\.$/,'')}
+
+  function priority(p){let bars='';for(let i=0;i<3;i++)bars+='<rect x="'+(2+i*5)+'" width="3" rx=".8" y="'+(10-i*4)+'" height="'+(4+i*4)+'" fill="currentColor" opacity="'+(i<=p?1:.22)+'"/>'
+  return '<span class="priority p'+p+'"><svg viewBox="0 0 16 16" aria-hidden="true">'+(p===3?'<path d="M8 2V9M8 13V14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>':bars)+'</svg>'+levels[p]+'</span>'}
+  let taskPortraits=new Map(),portraitToken='',portraitRequest=null;
+  function refreshTaskPortraits(){
+    const token=portalToken();
+    if(token!==portraitToken){taskPortraits.clear();portraitToken=token;portraitRequest=null}
+    if(portraitRequest||!tasks().some(t=>!t.personalRole))return;
+    portraitRequest=fetch('/api/portal/task-avatars',{headers:{'X-Portal-Token':token},cache:'no-store'})
+      .then(response=>response.ok?response.json():null).then(data=>{
+        if(!data||token!==portalToken()||!isActive())return;
+        taskPortraits=new Map(data.authors.map(([id,author])=>[id,data.avatars[author]]));
+        root().querySelectorAll('[data-task-portrait]').forEach(node=>{
+          const id=node.dataset.taskPortrait;
+          node.outerHTML=face(false,id);
+        });
+      }).catch(()=>{}).finally(()=>{if(token===portraitToken)portraitRequest=null});
   }
-  function ordersPage(){const all=myOrders(),list=filteredWorkerOrders(all),statusLabels=workerOrderStatusLabels();return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Мои заказы</h1><p>Работы, назначенные вам главным техником.</p></div></div><section class="tech-panel"><div class="tech-order-tools worker-order-tools">${mobileUI.controlsMarkup()}<div class="tech-segment">${statusLabels.map(key=>`<button data-worker-order-filter="${safe(key)}" class="${state.orderStatusFilter===key?'active':''}" aria-pressed="${state.orderStatusFilter===key}">${safe(key)}</button>`).join('')}</div><div class="tech-order-searchbar">${workerOrderFilterPanel(all)}<label class="worker-mobile-search">${icon('search',20)}<input id="tech-search" aria-label="Поиск заказов" placeholder="Заказ, пациент или тип работы" value="${safe(state.orderSearch)}"></label></div></div>${orderList(list)}</section>`}
+  function face(mine,id){
+    if(!mine){
+      const photo=taskPortraits.get(id);
+      return `<span class="face chief-face" data-task-portrait="${safe(id)}"><svg aria-hidden="true" viewBox="640 195 805 805"><image href="/assets/landing-poses.webp" width="3600" height="3600" transform="translate(1930 0) scale(-1 1)"/></svg>${photo?`<img alt="" src="${safe(photo)}">`:''}</span>`;
+    }
+    const avatar=workerProfile().avatar;
+    return `<span class="face me">${safe(initials(current().name))}${avatar?`<img src="${safe(avatar)}" alt="">`:''}</span>`;
+  }
+  root().addEventListener('error',event=>{
+    if(event.target.matches?.('.wt .face img'))event.target.remove();
+  },true);
+  const who=(m,id)=>face(m,id)+(m?'Я':'Главный техник')
+  const late=x=>x.d&&x.s!==3&&x.d<day()
+  function card(x){return `<button class="task-card card" draggable="true" data-worker-drag="${safe(x.id)}" aria-haspopup="dialog"><span class="meta">${priority(x.p)}<span class="date ${late(x)?'late':''}">${ic('date')}${date(x.d)}</span></span><strong>${esc(x.t)}</strong>${x.order?'<span class="small">'+ic('orders')+esc(x.order)+'</span>':''}<span class="who">${who(x.m,x.id)}${taskFileCount(x.task)}${ic('next')}</span></button>`}
+  const matches=(x,i)=>i===0||x.m===(i===2)
+
+  function taskInfo(task){
+   const {id,title,description:rawDescription,createdAt,orderId,priority,status,dueDate}=task;
+   const description=rawDescription||'';
+   const body=description.split('\n')[0].trim()===title?description.slice(description.indexOf(title)+title.length).trim():description;
+   return {task,id,t:title,body:task.personalRole?description:body,order:orderId,m:task.personalRole==='worker',d:dueDate,p:taskPriorities.findIndex(p=>p.key===priority),s:taskStatuses.findIndex(s=>s.key===status),created:createdAt?.slice(0,10)};
+  }
+  function tasksPage(){
+   refreshTaskPortraits();
+   const data=tasks().filter(t=>t.assigneeId===current()?.id).map(taskInfo);
+   const visible=data.filter(x=>matches(x,taskSource));
+   const {items,pager}=pagedList(visible,'tasks');
+   const tabs=['Все','От команды','Личные'].map((t,i)=>`<button data-task-source="${i}" aria-pressed="${taskSource===i}">${t}<em>${data.filter(x=>matches(x,i)).length}</em></button>`).join('');
+   const lanes=states.map((name,i)=>{const tasks=items.filter(x=>x.s===i),count=visible.filter(x=>x.s===i).length;return `<section class="lane" data-task-column="${taskStatuses[i].key}"><header><span class="user">${ic(['backlog','progress','review','done'][i])}${name}</span><b>${count}</b></header>${tasks.map(card).join('')||(count?'':'<div class="empty">Нет задач</div>')}${i===0&&taskSource!==1?'<button class="add" data-self-create>'+ic('plus')+'Добавить себе</button>':''}</section>`}).join('');
+   return `<section class="wt"><div class="row heading"><h1>Мои задачи</h1><button class="primary" data-self-create>${ic('plus')}Задача для себя</button></div>
+   <div class="row toolbar"><div class="switch">${tabs}</div><span class="muted">Перетащите карточку, чтобы сменить статус</span></div>
+   <div class="worker-task-board board">${lanes}</div></section>${pager}`;
+  }
+  const fact=(name,value)=>'<div class="fact"><span>'+name+'</span><b>'+value+'</b></div>';
+  function openTask(x,edit=!x,st=x?.s||0){
+   const modal=document.createElement('dialog'),form=document.createElement('form');
+   modal.className=edit?'wt wt-editor':'wt';
+   modal.setAttribute('aria-labelledby','modalHeading');
+   modal.append(form);
+   root().append(modal);
+   modal.addEventListener('click',e=>{if(e.target===modal)modal.close()});
+   modal.onclose=()=>modal.remove();
+  const info=x||{t:'',body:'',d:'',p:1,m:true}
+  form.innerHTML=`<div class="row"><span id="modalHeading">${edit?(x?'Изменить личную задачу':'Новая задача для себя'):'Задача'}</span><button type="button" class="close" aria-label="Закрыть">${ic('close')}</button></div>`+
+  (edit?`<div class="who">${face(true)}${safe(current().name)} · для себя</div>
+  <div class="wt-layout"><div class="wt-copy"><label for="title">Заголовок</label><input id="title" name="title" required maxlength="200" placeholder="Что нужно сделать?" value="${esc(info.t)}">
+  <label for="body">Текст задачи</label><textarea id="body" name="body" maxlength="4000" placeholder="Уточнения и детали">${esc(info.body)}</textarea>
+  </div>`:
+  `<h2>${esc(x.t)}</h2>${x.body?'<p>'+esc(x.body)+'</p>':''}`+fact('От кого','<span class="who">'+face(x.m,x.id)+(x.m?''+safe(current().name)+' · я':safe(x.task.createdBy||'Главный техник'))+'</span>')+fact('Исполнитель',safe(current().name))+fact('Приоритет',priority(x.p))+fact('Дедлайн','<span class="'+(late(x)?'late':'')+'">'+date(x.d,true)+(late(x)?' · просрочено':'')+'</span>')+(x.order?fact('Заказ',esc(x.order)):'')+fact('Создана',x.created?date(x.created,true):'—'))+
+  (edit?`<div class="wt-options">  <div class="cols"><div><label for="priority">Приоритет</label><input type="hidden" name="priority" value="${info.p}"><button type="button" id="priority" aria-haspopup="dialog" aria-expanded="false" data-task-picker="level"><span>${levels[info.p]}</span>${ic('next')}</button></div>
+  <div><label for="deadline">Дедлайн</label><input type="hidden" name="deadline" value="${esc(info.d)}"><button type="button" id="deadline" aria-haspopup="dialog" aria-expanded="false" data-task-picker="date"><span>${taskDateLabel(info.d)}</span>${ic('date')}</button></div></div><div class="task-files"></div></div></div>`:'<div class="task-files"></div>')+
+  (x?`<div class="legend">Статус</div><div class="switch wt-status">${states.map((t,i)=>`<button type="button" data-st="${i}" aria-pressed="${i===st}">${t}</button>`).join('')}</div>
+  `:'')+
+  `<div role="alert"></div><div class="act">${x?.m&&!edit?'<button class="edit" type="button">Изменить задачу</button>':''}<button type="button" class="quiet">Отмена</button><button type="submit" class="primary">${x?(edit?'Сохранить':'Готово'):'Создать задачу'}</button></div>`
+  mountTaskFiles(form,x?.task,portalToken);
+  form.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.hasAttribute('data-task-picker'))return openTaskPicker(b);
+  if(b.matches('.close,.quiet')){if(edit&&x&&b.matches('.quiet')){modal.close();openTask(x,false)}else modal.close()}
+  if(b.matches('.edit')){modal.close();openTask(x,true,st)}
+  if(b.hasAttribute('data-st')){st=+b.dataset.st;form.querySelector('.wt-status').querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',i===st));if(x&&!edit)form.querySelector('button[type=submit]').textContent=st===x.s?'Готово':'Сохранить'}
+  }
+  form.onsubmit=e=>{e.preventDefault()
+  const pending=form.pendingTaskFiles();
+  if(pending.some(id=>!id))return;
+  if(!pending.length&&!edit&&x.s===st){modal.close();return}
+
+   const task={...(x?.task||{id:'self-'+crypto.randomUUID(),assigneeId:current().id,personalRole:'worker'}),status:x?taskStatuses[st].key:'backlog'};
+   if(edit){
+     const fields=new FormData(form);
+     if(!fields.get('title').trim()){form.elements.namedItem('title').value='';form.reportValidity();return}
+     Object.assign(task,{title:fields.get('title').trim(),description:fields.get('body').trim(),priority:taskPriorities[Number(fields.get('priority'))].key,dueDate:fields.get('deadline')});
+   }
+   if(pending.length)task.pendingFiles=pending;
+   if(x&&JSON.stringify(x.task)===JSON.stringify(task)){modal.close();return}
+   void persistWorkerTask(task,modal,!x);
+   };
+   modal.showModal();
+   if(edit)form.elements.namedItem('title').focus();
+  }
+  function ordersPage(){const all=myOrders(),list=filteredWorkerOrders(all),statusLabels=workerOrderStatusLabels();return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОИЗВОДСТВО</span><h1>Мои заказы</h1><p>Работы, назначенные вам главным техником.</p></div></div><section class="tech-panel"><div class="tech-order-tools worker-order-tools">${mobileUI.controlsMarkup()}<div class="tech-segment">${statusLabels.map(key=>`<button data-worker-order-filter="${safe(key)}" class="${state.orderStatusFilter===key?'active':''}" aria-pressed="${state.orderStatusFilter===key}"> ${safe(key===returnedForRework?'На доработке':key==='Согласование с врачом'?'Согласование CAD':key)}</button>`).join('')}</div><div class="tech-order-searchbar">${workerOrderFilterPanel(all)}<label class="worker-mobile-search">${icon('search',20)}<input id="tech-search" aria-label="Поиск заказов" placeholder="Поиск заказов" value="${safe(state.orderSearch)}"></label></div></div><div data-worker-results>${orderList(list)}</div></section>`}
   function workerOrderUploadDialog(){
     const dialog=state.orderUpload;
     if(!dialog||dialog.hidden||findMyOrder(state.orderId)?.id!==dialog.orderId||!Array.isArray(dialog.files))return '';
@@ -387,7 +525,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const rawVariants=order.orderServiceVariants?.length?order.orderServiceVariants:serviceOrders.flatMap(item=>Array.isArray(item.variants)&&item.variants.length?item.variants:[{toothMode:item.toothMode||'Одиночка',bridgeRanges:item.bridgeRanges||[],selectedTeeth:item.teeth||item.selectedTeeth||[],work:item.work,workOption:item.material}]);
     const assignedIds=new Set(serviceOrders.map(item=>item.id));
     const variants=rawVariants.map(variant=>({...variant,selectedTeeth:Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:Array.isArray(variant.teeth)?variant.teeth:[],bridgeRanges:Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:Array.isArray(variant.bridgeRangesTooth)?variant.bridgeRangesTooth:[]}));
-    return `<section class="tech-order-services tech-panel"><div class="tech-panel-heading"><div><h2>Услуги заказа</h2><p>${variants.length} ${variants.length===1?'услуга':'услуги'} в одном заказе</p></div></div><div class="tech-order-service-list">${variants.map((variant,index)=>{const teeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],ranges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],units=priceUnitsForSelection(variant.work,teeth,variant.units);return `<article class="tech-order-service"><header><span>Услуга ${index+1}${variant.labWorkId&&assignedIds.has(variant.labWorkId)?' · Назначена вам':''}</span><strong>${safe(variant.work||'Работа')}</strong></header><div class="tech-order-service-body"><div class="tech-order-service-chart">${toothChart(false,teeth,ranges)}</div><dl><div><dt>Зубы</dt><dd>${safe(teeth.join(', ')||'Не указаны')}</dd></div><div><dt>Режим</dt><dd>${safe(variant.toothMode||'Одиночка')}</dd></div>${ranges.length?`<div><dt>Мосты</dt><dd>${safe(ranges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${safe(variant.workOption)}</dd></div>`:''}${variant.implantSystem?`<div><dt>Система</dt><dd>${safe(variant.implantSystem)}</dd></div>`:''}${restorationMaterialLabel(variant)?`<div><dt>Материал</dt><dd>${safe(restorationMaterialLabel(variant))}</dd></div>`:''}<div><dt>Количество</dt><dd>${units}</dd></div></dl></div></article>`}).join('')}</div></section>`;
+    return `<section class="tech-order-services tech-panel"><div class="tech-panel-heading"><div><h2>Услуги заказа</h2><p><span>${variants.length}</span><span class="worker-service-caption"> ${variants.length===1?'услуга':'услуги'} в одном заказе</span></p></div></div><div class="tech-order-service-list">${variants.map((variant,index)=>{const teeth=Array.isArray(variant.selectedTeeth)?variant.selectedTeeth:[],ranges=Array.isArray(variant.bridgeRanges)?variant.bridgeRanges:[],units=priceUnitsForSelection(variant.work,teeth,variant.units);return `<article class="tech-order-service"><header><span>Услуга ${index+1}${variant.labWorkId&&assignedIds.has(variant.labWorkId)?' · Назначена вам':''}</span><strong>${safe(variant.work||'Работа')}</strong></header><div class="tech-order-service-body"><div class="tech-order-service-chart">${toothChart(false,teeth,ranges)}</div><dl><div><dt>Зубы</dt><dd>${safe(teeth.join(', ')||'Не указаны')}</dd></div><div><dt>Режим</dt><dd>${safe(variant.toothMode||'Одиночка')}</dd></div>${ranges.length?`<div><dt>Мосты</dt><dd>${safe(ranges.map(range=>`${range[0]}–${range.at(-1)}`).join(', '))}</dd></div>`:''}${variant.workOption?`<div><dt>Исполнение</dt><dd>${safe(variant.workOption)}</dd></div>`:''}${variant.implantSystem?`<div><dt>Система</dt><dd>${safe(variant.implantSystem)}</dd></div>`:''}${restorationMaterialLabel(variant)?`<div><dt>Материал</dt><dd>${safe(restorationMaterialLabel(variant))}</dd></div>`:''}<div><dt>Количество</dt><dd>${units}</dd></div></dl></div></article>`}).join('')}</div></section>`;
   }
   function millingMailDialog(){
     const dialog=state.millingMail;
@@ -467,19 +605,23 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const orderFolderMarkup=`<div class="tech-order-files"><h3>Файлы заказа</h3><div class="order-folder-link"><div><strong>Папка заказа на Яндекс Диске</strong><small>Все файлы заказа собраны в одном месте</small></div><div class="order-folder-actions">${state.orderFolderUrl?`<a class="btn outline" href="${safe(state.orderFolderUrl)}" target="_blank" rel="noopener noreferrer">Открыть папку</a>`:'<span class="tech-empty">Папка создаётся…</span>'}<button type="button" class="btn outline" data-worker-action="upload-files">Загрузить файлы</button></div></div>${orderUploadMessage}</div>`;
     const cadFiles=workerCadModelFiles(order,state.orderFiles,cadWorker);
     const cadModelMarkup=cadFiles.length?`<section class="tech-panel tech-cad-model"><div class="tech-panel-heading"><div><h3>CAD-модель</h3>${cadWorker?'<p>Загруженный HTML-файл для повторного просмотра.</p>':''}</div><span class="tech-stage ${order.cadReview?.status==='approved'?'ready':order.cadReview?.status==='returned'?'review':'work'}">${order.cadReview?.status==='approved'?'Подтверждено':order.cadReview?.status==='returned'?'Возвращено на доработку':order.stage==='Контроль качества'?'На проверке главного техника':order.stage==='Согласование CAD'?'CAD на согласовании у врача':'Загружено'}</span></div>${cadFiles.map(file=>`<div class="tech-cad-file"><strong>${safe(file.name)}</strong><small>${file.uploadedAt?new Date(file.uploadedAt).toLocaleString('ru-RU'):'CAD-файл'}</small><div class="order-folder-actions"><button class="btn outline" data-worker-action="open-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}">Открыть CAD</button>${cadWorker&&order.stage==='Моделирование'&&file.submitOrderId&&!(order.cadReview?.status==='returned'&&order.cadReview.fileId===file.id)?`<button type="button" class="btn primary" data-worker-action="submit-saved-cad" data-order-id="${safe(file.submitOrderId)}" data-file-id="${safe(file.id)}">Отправить на ОТК</button>`:''}${cadWorker&&file.canDeleteCad?`<button type="button" class="btn outline" data-worker-action="remove-cad" data-order-id="${safe(order.id)}" data-file-id="${safe(file.id)}" ${state.cadRemoving?'disabled':''}>Удалить HTML</button>`:''}</div></div>`).join('')}${cadWorker&&order.stage==='Моделирование'&&order.cadReview?.status==='returned'?`<p>${safe(order.cadReview.comment||'Требуется исправленная версия CAD.')}</p><button class="btn outline" data-worker-action="upload-cad">Загрузить исправленный CAD</button>`:''}</section>`:'';
-    const cadPreview=state.cadPreview&&orderMatches({id:state.cadPreview.orderId},order.id)?`<div class="cad-preview-backdrop" data-worker-modal="cad-preview"><section class="cad-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-cad-preview-title"><header><div><h2 id="worker-cad-preview-title">${safe(state.cadPreview.name||'CAD')}</h2><p>Интерактивный предпросмотр из HTML-файла</p></div><button data-worker-action="close-cad" aria-label="Закрыть">×</button></header><iframe id="worker-cad-preview-frame" src="${safe(state.cadPreview.url||'')}" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="Предпросмотр CAD"></iframe></section></div>`:'';
+    const cadPreview=state.cadPreview&&orderMatches({id:state.cadPreview.orderId},order.id)?`<div class="cad-preview-backdrop" data-worker-modal="cad-preview"><section class="cad-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-cad-preview-title"><header><div><h2 id="worker-cad-preview-title">${safe(state.cadPreview.name||'CAD')}</h2><p>Интерактивный предпросмотр из HTML-файла</p></div><button data-worker-action="close-cad" aria-label="Закрыть">×</button></header>${cadStageMarkup}</section></div>`:'';
     const removingFile=state.orderFiles.find(file=>file.id===state.cadRemovalConfirm?.fileId);
     const cadRemovalDialog=removingFile&&state.cadRemovalConfirm.orderId===order.id?`<div class="tech-dialog-backdrop" data-worker-modal="cad-remove"><section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="worker-remove-cad-title" ${state.cadRemoving?'aria-busy="true"':''}><h2 id="worker-remove-cad-title">Удалить HTML-файл?</h2><p><strong>${safe(removingFile.name)}</strong></p><p>Проверка этого CAD будет отменена во всём заказе. После удаления можно загрузить правильный файл.</p><div class="order-folder-actions"><button type="button" class="btn outline" data-worker-action="cancel-remove-cad" ${state.cadRemoving?'disabled':''}>Отмена</button><button type="button" class="btn primary" data-worker-action="confirm-remove-cad" ${state.cadRemoving?'disabled':''}>${state.cadRemoving?'Удаляем…':'Удалить HTML'}</button></div></section></div>`:'';
 
-    return `<div class="staff-order-actions"><button class="tech-back" data-worker-page="orders">← Мои заказы</button><button type="button" class="btn outline" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Написать по заказу</button></div><div class="tech-heading"><div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerOrderStatus(order))}</span></div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Общая информация</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div><ol class="tech-timeline production-timeline" aria-label="Ход выполнения">${stepRows}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p>${qualityPhotosMarkup(order.qualityDecision?.at===order.reworkAt?order.qualityDecision?.photos:[])}<button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':order.handoffStatus==='Архив'?'<p>Заказ принят врачом.</p>':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${order.stage!=='На доработке'&&!(order.stage==='Моделирование'&&cadReturned&&cadReturnFromChief)&&order.qualityDecision?.photos?.length?`<section class="tech-panel"><h3>Комментарий ОТК</h3><p>${safe(order.qualityDecision.reason)}</p>${qualityPhotosMarkup(order.qualityDecision.photos)}</section>`:''}${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
+    return `<div class="tech-heading worker-order-heading">
+      <button type="button" class="worker-order-back" data-worker-page="orders" title="Мои заказы" aria-label="Мои заказы"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+      <div><span class="tech-eyebrow">${safe(order.clinic)} · срок ${safe(order.date)}</span><h1>Заказ ${safe(workerListOrderId(order))}</h1><p>${safe(workerOrderWorkLabel(order))} · ${safe(order.patient)}</p></div><span class="tech-stage ${tone(order.stage)}">${safe(workerOrderStatus(order))}</span>
+      <button type="button" class="worker-order-chat" data-worker-contact-chief="${safe(order.id)}">${icon('message',16)} Чат по заказу</button>
+    </div><div class="tech-detail-grid worker-detail-grid"><section class="tech-panel"><h2>Данные заказа</h2><div class="tech-facts"><div><span>Клиника</span><strong>${safe(order.clinic)}</strong></div><div><span>Пациент</span><strong>${safe(order.patient)}</strong></div><div><span>Тип работы</span><strong>${order.productionType==='analog'?'Аналоговый':'Цифровой'}</strong></div><div><span>Конструкция</span><strong>${safe(workerOrderWorkLabel(order))}</strong></div><div><span>Создан</span><strong>${shortDate(order.createdAt)}</strong></div><div><span>Срок сдачи</span><strong>${safe(order.date)}</strong></div><div><span>Цвет / оттенок</span><strong>${safe(order.shade||'Не указан')}</strong></div><div><span>Приоритет</span><strong>${safe(order.priority)}</strong></div><div><span>Номера зубов</span><strong>${order.teeth.join(', ')||'Не указаны'}</strong></div></div>${orderDoctorCommentMarkup(order.doctorOrderComment ?? order.comment)}${orderServiceCards(order)}</section><div class="worker-detail-side">${!cadWorker?cadModelMarkup:''}<section class="tech-panel"><h2>Ход выполнения</h2><div class="tech-stage-progress" role="progressbar" aria-label="Прогресс этапа" aria-valuenow="${progress}"><div class="tech-progress-head"><span>Прогресс этапа</span><b>${progress}%</b></div><div class="tech-progress-track"><i style="width:${progress}%"></i></div></div><ol class="tech-timeline production-timeline" aria-label="Ход выполнения">${stepRows}</ol><div class="tech-detail-actions">${canRollback?`<button class="btn outline" data-worker-action="rollback" data-order-id="${safe(order.id)}">Вернуть на предыдущий статус</button>`:''}${technicianActions}${millingActions}${order.stage==='На доработке'?`<p>${safe(order.reworkReason||'Клиника запросила доработку')}</p>${qualityPhotosMarkup(order.qualityDecision?.at===order.reworkAt?order.qualityDecision?.photos:[])}<button class="btn primary" data-worker-action="resume-rework" data-order-id="${safe(order.id)}">Принять в работу</button>`:order.stage==='Согласование CAD'?'<p>CAD отправлен врачу. Дождитесь подтверждения или комментария.</p>':canAccept?'':canAdvance?`<button class="btn primary" data-worker-action="advance" data-order-id="${safe(order.id)}">${next==='Контроль качества'?'Передать на проверку':'Перейти к этапу «'+next+'»'}</button>`:order.stage==='Моделирование'?'<p>Загрузите HTML-файл и отправьте его главному технику на ОТК. После одобрения CAD уйдёт врачу.</p>':order.stage==='Контроль качества'?'<p>Работа передана главному технику на проверку.</p>':['Работа принята','Готово к выдаче'].includes(order.stage)?'<p>Работа принята главным техником.</p>':order.stage==='В доставке'?'<p>Заказ в доставке.</p>':order.stage==='Принято доктором'?'<p class="tech-status-note">Работа принята доктором.</p>':cadWorker&&order.stage==='Подготовка'&&!productionAssignmentAllowed(order,'cad')?'<p>Дождитесь завершения препрода и его ОТК главным техником.</p>':millingActions?'':order.handoffStatus==='Архив'?'<p>Заказ принят врачом.</p>':handedOff?'<p>Работа передана дальше.</p>':'<p>Дождитесь назначения работы.</p>'}</div></section>${order.stage!=='На доработке'&&!(order.stage==='Моделирование'&&cadReturned&&cadReturnFromChief)&&order.qualityDecision?.photos?.length?`<section class="tech-panel"><h3>Комментарий ОТК</h3><p>${safe(order.qualityDecision.reason)}</p>${qualityPhotosMarkup(order.qualityDecision.photos)}</section>`:''}${orderFolderMarkup}${cadUpload}${cadWorker?cadModelMarkup:''}</div></div>${cadPreview}${cadRemovalDialog}${workerOrderUploadDialog()}${millingMailDialog()}`;
   }
   function profile(){
     const profile=workerProfile();
     const field=(label,name,value='',type='text',required=false,placeholder='',locked=false)=>`<label>${label}<input name="${name}" type="${type}" value="${safe(value)}" ${placeholder?`placeholder="${safe(placeholder)}"`:''} ${required?'required':''} ${locked?'disabled aria-disabled="true"':''}></label>`;
     const pairing=state.telegramPairing?`<div class="worker-telegram-pairing"><strong>Код: ${safe(state.telegramPairing.code)}</strong><small>Откройте бота сотрудников и отправьте ему команду <b>${safe(state.telegramPairing.command)}</b>. Код действует 10 минут.</small>${state.telegramPairing.deepLink?`<a class="btn outline" href="${safe(state.telegramPairing.deepLink)}" target="_blank" rel="noopener">Открыть бота</a>`:''}</div>`:'';
-    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОФИЛЬ</span><h1>Мои данные</h1></div></div><section class="tech-panel tech-profile-editor"><div class="tech-profile-avatar">${avatarMarkup(profile,'large')}<label class="btn outline">Загрузить аватар<input id="worker-profile-avatar" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${profile.avatar?'<button class="tech-link" data-worker-avatar="remove">Убрать аватар</button>':''}</div><form id="worker-profile-form" class="tech-client-form"><p class="tech-profile-note">Имя, специализация, телефон и почта изменяются главным техником.</p><div class="worker-rate-note"><div class="worker-rate-copy"><span>Вознаграждение за каждую услугу задаёт главный техник. <button type="button" class="tech-link" data-worker-page="salary">Мои ставки и начисления →</button></span></div><strong>Ранг ${employeeRank(current())} из 5</strong></div>${field('Имя и фамилия','name',profile.name||profile.displayName||'','text',true,'',true)}${field('Специализация','specialty',workerSpecialtyDisplayLabel(profile),'text',false,'',true)}${field('Телефон','phone',profile.phone||'','tel',false,'',true)}${field('Электронная почта','email',profile.email||'','email',true,'',true)}${currentUser()?.chiefVisit?'':'<div class="tech-client-form-actions"><button type="button" class="btn outline" data-password-change>Сменить пароль</button></div>'}</form></section><section class="tech-panel worker-telegram-panel"><div class="tech-panel-heading"><div><h2>Telegram для работы</h2><p>Получайте назначенные заказы и принимайте их в работу прямо в новом боте сотрудников.</p></div>${currentUser()?.chiefVisit?'':'<button class="btn primary" data-worker-telegram="connect">Подключить Telegram</button>'}</div>${pairing}</section>`;
+    return `<div class="tech-heading"><div><span class="tech-eyebrow">ПРОФИЛЬ</span><h1>Мой профиль</h1></div></div><section class="tech-panel tech-profile-editor"><div class="tech-profile-avatar">${avatarMarkup(profile,'large')}<div class="worker-identity"><strong>${safe(profile.name||profile.displayName)}</strong><small>${safe(workerSpecialtyDisplayLabel(profile))}</small></div><label class="btn outline">Изменить фото<input id="worker-profile-avatar" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${profile.avatar?'<button class="tech-link" data-worker-avatar="remove">Убрать аватар</button>':''}</div><form id="worker-profile-form" class="tech-client-form"><p class="tech-profile-note">Имя, специализация, телефон и почта изменяются главным техником.</p><div class="worker-rate-note"><div class="worker-rate-copy"><span>Вознаграждение за каждую услугу задаёт главный техник. <button type="button" class="tech-link" data-worker-page="salary">Мои ставки и начисления →</button></span></div><strong>Ранг ${employeeRank(current())} из 5</strong></div>${field('Имя и фамилия','name',profile.name||profile.displayName||'','text',true,'',true)}${field('Специализация','specialty',workerSpecialtyDisplayLabel(profile),'text',false,'',true)}${field('Телефон','phone',profile.phone||'','tel',false,'',true)}${field('Электронная почта','email',profile.email||'','email',true,'',true)}${currentUser()?.chiefVisit?'':'<div class="tech-client-form-actions"><button type="button" class="btn outline" data-password-change>Сменить пароль</button></div>'}</form></section><section class="tech-panel worker-telegram-panel"><div class="tech-panel-heading"><div><h2>Telegram для работы</h2><p>Получайте назначенные заказы и принимайте их в работу прямо в новом боте сотрудников.</p></div>${currentUser()?.chiefVisit?'':'<button class="btn primary" data-worker-telegram="connect">Подключить Telegram</button>'}</div>${pairing}</section>`;
   }
-  function portalFooter(){return `<footer class="portal-footer"><span class="portal-footer-copy">© 2019–2026 Create Dental</span><span class="portal-footer-tagline">Для клиник, которым важен результат</span><a class="portal-footer-email" href="mailto:orders@createdental.io">orders@createdental.io</a><nav class="portal-footer-legal" aria-label="Правовые документы"><a href="/assets/legal/privacy.html">Политика конфиденциальности</a><a href="/assets/legal/consent-data.html">Согласие на обработку персональных данных</a></nav></footer>`}
+  function portalFooter(){return `<footer class="portal-footer"><span class="portal-footer-copy">© 2019–2026 Create Dental</span><span class="portal-footer-tagline">Для клиник, которым важен результат</span><a class="portal-footer-email" href="mailto:orders@createdental.io">orders@createdental.io</a><nav class="portal-footer-legal" aria-label="Правовые документы"><a href="/assets/legal/privacy.html?v=read-2">Политика конфиденциальности</a><a href="/assets/legal/consent-data.html?v=consent-2">Согласие на обработку персональных данных</a></nav></footer>`}
   function shell(content){
     const employee=current();
     const profile=workerProfile();
@@ -489,7 +631,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const mobileItems=nav.slice(0,4),moreActive=!mobileItems.some(([page])=>state.page===page||state.page==='detail'&&page==='orders');
     const mobileNav=`<nav class="mobile-bottom-nav" aria-label="Основная навигация">${mobileItems.map(([page,label,ico,count])=>`<button type="button" class="mobile-bottom-item ${state.page===page||state.page==='detail'&&page==='orders'?'active':''}" data-worker-page="${page}" aria-label="${label}" ${state.page===page||state.page==='detail'&&page==='orders'?'aria-current="page"':''}>${icon(ico,20)}<span>${label==='Мои заказы'?'Заказы':label}</span>${count?`<i class="mobile-nav-count">${count>99?'99+':count}</i>`:''}</button>`).join('')}<button type="button" class="mobile-bottom-item ${moreActive?'active':''}" data-worker-action="menu" aria-label="Ещё разделы" ${moreActive?'aria-current="page"':''}>${icon('more',20)}<span>Ещё</span></button></nav>`;
     const collapsed=sidebarCollapsed();
-    root().innerHTML=`<aside class="sidebar ${collapsed?'sidebar-collapsed':''}" id="worker-sidebar"><button class="brand brand-home" data-worker-page="overview" aria-label="На главную"><img class="portal-logo" src="${logo}" alt="Create Dental"></button>${sidebarCollapseMarkup()}<div class="tech-side-label">${cabinetLabel}</div><nav class="sidebar-nav">${nav.map(([page,label,ico])=>`<button class="nav-link ${state.page===page||state.page==='detail'&&page==='orders'?'active':''}" data-worker-page="${page}" data-sidebar-label="${label}" title="${label}">${icon(ico,20)}<span>${label}</span>${page==='staff-messages'?staffChat.badge():''}</button>`).join('')}</nav><button type="button" class="mobile-sidebar-logout" data-auth-logout>↪ <span>Выйти из кабинета</span></button></aside><button type="button" class="mobile-drawer-backdrop" data-worker-action="menu-close" aria-label="Закрыть меню"></button><div class="shell tech-shell ${collapsed?'sidebar-shell-collapsed':''}"><header class="topbar"><button class="mobile-menu" data-worker-action="menu" aria-label="Открыть меню">☰</button><div class="topbar-spacer"></div>${languageSwitcherMarkup()}${themeToggleMarkup()}${notificationCenterMarkup()}<button class="role-toggle" data-auth-logout>Выйти</button><button class="profile" data-worker-page="profile">${avatar}<span><strong>${safe(employee?.name||profile.displayName||'Техник')}</strong><small>${safe(workerSpecialtyLabel(employee))}</small></span>${icon('chevron',13)}</button></header><main class="content tech-content ${state.page==='staff-messages'?'staff-chat-content':''}">${chiefVisitBar()}${content}</main>${portalFooter()}</div>${mobileNav}<div class="toast ${state.toast?'visible':''}">${safe(state.toast)}</div>`;
+    root().innerHTML=`<aside class="sidebar ${collapsed?'sidebar-collapsed':''}" id="worker-sidebar"><button class="brand brand-home" data-worker-page="overview" aria-label="На главную"><img class="portal-logo" src="${logo}" alt="Create Dental"></button>${sidebarCollapseMarkup()}<div class="tech-side-label">${cabinetLabel}</div><nav class="sidebar-nav">${nav.map(([page,label,ico])=>`<button class="nav-link ${state.page===page||state.page==='detail'&&page==='orders'?'active':''}" data-worker-page="${page}" data-sidebar-label="${label}" title="${label}">${icon(ico,20)}<span>${label}</span>${page==='staff-messages'?staffChat.badge():''}</button>`).join('')}</nav>${clinicHelpArtem()}<button type="button" class="worker-chief" data-worker-chief><span><strong>Главный техник</strong><small>Написать в чат</small></span><i class="help-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15 15 5M5 5h10v10"/></svg></i></button><button type="button" class="mobile-sidebar-logout" data-auth-logout>↪ <span>Выйти из кабинета</span></button></aside><button type="button" class="mobile-drawer-backdrop" data-worker-action="menu-close" aria-label="Закрыть меню"></button><div class="shell tech-shell ${collapsed?'sidebar-shell-collapsed':''}"><header class="topbar"><button class="mobile-menu" data-worker-action="menu" aria-label="Открыть меню">☰</button><div class="topbar-spacer"></div>${languageSwitcherMarkup()}${notificationCenterMarkup({staff:true})}<button class="role-toggle" data-auth-logout>Выйти</button><button class="profile" data-worker-page="profile">${avatar}<span><strong>${safe(employee?.name||profile.displayName||'Техник')}</strong><small>${safe(workerSpecialtyLabel(employee))}</small></span>${icon('chevron',13)}</button></header><main class="content tech-content ${state.page==='staff-messages'?'staff-chat-content':''}">${chiefVisitBar()}${content}</main>${portalFooter()}</div>${mobileNav}<div class="toast ${state.toast?'visible':''}">${safe(state.toast)}</div>`;
   }
   function arrangeWorkerHistory(){
     if(state.page!=='detail')return;
@@ -504,6 +646,24 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const events=orderHistory().filter(isVisibleOrderHistoryEvent).filter(event=>event.orderId===order.id||orderMatches({id:event.orderId},order.id)).slice().reverse();
     const history=document.createElement('section');history.className='tech-panel worker-order-history';history.innerHTML=`<h2>История заказа</h2><ol class="order-history">${events.map(event=>`<li><time>${new Date(event.at).toLocaleString('ru-RU')}</time><strong>${safe(displayActor(event))}</strong><span>${event.action==='stage_changed'?`${safe(event.from)} → ${safe(event.to)}`:event.action==='rework_requested'?`Доработка: ${safe(event.reason)}`:safe(orderEventSummary(order,event)||event.action)}</span>${qualityPhotosMarkup(event.photos)}</li>`).join('')||'<li>Действий пока нет</li>'}</ol>`;main.append(history);
   }
+  const desktop=matchMedia('(min-width:901px)');
+  function arrangeWorkerPanels(){
+    const profile=root().querySelector('.worker-mobile-profile .tech-profile-editor');
+    const rate=root().querySelector('.worker-mobile-profile .worker-rate-note');
+    if(profile&&rate){
+      if(desktop.matches)profile.after(rate);
+      else profile.querySelector('.tech-profile-note').after(rate);
+    }
+    const grid=root().querySelector('.worker-detail-grid');
+    const main=grid?.querySelector('.tech-order-main');
+    const services=main?.querySelector('.tech-order-services');
+    if(services){
+      const data=main.firstElementChild;
+      if(desktop.matches)data.after(services);
+      else data.append(services);
+    }
+  }
+  desktop.addEventListener('change',()=>{if(isActive())arrangeWorkerPanels()});
   function arrangeWorkerSpecialtyUi(){
     const label=root().querySelector('.tech-side-label');
     if(label)label.textContent=workerCabinetLabel(current()).replace('КАБИНЕТ','Кабинет');
@@ -530,24 +690,129 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     shell(({overview,orders:ordersPage,tasks:tasksPage,detail:detailPage,'staff-messages':()=>staffChat.page(),salary:salaryPage,profile}[state.page]||overview)());
     if(state.page==='staff-messages')queueMicrotask(()=>staffChat.mount());
     if(['overview','salary'].includes(state.page))queueMicrotask(()=>payrollUI.load());
-    const cadFrame=root().querySelector('#worker-cad-preview-frame');if(cadFrame&&state.cadPreview?.url)cadFrame.src=state.cadPreview.url;
+    showCadFrame(root().querySelector('.cad-preview-dialog .cad-stage'),state.cadPreview?.url,'worker-cad-preview-frame','allow-scripts allow-downloads');
     arrangeWorkerSpecialtyUi();
     arrangeWorkerHistory();
     arrangeProductionTimeline();
     mobileUI.enhance(state.page);
+    arrangeWorkerPanels();
   }
+  // The select closes on document pointerdown, before the outside click reaches the panel.
+  let dismissSelectOnly=false;
+  window.addEventListener('pointerdown',event=>{
+    dismissSelectOnly=Boolean(isActive()&&state.orderFilterOpen&&
+      root().querySelector('.tech-order-filter-panel .down-select-menu')&&
+      !event.target.closest('.tech-order-filter-panel'));
+  },true);
+  window.addEventListener('click',event=>{
+    if(!dismissSelectOnly)return;
+    dismissSelectOnly=false;
+    if(event.detail&&isActive()&&state.orderFilterOpen){
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  },true);
+  let dragged=null,savingTask=false;
+  async function moveWorkerTask(id,status){
+    const task=tasks().find(item=>item.id===id),employee=current();
+    if(!employee||!task||task.assigneeId!==employee.id||task.status===status||savingTask||!taskStatuses.some(s=>s.key===status))return;
+
+    await persistWorkerTask({...task,status});
+  }
+  async function persistWorkerTask(task,modal,creating=false){
+    if(savingTask)return;
+    savingTask=true;
+    const token=portalToken(),submit=modal?.querySelector('[type=submit]');
+    if(submit)submit.disabled=true;
+    try{
+      const {saved}=await savePortal('tasks',[task]);
+      if(token!==portalToken())return;
+      tasks().splice(0,tasks().length,...saved);
+      if(creating){listPages.tasks=1;if(taskSource===1)taskSource=2}
+      modal?.close();
+      if(isActive())toast(creating?'Личная задача создана':'Задача обновлена');
+    }catch(error){
+      if(!isActive()||token!==portalToken())return;
+      if(modal?.open)modal.querySelector('[role=alert]').textContent=error.message;
+      else toast('Не удалось сохранить задачу: '+error.message);
+    }finally{savingTask=false;if(submit)submit.disabled=false}
+  }
+  function clearWorkerDrag(){
+    dragged?.classList.remove('is-dragging');dragged=null;
+    root().querySelectorAll('.worker-task-board .is-drag-over').forEach(el=>el.classList.remove('is-drag-over'));
+  }
+  document.addEventListener('dragstart',event=>{
+    if(!isActive()||state.page!=='tasks'||savingTask)return;
+    const card=event.target.closest('[data-worker-drag]');
+    if(!card)return;
+    dragged=card;card.classList.add('is-dragging');
+    event.dataTransfer.setData('text/plain',card.dataset.workerDrag);
+    event.dataTransfer.effectAllowed='move';
+  });
+  document.addEventListener('dragover',event=>{
+    if(!dragged)return;
+    const column=event.target.closest('.worker-task-board [data-task-column]');
+    root().querySelectorAll('.worker-task-board [data-task-column]').forEach(el=>el.classList.toggle('is-drag-over',el===column));
+    if(column){event.preventDefault();event.dataTransfer.dropEffect='move'}
+  });
+  document.addEventListener('drop',event=>{
+    if(!dragged)return;
+    const column=event.target.closest('.worker-task-board [data-task-column]'),id=dragged.dataset.workerDrag;
+    clearWorkerDrag();
+    if(column&&isActive()){event.preventDefault();void moveWorkerTask(id,column.dataset.taskColumn)}
+  });
+  document.addEventListener('dragend',()=>{if(dragged)clearWorkerDrag()});
+  document.addEventListener('keydown',event=>{
+    if(isActive()&&event.key==='Escape'&&state.orderFilterOpen&&!event.defaultPrevented&&!root().querySelector('.down-select-menu')){
+      state.orderFilterOpen=false;render();root().querySelector('[data-worker-filter-panel]')?.focus();
+    }
+  });
   bindOrderFileDrop('.worker-order-upload-backdrop .order-upload-dialog',queueWorkerOrderUpload,toast);
   document.addEventListener('click',async event=>{
     if(!isActive())return;
     if(root().querySelector('.notification-panel')&&!event.target.closest('.notification-center')){closeNotificationCenter();root().querySelector('.notification-panel')?.remove()}
+    if(state.page==='tasks'){
+      const source=event.target.closest('[data-task-source]'),card=event.target.closest('[data-worker-drag]');
+      if(source){taskSource=Number(source.dataset.taskSource);listPages.tasks=1;render();return}
+      if(event.target.closest('[data-self-create]'))return openTask();
+      if(card&&!dragged){
+        const task=tasks().find(t=>t.id===card.dataset.workerDrag&&t.assigneeId===current()?.id);
+        if(task)openTask(taskInfo(task));
+        return;
+      }
+    }
+    const pageButton=event.target.closest('.worker-pager [data-list-page]');
+    if(pageButton&&Object.hasOwn(listPages,state.page)){
+      if(pageButton.disabled||pageButton.hasAttribute('aria-current'))return;
+      listPages[state.page]=Number(pageButton.dataset.listPage);
+      render();
+      const results=root().querySelector('[data-worker-results],.worker-task-board,.worker-orders-wrap');
+      if(results){
+        results.tabIndex=-1;
+        results.focus({preventScroll:true});
+        results.scrollIntoView({block:'start'});
+      }
+      return;
+    }
     const staffOrder=event.target.closest('[data-worker-contact-chief]');if(staffOrder){const order=findMyOrder(staffOrder.dataset.workerContactChief);if(order)void staffChat.openOrder(order);return}
+    const historyButton=event.target.closest('.notice-toggle');
+    if(historyButton){toggleNoticeHistory(historyButton);return}
     if(event.target.closest('[data-notification-toggle]')){await toggleNotificationCenter();render();return}
     if(event.target.closest('[data-notification-close]')){closeNotificationCenter();render();return}
     const notification=event.target.closest('[data-notification-id]');
-    if(notification){const orderId=notification.dataset.notificationOrder,order=findMyOrder(orderId);await markNotificationCenterRead().catch(()=>{});closeNotificationCenter();if(notification.dataset.notificationTarget==='staff-messages'&&notification.dataset.notificationPeer){staffChat.openPeer(notification.dataset.notificationPeer);return}if(order){state.orderId=order.id;setPage('detail')}else setPage('overview');return}
-    if(state.orderFilterOpen&&!event.target.closest('.tech-order-filter-panel')&&!event.target.closest('[data-worker-filter-panel]')){state.orderFilterOpen=false;render();return}
+    if(notification){
+      closeNotificationCenter();
+      if(notification.dataset.notificationTask)return openTaskNotice(notification.dataset.notificationTask,{tasks,isActive,toast,setPage(page){
+        taskSource=0;
+        listPages.tasks=1+Math.floor(Math.max(0,tasks().findIndex(t=>t.id===notification.dataset.notificationTask))/20);
+        setPage(page);
+      }});
+      const orderId=notification.dataset.notificationOrder,order=findMyOrder(orderId);
+      if(notification.dataset.notificationTarget==='staff-messages'&&notification.dataset.notificationPeer){staffChat.openPeer(notification.dataset.notificationPeer);return}if(order){state.orderId=order.id;setPage('detail')}else setPage('overview');return}
+    if(state.orderFilterOpen&&!event.composedPath().some(el=>el.classList?.contains('down-select-menu'))&&!event.target.closest('.tech-order-filter-panel')&&!event.target.closest('[data-worker-filter-panel]')){state.orderFilterOpen=false;render();return}
+    if(event.target.closest('[data-worker-chief]')){staffChat.openPeer('@chief');return}
     const filterAction=event.target.closest('[data-worker-filter-panel]');
-    if(filterAction){const action=filterAction.dataset.workerFilterPanel;if(action==='toggle')state.orderFilterOpen=!state.orderFilterOpen;else if(action==='reset'){state.orderClinicFilter='';state.orderMonthFilter='';state.orderWorkFilter='';state.orderFilterOpen=false}else if(action==='close')state.orderFilterOpen=false;render();return}
+    if(filterAction){const action=filterAction.dataset.workerFilterPanel;if(action==='toggle')state.orderFilterOpen=!state.orderFilterOpen;else if(action==='reset'){state.orderStatusFilter='Все';state.orderClinicFilter='';state.orderMonthFilter='';state.orderWorkFilter='';state.orderFilterOpen=false}else if(action==='close')state.orderFilterOpen=false;render();return}
     const modal=event.target.closest('[data-worker-modal]');
     if(modal&&event.target===modal){if(modal.dataset.workerModal==='cad-preview'){cadPreviewRequest++;if(state.cadPreview?.url)URL.revokeObjectURL(state.cadPreview.url);state.cadPreview=null}else if(modal.dataset.workerModal==='cad-remove'&&!state.cadRemoving){state.cadRemovalConfirm=null}else if(modal.dataset.workerModal==='order-upload'&&state.orderUpload){state.orderUpload.hidden=true}render();return}
     const cadAction=event.target.closest('[data-worker-action]');
@@ -591,7 +856,7 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     const reviewFile=event.target.closest('[data-worker-file]');
     if(reviewFile){try{await downloadOrderFile(reviewFile.dataset.workerFile)}catch(error){toast(error.message)}return}
     const sort=event.target.closest('[data-worker-sort]');
-    if(sort){const key=sort.dataset.workerSort;state.sortDirection=state.sortKey===key&&state.sortDirection==='asc'?'desc':'asc';state.sortKey=key;render();return}
+    if(sort){const key=sort.dataset.workerSort;state.sortDirection=state.sortKey===key&&state.sortDirection==='asc'?'desc':'asc';state.sortKey=key;listPages.overview=1;render();return}
     const avatar=event.target.closest('[data-worker-avatar]');
     if(avatar?.dataset.workerAvatar==='remove'){saveWorkerProfile({avatar:''},'Аватар удалён').catch(error=>toast(error.message));return}
     const telegram=event.target.closest('[data-worker-telegram]');
@@ -743,8 +1008,8 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
     if(event.target.id==='worker-milling-subject'&&state.millingMail){state.millingMail.subject=event.target.value;const submit=root().querySelector('#worker-milling-mail-form button[type="submit"]');if(submit&&!state.millingMail.sending){const order=findMyOrder(state.millingMail.orderId),receipt=order?.sharedMilling||order?.milling||{};submit.disabled=!event.target.value.trim()||!state.millingMail.previewToken||!order||!camCanSendMilling(order)||['sending','uncertain'].includes(receipt.status)};return}
     if(event.target.id!=='tech-search'||state.page!=='orders')return;
     state.orderSearch=event.target.value;
-    const table=root().querySelector('.worker-table')?.closest('.tech-table-wrap');
-    if(table)table.outerHTML=orderList(filteredWorkerOrders());
+    const results=root().querySelector('[data-worker-results]');
+    if(results)results.innerHTML=orderList(filteredWorkerOrders());
   });
   document.addEventListener('change',event=>{
     if(!isActive())return;
@@ -754,12 +1019,11 @@ export function createWorkerCabinet({chiefVisitBar=()=>'',root,orders,assets,log
       dialog.paintInside=event.target.checked;dialog.subject=dialog.paintInside?dialog.paintSubject:dialog.defaultSubject;dialog.error='';render();root().querySelector('#worker-milling-paint')?.focus();return;
     }
     if(event.target.matches('[data-worker-task-status]')){
-      const id=event.target.dataset.workerTaskStatus,task=tasks().find(item=>item.id===id),employee=current();
-      if(!employee||!task||task.assigneeId!==employee.id)return;
-      const next=tasks().map(task=>task.id===id?{...task,status:event.target.value,updatedAt:new Date().toISOString(),completedAt:event.target.value==='done'?new Date().toISOString():''}:task);
-      savePortal('tasks',next).then(()=>{tasks().splice(0,tasks().length,...next);toast('Статус задачи обновлён');render()}).catch(error=>{toast('Не удалось обновить задачу: '+error.message);render()});
+      void moveWorkerTask(event.target.dataset.workerTaskStatus,event.target.value);
       return;
     }
+    if(event.target.matches('[data-worker-order-work-filter]')){state.orderWorkFilter=event.target.value;render();return}
+    if(event.target.matches('[data-worker-order-status-filter]')){state.orderStatusFilter=event.target.value||'Все';render();return}
     if(event.target.matches('[data-worker-order-clinic-filter]')){state.orderClinicFilter=event.target.value;state.orderFilterOpen=true;render();return}
     if(event.target.matches('[data-worker-order-month-filter]')){state.orderMonthFilter=event.target.value;state.orderFilterOpen=true;render();return}
     if(event.target.id==='worker-order-upload-dialog-input'){

@@ -61,3 +61,13 @@ test('displayed clinic name resolves by stable ID even without originalName or w
  const context={clients:[{id:'one',name:'Новое имя'},{id:'two',name:'Другая клиника',originalName:'Прежнее имя'}]};vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function clientName('),source.indexOf('function saveTeam(')),context);
  assert.equal(context.clientName('Прежнее имя','one'),'Новое имя');assert.equal(context.clientName('Прежнее имя','two'),'Другая клиника');assert.equal(context.clientName('Архивная клиника','missing'),'Архивная клиника');
 });
+
+import {compactClinicName} from '../order-list-utils.js';
+test('Staff labels preserve manual names, brands and branches and shorten formal names',()=>{
+ const full='Функциональная стоматология Доктора Даламан';
+ assert.equal(compactClinicName(full,'  Даламан  '),'Даламан');
+ assert.equal(compactClinicName(full,'  '),'Доктор Даламан');
+ assert.equal(compactClinicName('Меньшова Яна Алексеевна'),'Меньшова Я. А.');
+ assert.equal(compactClinicName('ООО «Стоматологическая клиника „Дента“ на Арбате»'),'„Дента“ на Арбате');
+ for(const name of ['ЦИС','КварталСтом','G&G clinic','Стоматология на Арбате','Центр эстетики и здоровья'])assert.equal(compactClinicName(name),name);
+});

@@ -95,12 +95,13 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
     ${state.order?`<p>Сообщение будет связано с заказом ${escape(state.order.label)}.</p>`:''}
     ${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}
    </div>`;
+  const search=`<input class="staff-chat-search" data-staff-search type="search" placeholder="Найти сотрудника" aria-label="Поиск сотрудника" value="${escape(state.query)}">`;
   return `<div class="staff-chat-page">
     <header class="tech-heading staff-chat-heading"><div><h1>Рабочие диалоги</h1></div>
-     <input class="staff-chat-search" data-staff-search type="search" placeholder="Найти сотрудника" aria-label="Поиск сотрудника" value="${escape(state.query)}">
+     ${role==='worker'?'':search}
     </header>
     <div class="messages-layout chief-messages staff-chat-layout ${peer&&!state.mobileList?'is-thread-open':''}">
-     <aside class="contacts staff-chat-people" aria-label="Сотрудники"><div class="staff-chat-person-list">${peopleMarkup()}</div></aside>
+     <aside class="contacts staff-chat-people" aria-label="Сотрудники">${role==='worker'?search:''}<div class="staff-chat-person-list">${peopleMarkup()}</div></aside>
      <section class="conversation staff-chat-main" aria-label="Внутренняя переписка">${thread}</section>
     </div>
    </div>`;
@@ -144,7 +145,13 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    const data=await api('conversations');if(expected!==token)return;state.conversations=data.conversations||[];state.conversations.forEach(applyReadReceipt);syncBadges();
    if(isPage()){
     const people=await api('people'+(context?'?orderId='+encodeURIComponent(context):''));if(expected!==token||context!==(state.order?.id||'')){refreshAgain=true;return}state.people=people.people||[];state.ready=true;
-    if(state.pendingPeerId){const id=state.pendingPeerId;state.pendingPeerId='';await selectPeer(id);return}
+    if(state.pendingPeerId){
+      const target=state.pendingPeerId;state.pendingPeerId='';
+      const id=target==='@chief'?peers().find(person=>person.role==='technician'&&!person.inactive)?.id:target;
+      if(id&&peers().some(person=>person.id===id))await selectPeer(id);
+      else{state.error='Собеседник недоступен';paint()}
+      return;
+    }
     const recent=state.conversations[0]?.peer.id;
     if(!state.peer&&!context&&!state.query&&recent&&!matchMedia('(max-width:760px)').matches){
       await selectPeer(recent,{mobileList:true});return;

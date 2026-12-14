@@ -27,7 +27,6 @@ const deadlineMarkup=(category,option)=>{
 
 function markup(catalog,logo){
   const categories=(catalog||[]).filter(category=>String(category?.name||'').trim()&&(category.options||[]).length);
-  const date=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Moscow'}).format(new Date());
   const sections=categories.map((category,index)=>`<section class="price-print-section" aria-labelledby="price-section-${index}">
     <table class="price-print-table" aria-labelledby="price-section-${index}">
       <colgroup><col class="price-print-service-col"><col class="price-print-price-col"><col></colgroup>
@@ -44,11 +43,10 @@ function markup(catalog,logo){
   </section>`).join('');
   return `<article class="price-print-paper">
     <header class="price-print-hero">
-      <div><h1>Прайс на услуги</h1><p>Версия от ${date}</p></div>
+      <h1>Прайс на услуги</h1>
       <img class="price-print-brand" src="${escapeValue(logo)}" alt="Create Dental">
     </header>
     <main>${sections||'<p>Услуги пока не добавлены.</p>'}</main>
-    <footer class="price-print-contact"><a href="mailto:orders@createdental.io">orders@createdental.io</a><a href="https://createdental.io">createdental.io</a></footer>
   </article>`;
 }
 
@@ -71,8 +69,7 @@ html,body{margin:0;background:#fff;color:var(--ink);font-size:9pt;line-height:1.
 .price-print-paper{width:100%;margin:0}
 .price-print-hero{display:flex;align-items:center;justify-content:space-between;gap:8mm;padding-bottom:6mm;margin-bottom:6mm;border-bottom:1px solid var(--line);break-inside:avoid;break-after:avoid}
 .price-print-brand{display:block;width:38mm;height:15mm;object-fit:contain}
-h1{font-size:27pt;line-height:1.1;font-weight:750;letter-spacing:-.03em;margin:0 0 2mm}
-.price-print-hero p{margin:0;color:var(--muted);font-size:9pt;font-variant-numeric:tabular-nums}
+h1{font-size:27pt;line-height:1.1;font-weight:750;letter-spacing:-.03em;margin:0}
 .price-print-section{break-inside:avoid}
 .price-print-section+.price-print-section{margin-top:5mm}
 h2{font-size:12pt;font-weight:700;line-height:1.25;letter-spacing:-.015em;margin:0;overflow-wrap:anywhere}
@@ -89,8 +86,6 @@ thead{display:table-header-group;break-inside:avoid;break-after:avoid}
 .price-print-terms{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.65mm 2.4mm}
 .price-print-quantity{font-weight:600;white-space:nowrap}
 tr{break-inside:avoid;page-break-inside:avoid}
-.price-print-contact{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3mm;margin-top:5mm;padding:3mm;border:1px solid var(--line);border-radius:2.2mm;font-size:8pt;break-inside:avoid}
-.price-print-contact a{color:var(--ink);text-decoration:none}
 `;
 
 export function openPricePrint({catalog,logo='/assets/create-dental-logo.png',onError=()=>{}}={}){

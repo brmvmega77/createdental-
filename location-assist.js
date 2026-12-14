@@ -36,15 +36,89 @@ function enhancePhoneInput(input){
 window.createDentalFormatPhone=formatPhone;
 window.createDentalEnhancePhoneInput=enhancePhoneInput;
 
+const registrationLocation='form[data-mode="register"] input[aria-autocomplete="list"]';
+function closeOptions(list){
+  if(!list)return;
+  const input=list.parentElement?.querySelector(registrationLocation);
+  if(input){
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-controls');
+    input.removeAttribute('aria-activedescendant');
+  }
+  list.remove();
+}
+
 function suggestions(input,items){
-  input.parentElement.querySelector('.location-options')?.remove();
-  if(!items.length)return;
+  const previous=input.parentElement.querySelector('.location-options');
+  const current=previous?.querySelector('[aria-selected="true"]')?.dataset.locationChoice;
+  closeOptions(previous);
+  const isLocation=input.matches(registrationLocation);
+  if(!items.length||(isLocation&&input!==document.activeElement))return;
   const list=document.createElement('div');
   list.className='location-options';
   list.setAttribute('role','listbox');
   list.innerHTML=items.map(item=>`<button type="button" role="option" data-location-choice="${escapeHtml(item)}">${escapeHtml(item)}</button>`).join('');
   input.parentElement.append(list);
+  if(!isLocation)return;
+  list.id='register-options-'+input.name;
+  list.setAttribute('aria-label',input.parentElement.firstChild.textContent);
+  input.setAttribute('aria-expanded','true');
+  input.setAttribute('aria-controls',list.id);
+  const query=input.value.trim().toLocaleLowerCase('ru');
+  for(const [index,option] of [...list.children].entries()){
+    const item=option.dataset.locationChoice;
+    option.tabIndex=-1;
+    option.id=list.id+'-'+index;
+    option.setAttribute('aria-selected',String(item===current));
+    if(item===current)input.setAttribute('aria-activedescendant',option.id);
+    // Keep the full value for selection. Only the displayed address has two lines.
+    const split=input.name==='address'?item.lastIndexOf(', '):-1;
+    const main=split>0?item.slice(0,split):item;
+    const start=main.toLocaleLowerCase('ru').indexOf(query);
+    if(query&&start>=0){
+      const match=document.createElement('strong');
+      match.textContent=main.slice(start,start+query.length);
+      option.replaceChildren(main.slice(0,start),match,main.slice(start+query.length));
+    }else option.textContent=main;
+    if(split>0){
+      const city=document.createElement('small');
+      city.textContent=item.slice(split+2);
+      option.append(city);
+    }
+  }
+  const rect=input.getBoundingClientRect();
+  const viewport=window.visualViewport;
+  const top=rect.top-(viewport?.offsetTop||0);
+  const below=(viewport?.height||innerHeight)-top-rect.height;
+  list.classList.toggle('above',below<list.offsetHeight+12&&top>below);
+  if(current)list.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});
 }
+
+document.addEventListener('keydown',event=>{
+  const input=event.target;
+  if(event.isComposing||!input.matches(registrationLocation))return;
+  const list=input.parentElement.querySelector('.location-options');
+  if(event.key==='Escape'||event.key==='Tab'){
+    clearTimeout(timers.get(input));
+    controllers.get(input)?.abort();
+    closeOptions(list);
+    return;
+  }
+  if(!list)return;
+  const active=list.querySelector('[aria-selected="true"]');
+  if(event.key==='Enter'&&active){
+    event.preventDefault();
+    active.click();
+    return;
+  }
+  if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+  event.preventDefault();
+  const next=event.key==='ArrowDown'?(active?.nextElementSibling||list.firstElementChild):(active?.previousElementSibling||list.lastElementChild);
+  active?.setAttribute('aria-selected','false');
+  next.setAttribute('aria-selected','true');
+  input.setAttribute('aria-activedescendant',next.id);
+  next.scrollIntoView({block:'nearest'});
+});
 
 document.addEventListener('input',event=>{
   const input=event.target;
@@ -62,6 +136,7 @@ document.addEventListener('input',event=>{
     return;
   }
   const kind=input.name,query=input.value.trim();
+  if(!query&&input.matches(registrationLocation)){suggestions(input,[]);return}
   if(kind==='city')suggestions(input,cities.filter(city=>city.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).slice(0,7));
   else suggestions(input,[]);
   if(query.length<2)return;
@@ -73,7 +148,7 @@ document.addEventListener('input',event=>{
       const response=await fetch('/api/locations?'+params,{signal:controller.signal});
       if(!response.ok)throw new Error('Адреса недоступны');
       const {items=[]}=await response.json();
-      if(document.contains(input)&&input.value.trim()===query)suggestions(input,[...new Set(kind==='city'?[...cities.filter(value=>value.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).slice(0,3),...items]:items)].slice(0,7));
+      if(!controller.signal.aborted&&document.contains(input)&&input.value.trim()===query)suggestions(input,[...new Set(kind==='city'?[...cities.filter(value=>value.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).slice(0,3),...items]:items)].slice(0,7));
     }catch{/* Manual entry remains available. */}
   },300));
 });
@@ -89,7 +164,7 @@ document.addEventListener('change',event=>{
       form?.elements.namedItem('address')&&(form.elements.namedItem('address').value='');
     }
     event.target.dataset.locationCountry=country;
-    document.querySelectorAll('.location-options').forEach(list=>list.remove());
+    document.querySelectorAll('.location-options').forEach(closeOptions);
     const phone=event.target.form?.querySelector('input[type="tel"]');
     if(phone){phone.setCustomValidity('');enhancePhoneInput(phone)}
     return;
@@ -103,11 +178,22 @@ new MutationObserver(enhanceAllPhoneInputs).observe(document.documentElement,{ch
 
 document.addEventListener('click',event=>{
   const choice=event.target.closest('[data-location-choice]');
-  if(choice){const input=choice.parentElement.parentElement.querySelector('input');input.value=choice.dataset.locationChoice;input.dispatchEvent(new Event('change',{bubbles:true}));choice.parentElement.remove();input.focus();return}
-  if(!event.target.closest('.location-options'))document.querySelectorAll('.location-options').forEach(list=>list.remove());
+  if(choice){
+    const input=choice.parentElement.parentElement.querySelector('input');
+    clearTimeout(timers.get(input));
+    controllers.get(input)?.abort();
+    input.value=choice.dataset.locationChoice;
+    closeOptions(choice.parentElement);
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    input.focus();
+    return;
+  }
+  if(!event.target.closest('.location-options'))document.querySelectorAll('.location-options').forEach(closeOptions);
 });
 document.addEventListener('blur',event=>{
   const input=event.target;
+  // Firefox also blurs the document when focus moves into the CAD iframe.
+  if(!(input instanceof HTMLInputElement))return;
   if(input.matches('input[type="email"]'))input.value=input.value.trim().toLowerCase();
   if(input.matches('input[type="tel"]')&&input.value&&!/^\+[1-9]\d{7,14}$/.test(input.value.replace(/[\s()-]/g,'')))input.setCustomValidity('Введите номер в международном формате, например +374 10 123456');
   else if(input.matches('input[type="tel"]'))input.setCustomValidity('');

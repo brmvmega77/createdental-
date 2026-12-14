@@ -17,7 +17,7 @@ export function createWorkerMobileUI({root,enabled,getSnapshot,applyFilters,choo
     const main=root().querySelector('.worker-mobile-profile');if(!main)return;
     main.dataset.workerProfileSection=profileSection;
     const heading=main.querySelector('.tech-heading h1');
-    if(heading)heading.textContent=media.matches&&profileSection?sections.find(item=>item[0]===profileSection)[1]:'Мои данные';
+    if(heading)heading.textContent=media.matches&&profileSection?sections.find(item=>item[0]===profileSection)[1]:media.matches?'Мои данные':'Мой профиль';
   }
   document.addEventListener('click',event=>{
     const button=event.target.closest('[data-worker-profile-section]');

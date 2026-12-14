@@ -57,6 +57,10 @@
   gap:10px;padding:14px 16px;border:1px solid var(--qc-line);
   border-radius:10px;background:var(--cd-night-soft,#fafafa);
 }
+.qc-fields:not(:disabled) .qc-photo-field.dragging {
+  outline:2px solid var(--cd-night-accent,#66809d);outline-offset:-2px;
+  background:var(--cd-night-hover,#edf3f6);
+}
 .qc-photo-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .qc-photo-heading strong {font-size:14px}
 .qc-photo-field small {color:var(--cd-night-secondary,#717171);font-size:12px;line-height:1.45}

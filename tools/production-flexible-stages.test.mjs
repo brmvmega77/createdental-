@@ -19,11 +19,11 @@ function harness(){
  const move=Function(...Object.keys(bindings),'clearProductionDrag','render',source.slice(source.indexOf('  const moveProductionStage='),source.indexOf('  let messagesRequest='))+';return moveProductionStage;')(...Object.values(bindings),()=>{},()=>{});
  return {catalog,state,option,render,run,move};
 }
-test('only intake, final QC, delivery and done are locked; every other displayed stage is draggable',()=>{
- const h=harness(),html=h.render();assert.deepEqual(production.requiredProductionStageIds,['intake','quality','delivery','done']);
+test('intake, delivery and done are required; optional final QC keeps its final position',()=>{
+ const h=harness(),html=h.render();assert.deepEqual(production.requiredProductionStageIds,['intake','delivery','done']);
  for(const id of h.option.productionFlows.digital){
   const tag=[...html.matchAll(/<span class="production-route-stage [^"]*"[^>]+>/g)].map(m=>m[0]).find(tag=>tag.includes(`data-stage="${id}"`));assert.ok(tag,id);
-  const required=production.requiredProductionStageIds.includes(id);assert.ok(tag.includes(`draggable="${!required}"`),id);
+  const fixed=production.requiredProductionStageIds.includes(id)||id==='quality';assert.ok(tag.includes(`draggable="${!fixed}"`),id);
  }
 });
 test('arrows, drag and removal preserve custom CAM and specialist order; required stages remain fixed',async()=>{
@@ -34,15 +34,22 @@ test('arrows, drag and removal preserve custom CAM and specialist order; require
  for(const stage of ['cam','category1','esthetic']){await h.run(stage,'toggle');assert.equal(h.option.productionFlows.digital.includes(stage),false);assert.ok(h.render().includes(`data-stage="${stage}">+ `));await h.run(stage,'toggle');assert.ok(h.option.productionFlows.digital.includes(stage))}
  assert.deepEqual(h.option.productionFlows.digital.slice(-3),['quality','delivery','done']);
 });
+test('final QC can be removed and re-added but cannot be moved ahead of production',async()=>{
+ const h=harness(),original=structuredClone(h.option.productionFlows.digital);
+ await h.run('quality','up');h.move({category:0,option:0,stage:'quality'},{category:0,option:0,stage:'cad'});assert.deepEqual(h.option.productionFlows.digital,original);
+ await h.run('quality','toggle');assert.equal(h.option.productionFlows.digital.includes('quality'),false);assert.deepEqual(h.option.productionFlows.digital.slice(-2),['delivery','done']);
+ assert.match(h.render(),/data-stage="quality">\+ ОТК/);
+ await h.run('quality','toggle');assert.deepEqual(h.option.productionFlows.digital,original);
+});
 test('saved optional order and omissions survive catalogue persistence and server restart',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cd-flexible-route-')),file=path.join(dir,'portal.json');
  fs.writeFileSync(file,JSON.stringify({orders:[],clients:[],employees:[],tasks:[],orderOverrides:{},orderHistory:[]}));
  const env={...process.env,PORTAL_DATA_FILE:file,PORTAL_DATABASE_URL:'',DATABASE_URL:''},store=JSON.stringify(pathToFileURL(path.join(root,'portal-data.js')).href),routes=JSON.stringify(pathToFileURL(path.join(root,'production-routes.js')).href);
- const flow=['intake','esthetic','cam','cad','preprod','doctor','quality','delivery','done'];
+ const flow=['intake','esthetic','cam','cad','preprod','doctor','delivery','done'];
  try{
   const edit=`const {portalSnapshot,replacePortalCollection}=await import(${store});const s=portalSnapshot(),c=s.workCatalog.find(c=>c.name==='Реставрации'),o=c.options[0];o.productionFlows.restorationDigital=${JSON.stringify(flow)};await replacePortalCollection('workCatalog',s.workCatalog,{role:'technician'});console.log(JSON.stringify({work:c.name,service:o.name,flow:portalSnapshot().workCatalog.find(c=>c.name==='Реставрации').options[0].productionFlows.restorationDigital}));`;
   const saved=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',edit],{cwd:dir,env,encoding:'utf8',timeout:10000}));assert.deepEqual(saved.flow,flow);
   const inspect=`await import(${store});const {configuredProductionFlowForService,routeForOrder}=await import(${routes});console.log(JSON.stringify({flow:configuredProductionFlowForService(${JSON.stringify(saved.work)},${JSON.stringify(saved.service)},'digital'),runtime:routeForOrder({work:${JSON.stringify(saved.work)},material:${JSON.stringify(saved.service)}}).flow}));`;
-  const restored=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',inspect],{cwd:dir,env,encoding:'utf8',timeout:10000}));assert.deepEqual(restored.flow,flow);assert.deepEqual(restored.runtime,flow);assert.equal(restored.flow.includes('category1'),false);
+  const restored=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',inspect],{cwd:dir,env,encoding:'utf8',timeout:10000}));assert.deepEqual(restored.flow,flow);assert.deepEqual(restored.runtime,flow);assert.equal(restored.flow.includes('category1'),false);assert.equal(restored.flow.includes('quality'),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

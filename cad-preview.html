@@ -21,13 +21,14 @@
 <link rel="stylesheet" href="/assets/interaction-cursors.css?v=5">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
 
+<link rel="stylesheet" href="/assets/cad-viewer.css?v=1">
 </head>
 <body>
   <header><div class="brand">Create Dental</div><div class="meta">Защищённый просмотр CAD</div></header>
-  <main>
+  <main class="cad-standalone">
     <div class="toolbar"><h1>Интерактивная CAD-модель</h1><a id="external" target="_blank" rel="noopener noreferrer">Открыть во внешнем браузере</a></div>
-    <div class="frame"><div id="state" class="state">Загрузка модели…</div><iframe id="model" title="Интерактивная CAD-модель" sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></div>
+    <div class="frame" id="viewer"><div id="state" class="state">Загрузка модели…</div></div>
   </main>
-  <script type="module" src="/cad-preview-boot.js?v=csp-1"></script>
+  <script type="module" src="/cad-preview-boot.js?v=anar-1"></script>
 </body>
 </html>

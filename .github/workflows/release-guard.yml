@@ -20,4 +20,5 @@ jobs:
       - run: node tools/compare-base.mjs
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: node tools/release.mjs check

@@ -189,8 +189,16 @@ export function isLabImplantAnalog(optionValue){
   );
 }
 
-export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false}={}){
+export function implantAnalogRestorationTeeth(variants){
+  return new Set((variants||[]).filter(variant=>{
+    if(!requiresRestorationShade(variant))return false;
+    const option=variant.serviceId||variant.workOption||variant.material;
+    return !/рефрактор/iu.test(resolveWorkSelection(variant.workId||variant.work,option).option?.name||option||'');
+  }).flatMap(variant=>(variant.selectedTeeth||variant.teeth||[]).map(Number)));
+}
+export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false,requireRestoration=false}={}){
   const components=new Set(),analogs=new Set();
+  const restorationTeeth=requireRestoration?implantAnalogRestorationTeeth(variants):null;
   for(const variant of variants||[]){
     if(!isProstheticVariant(variant))continue;
     const analog=isLabImplantAnalog(variant.serviceId||variant.workOption);
@@ -199,6 +207,7 @@ export function prostheticSelectionError(variants,{requireTeeth=false,requireSys
     if(requireSystem&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для каждой комплектующей.';
     if(requireTeeth&&!teeth.length)return 'Выберите зубы для каждой комплектующей.';
     for(const tooth of teeth){
+      if(analog&&restorationTeeth&&!restorationTeeth.has(tooth))return `Аналог имплантата можно выбрать только для зубов реставрации. Проверьте зуб ${tooth}.`;
       if(occupied.has(tooth)&&analog)return `Для зуба ${tooth} уже выбран аналог имплантата.`;
       if(occupied.has(tooth))return `Для зуба ${tooth} уже выбрана комплектующая. Удалите её, чтобы выбрать другую.`;
       occupied.add(tooth);
@@ -265,6 +274,14 @@ const catalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/�
 export function requiresRestorationShade(variant){
   const {category}=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption||variant.material);
   return [category?.name,...(category?.aliases||[])].some(name=>catalogText(name)==='реставрации');
+}
+export function normalizeOrderShade(variants,shade){
+  if(!variants.some(requiresRestorationShade))return 'Не требуется';
+  const value=typeof shade==='string'?shade.trim():'';
+  return catalogText(value)==='не требуется'?'':value;
+}
+export function restorationShadeError(variants,shade){
+  return variants.some(requiresRestorationShade)&&!normalizeOrderShade(variants,shade)?'Выберите цвет / оттенок для реставрации.':'';
 }
 export function restorationToothConflict(variants){
   const occupied=new Set();
