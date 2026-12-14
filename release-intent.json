@@ -1,15 +1,11 @@
 {
-  "task": "В новую реставрацию попадают только свободные зубы",
-  "baseRelease": "20261203T141228Z-10a73cf8ec33",
-  "baseCommit": "10a73cf8ec3348586702132a2de53cd16d674b11",
+  "task": "Включить хранилище чата в образ и проверить адресацию и приоритет Android-уведомлений в ветке Anar",
+  "baseRelease": "20261203T144542Z-2229bedaa9ba",
+  "baseCommit": "b7abdbaa803c84e0636e51a8dc02fd8a547bc151",
   "files": [
-    "app.js",
-    "catalog-order.test.js",
-    "index.html",
+    "Dockerfile",
     "release-intent.json",
-    "server.js",
-    "tools/order-creation-loading.test.mjs",
-    "work-catalog.js"
+    "tools/staff-chat-push.test.mjs"
   ],
   "removals": []
 }

@@ -138,6 +138,8 @@ test('staff chat sends private mobile notifications once, to current sessions of
   assert.deepEqual(deliveries().map(call=>call.message.token).sort(),['recipient:latest_device','stale-device']);
   for(const delivery of deliveries()){
     assert.equal(delivery.authorization,'Bearer test-access-token');
+    assert.equal(delivery.message.android.restricted_package_name,'com.example.createdental_crm');
+    assert.equal(delivery.message.android.priority,'high');
     assert.deepEqual(delivery.message.data,{type:'staff_chat',peerId:'worker:sender',recipientId:'worker:recipient',messageId:first.message.id});
     assert.equal(delivery.message.notification,undefined);
     assert.equal(JSON.stringify(delivery).includes('Private chat contents'),false);
