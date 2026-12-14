@@ -8,6 +8,13 @@ const text = value => String(value || '').toLocaleLowerCase('ru-RU').replace(/ё
 
 const category = value => text(value).replace(/[^а-яa-z0-9]+/gi, ' ').trim();
 
+// Each chief workbench uses the ordinary employee workflow for its specialty.
+export const chiefWorkbenches=[
+  {role:'cad',specialty:'CAD оператор'},
+  {role:'frame',specialty:'CAM оператор'},
+  {role:'painter',specialty:'Эстетист'}
+].map(({role,specialty})=>({id:'chief-work-'+role,originalName:'Главный техник · '+specialty,name:'Главный техник',specialty,status:'active'}));
+
 export const productionStageDefinitions = [
   {id:'intake',label:'Прием заказа',description:'Принять заказ в производство'},
   {id:'preprod',label:'Препрод техник',description:'Подготовка аналогового заказа'},

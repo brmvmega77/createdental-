@@ -1,10 +1,12 @@
 {
-  "task": "Включить хранилище чата в образ и проверить адресацию и приоритет Android-уведомлений в ветке Anar",
-  "baseRelease": "20261203T144542Z-2229bedaa9ba",
-  "baseCommit": "b7abdbaa803c84e0636e51a8dc02fd8a547bc151",
+  "task": "Sync staff chat push registration with the verified release and exclude shared chief workbenches",
+  "baseCommit": "fcfd123a39288dd9828c9ce8a5b9fac3a366032c",
+  "baseRelease": "20261214T170454Z-1b1507a13036",
+  "baseReleaseCommit": "1b1507a1303652e16ea86572a7fb4e5772483ce8",
   "files": [
-    "Dockerfile",
+    "production-routes.js",
     "release-intent.json",
+    "server.js",
     "tools/staff-chat-push.test.mjs"
   ],
   "removals": []

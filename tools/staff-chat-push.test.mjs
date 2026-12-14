@@ -15,7 +15,7 @@ test('staff chat sends private mobile notifications once, to current sessions of
   const write=(name,value)=>fs.writeFileSync(path.join(data,name),JSON.stringify(value));
   const sessionId=id=>'sha256:'+createHash('sha256').update(`fixture-${id}`).digest('hex');
   const expires=Date.now()+3600000;
-  const workers=['sender','recipient','bystander'];
+  const workers=['sender','recipient','bystander','chief-work-cad'];
   write('portal.json',{
     orders:[],clients:[{id:'clinic',name:'Test clinic',approved:true}],
     employees:workers.map(id=>({id,name:id,originalName:id,status:'active'})),orderOverrides:{},orderHistory:[],tasks:[]
@@ -26,6 +26,7 @@ test('staff chat sends private mobile notifications once, to current sessions of
     recipient:{role:'worker',subjectId:'recipient'},
     second:{role:'worker',subjectId:'recipient'},
     bystander:{role:'worker',subjectId:'bystander'},
+    station:{role:'worker',subjectId:'chief-work-cad'},
     clinic:{role:'clinic',subjectId:'clinic'},
     visit:{role:'worker',subjectId:'recipient',chiefSession:{role:'technician',subjectId:'chief'}}
   }).map(([id,session])=>[sessionId(id),{...session,expires}]));
@@ -108,6 +109,7 @@ test('staff chat sends private mobile notifications once, to current sessions of
   assert.equal((await device('unknown','valid-token')).status,401);
   assert.equal((await device('clinic','valid-token')).status,403);
   assert.equal((await device('visit','valid-token')).status,403);
+  assert.equal((await device('station','shared-station')).status,403);
   assert.equal((await device('recipient','not a token')).status,400);
   assert.equal((await api('recipient','staff-chat/push-device','GET')).status,405);
   assert.equal((await device('sender','sender-device')).status,200);

@@ -14,7 +14,7 @@ import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.
 import {orderDiskFolderPath} from './order-disk-path.js';
 import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
 import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
-import {requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
+import {chiefWorkbenches,requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
@@ -1906,13 +1906,12 @@ function activeStaffPushRegistration(device){
  if(!current||current.chiefVisit||device.recipientId!==`${current.role}:${current.subjectId}`)return false;
  if(current.role==='worker'){
   const worker=portalEmployee(current.subjectId);
-  return worker?.status==='active'&&!worker.deleted;
+  return worker?.status==='active'&&!worker.deleted&&!chiefWorkbenches.some(item=>item.id===current.subjectId);
  }
  return current.role==='technician'&&chiefMessageRecipients().some(chief=>chief.id===current.subjectId);
 }
-const staffPushDataDir=process.env.DATA_DIR||path.join(root,'.data');
 const staffChatPush=createStaffChatPush({
- file:path.join(staffPushDataDir,'staff-push-devices.json'),
+ file:path.join(process.env.DATA_DIR||path.join(root,'.data'),'staff-push-devices.json'),
  credentialsFile:process.env.FIREBASE_SERVICE_ACCOUNT_FILE||process.env.GOOGLE_APPLICATION_CREDENTIALS,
  isActive:activeStaffPushRegistration
 });
@@ -1923,7 +1922,8 @@ async function handleStaffChats(req,res,url){
  try{
   if(url.pathname==='/api/staff-chat/push-device'){
    if(!['PUT','DELETE'].includes(req.method))return json(res,405,{error:'Метод не поддерживается'});
-   const key=sessionKey(req.headers['x-portal-token']),recipientId=`${user.role}:${user.subjectId}`;
+   const key=sessionKey(req.headers['x-portal-token']);
+   const recipientId=`${user.role}:${user.subjectId}`;
    if(!activeStaffPushRegistration({sessionKey:key,recipientId}))return json(res,403,{error:'Уведомления доступны только сотрудникам'});
    let body;
    try{body=await readBody(req,4096)}catch{return json(res,400,{error:'Неверные данные устройства'})}
