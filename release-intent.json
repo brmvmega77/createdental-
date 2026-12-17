@@ -1,5 +1,5 @@
 {
-  "task": "Sync verified Create Dental release 20261217T114210Z-aee787cceeda into Anar and retain the shared workbench push test",
+  "task": "Sync verified Create Dental release 20261217T114210Z-aee787cceeda into Anar, retain the shared workbench push test and fix clinic request backdrop taps in WebKit",
   "baseCommit": "df651e63cac39c165c5630231ab71c94aa7f68d0",
   "baseRelease": "20261217T114210Z-aee787cceeda",
   "baseReleaseCommit": "aee787cceeda9788c2210574b1324ae205d5303e",
