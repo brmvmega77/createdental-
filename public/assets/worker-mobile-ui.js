@@ -1,4 +1,4 @@
-import {createClinicMobileUI} from './clinic-mobile-ui.js?v=worker-mobile-1';
+import {createClinicMobileUI} from './clinic-mobile-ui.js?v=sheet-1217';
 
 const mobileQuery='(max-width: 900px), ((pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 560px))';
 const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
@@ -11,13 +11,13 @@ const sections=[
 export function createWorkerMobileUI({root,enabled,getSnapshot,applyFilters,chooseStatus}){
   const media=matchMedia(mobileQuery);
   let profileSection='';
-  const controls=createClinicMobileUI({getSnapshot,applyFilters,chooseStatus,enabled,filterFields:['work','status','clinic','month']});
+  const controls=createClinicMobileUI({phoneSheet:true,getSnapshot,applyFilters,chooseStatus,enabled,filterFields:['work','status','clinic','month']});
 
   function paintProfile(){
     const main=root().querySelector('.worker-mobile-profile');if(!main)return;
     main.dataset.workerProfileSection=profileSection;
     const heading=main.querySelector('.tech-heading h1');
-    if(heading)heading.textContent=media.matches&&profileSection?sections.find(item=>item[0]===profileSection)[1]:'Мои данные';
+    if(heading)heading.textContent=media.matches&&profileSection?sections.find(item=>item[0]===profileSection)[1]:media.matches?'Мои данные':'Мой профиль';
   }
   document.addEventListener('click',event=>{
     const button=event.target.closest('[data-worker-profile-section]');
@@ -33,15 +33,30 @@ export function createWorkerMobileUI({root,enabled,getSnapshot,applyFilters,choo
     const history=grid?.querySelector('.worker-order-history');
     const main=grid?.querySelector('.tech-order-main');
     if(!grid||!history||!main)return;
+    if(media.matches){
+      for(const chart of grid.querySelectorAll('.tech-order-service-body > .tech-order-service-chart')){
+        const disclosure=document.createElement('details');
+        disclosure.className='wp-chart';
+        disclosure.innerHTML='<summary>Схема зубов'+arrow+'</summary>';
+        chart.replaceWith(disclosure);
+        disclosure.append(chart);
+      }
+    }else{
+      for(const item of grid.querySelectorAll('.wp-chart'))item.replaceWith(item.querySelector('.tech-order-service-chart'));
+    }
     (media.matches?grid:main).append(history);
   }
   media.addEventListener('change',()=>{paintProfile();paintDetailOrder()});
 
   return {
+    get isMobile(){return media.matches},
     controlsMarkup:controls.controlsMarkup,
     enhance(page){
       const main=root().querySelector('main.content');if(!main)return;
       main.classList.add('worker-mobile-cabinet');
+      main.dataset.workerPageView=page;
+      const search=main.querySelector('#tech-search');
+      if(search&&media.matches)search.placeholder='Пациент, клиника или номер';
       if(page==='detail')paintDetailOrder();
       if(page!=='orders')controls.close({restoreFocus:false});
       if(page!=='profile'){profileSection='';return}

@@ -124,6 +124,7 @@ export function applyAccountingChange(state,body,orders,at){
   }
   if(!isId(body.id))throw fail('Обновите страницу и повторите сохранение.');
   if(body.type==='classify-expense'){
+    if(state.expenses.some(entry=>entry.id===body.id&&entry.autoDelivery))throw fail('Доставка уже учтена в себестоимости заказа.');
     if(!state.expenses.some(entry=>entry.id===body.id))throw fail('Расход не найден.',404);
     if(!['overhead','direct','inventory','cashOnly'].includes(body.treatment))throw fail('Выберите, как учитывать расход в P&L.');
     const record={treatment:body.treatment,updatedAt:at},previous=state.expenseAccounting?.[body.id]||null;
@@ -277,11 +278,17 @@ export function buildAccountingReport(state,orders,period,accruals=[]){
     const direction=row.kind==='refund'?-1:1;
     if(row.date<=period.to)for(const item of row.allocations||[])settled.set(item.orderId,(settled.get(item.orderId)||0)+direction*kopecks(item.amount));
   }
+  const deliveryByOrder=new Map();
+  for(const row of state.expenses){
+    if(!row.autoDelivery||row.date>period.to)continue;
+    const id=row.autoDelivery.orderId;
+    deliveryByOrder.set(id,(deliveryByOrder.get(id)||0)+kopecks(row.amount));
+  }
   const catalog=Array.from(orders.values()).map(order=>{
     const detail=state.orderAccounting?.[order.id]||{},handedOn=detail.handedOn||order.acceptedOn;
     const costs={...Object.fromEntries(directFields.map(key=>[key,detail[key]??null])),
       labor:detail.labor??order.labor,
-      delivery:detail.delivery??(detail.deliveryLegs==null?null:model.deliveryRate*detail.deliveryLegs)};
+      delivery:detail.delivery??(deliveryByOrder.has(order.id)?rubles(deliveryByOrder.get(order.id)):detail.deliveryLegs==null?null:model.deliveryRate*detail.deliveryLegs)};
     const price=order.price,base=price!==null?kopecks(price):null;
     const tax=base===null?null:rubles(Math.round(base*model.taxRate/100));
     const ready=directFields.filter(key=>key!=='materials').every(key=>costs[key]!==null);
@@ -293,11 +300,11 @@ export function buildAccountingReport(state,orders,period,accruals=[]){
     return {id:order.id,clinic:order.clinic,created:order.created,price,stage:order.stage,handedOn,acceptedOn:order.acceptedOn,
       missingHandoff:order.knownAccepted&&!handedOn,legacyPayment:order.paidLegacy>0?order.paidLegacy:null,paid,debt,detail,costs,tax,
       margin:margin===null?null:Math.round(margin*10)/10,belowGoal:margin!==null&&margin<model.marginGoal,
-      deliveryEstimated:detail.delivery==null&&detail.deliveryLegs!=null};
+      deliveryEstimated:detail.delivery==null&&!deliveryByOrder.has(order.id)&&detail.deliveryLegs!=null};
   }).sort((a,b)=>(b.created||'').localeCompare(a.created||''));
   const recognized=catalog.filter(order=>between(order.handedOn,period)),missingPrice=recognized.filter(order=>order.price===null).length;
   const expenses=state.expenses.filter(entry=>between(entry.date,period)).map(entry=>({
-    ...entry,treatment:state.expenseAccounting?.[entry.id]?.treatment||(entry.category==='Материалы'?'inventory':'overhead')
+    ...entry,treatment:entry.autoDelivery?'direct':state.expenseAccounting?.[entry.id]?.treatment||(entry.category==='Материалы'?'inventory':'overhead')
   }));
   for(const item of accruals){
     if(item.role==='bonus'&&between(item.date,period))
@@ -320,7 +327,7 @@ export function buildAccountingReport(state,orders,period,accruals=[]){
     pnl:{revenue:rubles(revenue),costs,tax:rubles(tax),gross:rubles(revenue-direct),overhead:rubles(overheadTotal),
       profit:rubles(revenue-direct-overheadTotal-tax),overheadByCategory:Array.from(categoryTotals,([name,value])=>({name,value:rubles(value)})),
       materialsPurchased:rubles(sum(expenses.filter(entry=>entry.treatment==='inventory'),entry=>kopecks(entry.amount))),
-      expenseLines:expenses.map(({id,date,amount,category,note,treatment,manualAccrual})=>({id,date,amount,category,note,treatment,manualAccrual})),
+      expenseLines:expenses.map(({id,date,amount,category,note,treatment,manualAccrual,autoDelivery})=>({id,date,amount,category,note,treatment,manualAccrual,autoDelivery})),
       orderIds:recognized.map(row=>row.id),missingPrice,missingHandoff,missingCosts,
       estimatedDelivery:recognized.filter(row=>row.deliveryEstimated).length,
       marginReady:recognized.filter(row=>row.margin!==null).length,belowGoal:recognized.filter(row=>row.belowGoal).length,

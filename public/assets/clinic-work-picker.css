@@ -108,12 +108,22 @@ html[data-theme="dark"] .order-builder {
   line-height: 1.25;
 }
 
+.order-builder { --catalog-button-size: 36px; }
+@media (pointer: coarse) {
+  .order-builder { --catalog-button-size: 44px; }
+}
+.order-builder .work-cart-button,
+.order-builder .material-tooth span {
+  box-sizing: border-box;
+  width: var(--control-size, var(--catalog-button-size));
+  height: var(--control-size, var(--catalog-button-size));
+  min-height: var(--control-size, var(--catalog-button-size));
+}
+
 .order-builder .work-cart-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  min-height: 36px;
   padding: 0;
   border: 1px solid var(--cd-night-edge, #bfc2c4);
   border-radius: 8px;
@@ -129,9 +139,6 @@ html[data-theme="dark"] .order-builder {
 }
 .order-builder .work-cart-button:disabled { color: var(--cd-night-secondary, #60666a); }
 .order-builder .work-price-row button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-@media (pointer: coarse) {
-  .order-builder .work-cart-button { width: 44px; min-height: 44px; }
-}
 
 .order-variant-head .order-variant-remove {
   display: inline-grid;
@@ -139,23 +146,55 @@ html[data-theme="dark"] .order-builder {
   padding: 0;
 }
 
-.restoration-by-tooth .restoration-tooth-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--cd-night-edge, #dedede);
+.prosthetic-addons:has(.restoration-material-card) {
+  --control-size: calc(var(--catalog-button-size) * 0.9);
+  container-type: inline-size;
+  gap: 7.2px;
+  padding: 10.8px;
 }
-.restoration-tooth-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.restoration-tooth-row label {
-  display: inline-flex;
+.restoration-material-card {
+  display: grid;
   align-items: center;
-  gap: 6px;
-  padding: 6px 9px;
-  border: 1px solid var(--cd-night-edge, #dedede);
-  border-radius: 8px;
+  gap: 5.4px 10.8px;
+  min-width: 0;
+  padding: 6.3px 9px;
+  background: var(--cd-night-paper, #fff);
+  border: 1px solid var(--cd-night-edge, #e5e5e5);
+  border-radius: 9px;
+}
+@container (min-width: 28rem) {
+  .restoration-material-card { grid-template-columns: 12rem minmax(0, 1fr); }
+}
+.restoration-material-card .prosthetic-tooth-options { gap: 3.6px; }
+.restoration-material-card strong { color: var(--cd-night-ink, #333); font-size: 13px; font-weight: 400; }
+.material-tooth {
+  position: relative;
+  display: inline-flex;
   cursor: pointer;
 }
-.restoration-tooth-row label:has(input:checked) { border-color: currentColor; }
-.restoration-tooth-row input[type="radio"] { width: 15px; height: 15px; margin: 0; accent-color: var(--cd-night-secondary, #53575a); }
+.material-tooth input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.material-tooth span {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cd-night-edge, #dedede);
+  border-radius: 8px;
+  color: var(--cd-night-ink, #333);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.material-tooth:hover span { border-color: var(--cd-night-secondary, #777); }
+.material-tooth input:checked + span {
+  color: var(--cd-night-paper, #fff);
+  background: var(--cd-night-ink, #333);
+  border-color: transparent;
+}
+.material-tooth input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; outline-color: var(--cd-night-secondary, #666); }

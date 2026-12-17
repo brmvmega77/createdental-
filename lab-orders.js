@@ -4,13 +4,20 @@ import {OrderRevisionError,reconcilePayment} from './order-revision.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {groupSurgicalSockets} from './public/assets/surgical-template-utils.js';
 import {productionFlowForOrder,requiresDoctorCadApproval,productionFlowLabel} from './production-routes.js';
-import {restorationMaterialError,resolveWorkSelection,priceUnitsForSelection,rubles} from './work-catalog.js';
+import {restorationMaterialError,requiresRestorationShade,normalizeOrderShade,resolveWorkSelection,priceUnitsForSelection,rubles} from './work-catalog.js';
 
 const clone=value=>structuredClone(value);
 const equal=samePortalValue;
 export const isLabWork=order=>Boolean(order?.parentOrderId);
 export const isLabGroup=order=>Array.isArray(order?.labWorkIds)&&order.labWorkIds.length>0;
 export const isAwaitingConfirmation=detail=>!detail?.stage||['Новый','Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(detail.stage);
+export function productionReadyForDelivery(order,detail={}){
+ const current={...order,...detail};
+ if(!['Работа принята','В доставке','Принято доктором'].includes(current.stage))return false;
+ // A route change must not recall work which has already been dispatched.
+ return Boolean(current.finalQualityApprovedAt)||!productionFlowForOrder(current).flow.includes('quality')||
+  (Boolean(current.completedAt)&&Boolean(current.stage!=='Работа принята'||current.groupDeliveryAt||current.clinicOrder?.groupDeliveryAt));
+}
 const variantsOf=order=>order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}];
 export function serviceKey(variant){
  const selected=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
@@ -54,26 +61,27 @@ export function workerHandoffStatus(order,role){
  return index>=0&&flow.indexOf(step)>index?'Передал дальше':'';
 }
 export function workProgress(order,detail={}){
- if(order.parentOrderId&&detail.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(detail.stage)){const steps=['new',...productionFlowForOrder(order).flow.filter(id=>!['delivery','done'].includes(id))];return {step:'quality',label:'Финальная ОТК пройдена',steps,completed:steps.length,total:steps.length,progress:100};}
+ if(order.parentOrderId&&productionReadyForDelivery(order,detail)){const steps=['new',...productionFlowForOrder(order).flow.filter(id=>!['delivery','done'].includes(id))];return {step:detail.finalQualityApprovedAt?'quality':'delivery',label:detail.finalQualityApprovedAt?'Финальная ОТК пройдена':'Производство завершено',steps,completed:steps.length,total:steps.length,progress:100};}
  const steps=['new',...productionFlowForOrder({...order,...detail}).flow],step=productionStep(order,detail);
  let index=steps.indexOf(step);
  if(index<0){index=steps.findIndex(id=>['cam','category1','esthetic','quality','delivery'].includes(id));if(index<0)index=0;}
  const completed=step==='done'?steps.length:Math.max(0,index);
  return {step:steps[index],label:steps[index]==='new'?'Новый':productionFlowLabel(steps[index]),steps,completed,total:steps.length,progress:Math.min(100,Math.max(0,Math.round(completed/steps.length*100)))};
 }
-export function stageEntry(role,at){
- const common={qualityRequest:null,technicianStatus:''};
+export function stageEntry(role,at,order={}){
+ const common={qualityRequest:null,technicianStatus:'',pendingProductionRole:role};
  if(role==='preprod')return {...common,stage:'Подготовка',preprodTechnicianStatus:'',manufacturingStatus:''};
  if(role==='cad')return {...common,stage:'Подготовка',cadOperatorStatus:'',manufacturingStatus:''};
  if(role==='cam')return {...common,stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста',frameTechnicianStatus:''};
  if(role==='category1')return {...common,stage:'Техник первой категории',manufacturingStatus:'',category1TechnicianStatus:''};
  if(role==='esthetic')return {...common,stage:'Изготовление',manufacturingStatus:'В работе у Красильщика',painterStatus:'',ceramicistStatus:''};
+ if(role==='delivery')return {...common,stage:order.parentOrderId?'Работа принята':'В доставке',manufacturingStatus:'',technicianStatus:'Работа сдана',completedAt:at};
  return {...common,stage:'Контроль качества',qualityRequest:{kind:'final',requestedBy:'chief',requestedByName:'Главный техник',requestedAt:at,next:'Доставка в клинику'}};
 }
 export function afterProductionStep(order,role,at){
  const flow=productionFlowForOrder(order).flow,index=flow.indexOf(role);
- const next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality'].includes(id));
- return stageEntry(next||'quality',at);
+ const next=flow.slice(index<0?1:index+1).find(id=>['preprod','cad','cam','category1','esthetic','quality','delivery'].includes(id));
+ return stageEntry(next||'delivery',at,order);
 }
 // One shared CAD enters doctor review and completes it for every production line.
 export function syncSharedCadApproval(works,overrides){
@@ -96,11 +104,28 @@ export function syncSharedCadApproval(works,overrides){
   overrides[work.id]={...detail,...(onCad?afterProductionStep(work,'cad',at):{}),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:at,cadReview:work.id===source.work.id?clone(source.review):{...clone(source.review),sharedFrom:source.work.id}};
  }
 }
-function repairFinishingDetail(work,detail){
+function repairFinishingDetail(work,detail,previousCatalog,groupDeliveryAt=''){
  if(!detail)return detail;
  const flow=productionFlowForOrder(work).flow,step=productionStep(work,detail);
+ const finishing=flow.includes('quality')?'quality':'delivery';
+ if(detail.stage==='Контроль качества'&&detail.qualityRequest?.kind==='final'&&!flow.includes('quality'))return {...detail,...stageEntry('delivery',new Date().toISOString(),work)};
+ // Re-enabling final QC still applies to ready suborders which have not shipped.
+ if(previousCatalog&&!groupDeliveryAt&&detail.stage==='Работа принята'&&!detail.finalQualityApprovedAt&&flow.includes('quality')&&!productionFlowForOrder(work,previousCatalog).flow.includes('quality'))return {...detail,...stageEntry('quality',new Date().toISOString(),work)};
+ // Old confirmations recorded intake even when the configured first specialist was CAM or finishing.
+ if(detail.stage==='Подготовка'&&!detail.preprodTechnician&&!detail.cadOperator&&!detail.assignee){
+  const next=flow.find(id=>['preprod','cad','cam','category1','esthetic','quality','delivery'].includes(id)&&!detail.skippedProductionStages?.[id]&&!detail[id+'QualityApprovedAt']);
+  if(next&&!['preprod','cad'].includes(next))return {...detail,...stageEntry(next,new Date().toISOString(),work)};
+ }
+ // A catalogue edit can remove a stage while the line is waiting for its first assignee.
+ if(previousCatalog&&Object.hasOwn(roleFields,step)&&!flow.includes(step)&&!detail.qualityRequest&&!detail.assignee&&
+    !roleFields[step].some(field=>!field.endsWith('Status')&&detail[field])){
+  const previousFlow=productionFlowForOrder(work,previousCatalog).flow;
+  const past=new Set(previousFlow.slice(0,Math.max(0,previousFlow.indexOf(step))));
+  const next=flow.find(role=>Object.hasOwn(roleFields,role)&&!past.has(role)&&!detail.skippedProductionStages?.[role]&&!detail[role+'QualityApprovedAt']);
+  return {...detail,...stageEntry(next||finishing,new Date().toISOString(),work)};
+ }
  if(!['esthetic','category1'].includes(step)||flow.includes(step))return detail;
- const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':flow.includes('category1')?'category1':'quality',new Date().toISOString()),reworkKind:'',reworkNeedsAssignment:false};
+ const next={...detail,...stageEntry(flow.includes('esthetic')?'esthetic':flow.includes('category1')?'category1':finishing,new Date().toISOString(),work),reworkKind:'',reworkNeedsAssignment:false};
  for(const field of roleFields[step])delete next[field];
  return next;
 }
@@ -113,11 +138,12 @@ function inheritedDetail(parent,work,detail,state){
  }
  result.inheritedPayrollRoles=(state.salaryAccruals||[]).filter(item=>item.orderId===parent.id).map(item=>item.role);
  const step=productionStep(work,result);
- if(step!=='new'&&!flow.includes(step))Object.assign(result,stageEntry(flow.find(id=>['preprod','cad','cam','category1','esthetic'].includes(id))||'quality',new Date().toISOString()));
+ if(step!=='new'&&!flow.includes(step))Object.assign(result,stageEntry(flow.find(id=>['preprod','cad','cam','category1','esthetic','quality','delivery'].includes(id)),new Date().toISOString(),work));
  delete result._revision;
  return result;
 }
 export function reconcileLabOrders(state,previousState=null,changedKey=''){
+ const previousCatalog=changedKey==='workCatalog'?previousState?.workCatalog:undefined;
  const previous=previousState||state,oldById=new Map((previous.orders||[]).map(order=>[order.id,order]));
  const incomingById=new Map(state.orders.map(order=>[order.id,order])),allocatedIds=new Set(state.orders.map(order=>order.id)),overrides={...state.orderOverrides},orders=[];
  for(const source of state.orders.filter(order=>!isLabWork(order))){
@@ -131,7 +157,8 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    const issue=restorationMaterialError(variantsOf(parent),{allowMissing:true});
    if(issue)throw new OrderRevisionError(issue);
   }
-  if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field]));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
+  if(changedKey==='orders'&&oldParent)for(const field of ['patient','doctor','doctorId','birth','date','shade','priority']){const changed=state.orders.find(work=>work.parentOrderId===parent.id&&oldById.has(work.id)&&!equal(work[field],oldById.get(work.id)[field])&&(field!=='shade'||variantsOf(work).some(requiresRestorationShade)));if(changed&&equal(parent[field],oldParent[field]))parent[field]=changed[field];}
+  if(changedKey==='orders'&&(!oldParent||!equal(variantsOf(parent),variantsOf(oldParent))||parent.shade!==oldParent.shade))parent.shade=normalizeOrderShade(variantsOf(parent),parent.shade);
   if(changedKey==='orders'&&state.orders.some(work=>{
    if(work.parentOrderId!==parent.id||work.deadlineOverride!==true)return false;
    const old=oldById.get(work.id);
@@ -139,7 +166,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   }))parent.deadlineOverride=true;
   if(overrides[parent.id]?.confirmedAt)parent.telegramDraft=false;
   const groups=serviceGroups(parent);
-  if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id]);if(detail)overrides[parent.id]=detail;
+  if(groups.length<2&&!isLabGroup(parent)){const detail=repairFinishingDetail(parent,overrides[parent.id],previousCatalog);if(detail)overrides[parent.id]=detail;
    if(detail?.stage==='Согласование CAD'&&!requiresDoctorCadApproval({...parent,...detail})){overrides[parent.id]={...detail,...afterProductionStep(parent,'cad',detail.qualityApprovedAt||new Date().toISOString()),cadOperatorStatus:'Передал дальше',cadQualityApprovedAt:detail.qualityApprovedAt||new Date().toISOString(),cadReview:{...detail.cadReview,status:'not-required'}};}
    orders.push(parent);continue;}
   const childIds=[],annotated=[];let subtotal=0,nextWorkNumber=Number(parent.nextLabWorkNumber)||1;
@@ -156,6 +183,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    const child={...parent,...(existing||{}),id,_revision:existing?._revision||0,parentOrderId:parent.id,serviceKey:group.key,variants,work:first.work,material:first.workOption,teeth,bridgeRanges:variants.flatMap(v=>v.bridgeRanges||[]),quantity:variants.reduce((n,v)=>n+priceUnitsForSelection(v.workId||v.work,v.selectedTeeth||[],v.units,v.pricingUnit,v.serviceId||v.workOption),0),servicesTotal:total,deliveryFee:0,sum:rubles(total)};
    for(const key of ['labWorkIds','nextLabWorkNumber','clinicOrder','groupSummary','serviceWorks','paidAt','paidAmount','paymentStatus'])delete child[key];
    for(const key of ['patient','doctor','doctorId','birth','clinic','clinicId','productionType','date','shade','comment','priority','createdAt','promoCode','deadlineOverride'])if(parent[key]!==undefined&&(key!=='comment'||!existing||!oldParent||parent.comment!==oldParent.comment))child[key]=parent[key];
+   child.shade=normalizeOrderShade(variants,parent.shade);
    if(!existing){overrides[id]=inheritedDetail(parent,child,overrides[parent.id],state);}
    else if(!overrides[id])overrides[id]={stage:'Ожидает распределения'};
    if(overrides[parent.id]?.confirmedAt){
@@ -175,7 +203,7 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
   if(changedKey==='orderOverrides'&&old.stage==='На доработке'&&previousDetail.stage==='В доставке')for(const id of childIds)overrides[id]={...overrides[id],stage:'На доработке',reworkKind:'pending',reworkNeedsAssignment:true,reworkReason:old.reworkReason,reworkAt:old.reworkAt};
   if(parent.status==='Отменён')for(const id of childIds)overrides[id]={...overrides[id],stage:'Отменён'};
   for(const id of childIds){
-   const work=orders.find(item=>item.id===id);overrides[id]=repairFinishingDetail(work,overrides[id]);
+   const work=orders.find(item=>item.id===id);overrides[id]=repairFinishingDetail(work,overrides[id],previousCatalog,old.groupDeliveryAt);
    const detail=overrides[id]||{},decision=detail.qualityDecision;
    if(detail.stage==='Изготовление'&&detail.manufacturingStatus==='В работе у Красильщика'&&decision?.kind==='cam'&&decision.result==='approved'&&!detail.qualityRequest&&!detail.painter&&!detail.ceramicist&&!detail.painterStatus&&!detail.ceramicistStatus){
     const next=afterProductionStep(work,'cam',decision.at);
@@ -183,10 +211,10 @@ export function reconcileLabOrders(state,previousState=null,changedKey=''){
    }
   }
   syncSharedCadApproval(childIds.map(id=>orders.find(work=>work.id===id)),overrides);
-  for(const id of childIds)if(overrides[id]?.stage==='В доставке'&&!old.groupDeliveryAt&&overrides[id].finalQualityApprovedAt)overrides[id]={...overrides[id],stage:'Работа принята'};
+  for(const id of childIds)if(overrides[id]?.stage==='В доставке'&&!old.groupDeliveryAt&&productionReadyForDelivery(orders.find(work=>work.id===id),overrides[id]))overrides[id]={...overrides[id],stage:'Работа принята'};
   const details=childIds.map(id=>overrides[id]);
   if(details.some(d=>d.stage==='На доработке'))delete old.groupDeliveryAt;
-  const allDone=details.every(d=>d.stage==='Принято доктором'),ready=details.every(d=>d.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(d.stage));
+  const allDone=details.every(d=>d.stage==='Принято доктором'),ready=childIds.every(id=>productionReadyForDelivery({...orders.find(work=>work.id===id),groupDeliveryAt:old.groupDeliveryAt},overrides[id]));
   const stage=parent.status==='Отменён'?'Отменён':allDone?'Принято доктором':old.groupDeliveryAt&&ready?'В доставке':ready?'Работа принята':details.some(d=>d.stage==='На доработке')?'На доработке':details.some(d=>d.stage==='Согласование CAD')?'Согласование CAD':details.every(d=>['Ожидает распределения','Черновик из Telegram','Ожидает подтверждения',undefined].includes(d.stage))?'Ожидает распределения':details.every(d=>d.stage==='Подготовка')?'Подготовка':'Изготовление';
   overrides[parent.id]={...old,stage};
   for(const fields of Object.values(roleFields))for(const field of fields)delete overrides[parent.id][field];
@@ -207,7 +235,7 @@ export function projectLabSnapshot(snapshot,role){
  const result=clone(snapshot),byId=new Map(result.orders.map(o=>[o.id,o]));
  if(role==='clinic'){
   for(const parent of result.orders.filter(isLabGroup)){
-   const serviceWorks=parent.labWorkIds.map(id=>byId.get(id)).filter(Boolean).map(order=>workSummary(order,result.orderOverrides[order.id]||{}));
+   const serviceWorks=parent.labWorkIds.map(id=>byId.get(id)).filter(Boolean).map(order=>workSummary({...order,groupDeliveryAt:result.orderOverrides[parent.id]?.groupDeliveryAt},result.orderOverrides[order.id]||{}));
    // CAD is reviewed once for the patient/order. The production lines remain
    // separate for costing and progress, but the clinic receives one shared
    // review card and one decision target.
@@ -233,7 +261,7 @@ export function projectLabSnapshot(snapshot,role){
     order.clinicOrder={...clone(parent),groupDeliveryAt:result.orderOverrides[parent.id]?.groupDeliveryAt||'',sharedMilling:stored|| (legacy?{...legacy,status:'sent',scopeId:parent.id,legacy:true}:null)};
    }
    if(parent&&role==='worker')order.sharedMilling=clone(result.orderOverrides[parent.id]?.sharedMilling||null);
-   if(parent)order.groupSummary={id:parent.id,count:parent.labWorkIds.length,ready:parent.labWorkIds.every(id=>result.orderOverrides[id]?.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(result.orderOverrides[id]?.stage)),stage:result.orderOverrides[parent.id]?.stage};
+   if(parent)order.groupSummary={id:parent.id,count:parent.labWorkIds.length,ready:parent.labWorkIds.every(id=>productionReadyForDelivery({...byId.get(id),groupDeliveryAt:result.orderOverrides[parent.id]?.groupDeliveryAt},result.orderOverrides[id]||{})),stage:result.orderOverrides[parent.id]?.stage};
   }
   result.orders=result.orders.filter(o=>!isLabGroup(o));
  }
@@ -246,7 +274,7 @@ export function relatedFileOrderIds(order,orders,{all=false}={}){
  if(isLabGroup(order)&&all)return [order.id,...order.labWorkIds];
  return order.parentOrderId?[order.parentOrderId,order.id]:[order.id];
 }
-export function stripLabProjection(order){const {clinicOrder,groupSummary,doctorOrderComment,...rest}=order;return rest;}
+export function stripLabProjection(order){const {clinicOrder,groupSummary,doctorOrderComment,orderServiceVariants,...rest}=order;return rest;}
 
 // Financial views count the clinic order once, including its single delivery charge.
 export function commercialOrdersForLab(orders=[]){

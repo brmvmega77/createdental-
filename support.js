@@ -3,6 +3,7 @@ const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let token = sessionStorage.getItem('create-dental-support-token') || '';
 let selected = '';
+const replyDrafts = new Map();
 let lastMessages = '';
 
 async function request(url, options={}) {
@@ -61,11 +62,14 @@ $('#token').addEventListener('keydown', event => { if (event.key === 'Enter') $(
 $('#threads').addEventListener('click', event => {
   const button = event.target.closest('[data-conversation]');
   if (!button) return;
+  if (selected) replyDrafts.set(selected, $('#reply').value);
   selected = button.dataset.conversation;
+  $('#reply-form').dataset.dictationPeer = selected;
+  $('#reply').value = replyDrafts.get(selected) || '';
   lastMessages = '';
   $('#chat-title').textContent = 'Диалог · ' + selected.slice(0,8);
   $('#reply').disabled = false;
-  $('#reply-form button').disabled = false;
+  $('#reply-form .primary').disabled = false;
   refresh();
 });
 $('#reply-form').addEventListener('submit', async event => {
@@ -75,8 +79,9 @@ $('#reply-form').addEventListener('submit', async event => {
   if (!selected || !text) return;
   try {
     await request('/api/support/reply', {method:'POST',body:JSON.stringify({conversation:selected,text})});
+    if (replyDrafts.get(conversation)?.trim() === text) replyDrafts.delete(conversation);
     if (selected !== conversation) return;
-    $('#reply').value = '';
+    if ($('#reply').value.trim() === text) $('#reply').value = '';
     restoreChatPosition($('#messages'));
     await refresh();
   } catch (error) { $('#chat-title').textContent = error.message; }

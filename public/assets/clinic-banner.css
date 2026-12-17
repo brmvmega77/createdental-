@@ -13,3 +13,53 @@
     display: none;
   }
 }
+
+.clinic-summary > button.clinic-receipt-open {
+  position:relative;
+  width:100%;
+  margin-top:4px;
+  min-height:46px;
+  gap:16px;
+  transition:background-color .15s;
+}
+.clinic-receipt-open::before {
+  content:"";
+  position:absolute;
+  inset:0 18px auto;
+  border-top:1px solid #eee;
+}
+.receipt-date {
+  border-inline-start:1px solid #ddd;
+  padding-inline-start:16px;
+  font-size:13px;
+  color:#626262;
+}
+.receipt-link {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-inline-start:auto;
+  font-size:13px;
+  font-weight:600;
+  white-space:nowrap;
+}
+.receipt-link [aria-hidden] {font-size:17px;line-height:1}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .receipt-link [aria-hidden] {transition:transform .18s ease}
+  .clinic-receipt-open:hover .receipt-link [aria-hidden] {transform:translateX(3px)}
+}
+@container(max-width:720px){
+  .clinic-summary > button.clinic-receipt-open {
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:4px 10px;
+    padding:12px 8px;
+  }
+  .clinic-receipt-open::before {inset-inline:8px}
+  .receipt-date {grid-column:1/-1;border:0;padding:0;font-size:12px}
+  .receipt-link {grid-area:1/2;gap:5px}
+}
+@container(max-width:330px){
+  .clinic-summary > button.clinic-receipt-open {grid-template-columns:1fr}
+  .receipt-link {grid-area:auto;margin:4px 0 0}
+}

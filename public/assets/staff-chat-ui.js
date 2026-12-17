@@ -1,7 +1,7 @@
 import {isPreviewImage,photoAttributes} from './photo-preview.js?v=2';
 import {chatReadingPosition,restoreChatPosition} from './chat-scroll.js?v=chat-latest-1';
 import {portalToken} from '../../portal-client.js?v=load-timeout-20261115-1';
-import {pathFor} from '../../routes.js?v=chief-create-1';
+import {pathFor} from '../../routes.js?v=chief-lead-route-1';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=path=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const paperclip=svg('m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9');
@@ -21,7 +21,7 @@ export function staffMessagesMarkup(messages,role){
   return `${divider}<article class="staff-bubble ${own?'is-own':''} ${own?'from-chief bubble me message-support':'from-worker bubble them message-client'}" aria-label="${escape(message.author)}">${order}${message.text?`<p>${escape(message.text)}</p>`:''}${(message.attachments||[]).map(file=>`<button type="button" class="staff-message-file" ${isPreviewImage(file)?`data-staff-image ${photoAttributes('staff',file)}`:`data-staff-file="${escape(file.id)}" data-file-name="${escape(file.name)}" aria-label="Скачать ${escape(file.name)}"`}>${paperclip}<span><strong>${escape(file.name)}</strong><small>${fileSize(file.size)}</small></span></button>`).join('')}<time datetime="${escape(message.time)}" title="${escape(valid?date.toLocaleString('ru-RU'):'')}">${escape(valid?date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—')}</time></article>`;
  }).join('');
 }
-export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
+export function createStaffChat({root,desk=()=>false,role,isActive,isPage,onNavigate,onOpenOrder,specialtyLabel=person=>person.specialty}){
  let state,token='',loading=false,refreshAgain=false,opening=0,disposed=false;
  let remountPosition=null,openingInbox=false;
  const readThrough=new Map();
@@ -81,7 +81,7 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    <div class="chat-bubbles staff-chat-log" role="log" data-last-message="${escape(state.messages.at(-1)?.id||'')}" aria-live="polite" aria-label="Сообщения" tabindex="0">
     ${earlier}${state.messages.length?staffMessagesMarkup(state.messages,role):`<p class="staff-chat-empty">${state.threadLoading?'Загрузка…':'Сообщений пока нет.'}</p>`}
    </div>
-   <form class="staff-chat-compose">
+   <form class="staff-chat-compose" data-dictation-peer="${escape(peer.id)}">
     ${context}${files}${state.progress?`<p class="staff-upload-status" role="status">${escape(state.progress)}</p>`:''}
     <div class="chat-compose chat-compose-files staff-compose-row">
      <label class="chat-attach-button staff-attach" role="button" tabindex="0" aria-label="Прикрепить файлы" title="Прикрепить файлы"><input type="file" data-staff-files multiple hidden ${disabled?'disabled':''}></label>
@@ -95,12 +95,13 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
     ${state.order?`<p>Сообщение будет связано с заказом ${escape(state.order.label)}.</p>`:''}
     ${state.error?`<p class="staff-chat-error" role="alert">${escape(state.error)}</p>`:''}
    </div>`;
+  const search=`<input class="staff-chat-search" data-staff-search type="search" placeholder="Найти сотрудника" aria-label="Поиск сотрудника" value="${escape(state.query)}">`;
   return `<div class="staff-chat-page">
     <header class="tech-heading staff-chat-heading"><div><h1>Рабочие диалоги</h1></div>
-     <input class="staff-chat-search" data-staff-search type="search" placeholder="Найти сотрудника" aria-label="Поиск сотрудника" value="${escape(state.query)}">
+     ${role==='worker'||desk()?'':search}
     </header>
     <div class="messages-layout chief-messages staff-chat-layout ${peer&&!state.mobileList?'is-thread-open':''}">
-     <aside class="contacts staff-chat-people" aria-label="Сотрудники"><div class="staff-chat-person-list">${peopleMarkup()}</div></aside>
+     <aside class="contacts staff-chat-people" aria-label="Сотрудники">${role==='worker'||desk()?search:''}<div class="staff-chat-person-list">${peopleMarkup()}</div></aside>
      <section class="conversation staff-chat-main" aria-label="Внутренняя переписка">${thread}</section>
     </div>
    </div>`;
@@ -144,7 +145,13 @@ export function createStaffChat({root,role,isActive,isPage,onNavigate,onOpenOrde
    const data=await api('conversations');if(expected!==token)return;state.conversations=data.conversations||[];state.conversations.forEach(applyReadReceipt);syncBadges();
    if(isPage()){
     const people=await api('people'+(context?'?orderId='+encodeURIComponent(context):''));if(expected!==token||context!==(state.order?.id||'')){refreshAgain=true;return}state.people=people.people||[];state.ready=true;
-    if(state.pendingPeerId){const id=state.pendingPeerId;state.pendingPeerId='';await selectPeer(id);return}
+    if(state.pendingPeerId){
+      const target=state.pendingPeerId;state.pendingPeerId='';
+      const id=target==='@chief'?peers().find(person=>person.role==='technician'&&!person.inactive)?.id:target;
+      if(id&&peers().some(person=>person.id===id))await selectPeer(id);
+      else{state.error='Собеседник недоступен';paint()}
+      return;
+    }
     const recent=state.conversations[0]?.peer.id;
     if(!state.peer&&!context&&!state.query&&recent&&!matchMedia('(max-width:760px)').matches){
       await selectPeer(recent,{mobileList:true});return;

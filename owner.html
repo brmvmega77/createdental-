@@ -3,19 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <script>
-    try {
-      const mode=localStorage.getItem('create-dental-theme');
-      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    } catch {}
-  </script>
+  <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#fbfbfb">
   <link rel="stylesheet" href="/assets/interface-controls.css?v=number-fields-1">
   <script type="module" src="/assets/interface-controls.js?v=select-label-1"></script>
   <title>Кабинет владельца — Create Dental</title>
   <link rel="icon" href="/favicon.ico?v=brand-1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=brand-1">
-  <link rel="stylesheet" href="/styles.css?v=tooth-labels-1">
+  <link rel="stylesheet" href="/styles.css?v=sidebar-center-1">
   <link rel="stylesheet" href="/orders-overrides.css?v=night-surfaces-3">
   <link rel="stylesheet" href="/assets/auth-layout.css?v=footer-gap-20261115-1">
   <link rel="stylesheet" href="/assets/mobile-cabinets.css?v=tooth-labels-1">
@@ -24,10 +19,11 @@
   <link rel="stylesheet" href="/owner.css?v=night-surfaces-3">
   <link rel="stylesheet" href="/assets/interaction-cursors.css?v=5">
   <link rel="stylesheet" href="/assets/button-sizing.css?v=1">
-  <script type="module" src="/owner.js?v=login-email-retry-1"></script>
+  <script type="module" src="/owner.js?v=light-1217"></script>
 <link rel="stylesheet" href="/assets/text-scale.css?v=1">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
-<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-focus-10">
+<link rel="stylesheet" href="/assets/auth-story.css?v=access-1">
+<script type="module" src="/assets/auth-story.js?v=light-1217"></script>
 </head>
 <body><div id="app"><div id="owner-app"><main class="owner-startup" aria-live="polite">Загрузка кабинета владельца…</main></div></div><noscript>Для работы кабинета включите JavaScript.</noscript></body>
 </html>

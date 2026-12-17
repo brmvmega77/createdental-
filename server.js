@@ -1,25 +1,33 @@
+import {withCadLoading} from './cad-loading.js';
+import {saveOrderFeedback} from './order-assistant-feedback.js';
+import {interpretOrder} from './order-assistant.js';
+import {handleDictation} from './speech/dictation.mjs';
 import {createPasswordConfirmations,passwordError,recoveryLimit} from './password-confirmation.js';
 import {felixPasswordMessage,felixPasswordDecision} from './password-telegram.js';
 import {preparePasswordChange,prepareRecovery} from './auth-data.js';
+import {publicTask,withTaskNotifications} from './task-notifications.js';
 import {cadNotifications} from './cad-notifications.js';
 import {isPreprodNotificationEmployee,preprodNotifications} from './preprod-notifications.js';
 import {cadFileRemovalReason,cadFileRemovalOverrides} from './cad-file-removal.js';
-import {orderAssignmentUpdate,skipAssignmentStages} from './order-assignment.js';
+import {orderAssignmentUpdate,skipAssignmentStages,groupCadAssignmentChanges} from './order-assignment.js';
 import {createStaffChatStore} from './staff-chat-store.js';
 import {createStaffChatPush,isStaffPushToken} from './staff-chat-push.js';
+import {sessionForKey,sessionKey} from './auth-data.js';
 import {clinicDeliverySettings,withUrgencyPrice} from './urgent-work.js';
 import {createMillingHandoff} from './milling-handoff.js';
 import {millingMailPreview,confirmedMillingMail} from './milling-mail.js';
 import {sentMailMessage,createSentMailArchive,runSentMailbox} from './sent-mail.js';
 import {orderDiskFolderPath} from './order-disk-path.js';
-import {promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
-import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation} from './lab-orders.js';
-import {chiefWorkbenches,requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
+import {availablePromoRule,promoRulesWithClients,normalizePromoCode,priceNewClinicOrder} from './promo-codes.js';
+import {projectLabSnapshot,isLabGroup,isLabWork,relatedFileOrderIds,stripLabProjection,afterProductionStep,reconcileLabOrders,isAwaitingConfirmation,productionReadyForDelivery} from './lab-orders.js';
+import {requiresDoctorCadApproval,supportsCadReview,routeForOrder,cadReadyForProduction} from './production-routes.js';
 import {samePortalValue} from './collection-concurrency.js';
 import {clientRequestConflict,hasServiceChanges,reviseOrderVariants,reviseOrderServices,reconcilePayment} from './order-revision.js';
+import {chiefWorkbenches} from './production-routes.js';
 import {assignmentChange,cadDecisionChange,workerTransitionAllowed,employeeFlowRole} from './flow-rules.js';
 import {handleChiefLeads,initializeChiefLeads} from './chief-leads.js';
 import {handlePayroll} from './payroll-api.js';
+import {deliveryStage,deliveryTrips} from './delivery-expenses.js';
 import {financeLedger,handleChiefAccounting,handleChiefFinance,handleOwner} from './owner-api.js';
 import {camCanAccept,camCanSubmitQuality,camCanSendMilling,camCanCompleteMilling,camAfterMilling} from './cam-workflow.js';
 import http from 'node:http';
@@ -30,14 +38,14 @@ import {spawn} from 'node:child_process';
 import {gzip} from 'node:zlib';
 import { timingSafeEqual,randomBytes,createHash } from 'node:crypto';
 import {createDataBackup} from './backup-data.js';
-import {onCommittedOrders,removePortalOrder,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
-import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,sessionForKey,sessionKey,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
+import {onCommittedNotices,onCommittedOrders,removePortalOrder,pendingClinicShipments,portalSnapshot,portalSnapshotFor,portalSnapshotForDatabase,replacePortalCollection,recordPortalEvent,portalClient,portalEmployee,portalPricingForClinic} from './portal-data.js';
+import {chiefMessageRecipients,validEmail,validPassword,hasAccount,createAccount,upsertWorkerAccount,updateChiefAccount,chiefAccountProfile,workerAccountProfile,updateWorkerAccount,isOwnerOnlyEmail,login,issueSession,enterClinicCabinet,enterWorkerCabinet,leaveClinicCabinet,sessionFor,revokeSession,revokeSubjectSessions,emailAvailableForEmployee} from './auth-data.js';
 import {createTelegramBridge} from './telegram-bot.js';
 import {createEmployeeTelegramBridge} from './employee-telegram-bot.js';
 import {createFinanceTelegramBridge} from './finance-telegram.js';
 import {createDiskUpload,diskFolderFiles,diskMetadata,diskDownloadUrl,deleteDiskResource,ensureDiskFolder,moveDiskResource,copyDiskResource,publishDiskResource,unpublishDiskResource} from './yandex-disk-storage.js';
-import {requiresRestorationShade,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
-import {laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
+import {implantSystems,isProstheticVariant,requiresRestorationShade,normalizeOrderShade,restorationShadeError,restorationToothConflict,restorationMaterialError,workCatalog,camMethodForOrder,rubles,orderDeadlineError,earliestDueDateForOrder,isWorkingDay,isoDateLocal,isValidIsoDate,estimateWork,resolveWorkSelection,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,siliconeKeyJaws} from './work-catalog.js';
+import {validNewOrderId,laboratoryDate,orderWorkLabel,displayOrderId} from './order-list-utils.js';
 
 await initializeChiefLeads();
 
@@ -201,7 +209,8 @@ const cadHtmlCache=new Map();
 const cadHtmlInflight=new Map();
 let cadHtmlCacheBytes=0;
 const cadHtmlCacheLimit=24*1024*1024;
-function orderDeadlineValidation(order){return orderDeadlineError(order)}
+// Intake confirms the due date already recorded for this order.
+function orderDeadlineValidation(order){return orderDeadlineError(order,order.date,{unrestricted:true})}
 function orderCatalogIsValid(order){
   const variants=Array.isArray(order?.variants)&&order.variants.length?order.variants:[{work:order?.work,workOption:order?.material}];
   return variants.length>0&&variants.every(variant=>Boolean(resolveWorkSelection(variant?.workId||variant?.work,variant?.serviceId||variant?.workOption).option));
@@ -320,6 +329,7 @@ function session(req){
     const clinic=portalClient(current.subjectId);
     if(!clinic||current.chiefVisit&&clinic.approved===false)return null;
   }
+  if(current.role==='worker'&&chiefWorkbenches.some(item=>item.id===current.subjectId)&&!current.chiefVisit)return null;
   if(current.role==='worker'&&portalEmployee(current.subjectId)?.status!=='active')return null;
   return current;
 }
@@ -446,7 +456,9 @@ async function handleCadPreview(req,res,url){
   if(!order||!file)return json(res,404,{error:'CAD-файл недоступен'});
   if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'Метод не поддерживается'});
   try{
-    const html=await readCadHtml({file}),headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors https://createdental.io https://www.createdental.io; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; frame-src 'none'; worker-src 'self' blob:"};
+    const source=await readCadHtml({file});
+    const html=url.searchParams.get('clinicProgress')==='1'?withCadLoading(source):source;
+    const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Content-Disposition':`inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors https://createdental.io https://www.createdental.io; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; frame-src 'none'; worker-src 'self' blob:"};
     res.removeHeader('X-Frame-Options');
     if(req.method==='HEAD')return res.writeHead(200,headers).end();
     res.writeHead(200,{...headers,'Content-Length':Buffer.byteLength(html,'utf8')});res.end(html);
@@ -462,37 +474,117 @@ async function readBody(req,limit=8192) {
   return JSON.parse(body || '{}');
 }
 
+function visibleTask(task,user){
+  if(user.role==='worker')return task.personalRole!=='technician'&&task.assigneeId===user.subjectId;
+  return user.role==='technician'&&(!task.personalRole||task.personalRole==='technician'&&task.assigneeId==='chief-self-'+user.subjectId);
+}
+
+function mayRemoveTask(task,user){
+  if(!visibleTask(task,user))return false;
+  if(task.personalRole)return task.personalRole===user.role;
+  // Assignments predating author tracking belong to the original chief.
+  return user.role==='technician'&&(task._notices?.author||'chief')===user.subjectId;
+}
+function taskView(task,user){
+  const view=publicTask(task);
+  if(user.role==='technician')view.canDelete=mayRemoveTask(task,user);
+  return view;
+}
 async function handleTaskUpdate(req,res,user,snapshot){
   if(!['technician','worker'].includes(user.role))return json(res,403,{error:'Доступ запрещён'});
   let value;
   try{value=await readBody(req,500000)}catch{return json(res,400,{error:'Неверные данные задач'})}
   if(!Array.isArray(value)||value.some(task=>!task||typeof task!=='object'||Array.isArray(task)))return json(res,400,{error:'Неверные данные задач'});
-  const previous=new Map(snapshot.tasks.map(task=>[task.id,task]));
-  const changed=value.filter(task=>!samePortalValue(task,previous.get(task.id)));
+  value=value.map(({canDelete,...task})=>publicTask(task));
+  const previous=new Map(snapshot.tasks.map(task=>[task.id,publicTask(task)]));
+  for(const task of value){
+    if(!previous.has(task.id)){task.status='backlog';task.completedAt=''}
+  }
+  const pending=new Map(),claimed=new Set();
+  for(const task of value){
+    const old=previous.get(task.id);
+    // Only the server can supply stored metadata, including on reassignment.
+    if(!samePortalValue(task.attachments||[],old?.attachments||[]))return json(res,403,{error:'Список вложений изменился. Обновите задачи'});
+    if(old?.attachments)task.attachments=old.attachments;else delete task.attachments;
+    if(task.pendingFiles===undefined)continue;
+    if(!Array.isArray(task.pendingFiles)||task.pendingFiles.length>20)return json(res,400,{error:'За раз можно добавить до 20 файлов'});
+    for(const id of task.pendingFiles){
+      const item=taskDraftFiles.get(id);
+      if(!item?.ready||item.owner!==uploadOwner(user)||item.expires<Date.now()||claimed.has(id))return json(res,400,{error:'Проверьте вложения и загрузите их заново'});
+      claimed.add(id);
+      if(!pending.has(task.id))pending.set(task.id,[]);
+      pending.get(task.id).push(item.file);
+    }
+    delete task.pendingFiles;
+  }
+  const changed=value.filter(task=>pending.has(task.id)||!samePortalValue(task,previous.get(task.id)));
   const stamp=new Date().toISOString();
-  if(user.role==='worker'){
+  if(value.some(task=>task._delete)){
+    const request=value[0],old=previous.get(request.id);
+    if(user.role!=='worker'||value.length!==1||!old||!mayRemoveTask(old,user)||claimed.size||portalEmployee(user.subjectId)?.status!=='active'||portalEmployee(user.subjectId)?.deleted)
+      return json(res,403,{error:'Удалить задачу может только её автор'});
+    if((request._revision??0)!==(old._revision??0))return json(res,409,{error:'Задача изменилась. Обновите страницу.'});
+    value=snapshot.tasks.filter(task=>task.id!==old.id);
+  }else if(user.role==='worker'){
     if(changed.length!==1)return json(res,403,{error:'Можно изменить только одну свою задачу'});
     const task=changed[0],old=previous.get(task.id);
-    if(!old||old.assigneeId!==user.subjectId||Object.keys({...old,...task}).some(key=>!['status','updatedAt','completedAt'].includes(key)&&!samePortalValue(old[key],task[key])))return json(res,403,{error:'Сотрудник может менять только статус своей задачи'});
+    const employee=portalEmployee(user.subjectId);
+    if(!employee||employee.deleted||employee.status!=='active'||task.assigneeId!==user.subjectId||old&&!visibleTask(old,user))return json(res,403,{error:'Можно изменить только свою задачу'});
     if(!['backlog','in_progress','review','done'].includes(task.status))return json(res,400,{error:'Неверный статус задачи'});
-    value=snapshot.tasks.map(item=>item.id===old.id?{...old,status:task.status,updatedAt:stamp,completedAt:task.status==='done'?(old.completedAt||stamp):''}:item);
+    const statusFields={status:task.status,updatedAt:stamp,completedAt:task.status==='done'?(old?.completedAt||stamp):''};
+    let updated;
+    if(!old||old.personalRole==='worker'){
+      if(task.personalRole!=='worker'||task.orderId)return json(res,403,{error:'Можно создать только личную задачу'});
+      const {title,description='',priority,dueDate=''}=task;
+      if(typeof title!=='string'||!title.trim()||typeof description!=='string'||typeof dueDate!=='string'||dueDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!Number.isFinite(Date.parse(dueDate))||new Date(dueDate).toISOString().slice(0,10)!==dueDate))return json(res,400,{error:'Проверьте заголовок и срок задачи'});
+      updated={id:task.id,_revision:old?task._revision:0,personalRole:'worker',assigneeId:employee.id,assigneeName:employee.name,createdBy:old?.createdBy||employee.name,createdAt:old?.createdAt||stamp,title:title.trim(),description:description.trim(),priority,dueDate,...statusFields};
+    }else{
+      if(Object.keys({...old,...task}).some(key=>!['status','updatedAt','completedAt'].includes(key)&&!samePortalValue(old[key],task[key])))return json(res,403,{error:'У поручения можно менять только статус'});
+      updated={...old,...statusFields};
+    }
+    value=old?snapshot.tasks.map(item=>item.id===old.id?updated:item):[updated,...snapshot.tasks];
   }else{
-    const activeEmployees=new Map(snapshot.employees.filter(employee=>employee.status==='active').map(employee=>[employee.id,employee]));
-    if(changed.some(task=>{const employee=activeEmployees.get(task.assigneeId);return !employee||task.assigneeName!==employee.name}))return json(res,403,{error:'Задачу можно назначить только активному сотруднику'});
+    const incoming=new Map(value.map(task=>[task.id,task]));
+    const selfId='chief-self-'+user.subjectId;
+    for(const old of snapshot.tasks){
+      if(!visibleTask(old,user)||mayRemoveTask(old,user))continue;
+      const item=incoming.get(old.id);
+      if(!item||item.assigneeId===selfId)return json(res,403,{error:'Удалить задачу или сделать её личной может только автор'});
+    }
+    const activeEmployees=new Map(snapshot.employees.filter(employee=>employee.status==='active'&&!employee.deleted).map(employee=>[employee.id,employee]));
+    if(changed.some(task=>{
+      const old=previous.get(task.id);
+      if(old&&!visibleTask(old,user))return true;
+      if(task.assigneeId===selfId)return false;
+      const employee=activeEmployees.get(task.assigneeId);
+      return !employee||task.assigneeName!==employee.name;
+    }))return json(res,403,{error:'Проверьте исполнителя задачи'});
     const changedIds=new Set(changed.map(task=>task.id));
     value=value.map(task=>{
       if(!changedIds.has(task.id))return previous.get(task.id);
       const old=previous.get(task.id);
+      if(task.assigneeId===selfId){
+        task.personalRole='technician';
+        task.assigneeName='Себе';
+      }else delete task.personalRole;
       return {...task,createdBy:old?.createdBy||actorName(user),createdAt:old?.createdAt||stamp,updatedAt:stamp,completedAt:task.status==='done'?(old?.completedAt||stamp):''};
     });
+    // The chief sends a replacement list containing only tasks visible on their board.
+    value.push(...snapshot.tasks.filter(task=>!visibleTask(task,user)));
   }
+  for(const task of value){
+    const old=previous.get(task.id);
+    if(old?.attachments||pending.has(task.id))task.attachments=[...(old?.attachments||[]),...(pending.get(task.id)||[])];
+  }
+  for(const id of claimed)taskDraftFiles.get(id).expires=Date.now()+uploadSessionLifetime;
   try{
-    await replacePortalCollection('tasks',value,{role:user.role,name:actorName(user)},{expectedVersion:req.headers['x-portal-version']===undefined?(snapshot.collectionVersions?.tasks||0):Number(req.headers['x-portal-version'])});
+    await replacePortalCollection('tasks',value,{role:user.role,subjectId:user.subjectId,name:actorName(user)},{expectedVersion:req.headers['x-portal-version']===undefined?(snapshot.collectionVersions?.tasks||0):Number(req.headers['x-portal-version'])});
+    for(const id of claimed)taskDraftFiles.delete(id);
     for(const task of value){
       const before=previous.get(task.id),employee=portalEmployee(task.assigneeId);
-      if(employee&&(task.assigneeId!==before?.assigneeId||task.status!==before?.status))void employeeTelegramBridge?.notifyTask?.(task,employee,before||{}).catch(error=>console.error('Employee Telegram task notification failed:',error.message));
+      if(!task.personalRole&&employee&&(task.assigneeId!==before?.assigneeId||task.status!==before?.status))void employeeTelegramBridge?.notifyTask?.(task,employee,before||{}).catch(error=>console.error('Employee Telegram task notification failed:',error.message));
     }
-    return json(res,200,{ok:true,saved:portalSnapshotFor(user.role,user.subjectId).tasks,collectionVersions:portalSnapshot().collectionVersions});
+    return json(res,200,{ok:true,saved:portalSnapshotFor(user.role,user.subjectId).tasks.filter(task=>visibleTask(task,user)).map(task=>taskView(task,user)),collectionVersions:portalSnapshot().collectionVersions});
   }catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Задачи уже изменились. Обновите страницу.'});return json(res,error.message==='invalid_collection'?400:500,{error:error.message==='invalid_collection'?'Неверные данные задач':'Не удалось сохранить задачу'})}
 }
 
@@ -510,9 +602,10 @@ const portalSectionAliases={
 const workerPriceFields=new Set(['sum','amount','price','unitPrice','servicesTotal','deliveryFee','paidAmount','paidAt','paymentStatus','paymentDueDate','prices','baseAmount','promoPrice']);
 async function portalViewForUser(user,view=''){
   const snapshot=projectLabSnapshot(await portalSnapshotForDatabase(user.role,user.subjectId,view),user.role);
+  snapshot.tasks=snapshot.tasks.filter(task=>visibleTask(task,user)).map(task=>taskView(task,user));
   if(user.role==='technician')snapshot.promoCodes=promoRulesWithClients(snapshot.promoCodes,snapshot.clients);
   if(user.role==='clinic'){
-    snapshot.clients=snapshot.clients.filter(item=>item.id===user.subjectId);
+    snapshot.clients=snapshot.clients.filter(item=>item.id===user.subjectId).map(({shortName,...client})=>client);
     snapshot.orders=snapshot.orders.filter(item=>item.clinicId===user.subjectId);
     snapshot.employees=[];
     snapshot.deliverySettings=clinicDeliverySettings(snapshot.deliverySettings,user.subjectId);
@@ -526,6 +619,11 @@ async function portalViewForUser(user,view=''){
       const details=snapshot.orderOverrides[item.id]||{};
       return employee&&[details.assignee,details.cadOperator,details.preprodTechnician,details.technician,details.frameTechnician,details.category1Technician,details.painter,details.ceramicist].includes(employee.originalName);
     });
+    for(const order of snapshot.orders){
+      const clinic=portalClient(order.clinicId);
+      if(clinic?.shortName)order.clinicShortName=clinic.shortName;
+      if(clinic?.name)order.clinic=clinic.name;
+    }
     snapshot.clients=[];
     snapshot.employees=employee?[employee]:[];
     snapshot.orderOverrides=Object.fromEntries(Object.entries(snapshot.orderOverrides).filter(([id])=>snapshot.orders.some(order=>order.id===id)));
@@ -544,13 +642,14 @@ async function portalViewForUser(user,view=''){
 function chiefOrderInput(draft,snapshot){
   const clinic=snapshot.clients.find(item=>item.id===draft?.clinicId&&!item.deleted&&item.approved!==false);
   if(!clinic)throw new Error('Выберите действующую клинику');
-  if(!/^CD-[A-Z0-9]+-[A-F0-9]{8}$/.test(draft.id))throw new Error('Неверный номер заказа');
+  if(!validNewOrderId(draft.id))throw new Error('Неверный номер заказа');
   if(!draft.patient?.trim()||!['digital','analog'].includes(draft.productionType))throw new Error('Укажите пациента и тип заказа');
   if(!Array.isArray(draft.variants)||!draft.variants.length||draft.variants.length>10)throw new Error('Добавьте от 1 до 10 услуг');
   const variants=draft.variants.map(line=>{
     if(!line||!Array.isArray(line.selectedTeeth)||!line.selectedTeeth.every(tooth=>Number.isInteger(tooth)&&tooth>=11&&tooth<=48&&tooth%10>=1&&tooth%10<=8))throw new Error('Проверьте выбранные зубы');
     if(line.units!=null&&(!Number.isSafeInteger(line.units)||line.units<1))throw new Error('Проверьте количество единиц');
-    return {work:line.work,workOption:line.workOption,toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
+    if(line.implantSystem&&(!isProstheticVariant({work:line.work,workOption:line.workOption})||!implantSystems.includes(line.implantSystem)))throw new Error('Выберите систему имплантатов из списка для позиции протетики');
+    return {work:line.work,workOption:line.workOption,...(line.implantSystem?{implantSystem:line.implantSystem}:{}),toothMode:line.toothMode,selectedTeeth:line.selectedTeeth,bridgeRanges:line.bridgeRanges||[],
       ...(line.unitPrice!=null?{unitPrice:line.unitPrice}:{}),...(line.units!=null?{units:line.units}:{}),...(line.restorationMaterial?{restorationMaterial:line.restorationMaterial}:{})};
   });
   if(typeof draft.date!=='string')throw new Error('Укажите корректную дату срока');
@@ -559,7 +658,7 @@ function chiefOrderInput(draft,snapshot){
   if(typeof orderDay!=='string'||!isValidIsoDate(orderDay))throw new Error('Укажите корректную дату создания заказа');
   // The form provides a calendar day. Noon keeps historical dates on the same day in Moscow and UTC.
   const createdAt=orderDay===today?now.toISOString():new Date(orderDay+'T12:00:00+03:00').toISOString();
-  const rule=snapshot.promoCodes?.find(rule=>rule.active!==false&&rule.code===clinic.promoCode);
+  const rule=availablePromoRule(snapshot.promoCodes,clinic.promoCode,snapshot.orders);
   const selection=reviseOrderVariants({},variants,{deliverySettings:snapshot.deliverySettings,promoPrices:rule?.prices,allowUnitPriceEdits:true});
   return {...selection,promoCode:rule?.code||'',id:draft.id,patient:draft.patient.trim(),clinicId:clinic.id,clinic:clinic.name,doctorId:draft.doctorId||'',
     birth:draft.birth||'',date:draft.date,shade:draft.shade,comment:draft.comment||'',productionType:draft.productionType,
@@ -569,6 +668,20 @@ function chiefOrderInput(draft,snapshot){
 async function handlePortal(req,res,url){
   const user=session(req);
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(req.method==='GET'&&url.pathname==='/api/portal/task-avatars'){
+    if(user.role!=='worker')return json(res,403,{error:'Доступ запрещён'});
+    const chiefs=new Map(chiefMessageRecipients().map(person=>[person.id,person.avatar]));
+    const avatars=new Map(),authors=[];
+    for(const task of portalSnapshotFor('worker',user.subjectId).tasks){
+      if(task.personalRole||!visibleTask(task,user))continue;
+      const author=task._notices?.author||'chief',avatar=chiefs.get(author);
+      if(!avatar)continue;
+      avatars.set(author,avatar);
+      authors.push([task.id,author]);
+    }
+    res.setHeader('Cache-Control','private, no-store');
+    return json(res,200,{authors,avatars:Object.fromEntries(avatars)});
+  }
   if(url.pathname==='/api/portal/clinic-pricing'){
     if(user.role!=='clinic')return json(res,403,{error:'Доступ запрещён'});
     if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
@@ -585,6 +698,7 @@ async function handlePortal(req,res,url){
   if(req.method==='GET'){
     const section=portalSectionAliases[key];
     if(section==='promoCodes'&&user.role!=='technician')return json(res,403,{error:'Доступ запрещён'});
+    if(section==='tasks')return json(res,200,{tasks:snapshot.tasks,taskVersion:snapshot.collectionVersions?.tasks||0,user:publicUser(user)});
     if(section)return json(res,200,{[section]:snapshot[section]??(section==='orderOverrides'?{}:[]),user:publicUser(user)});
   }
   const chiefCreate=req.method==='POST'&&key==='orders';
@@ -603,7 +717,16 @@ async function handlePortal(req,res,url){
     if(user.role==='clinic'||chiefCreate){
       if(key==='clients'){
         if(!Array.isArray(value)||value.length!==1||value[0].id!==user.subjectId)return json(res,403,{error:'Доступ запрещён'});
-        const allowed=new Set(['name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','cadApprovalMinUnits','promoCode','_revision']);
+        // Profile preferences are descriptive only. Login and pricing remain separate.
+        const preferences=['contactEmail','deliveryPreference','paymentTerms','accessManager','securityPhone','securityNotes'];
+        for(const key of preferences){
+          if(!Object.hasOwn(value[0],key))continue;
+          const text=value[0][key];
+          if(typeof text!=='string'||text.length>(key==='securityNotes'?2000:300)||/[<>]/.test(text)){
+            return json(res,400,{error:'Проверьте длину и символы в данных клиники'});
+          }
+        }
+        const allowed=new Set([...preferences,'name','country','inn','city','address','phone','email','contact','contactPosition','contactPhone','workHours','labNotes','logo','doctors','doctorsRevision','clinicHiddenDoctorIds','doctorCadApproval','cadApprovalMinUnits','promoCode','_revision']);
         const changes=Object.fromEntries(Object.entries(value[0]).filter(([key])=>allowed.has(key)));
         if(Object.hasOwn(changes,'promoCode')){
           const code=normalizePromoCode(changes.promoCode),previous=snapshot.clients.find(item=>item.id===user.subjectId);
@@ -616,14 +739,14 @@ async function handlePortal(req,res,url){
         const existing=new Set(snapshot.orders.map(item=>item.id));
         const additions=value.filter(item=>!existing.has(item.id));
         if(!additions.length||additions.length>20||(!chiefCreate&&value.length!==snapshot.orders.filter(item=>item.clinicId===user.subjectId&&!isLabWork(item)).length+additions.length)||additions.some(item=>item.clinicId!==orderClinicId||snapshot.orders.some(existingOrder=>existingOrder.id===item.id)))return json(res,403,{error:'Можно добавить до 20 своих заказов за один раз'});
+        if(additions.some(order=>/^CD-[^-]+-/i.test(order.id)&&!validNewOrderId(order.id)))return json(res,400,{error:'Неверный номер заказа. Обновите страницу.'});
         if(additions.some(order=>!orderCatalogIsValid(order)))return json(res,400,{error:'Выберите услугу из актуального прайса'});
         for(const order of additions){
           const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material}];
-          if((chiefCreate||variants.some(requiresRestorationShade))&&(typeof order.shade!=='string'||!order.shade.trim()))return json(res,400,{error:'Выберите цвет / оттенок или укажите «Не требуется».'});
-          const issue=(!chiefCreate&&restorationToothConflict(variants))||restorationMaterialError(variants);
+          const issue=restorationShadeError(variants,order.shade)||(!chiefCreate&&restorationToothConflict(variants))||restorationMaterialError(variants);
           if(issue)return json(res,400,{error:issue});
         }
-        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate})).find(Boolean);
+        const prostheticIssue=additions.map(order=>prostheticSelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,implantSystem:order.implantSystem,selectedTeeth:order.teeth||[]}],{requireTeeth:true,requireSystem:!chiefCreate,requireRestoration:true})).find(Boolean);
         if(prostheticIssue)return json(res,400,{error:prostheticIssue});
         const siliconeKeyIssue=additions.map(order=>siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}])).find(Boolean);
         if(siliconeKeyIssue)return json(res,400,{error:siliconeKeyIssue});
@@ -656,7 +779,7 @@ async function handlePortal(req,res,url){
           }
         }
         const normalizedAdditions=additions.map(raw=>{
-          const order=stripLabProjection(raw);order.shade=typeof order.shade==='string'?order.shade.trim():'';delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
+          const order=stripLabProjection(raw);order.shade=normalizeOrderShade(order.variants?.length?order.variants:[{work:order.work,workOption:order.material}],order.shade);delete order.draftUploadIds;delete order.deadlineOverride;delete order.urgency;if(order.urgent===true){order.status='Новый';delete order.stage;delete order.acceptedAt;delete order.confirmedAt;delete order.urgencyDecision;}delete order.parentOrderId;delete order.labWorkIds;delete order.serviceKey;if(order.variants)order.variants=order.variants.map(v=>{const copy={...v};delete copy.labWorkId;return copy;});
           if(chiefCreate)order.deadlineOverride=true;
           const priced=chiefCreate?order:priceNewClinicOrder(order,snapshot.clients.find(clinic=>clinic.id===orderClinicId),snapshot.promoCodes,snapshot.deliverySettings);
           if(priced.variants.some(variant=>isSiliconeKeySelection(variant.work,variant.workOption))){
@@ -740,8 +863,14 @@ async function handlePortal(req,res,url){
       if(assignmentViolation)return json(res,409,{error:'Сначала подтвердите CAD врачом и переведите заказ на этап «Приём / Доставка». Каркасиста и красильщика можно назначить только после этого'});
       const finalQualityBypass=[...ids].find(id=>{
         const old=snapshot.orderOverrides[id]||{},next=value[id];
-        const child=snapshot.orders.some(order=>order.id===id&&isLabWork(order));
+        const order=snapshot.orders.find(order=>order.id===id),child=isLabWork(order);
         if(!next||next.stage!==(child?'Работа принята':'В доставке')||old.stage===next.stage)return false;
+        if(order&&!routeForOrder(order).flow.includes('quality')){
+          const kind=old.qualityRequest?.kind,approvedAt=next[`${kind}QualityApprovedAt`];
+          if(old.stage!=='Контроль качества'||!['cad','preprod','cam','category1','esthetic'].includes(kind)||!approvedAt||approvedAt===old[`${kind}QualityApprovedAt`])return true;
+          const expected=afterProductionStep(order,kind,approvedAt);
+          return next.stage!==expected.stage||Boolean(next.qualityRequest)||next.completedAt!==expected.completedAt;
+        }
         return old.stage!=='Контроль качества'||old.qualityRequest?.kind!=='final'||!next.finalQualityApprovedAt||next.finalQualityApprovedAt===old.finalQualityApprovedAt;
       });
       if(finalQualityBypass)return json(res,409,{error:'Сначала отдельно подтвердите финальную ОТК. Приёмка работы эстетиста не переводит заказ на доставку.'});
@@ -754,7 +883,7 @@ async function handlePortal(req,res,url){
       const acceptanceDeadlineViolation=[...ids].map(id=>{
         const old=snapshot.orderOverrides[id]||{},next=value[id]||{},order=snapshot.orders.find(item=>item.id===id),oldStage=old.stage||'Ожидает распределения';
         if(!order||!['Черновик из Telegram','Ожидает распределения','Ожидает подтверждения'].includes(oldStage)||next.stage!=='Подготовка')return '';
-        return orderDeadlineValidation({...order,acceptedAt:new Date()});
+        return orderDeadlineValidation(order);
       }).find(Boolean);
       if(acceptanceDeadlineViolation)return json(res,409,{error:acceptanceDeadlineViolation});
       if([...ids].some(id=>snapshot.orderOverrides[id]?.stage==='Контроль качества'&&!snapshot.orderOverrides[id].qualityRequest?.kind&&value[id]&&(value[id].stage!=='Контроль качества'||value[id].qualityRequest?.kind)))return json(res,409,{error:'Этап ОТК не определён. Верните заказ на конкретный этап доработки.'});
@@ -786,6 +915,11 @@ async function handlePortal(req,res,url){
       value=normalizedOverrides;
     }
     if(user.role==='technician'&&key==='clients'&&Array.isArray(value)){
+      for(const client of value){
+        if(!Object.hasOwn(client||{},'shortName'))continue;
+        if(typeof client.shortName!=='string'||client.shortName.trim().length>40||/[<>]/.test(client.shortName))return json(res,400,{error:'Короткое название должно содержать до 40 символов без угловых скобок'});
+        client.shortName=client.shortName.trim();
+      }
       const invalidPromo=value.some(client=>{
         const previous=snapshot.clients.find(item=>item.id===client?.id),code=normalizePromoCode(Object.hasOwn(client||{},'promoCode')?client.promoCode:previous?.promoCode);
         return !client?.deleted&&code&&code!==normalizePromoCode(previous?.promoCode)&&!snapshot.promoCodes?.some(rule=>rule.active!==false&&normalizePromoCode(rule.code)===code);
@@ -798,6 +932,7 @@ async function handlePortal(req,res,url){
         return client?{...client,promoCode:normalizePromoCode(Object.hasOwn(client,'promoCode')?client.promoCode:previous?.promoCode),...(previous?.logo&&!Object.hasOwn(client,'logo')?{logo:previous.logo}:{})}:client;
       });
     }
+    if(key==='employees'&&Array.isArray(value)&&value.some(employee=>chiefWorkbenches.some(chief=>chief.id===employee?.id||chief.originalName===employee?.originalName||chief.originalName===employee?.name)))return json(res,400,{error:'Этот исполнитель зарезервирован для главного техника'});
     if(user.role==='technician'&&key==='employees'&&Array.isArray(value)&&value.some(employee=>employee.email&&!emailAvailableForEmployee(employee.email,employee.id)))return json(res,409,{error:'Email сотрудника уже используется другим входом'});
     if(!chiefCreate&&user.role==='technician'&&key==='orders'&&Array.isArray(value)){
       value=value.map(stripLabProjection);
@@ -805,6 +940,7 @@ async function handlePortal(req,res,url){
       try{value=value.map(order=>{
         const before=snapshot.orders.find(item=>item.id===order.id);
         if(!before){
+          if(/^CD-[^-]+-/i.test(order.id)&&!validNewOrderId(order.id))throw new Error('Неверный номер заказа');
           if(!order.date)return order;
           const issue=orderDeadlineError(order,order.date,{unrestricted:true});
           if(issue)throw new Error(issue);
@@ -814,6 +950,12 @@ async function handlePortal(req,res,url){
         if(before.parentOrderId!==order.parentOrderId||before.serviceKey!==order.serviceKey||JSON.stringify(before.labWorkIds)!==JSON.stringify(order.labWorkIds))throw new Error('Связь производственной работы с заказом изменять нельзя');
         const updated=order.variants?reconcilePayment(before,{...order,...reviseOrderVariants(before,order.variants,{allowUnitPriceEdits:true,deliverySettings:isLabWork(before)?{freeThreshold:0,fee:0}:snapshot.deliverySettings,promoPrices:promo?.prices||{}})}):order;
         const serviceChanged=!samePortalValue(before.variants||[],updated.variants||[]);
+        if(serviceChanged||updated.shade!==before.shade){
+          const variants=updated.variants?.length?updated.variants:[{work:updated.work,workOption:updated.material}];
+          const issue=restorationShadeError(variants,updated.shade);
+          if(issue)throw new Error(issue);
+          updated.shade=normalizeOrderShade(variants,updated.shade);
+        }
         const manualDeadline=updated.date!==before.date||updated.deadlineOverride===true&&before.deadlineOverride!==true;
         if(manualDeadline||serviceChanged){
           const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
@@ -827,8 +969,9 @@ async function handlePortal(req,res,url){
         const grouped=reconcileLabOrders({...snapshot,orders:value},snapshot,'orders');
         for(const order of grouped.orders.filter(item=>!isLabWork(item))){
           const before=snapshot.orders.find(item=>item.id===order.id);
-          if(before&&samePortalValue(before.variants||[],order.variants||[]))continue;
-          const issue=siliconeKeySelectionError(order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}]);
+          if(before&&samePortalValue(before.variants||[],order.variants||[])&&before.shade===order.shade)continue;
+          const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material,selectedTeeth:order.teeth||[]}];
+          const issue=restorationShadeError(variants,order.shade)||prostheticSelectionError(variants,{requireRestoration:true})||siliconeKeySelectionError(variants);
           if(issue)throw new Error(issue);
         }
       }catch(error){return json(res,400,{error:error.message})}
@@ -870,7 +1013,7 @@ async function handlePortal(req,res,url){
         const created=await Promise.allSettled(newOrders.map(order=>ensurePublicOrderFolder(order.id)));
         const failed=created.find(result=>result.status==='rejected');
         if(failed){
-          for(const order of newOrders)await removePortalOrder(order.id,{role:user.role,name:actorName(user)});
+          for(const order of newOrders)await removePortalOrder(order.id,{role:user.role,name:actorName(user)},{failedCreation:true});
           // Patient folders are shared by sibling orders. Keep the folder if
           // one order creation fails and let the next upload reuse it.
           for(const order of newOrders)publicOrderFolderLinks.delete(order.id);
@@ -979,7 +1122,9 @@ async function handleClientRequestCreate(req,res,url){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(`${date}T00:00:00`)))return json(res,400,{error:'Укажите новый срок'});
       changes={date:date.split('-').reverse().join('.')};requestType='deadline';summary=`Новый срок: ${changes.date}`;
     }else if(field==='shade'){
-      const shade=cleanRequestText(value,80);if(!shade)return json(res,400,{error:'Укажите цвет'});changes={shade};summary=`Цвет: ${shade}`;
+      const variants=order.variants?.length?order.variants:[{work:order.work,workOption:order.material}];
+      const shade=normalizeOrderShade(variants,cleanRequestText(value,80)),issue=restorationShadeError(variants,shade);
+      if(issue)return json(res,400,{error:issue});changes={shade};summary=`Цвет: ${shade}`;
     }else if(field==='comment'){
       const comment=cleanRequestText(value);if(comment.length<3)return json(res,400,{error:'Введите новый комментарий'});changes={comment};summary='Изменение комментария к заказу';
     }else return json(res,400,{error:'Выберите, что нужно изменить'});
@@ -987,6 +1132,8 @@ async function handleClientRequestCreate(req,res,url){
   if(type==='edit'&&['teeth','mode','service'].includes(body.field)){
     const promoRule=snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode);
     try{changes=reviseOrderServices(order,changes,{variantIndex:body.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:promoRule?.prices||{}})}catch(error){return json(res,400,{error:error.message})}
+    const issue=prostheticSelectionError(changes.variants,{requireRestoration:true});
+    if(issue)return json(res,400,{error:issue});
   }
   if(changes.date||changes.variants){const issue=orderDeadlineError({...order,...changes},changes.date||order.date,{referenceDate:new Date(),notBefore:new Date(),unrestricted:order.urgent===true});if(issue)return json(res,400,{error:issue});}
   if(snapshot.clientRequests.some(item=>item.orderId===order.id&&item.type===requestType&&item.status==='pending'))return json(res,409,{error:requestType==='cancel'?'Запрос на отмену уже ожидает решения':requestType==='deadline'?'Запрос на изменение срока уже ожидает решения':'По заказу уже есть правка, ожидающая решения'});
@@ -1046,6 +1193,12 @@ async function reviewClientRequest(req,res,user,requestId,decision){
         const changes=Object.fromEntries(Object.entries(request.changes||{}).filter(([key])=>allowed.has(key)));
         if(!changes.variants&&['work','material','teeth','toothMode'].some(key=>Object.hasOwn(changes,key))){const revised=reviseOrderServices(order,changes,{variantIndex:request.variantIndex??decisionBody.variantIndex,deliverySettings:snapshot.deliverySettings,promoPrices:snapshot.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices||{}});Object.assign(changes,revised);}
         const updated=reconcilePayment(order,withUrgencyPrice({...order,...changes,id:order.id,clinicId:order.clinicId,createdAt:order.createdAt,updatedAt:reviewedAt}));
+        if(hasServiceChanges(changes)||Object.hasOwn(changes,'shade')){
+          const variants=updated.variants?.length?updated.variants:[{work:updated.work,workOption:updated.material,selectedTeeth:updated.teeth||[]}];
+          const issue=restorationShadeError(variants,updated.shade)||prostheticSelectionError(variants,{requireRestoration:true});
+          if(issue)return json(res,400,{error:issue});
+          updated.shade=normalizeOrderShade(variants,updated.shade);
+        }
         if(changes.date||hasServiceChanges(changes)){
           const issue=orderDeadlineError(updated,updated.date,{unrestricted:true});
           if(issue)return json(res,400,{error:issue});
@@ -1500,8 +1653,46 @@ async function cleanupClinicDraftUploads(){
     finally{clinicDraftBusy.delete(item.id)}
   }
 }
+const taskDraftFiles=new Map();
+const taskDiskPath=file=>'/Задачи/'+file.id+'-'+file.name;
+async function handleTaskFile(req,res,url,user){
+  if(!['technician','worker'].includes(user.role))return json(res,403,{error:'Доступ запрещён'});
+  const token=readIntegrationSecret('yandexDiskToken');
+  const id=url.pathname.split('/').pop();
+  if(req.method==='GET'){
+    const task=portalSnapshot().tasks.find(t=>t.id===url.searchParams.get('task'));
+    const file=task&&visibleTask(task,user)&&task.attachments?.find(f=>f.id===id);
+    if(!file)return json(res,404,{error:'Файл не найден'});
+    return streamDiskRecord(res,{...file,storage:'yandex-disk',diskPath:taskDiskPath(file)});
+  }
+  if(req.method!=='POST')return json(res,405,{error:'Метод недоступен'});
+  if(!token)return json(res,503,{error:'Яндекс Диск не подключён'});
+  if(id==='init'){
+    let info;
+    try{
+      const body=await readBody(req,4000);
+      info=validateUploadDescription({name:body.name,size:body.size});
+    }catch(error){return json(res,400,{error:error.message})}
+    if(info.size>maximumAttachmentSize)return json(res,413,{error:'Максимум 200 МБ на файл'});
+    const file={id:randomBytes(18).toString('hex'),name:info.name,type:info.type,size:info.size};
+    const upload=await createDiskUpload(token,taskDiskPath(file));
+    taskDraftFiles.set(file.id,{file,owner:uploadOwner(user),expires:Date.now()+uploadSessionLifetime});
+    return json(res,200,{id:file.id,href:upload.href,method:upload.method});
+  }
+  const item=taskDraftFiles.get(id);
+  if(!item||item.owner!==uploadOwner(user)||item.expires<Date.now())return json(res,404,{error:'Загрузите файл заново'});
+  const meta=await diskMetadata(token,taskDiskPath(item.file));
+  if(meta.size!==item.file.size||meta.antivirus_status==='infected')return json(res,400,{error:'Файл не прошёл проверку на Диске'});
+  item.ready=true;
+  return json(res,200,{ok:true});
+}
+
 async function handleUploads(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(url.pathname.startsWith('/api/uploads/task/')){
+    try{return await handleTaskFile(req,res,url,user)}
+    catch{if(res.headersSent)return res.destroy();return json(res,502,{error:'Яндекс Диск недоступен. Повторите попытку'})}
+  }
   if(req.method==='POST'&&url.pathname==='/api/uploads/init'){
     let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные файла'})}
     let description;try{description=validateUploadDescription({name:body.name,size:body.size,type:body.type,purpose:body.purpose||(body.target==='message'?'message-file':'order-file')})}catch(error){return json(res,error.message.includes('200 МБ')?413:400,{error:error.message})}
@@ -1598,12 +1789,19 @@ async function handleOrderFiles(req,res,url){
     if(req.method==='GET'){
       let folderUrl='';
       const snapshot=portalSnapshot(),fileIds=relatedFileOrderIds(order,snapshot.orders,{all:user.role!=='worker'}),approved=approvedWorkerCadFile(user,order,snapshot);
+      const cadEmployee=user.role==='worker'?portalEmployee(user.subjectId):null;
+      if(order.parentOrderId&&isCadOperatorEmployee(cadEmployee)){
+        for(const sibling of snapshot.orders.filter(item=>item.parentOrderId===order.parentOrderId)){
+          const detail=snapshot.orderOverrides[sibling.id]||{};
+          if((detail.cadOperator||detail.assignee)===cadEmployee.originalName&&!fileIds.includes(sibling.id))fileIds.push(sibling.id);
+        }
+      }
       if(approved&&!fileIds.includes(approved.orderId))fileIds.push(approved.orderId);
       for(const id of fileIds)try{await ensureOrderFilesOnDisk(id)}catch(error){console.error('Order file migration failed:',error.message)}
       try{folderUrl=await ensurePublicOrderFolder(order.parentOrderId||orderId)}catch(error){console.error('Yandex Disk folder publication failed:',error.message)}
       const rawFiles=[...new Map(fileIds.flatMap(id=>(orderFiles[id]||[]).filter(file=>canAccessOrderFile(user,{orderId:id,file},snapshot))).map(file=>[file.id,file])).values()];
       for(const file of rawFiles.filter(item=>item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html'))void readCadHtml({file}).catch(error=>console.error('CAD prefetch failed:',error.message));
-      const visibleFiles=rawFiles.map(file=>{const {id,name,size,type,uploadedAt,uploadedBy,purpose}=file,ownerId=fileIds.find(key=>(orderFiles[key]||[]).some(item=>item.id===id)),owner=snapshot.orders.find(item=>item.id===ownerId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;return {id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file',canDeleteCad:!cadFileRemovalReason(user,owner,file,snapshot,employee,isCadOperatorEmployee(employee))};});
+      const visibleFiles=rawFiles.map(file=>{const {id,name,size,type,uploadedAt,uploadedBy,purpose}=file,ownerId=fileIds.find(key=>(orderFiles[key]||[]).some(item=>item.id===id)),owner=snapshot.orders.find(item=>item.id===ownerId),employee=user.role==='worker'?portalEmployee(user.subjectId):null;return {id,name,size,type,uploadedAt,uploadedBy,purpose:purpose||'order-file',submitOrderId:purpose==='cad-review'&&isCadOperatorEmployee(employee)&&(snapshot.orderOverrides[ownerId]?.cadOperator||snapshot.orderOverrides[ownerId]?.assignee)===employee.originalName&&snapshot.orderOverrides[ownerId]?.stage==='Моделирование'?ownerId:undefined,canDeleteCad:!cadFileRemovalReason(user,owner,file,snapshot,employee,isCadOperatorEmployee(employee))};});
       return json(res,200,{folderUrl,files:visibleFiles});
     }
     if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
@@ -1673,10 +1871,10 @@ async function handleOrderConfirmation(req,res,url){
  const works=isLabGroup(order)?snapshot.orders.filter(item=>item.parentOrderId===id):[order];
  const pending=works.filter(item=>isAwaitingConfirmation(snapshot.orderOverrides[item.id]));
  if(!pending.length)return json(res,200,{ok:true,alreadyConfirmed:true});
- for(const work of pending){const issue=orderDeadlineValidation({...work,acceptedAt:new Date()});if(issue)return json(res,409,{error:issue});}
+ for(const work of pending){const issue=orderDeadlineValidation(work);if(issue)return json(res,409,{error:issue});}
  const at=new Date().toISOString(),overrides={...snapshot.orderOverrides};
- for(const work of pending)overrides[work.id]={...overrides[work.id],stage:'Подготовка',confirmedAt:at};
- overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{}),...(!isLabGroup(order)?{stage:'Подготовка'}:{})};
+ for(const work of pending)overrides[work.id]={...overrides[work.id],...afterProductionStep(work,'intake',at),confirmedAt:at};
+ overrides[id]={...overrides[id],confirmedAt:at,...(order.urgent?{urgencyDecision:{status:'approved',date:order.date,requestedDate:order.urgency?.requestedDate||order.date,at,by:actorName(user)}}:{})};
  try{
   await replacePortalCollection('orderOverrides',overrides,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
   return json(res,200,{ok:true});
@@ -1688,23 +1886,22 @@ async function handleGroupCadAssignment(req,res,url){
  if(user.role!=='technician')return json(res,403,{error:'Назначать CAD-оператора может только главный техник'});
  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
  let body;try{body=await readBody(req,4000)}catch{return json(res,400,{error:'Неверные данные назначения'})}
- if(typeof body?.name!=='string')return json(res,400,{error:'Выберите CAD-оператора'});
+ const role=url.pathname.endsWith('/group-cad')?'cad':body?.role;
+ if(!['cad','preprod','frame','category1','painter'].includes(role))return json(res,400,{error:'Выберите специализацию'});
+ if(typeof body?.name!=='string')return json(res,400,{error:'Выберите специалиста'});
  const name=body.name,snapshot=portalSnapshot(),id=url.pathname.split('/')[3],parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Главный заказ не найден'});
- if(name&&!snapshot.employees.some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
- const works=parent.labWorkIds.map(workId=>snapshot.orders.find(o=>o.id===workId&&o.parentOrderId===id));
- if(works.some(work=>!work))return json(res,409,{error:'Состав заказа изменился. Обновите страницу.'});
+ if(role==='cad'&&name&&![...snapshot.employees,...chiefWorkbenches].some(e=>e.originalName===name&&e.status==='active'&&!e.deleted&&isCadOperatorEmployee(e)))return json(res,400,{error:'CAD-оператор недоступен'});
  if(['Отменён','Принято доктором','В доставке','Работа принята'].includes(snapshot.orderOverrides[id]?.stage))return json(res,409,{error:'Заказ уже завершён или отменён'});
- const next={...snapshot.orderOverrides};
  try{
-  for(const work of works){
-   const old=next[work.id]||{};
-   if((old.cadOperator||'')===name)continue;
-   next[work.id]=routeForOrder(work).roles.includes('cad')?assignmentChange(old,{...old,cadOperator:name},work):{...old,cadOperator:name};
-  }
-  await replacePortalCollection('orderOverrides',next,{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
-  return json(res,200,{ok:true,count:works.length,orderOverrides:(await portalViewForUser(user)).orderOverrides});
- }catch(error){return json(res,409,{error:error.message==='collection_conflict'?'Заказ изменился. Обновите страницу и повторите назначение.':'CAD-оператора можно менять на CAD-этапе; во время согласования и ОТК назначение заблокировано.'});}
+  const {changes,count}=groupCadAssignmentChanges(snapshot,parent,name,role,body.revisions);
+  if(Object.keys(changes).length)await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,...changes},{role:user.role,name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+  return json(res,200,{ok:true,count,orderOverrides:(await portalViewForUser(user)).orderOverrides});
+ }catch(error){
+  if(error.status)return json(res,error.status,{error:error.message});
+  if(error.message==='collection_conflict')return json(res,409,{error:'Заказ изменился. Обновите страницу и повторите назначение.'});
+  return json(res,500,{error:'Не удалось сохранить назначение специалиста.'});
+ }
 }
 
 async function handleGroupDelivery(req,res,url){
@@ -1714,7 +1911,7 @@ async function handleGroupDelivery(req,res,url){
  const id=url.pathname.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/delivery$/)?.[1],snapshot=portalSnapshot(),parent=snapshot.orders.find(o=>o.id===id);
  if(!isLabGroup(parent))return json(res,404,{error:'Заказ не найден'});
  if(snapshot.orderOverrides[id]?.groupDeliveryAt)return json(res,200,{ok:true});
- if(!parent.labWorkIds.every(id=>snapshot.orderOverrides[id]?.finalQualityApprovedAt&&['Работа принята','В доставке','Принято доктором'].includes(snapshot.orderOverrides[id].stage)))return json(res,409,{error:'Сначала завершите все работы и подтвердите финальную ОТК каждой услуги'});
+ if(!parent.labWorkIds.every(id=>productionReadyForDelivery(snapshot.orders.find(work=>work.id===id),snapshot.orderOverrides[id]||{})))return json(res,409,{error:'Сначала завершите все работы и подтвердите финальную ОТК там, где она включена в маршруте'});
  try{await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:{...snapshot.orderOverrides[id],groupDeliveryAt:new Date().toISOString()}},{role:'technician',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});return json(res,200,{ok:true});}
  catch(error){return json(res,error.message==='collection_conflict'?409:500,{error:'Данные изменились. Обновите страницу и повторите действие.'});}
 }
@@ -1746,7 +1943,7 @@ async function handleOrderAssignment(req,res,url){
 }
 
 function camMillingActorOrder(snapshot,id,actor){
- const employee=snapshot.employees.find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
+ const employee=[...snapshot.employees,...chiefWorkbenches].find(item=>item.id===actor.employeeId&&item.status==='active'&&!item.deleted);
  const order=snapshot.orders.find(item=>item.id===id),detail=snapshot.orderOverrides[id]||{};
  if(!employee||employeeFlowRole(employee)!=='cam'||!order||(detail.frameTechnician||detail.technician)!==employee.originalName)throw Object.assign(new Error('Действие доступно только назначенному CAM-оператору'),{status:403});
  return {employee,order:{...order,...detail},detail};
@@ -1818,19 +2015,21 @@ async function handleCadReview(req,res,url){
   if(isLabGroup(order))return json(res,409,{error:'Выберите CAD конкретной услуги в общем заказе'});
   let body;try{body=await readBody(req,12000)}catch{return json(res,400,{error:'Неверные данные'})}
   if(body.action==='submit'){
-    if(hasSiblingCad(order,snapshot))return json(res,409,{error:'Для пациента уже отправлен CAD. Используйте один CAD на весь заказ'});
     const employee=user.role==='worker'?portalEmployee(user.subjectId):null;
     if(!employee||!isCadOperatorEmployee(employee)||(details.cadOperator||details.assignee)!==employee.originalName)return json(res,403,{error:'CAD может отправить только назначенный CAD оператор'});
+    if(details.cadReview?.status==='pending'&&details.cadReview.fileId===body.fileId)return json(res,200,{ok:true,orderOverride:details});
+    if(cadProductionSiblings(order,snapshot).some(item=>{const review=snapshot.orderOverrides[item.id]?.cadReview;return review?.fileId&&!review.sharedFrom&&['pending','approved'].includes(review.status)}))return json(res,409,{error:'Общая модель уже передана на согласование'});
+    if(details.cadReview?.status==='returned'&&details.cadReview.fileId===body.fileId)return json(res,409,{error:'Загрузите исправленную версию CAD'});
     if(details.stage!=='Моделирование')return json(res,409,{error:'CAD можно отправить только на этапе «Моделирование»'});
     const file=(orderFiles[orderId]||[]).find(item=>item.id===String(body.fileId||'')&&item.purpose==='cad-review'&&path.extname(item.name).toLowerCase()==='.html');
     if(!file)return json(res,404,{error:'CAD HTML не найден'});
     const review={status:'pending',fileId:file.id,fileName:file.name,sentAt:now,sentBy:employee.name,employeeId:employee.id,revision:Math.max(Number(details.cadReview?.revision)||0,Number(details.cadRevision)||0)+1,comment:''};
     const next={...snapshot.orderOverrides,[orderId]:{...details,stage:'Контроль качества',cadOperatorStatus:'ОТК',qualityRequest:{kind:'cad',employeeId:user.subjectId,requestedBy:employee.originalName,requestedByName:employee.name,requestedAt:now,next:order.doctorCadApproval===false?'Следующий этап производства':'CAD на согласование у врача'},cadReview:review}};
     try{
-      await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name});
+      await replacePortalCollection('orderOverrides',next,{role:'worker',name:employee.name},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
       await recordPortalEvent(orderId,{role:'worker',name:employee.name},'cad_review_requested',{clinicId:order.clinicId,summary:`CAD передан главному технику на ОТК · версия ${review.revision}`,fileId:file.id,fileName:file.name}).catch(()=>{});
       return json(res,201,{ok:true,orderOverride:portalSnapshot().orderOverrides[orderId]});
-    }catch(error){console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
+    }catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Заказ обновился. Повторите отправку.'});console.error('CAD review submit failed:',error.message);return json(res,500,{error:'Не удалось отправить CAD на проверку главному технику'})}
   }
   if(user.chiefVisit||user.role!=='clinic'||order.clinicId!==user.subjectId)return json(res,403,{error:'Решение может принять только врач этой клиники'});
   try{
@@ -1961,50 +2160,139 @@ async function handleStaffChats(req,res,url){
   return json(res,404,{error:'Не найдено'});
  }catch(error){return json(res,error.status||500,{error:error.status?error.message:'Не удалось обработать внутреннюю переписку'})}
 }
+// Only freshly committed events are eligible. Rebuilding a feed, logging in or
+// restarting the service must never deliver the existing unread backlog.
+const pendingNotices=new Map();
+let noticeTimer;
+// Reconcile committed history on restart as well as live transitions. A ledger outage
+// must never undo an order transition or prevent the other notifications.
+let deliveryRetry;
+async function syncDeliveryExpenses(){
+  try{
+    const trips=deliveryTrips(portalSnapshot());
+    if(trips.length)await financeLedger.syncDeliveries(trips);
+  }catch{
+    console.error('Delivery expense sync failed, retrying in one minute');
+    if(!deliveryRetry)deliveryRetry=setTimeout(()=>{deliveryRetry=null;void syncDeliveryExpenses();},60000).unref();
+  }
+}
+onCommittedNotices((events,previousTasks,tasks)=>{
+  if(events.some(deliveryStage))void syncDeliveryExpenses();
+  const recipients=staffChatPush.recipients();
+  if(!recipients.size)return;
+  const changes=new Map(events.map(event=>[event.id,
+    event.action==='stage_changed'&&['Работа принята','Принято доктором'].includes(event.to)?'quality_check_approved':event.action
+  ]));
+  if(previousTasks){
+    const before=new Map(previousTasks.map(task=>[task.id,task._notices]));
+    for(const task of tasks){
+      const old=before.get(task.id),meta=task._notices;
+      if(!meta)continue;
+      if(meta.assignedAt&&meta.assignedAt!==old?.assignedAt)changes.set('task-'+task.id+'-'+meta.assignedAt,'assignment');
+      for(const entry of meta.history||[]){
+        if(!old?.history?.some(item=>item.at===entry.at))changes.set('task-'+task.id+'-'+entry.at,'task_status');
+      }
+    }
+  }
+  if(!changes.size)return;
+  for(const id of recipients){
+    if(!pendingNotices.has(id))pendingNotices.set(id,new Map());
+    for(const [key,action] of changes)pendingNotices.get(id).set(key,action);
+  }
+  // One CAD decision can be committed for several sibling works. Let the
+  // website's grouping logic pick the visible notification for the group.
+  if(!noticeTimer)noticeTimer=setTimeout(()=>{
+    try{flushStaffNotices()}catch{console.error('Unable to process staff notices')}
+  },400);
+});
+
+function flushStaffNotices(){
+  noticeTimer=null;
+  const pending=new Map(pendingNotices);
+  pendingNotices.clear();
+  const active=staffChatPush.recipients();
+  if(!active.size)return;
+  const snapshot=portalSnapshot();
+  for(const [recipientId,changes] of pending){
+    if(!active.has(recipientId))continue;
+    const split=recipientId.indexOf(':');
+    const user={role:recipientId.slice(0,split),subjectId:recipientId.slice(split+1)};
+    try{
+      for(const item of notificationFeed(user,snapshot).items){
+        if(item.read||item.actorRole===user.role||item.target==='staff-messages'||!changes.has(item.id))continue;
+        const action=changes.get(item.id);
+        changes.delete(item.id);
+        const kind=noticeKind(item,action);
+        const noticeId=createHash('sha256').update(JSON.stringify([recipientId,item.id,item.at])).digest('hex');
+        const orderId=typeof item.orderId==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(item.orderId)?item.orderId:'';
+        void staffChatPush.sendNotice({recipientId,noticeId,kind,orderId}).catch(()=>console.error('Unable to deliver staff notice'));
+      }
+    }catch{console.error('Unable to prepare staff notices')}
+  }
+}
+
+function noticeKind(item,action){
+  if(item.type==='task')return action==='assignment'?'task':'task_status';
+  if(item.type==='rework'||['cad_review_returned','rework_requested','quality_check_rejected'].includes(action))return 'rework';
+  if(['cad_operator_schedule_changed','preprod_schedule_changed'].includes(action))return 'schedule';
+  if(['cad_review_approved','quality_check_approved'].includes(action))return 'approved';
+  if(item.type==='order'||action==='assignee_changed')return 'order';
+  if(item.type==='quality'||action==='cad_review_requested')return 'quality';
+  if(action==='file_uploaded')return 'file';
+  if(item.type==='message'||item.type==='registration')return item.type;
+  return 'update';
+}
+
+function notificationFeed(user,snapshot){
+  const key=user.role+':'+user.subjectId;
+  const sendFeed=feed=>withTaskNotifications(feed,snapshot.tasks,user,notificationReads[key]);
+  if(user.role==='worker'&&isCadOperatorEmployee(portalEmployee(user.subjectId)))return sendFeed(cadNotifications({snapshot,employee:portalEmployee(user.subjectId),readAt:notificationReads[key]||'',messages:staffChats.notifications(user)}));
+  if(user.role==='worker'&&isPreprodNotificationEmployee(portalEmployee(user.subjectId)))return sendFeed(preprodNotifications({snapshot,employee:portalEmployee(user.subjectId),readAt:notificationReads[key]||'',messages:staffChats.notifications(user)}));
+  const accessible=new Set(snapshot.orders.filter(order=>canAccessOrder(user,order,snapshot)).map(order=>order.id));
+  const events=snapshot.orderHistory.filter(event=>{
+    if(event.action.startsWith('preprod_')||event.action.startsWith('cad_operator_'))return false;
+    if(user.role==='technician')return event.action==='message_received'||event.action==='clinic_registered'||event.action==='telegram_binding_requested'||event.action==='order_created'||event.action.startsWith('cad_review_')||(event.action==='stage_changed'&&['Контроль качества','Работа принята','Принято доктором'].includes(event.to));
+    if(user.role==='clinic'&&event.action==='stage_changed'&&event.to==='Контроль качества'&&snapshot.orders.some(order=>order.id===event.orderId&&isLabWork(order)))return false;
+    return event.actorRole!=='clinic'&&(event.clinicId===user.subjectId||accessible.has(event.orderId))&&!(event.action==='stage_changed'&&event.to==='На доработке');
+  });
+  const readAt=notificationReads[key]||'';
+  const describe=event=>{
+    const order=snapshot.orders.find(item=>item.id===event.orderId),clinic=portalClient(event.clinicId||order?.clinicId);
+    if(event.action==='clinic_registered')return `Новая регистрация: ${event.summary||event.actor||'клиника'}`;
+    if(event.action==='message_received')return `Новое сообщение от ${event.actor||clinic?.name||'клиники'}`;
+    if(event.action==='telegram_binding_requested')return `Запрос на подключение Telegram: ${event.summary||clinic?.name||'клиника'}`;
+    if(event.action==='order_created')return `Новый заказ ${event.orderId}${order?.clinic||clinic?.name?` от ${order?.clinic||clinic?.name}`:''}`;
+    if(event.action==='stage_changed'&&event.to==='Контроль качества')return `Заказ ${event.orderId} требует проверки качества`;
+    if(event.action==='stage_changed'&&event.to==='Работа принята')return `Работа принята: заказ ${event.orderId}`;
+    if(event.action==='stage_changed'&&event.to==='Принято доктором')return `Клиент принял работу по заказу ${event.orderId}`;
+    if(event.action==='stage_changed')return `Заказ ${event.orderId}: ${event.to}`;
+    if(event.action==='assignee_changed')return user.role==='clinic'?`Заказ ${event.orderId}: исполнитель назначен`:`Заказ ${event.orderId}: исполнитель ${event.to}`;
+    if(event.action==='rework_requested')return `Заказ ${event.orderId}: запрошена доработка`;
+    if(event.action==='cad_review_requested')return event.summary?.includes('ОТК')?`Заказ ${event.orderId}: CAD передан главному технику на проверку`:`Заказ ${event.orderId}: CAD ожидает согласования врача`;
+    if(event.action==='cad_review_approved')return `Заказ ${event.orderId}: врач подтвердил CAD`;
+    if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: ${event.actorRole==='clinic'?'врач':'главный техник'} вернул CAD${event.comment?' · '+event.comment:' с комментарием'}`;
+    if(event.action==='file_uploaded')return `Заказ ${event.orderId}: ${event.purpose==='result-photo'?'добавлено фото готовой работы':'добавлен файл'}`;
+    if(event.action==='message_replied')return `Лаборатория ответила на сообщение`;
+    return `Заказ ${event.orderId}: ${event.summary||'есть обновление'}`;
+  };
+  const notificationMeta=event=>{
+    if(event.action==='clinic_registered')return {type:'registration',target:'clients',clinicId:event.clinicId||''};
+    if(['message_received','message_replied'].includes(event.action))return {type:'message',target:'messages',clinicId:event.clinicId||''};
+    if(event.action==='telegram_binding_requested')return {type:'registration',target:'profile',clinicId:event.clinicId||''};
+    if(event.action==='order_created')return {type:'order',target:'detail',clinicId:event.clinicId||''};
+    if(event.action==='stage_changed'&&event.to==='Контроль качества')return {type:'quality',target:'detail',clinicId:event.clinicId||''};
+    if(event.action==='stage_changed'&&['Работа принята','Принято доктором'].includes(event.to))return {type:'quality',target:'detail',clinicId:event.clinicId||''};
+    return {type:'update',target:event.orderId?'detail':'messages',clinicId:event.clinicId||''};
+  };
+  const items=events.slice(-100).reverse().map(event=>{const work=snapshot.orders.find(order=>order.id===event.orderId),id=user.role==='clinic'?(work?.parentOrderId||event.orderId):event.orderId;return {id:event.id,orderId:id||'',at:event.at,text:describe(event).replaceAll(event.orderId||'__no_order__',id||'')+(user.role==='clinic'&&work?.parentOrderId?` · ${work.material}`:''),read:Boolean(readAt&&event.at<=readAt),actorRole:event.actorRole,...notificationMeta(event)};});
+  return sendFeed({items:items.slice(0,40),unreadCount:items.filter(item=>!item.read&&item.actorRole!==user.role).length});
+}
+
 async function handleNotifications(req,res){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
-  const key=`${user.role}:${user.subjectId}`,snapshot=portalSnapshot();
+  const key=`${user.role}:${user.subjectId}`;
   if(req.method==='GET'){
-    if(user.role==='worker'&&isCadOperatorEmployee(portalEmployee(user.subjectId)))return json(res,200,cadNotifications({snapshot,employee:portalEmployee(user.subjectId),readAt:notificationReads[key]||'',messages:staffChats.notifications(user)}));
-    if(user.role==='worker'&&isPreprodNotificationEmployee(portalEmployee(user.subjectId)))return json(res,200,preprodNotifications({snapshot,employee:portalEmployee(user.subjectId),readAt:notificationReads[key]||'',messages:staffChats.notifications(user)}));
-    const accessible=new Set(snapshot.orders.filter(order=>canAccessOrder(user,order)).map(order=>order.id));
-    const events=snapshot.orderHistory.filter(event=>{
-      if(event.action.startsWith('preprod_')||event.action.startsWith('cad_operator_'))return false;
-      if(user.role==='technician')return event.action==='message_received'||event.action==='clinic_registered'||event.action==='telegram_binding_requested'||event.action==='order_created'||event.action.startsWith('cad_review_')||(event.action==='stage_changed'&&['Контроль качества','Работа принята','Принято доктором'].includes(event.to));
-      if(user.role==='clinic'&&event.action==='stage_changed'&&event.to==='Контроль качества'&&snapshot.orders.some(order=>order.id===event.orderId&&isLabWork(order)))return false;
-      return event.actorRole!=='clinic'&&(event.clinicId===user.subjectId||accessible.has(event.orderId))&&!(event.action==='stage_changed'&&event.to==='На доработке');
-    });
-    const readAt=notificationReads[key]||'';
-    const describe=event=>{
-      const order=snapshot.orders.find(item=>item.id===event.orderId),clinic=portalClient(event.clinicId||order?.clinicId);
-      if(event.action==='clinic_registered')return `Новая регистрация: ${event.summary||event.actor||'клиника'}`;
-      if(event.action==='message_received')return `Новое сообщение от ${event.actor||clinic?.name||'клиники'}`;
-      if(event.action==='telegram_binding_requested')return `Запрос на подключение Telegram: ${event.summary||clinic?.name||'клиника'}`;
-      if(event.action==='order_created')return `Новый заказ ${event.orderId}${order?.clinic||clinic?.name?` от ${order?.clinic||clinic?.name}`:''}`;
-      if(event.action==='stage_changed'&&event.to==='Контроль качества')return `Заказ ${event.orderId} требует проверки качества`;
-      if(event.action==='stage_changed'&&event.to==='Работа принята')return `Работа принята: заказ ${event.orderId}`;
-      if(event.action==='stage_changed'&&event.to==='Принято доктором')return `Клиент принял работу по заказу ${event.orderId}`;
-      if(event.action==='stage_changed')return `Заказ ${event.orderId}: ${event.to}`;
-      if(event.action==='assignee_changed')return user.role==='clinic'?`Заказ ${event.orderId}: исполнитель назначен`:`Заказ ${event.orderId}: исполнитель ${event.to}`;
-      if(event.action==='rework_requested')return `Заказ ${event.orderId}: запрошена доработка`;
-      if(event.action==='cad_review_requested')return event.summary?.includes('ОТК')?`Заказ ${event.orderId}: CAD передан главному технику на проверку`:`Заказ ${event.orderId}: CAD ожидает согласования врача`;
-      if(event.action==='cad_review_approved')return `Заказ ${event.orderId}: врач подтвердил CAD`;
-      if(event.action==='cad_review_returned')return `Заказ ${event.orderId}: ${event.actorRole==='clinic'?'врач':'главный техник'} вернул CAD${event.comment?' · '+event.comment:' с комментарием'}`;
-      if(event.action==='file_uploaded')return `Заказ ${event.orderId}: ${event.purpose==='result-photo'?'добавлено фото готовой работы':'добавлен файл'}`;
-      if(event.action==='message_replied')return `Лаборатория ответила на сообщение`;
-      return `Заказ ${event.orderId}: ${event.summary||'есть обновление'}`;
-    };
-    const notificationMeta=event=>{
-      if(event.action==='clinic_registered')return {type:'registration',target:'clients',clinicId:event.clinicId||''};
-      if(['message_received','message_replied'].includes(event.action))return {type:'message',target:'messages',clinicId:event.clinicId||''};
-      if(event.action==='telegram_binding_requested')return {type:'registration',target:'profile',clinicId:event.clinicId||''};
-      if(event.action==='order_created')return {type:'order',target:'detail',clinicId:event.clinicId||''};
-      if(event.action==='stage_changed'&&event.to==='Контроль качества')return {type:'quality',target:'detail',clinicId:event.clinicId||''};
-      if(event.action==='stage_changed'&&['Работа принята','Принято доктором'].includes(event.to))return {type:'quality',target:'detail',clinicId:event.clinicId||''};
-      return {type:'update',target:event.orderId?'detail':'messages',clinicId:event.clinicId||''};
-    };
-    const items=events.slice(-100).reverse().map(event=>{const work=snapshot.orders.find(order=>order.id===event.orderId),id=user.role==='clinic'?(work?.parentOrderId||event.orderId):event.orderId;return {id:event.id,orderId:id||'',at:event.at,text:describe(event).replaceAll(event.orderId||'__no_order__',id||'')+(user.role==='clinic'&&work?.parentOrderId?` · ${work.material}`:''),read:Boolean(readAt&&event.at<=readAt),actorRole:event.actorRole,...notificationMeta(event)};});
-    return json(res,200,{items:items.slice(0,40),unreadCount:items.filter(item=>!item.read&&item.actorRole!==user.role).length});
+    return json(res,200,notificationFeed(user,portalSnapshot()));
   }
   if(req.method==='POST'){
     notificationReads[key]=new Date().toISOString();
@@ -2110,6 +2398,41 @@ async function handleFinanceTelegram(req,res){
   }
 }
 
+async function handleDeliveryReceipt(req,res,url){
+  const user=session(req);
+  if(!user)return json(res,401,{error:'Войдите в кабинет'});
+  if(user.role!=='clinic')return json(res,403,{error:'Откройте заказ в кабинете клиники'});
+  if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+  const id=url.pathname.split('/')[3];
+  const actor={role:user.chiefVisit?'technician':'clinic',name:actorName(user)};
+  const {status,...result}=await acceptClinicDelivery(user.subjectId,id,actor);
+  return json(res,status,result);
+}
+
+async function acceptClinicDelivery(clinicId,id,actor,expectedShipment,doctorId){
+  for(let attempt=0;attempt<3;attempt++){
+    const snapshot=portalSnapshot();
+    const order=snapshot.orders.find(item=>item.id===id&&item.clinicId===clinicId&&!isLabWork(item));
+    if(!order)return {status:404,error:'Заказ не найден'};
+    const detail=snapshot.orderOverrides[id]||{};
+    const stage=detail.stage||order.stage||order.status;
+    if(order.status==='Отменён')return {status:409,error:'Заказ отменён'};
+    if(['Принято доктором','Принято'].includes(stage))return {status:200,ok:true};
+    if(!['В доставке','В пути к вам'].includes(stage))return {status:409,error:'Принять работу можно после передачи в доставку'};
+    if(expectedShipment!==undefined&&(order.doctorId!==doctorId||pendingClinicShipments(snapshot,id)[0]?.sentAt!==expectedShipment))return {status:409,error:'Эта доставка уже неактуальна'};
+    const receipt={...detail,stage:'Принято доктором',doctorAcceptedAt:new Date().toISOString()};
+    try{
+      await replacePortalCollection('orderOverrides',{...snapshot.orderOverrides,[id]:receipt},actor,{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});
+      return {status:200,ok:true};
+    }catch(error){
+      if(error.message==='collection_conflict')continue;
+      console.error('Delivery receipt failed:',error.message);
+      return {status:500,error:'Не удалось сохранить приёмку'};
+    }
+  }
+  return {status:409,error:'Заказ обновляется. Повторите приёмку.'};
+}
+
 async function handleOrderRework(req,res,url){
   const user=session(req);if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.chiefVisit)return json(res,403,{error:'Решение по доставленной работе принимает клиника'});
@@ -2125,8 +2448,8 @@ async function handleOrderRework(req,res,url){
   const reason=String(body.reason||'').trim();
   if(reason.length<5||reason.length>2000)return json(res,400,{error:'Опишите причину доработки (от 5 до 2000 символов)'});
   const next={...snapshot.orderOverrides,[id]:{...old,stage:'На доработке',reworkKind:'pending',reworkNeedsAssignment:true,reworkReason:reason,reworkAt:new Date().toISOString()}};
-  try{await replacePortalCollection('orderOverrides',next,{role:'clinic',name:actorName(user)});return json(res,200,{ok:true})}
-  catch{return json(res,500,{error:'Не удалось сохранить запрос на доработку'})}
+  try{await replacePortalCollection('orderOverrides',next,{role:'clinic',name:actorName(user)},{expectedVersion:snapshot.collectionVersions?.orderOverrides||0});return json(res,200,{ok:true})}
+  catch(error){if(error.message==='collection_conflict')return json(res,409,{error:'Заказ изменился. Обновите страницу.'});return json(res,500,{error:'Не удалось сохранить запрос на доработку'})}
 }
 
 async function passwordChange(req,res,url){
@@ -2597,6 +2920,24 @@ async function handleChat(req, res, url) {
   return json(res, 404, {error:'Не найдено'});
 }
 
+function serveNotFound(req, res, pathname) {
+  const accept = req.headers.accept || '*/*';
+  const wantsPage = /\btext\/html\b/i.test(accept) ||
+    (accept === '*/*' && !req.headers['sec-fetch-dest'] && (!path.extname(pathname) || pathname.endsWith('.html')));
+  res.setHeader('Vary', 'Accept, Sec-Fetch-Dest');
+  if (!wantsPage || pathname === '/api') return json(res, 404, {error:'Не найдено'});
+
+  fs.readFile(path.join(root, '404.html'), (error, html) => {
+    if (error) return json(res, 404, {error:'Не найдено'});
+    res.writeHead(404, {
+      'Content-Type': types['.html'],
+      'Cache-Control': 'no-store',
+      'Content-Length': html.length
+    });
+    res.end(req.method === 'HEAD' ? undefined : html);
+  });
+}
+
 function serveFile(req, res, pathname) {
   let file;
   const appRoute=/^\/(?:login|register|forgot-password|(?:clinic|technician|worker)(?:\/[A-Za-z0-9_-]+){0,2})\/?$/.test(pathname);
@@ -2612,13 +2953,17 @@ function serveFile(req, res, pathname) {
     file = path.resolve(root, 'public', '.' + pathname);
     if (!file.startsWith(path.join(root, 'public', 'assets') + path.sep)) return json(res, 403, {error:'Доступ запрещён'});
   } else {
-    return json(res, 404, {error:'Не найдено'});
+    return serveNotFound(req, res, pathname);
   }
   fs.readFile(file, (error, data) => {
-    if (error) return json(res, 404, {error:'Не найдено'});
+    if (error) return serveNotFound(req, res, pathname);
     const isAsset=pathname.startsWith('/assets/');
     const isVersionedCode=/\.(?:js|css)$/.test(pathname)&&/[?&]v=[A-Za-z0-9._-]+/.test(req.url||'');
     const cacheControl=isAsset?'public, max-age=2592000':isVersionedCode?'public, max-age=31536000, immutable':'no-store';
+    // The login and cabinet routes share one document during client-side navigation.
+    if (file === path.join(root,'index.html') || file === path.join(root,'support.html')) {
+      res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
+    }
     const headers={'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff'};
     const canCompress=/\.(?:html|css|js)$/.test(file)&&/\bgzip\b/i.test(String(req.headers['accept-encoding']||''));
     if(req.method==='HEAD')return res.writeHead(200,headers).end();
@@ -2644,6 +2989,22 @@ const requestHandler=async (req,res) => {
   if(metricKey)res.once('finish',()=>recordApiMetric(metricKey,Number(process.hrtime.bigint()-metricStartedAt)/1e6,res.statusCode||0));
   const isSecure=Boolean(req.socket.encrypted)||req.headers['x-forwarded-proto']==='https';
   if(httpsRedirect&&!isSecure){const requestHost=String(req.headers.host||'').replace(/[^A-Za-z0-9.:[\]-]/g,'');if(!requestHost)return json(res,400,{error:'Неверный адрес'});res.writeHead(308,{Location:`https://${requestHost}${req.url||'/'}`,'Cache-Control':'no-store'});return res.end()}
+  if(url.pathname==='/api/clinic/order-assistant/feedback')return saveOrderFeedback(req,res,{
+    user:session(req),readBody,json,pricing:portalPricingForClinic,directory:path.join(process.env.DATA_DIR||path.join(root,'.data'),'order-assistant-feedback')
+  });
+  if(url.pathname==='/lead-visit-map-frame'&&req.method==='GET'){
+    res.setHeader('X-Frame-Options','SAMEORIGIN');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'none'");
+    res.setHeader('Referrer-Policy','origin');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+    return res.end('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Клиники на OpenStreetMap</title><link rel="stylesheet" href="/assets/leaflet-1.9.4/leaflet.css"><style>html,body,#map{height:100%;margin:0}aside{position:absolute;z-index:900;top:8px;right:8px;max-width:65%;background:white;color:#333;padding:6px;border-radius:4px;font:13px system-ui}</style><div id="map"></div><aside data-tile-warning hidden>Не удалось загрузить часть карты</aside><script src="/assets/leaflet-1.9.4/leaflet.js"></script><script src="/assets/chief-visit-map-frame.js?v=open-houses-1"></script></html>');
+  }
+  if(url.pathname==='/api/clinic/order-assistant')return interpretOrder(req,res,{user:session(req),readBody,json,pricing:portalPricingForClinic});
+  if (url.pathname.startsWith('/api/chat-dictation/')) {
+    const user = session(req);
+    const owner = user ? user.role + '/' + user.subjectId : isOperator(req) ? 'support/operator' : null;
+    return handleDictation(req, res, url.pathname.slice('/api/chat-dictation/'.length), owner, json);
+  }
   if(url.pathname==='/api/health'){
     if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
     if(!isOperator(req))return json(res,supportToken?401:503,{error:supportToken?'Требуется ключ оператора':'Метрики не настроены'});
@@ -2664,8 +3025,9 @@ const requestHandler=async (req,res) => {
     try{return await handleClinicMessageFiles(req,res,url)}catch{return json(res,500,{error:'Ошибка файла сообщения'})}
   }
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/cad-preview-link$/.test(url.pathname))return handleCadPreviewLink(req,res,url);
-  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/group-cad$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
+  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/(?:group-cad|group-assignment)$/.test(url.pathname))return handleGroupCadAssignment(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/confirm$/.test(url.pathname))return handleOrderConfirmation(req,res,url);
+  if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/accept-delivery$/.test(url.pathname))return handleDeliveryReceipt(req,res,url);
   if(/^\/api\/orders\/[A-Za-z0-9_-]{1,80}\/assignment$/.test(url.pathname))return handleOrderAssignment(req,res,url);
   if(url.pathname.startsWith('/api/orders/')&&(url.pathname.endsWith('/files')||url.pathname.endsWith('/rework')||url.pathname.endsWith('/cad-review')||url.pathname.endsWith('/client-request')||url.pathname.endsWith('/milling')||url.pathname.endsWith('/delivery'))){
     try{return url.pathname.endsWith('/delivery')?await handleGroupDelivery(req,res,url):url.pathname.endsWith('/client-request')?await handleClientRequestCreate(req,res,url):url.pathname.endsWith('/cad-review')?await handleCadReview(req,res,url):url.pathname.endsWith('/rework')?await handleOrderRework(req,res,url):url.pathname.endsWith('/milling')?await handleOrderMilling(req,res,url):await handleOrderFiles(req,res,url)}catch(error){console.error('Order request failed:',error.message);return json(res,500,{error:'Ошибка обработки заказа'})}
@@ -2682,6 +3044,11 @@ const requestHandler=async (req,res) => {
     try{return await handleClinicMessages(req,res,url)}catch{return json(res,500,{error:'Ошибка сообщений'})}
   }
   if(url.pathname.startsWith('/api/client-requests/'))return handleClientRequestDecision(req,res,url);
+  if(req.method==='GET'&&url.pathname==='/api/clinic/doctors/telegram'){
+    const user=session(req);
+    if(user?.role!=='clinic')return json(res,403,{error:'Войдите в кабинет клиники'});
+    return json(res,200,{linked:telegramBridge.linkedDoctorIds(portalClient(user.subjectId))});
+  }
   const doctorTelegramRoute=url.pathname.match(/^\/api\/clinic\/doctors\/([A-Za-z0-9_-]{1,80})\/telegram$/);
   if(doctorTelegramRoute){
     const user=session(req);
@@ -2708,7 +3075,7 @@ await fs.promises.mkdir(uploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(uploadDir,0o700);
 await fs.promises.mkdir(clinicMessageUploadDir,{recursive:true,mode:0o700});
 await fs.promises.chmod(clinicMessageUploadDir,0o700);
-telegramBridge=createTelegramBridge({passwordRequests,saveCadDecision:saveClinicCadDecision,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
+telegramBridge=createTelegramBridge({passwordRequests,saveCadDecision:saveClinicCadDecision,acceptDelivery:acceptClinicDelivery,publicUrl:publicBaseUrl(),onClinicMessage:appendTelegramClinicMessage,onBotMessage:appendTelegramClinicMessage,loadClinicAttachment:loadTelegramAttachment});
 onCommittedOrders(telegramBridge.notifyStageChanges);
 employeeTelegramBridge=createEmployeeTelegramBridge({
   tokenFile:integrationSecretFiles.employeeTelegramBotToken,
@@ -2726,6 +3093,7 @@ financeTelegramBridge=createFinanceTelegramBridge({
   ].filter(Boolean).map(token=>token.trim().split(':')[0])
 });
 server.listen(port,host,()=>{
+  void syncDeliveryExpenses();
   console.log(`Create Dental: ${tlsKeyFile?'https':'http'}://${host}:${port}`);
   void sentMailArchive.flush().catch(()=>{});
   const sentCopyTimer=setInterval(()=>void sentMailArchive.flush().catch(()=>{}),60*1000);sentCopyTimer.unref();
@@ -2739,7 +3107,10 @@ server.listen(port,host,()=>{
   const backupTimer=setInterval(backup,24*60*60*1000);backupTimer.unref();
   const deliveryTimer=setInterval(()=>{for(const [clinicId,chat] of Object.entries(clinicChats))for(const message of chat.messages||[])if((message.deliveryStatus==='pending'||message.deliveryStatus==='error')&&(Number(message.deliveryAttempts)||0)<5)void deliverPortalChatMessage(clinicId,message).catch(error=>console.error('Chat delivery retry:',error.message))},60*1000);deliveryTimer.unref();
   void cleanupOrphanMessageFiles();const cleanupTimer=setInterval(()=>void cleanupOrphanMessageFiles(),6*60*60*1000);cleanupTimer.unref();
-  const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(!item.completing&&(item.target!=='staff-message'||!item.completed))void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
+  const uploadCleanupTimer=setInterval(()=>{void cleanupClinicDraftUploads();const now=Date.now(),token=readIntegrationSecret('yandexDiskToken');for(const [id,item] of taskDraftFiles){
+    if(item.expires<now){taskDraftFiles.delete(id);void deleteDiskResource(token,taskDiskPath(item.file)).catch(()=>{})}
+  }
+  for(const [id,item] of diskUploadSessions)if(item.expiresAt<now){diskUploadSessions.delete(id);if(!item.completing&&(item.target!=='staff-message'||!item.completed))void deleteDiskResource(token,item.diskPath).catch(()=>{})}let linksChanged=false;for(const [id,item] of largeUploadLinks)if(item.expiresAt<now||item.usedAt&&item.usedAt<now-24*60*60*1000){if(item.draft&&!item.claimedOrderId)for(const attachmentId of item.draftAttachmentIds||[]){const source=clinicMessageFiles[String(attachmentId)];if(source?.diskPath)void deleteDiskResource(token,source.diskPath).catch(()=>{});delete clinicMessageFiles[String(attachmentId)]}if(item.draft&&!item.claimedOrderId)void saveClinicMessageFiles().catch(()=>{});largeUploadLinks.delete(id);linksChanged=true}if(linksChanged)void persistLargeUploadLinks().catch(()=>{});for(const [id,item] of cadPreviewLinks)if(item.expiresAt<now)cadPreviewLinks.delete(id)},10*60*1000);uploadCleanupTimer.unref();
   void (async()=>{
     for(const order of portalSnapshot().orders){
       await ensureOrderFilesOnDisk(order.id).catch(error=>console.error('Legacy order file migration failed:',error.message));

@@ -1,3 +1,4 @@
+import {deliveryRates} from './delivery-expenses.js';
 import path from 'node:path';
 import {loginOwner,issueSession,sessionFor,revokeSession,updateOwnerPassword,chiefMessageRecipients} from './auth-data.js';
 import {portalSnapshot,portalSnapshotForDatabase,portalDatabasePool,portalEmployee,portalSalaryAccruals,addManualAccrual} from './portal-data.js';
@@ -78,16 +79,25 @@ export async function handleChiefFinance(req,res,user){
   try{
     if(req.method==='GET'){
       const ledger=await store.read();
+      const accruals=portalSalaryAccruals();
       const employees=portalSnapshot().employees.filter(employee=>!employee.deleted)
         .map(({id,name,status})=>({id,name,status}));
       return send(res,200,{
         version:ledger.version,today:dateKey(new Date().toISOString()),
-        bonuses:portalSalaryAccruals().filter(item=>item.role==='bonus'),
-        expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:activeExpenseCategories(ledger)
+        bonuses:accruals.filter(item=>item.role==='bonus'),
+        autoAccruals:accruals.filter(item=>item.role!=='bonus').map(item=>({
+          date:dateKey(item.at),createdAt:item.at,employeeId:item.employeeId,employeeName:item.employeeName,amount:item.amount,
+          orderId:item.payrollOrderId||item.orderId,services:[...new Set((item.lines||[]).map(line=>line.service||line.work).filter(Boolean))].join(', ')
+        })),
+        deliveryRates:deliveryRates(ledger),expenses:ledger.expenses,payouts:ledger.payouts||[],employees,categories:activeExpenseCategories(ledger)
       });
     }
     if(req.method!=='POST')return send(res,405,{error:'Метод не поддерживается'});
     const body=await bodyOf(req);
+    if(body?.type==='delivery-rates'){
+      const version=await store.change({type:body.type,lab:body.lab,door:body.door,version:body.version},user.subjectId,new Set());
+      return send(res,200,{ok:true,version});
+    }
     if(['add-expense-category','delete-expense-category'].includes(body?.type)){
       const version=await store.change({type:body.type,name:body.name,version:body.version},user.subjectId,new Set());
       return send(res,200,{ok:true,version});

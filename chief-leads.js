@@ -1,10 +1,12 @@
+import {clinicBranches,clinicAddress} from './public/assets/visit-address.js';
+import {visitMapSettings,saveVisitMapKey,savedVisitPoints,locateClinic} from './chief-lead-geocoding.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {readChiefLeads,changeChiefLeads} from './portal-data.js';
 import {isValidIsoDate} from './work-catalog.js';
 
-const states=new Set(['open','won','excluded']);
+const states=new Set(['unprocessed','open','won','excluded']);
 const channels=new Set(['email','call','message','meeting','other']);
 const registryTags=['Армяне','Ортодонты','Москва'];
 const fields={name:180,clinic:200,address:300,phone:100,website:2000,map:2000};
@@ -20,7 +22,7 @@ function webLink(value){
   if(!value)return '';
   let url;
   try{url=new URL(value)}catch{throw invalid('Укажите полную ссылку, начиная с https:// или http://.')}
-  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw invalid('Укажите публичную ссылку на сайт или Яндекс Карты.');
+  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw invalid('Укажите публичную ссылку на сайт или карту.');
   return url.href;
 }
 function normalizeTags(input){
@@ -51,7 +53,7 @@ function identity({name,clinic,address}){
 }
 function addLead(rows,fields,id=randomUUID()){
   if(rows.some(lead=>identity(lead)===identity(fields)))throw conflict('Лид с таким ФИО и адресом уже есть в базе.');
-  const lead={tags:[],...fields,id,status:'open',revision:1,communications:[]};
+  const lead={tags:[],...fields,id,status:'unprocessed',revision:1,communications:[]};
   rows.push(lead);
   return lead;
 }
@@ -60,6 +62,17 @@ const seedPath=process.env.CHIEF_LEADS_IMPORT_FILE||path.join(path.dirname(proce
 let seedImport;
 export async function initializeChiefLeads(){
   const snapshot=await readChiefLeads();
+  if(!snapshot.closedLeadsSorted){
+    await changeChiefLeads(draft=>{
+      if(draft.closedLeadsSorted)return;
+      for(const row of draft.rows){
+        if(row.status!=='won')continue;
+        row.status='unprocessed';
+        row.revision=(row.revision??0)+1;
+      }
+      draft.closedLeadsSorted=true;
+    });
+  }
   if(snapshot.imported&&snapshot.registryTagsApplied)return;
   if(seedImport)return seedImport;
   seedImport=(async()=>{
@@ -104,6 +117,25 @@ export async function initializeChiefLeads(){
 export async function handleChiefLeads(req,res,url,{user,json,readBody}){
   if(!user)return json(res,401,{error:'Войдите в кабинет'});
   if(user.role!=='technician')return json(res,403,{error:'Раздел доступен главному технику'});
+  if(url.pathname==='/api/chief/leads/map-settings'||url.pathname==='/api/chief/leads/map-point'||url.pathname==='/api/chief/leads/map-cache'){
+    try{
+      if(url.pathname.endsWith('/map-settings')){
+        if(req.method==='POST')await saveVisitMapKey(await readBody(req,1000));
+        else if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
+        return json(res,200,await visitMapSettings());
+      }
+      const readCache=url.pathname.endsWith('/map-cache');
+      if(req.method!==(readCache?'GET':'POST'))return json(res,405,{error:'Метод не поддерживается'});
+      const {rows}=await readChiefLeads();
+      if(readCache)return json(res,200,await savedVisitPoints(rows));
+      const lead=rows.find(item=>item.id===url.searchParams.get('id'));
+      if(!lead)throw missing();
+      const branch=url.searchParams.get('branch');
+      const location=branch?clinicBranches(lead).find(item=>clinicAddress(item)===branch):lead;
+      if(!location)throw missing();
+      return json(res,200,{point:await locateClinic(location)});
+    }catch(error){return json(res,error.status||503,{error:error.status?error.message:'Не удалось подключиться к сервису адресов.'});}
+  }
   const match=/^\/api\/chief\/leads(?:\/([0-9a-f-]{36})(?:\/(communications)(?:\/([0-9a-f-]{36}))?)?)?$/.exec(url.pathname);
   if(!match)return json(res,404,{error:'Страница не найдена'});
   const [,id,communications,entryId]=match;
@@ -143,10 +175,16 @@ export async function handleChiefLeads(req,res,url,{user,json,readBody}){
         return current;
       }
       if(body?.revision!==current.revision)throw conflict('Карточка уже изменилась. Откройте её заново и повторите действие.');
+      if(Object.hasOwn(body,'nextContact')){
+        const value=text(body.nextContact,16);
+        if(value&&(!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)||!isValidIsoDate(value.slice(0,10))))throw invalid('Проверьте дату и время контакта.');
+        current.nextContact=value;
+      }
       if(Object.hasOwn(body,'status')){
         if(!states.has(body.status))throw invalid('Выберите статус лида.');
         current.status=body.status;
-      }else{
+      }
+      if((!Object.hasOwn(body,'status')&&!Object.hasOwn(body,'nextContact'))||Object.hasOwn(body,'name')){
         const updated=leadFields(body);
         if(rows.some(item=>item.id!==id&&identity(item)===identity(updated)))throw conflict('Лид с таким ФИО и адресом уже есть в базе.');
         Object.assign(current,updated);

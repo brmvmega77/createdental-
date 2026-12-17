@@ -1,0 +1,139 @@
+/* Only the lettering carries the accent. The hit area also covers the space around it. */
+html #app .topbar button.clinic-home-ai,
+html #app .clinic-wizard-nav button.clinic-ai-launch {
+  flex: 0 0 auto;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: #7336c4;
+  font-weight: 700;
+  letter-spacing: .02em;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-theme=dark] #app .topbar button.clinic-home-ai,
+html[data-theme=dark] #app .clinic-wizard-nav button.clinic-ai-launch {color: #c499ff}
+html #order-ai {
+  width: min(100%,520px);
+  border-radius: 22px 22px 0 0;
+}
+html #order-ai header {position:relative;display:flex;align-items:center;padding:18px 16px 10px;min-height:64px;box-sizing:border-box}
+html #order-ai header::before {content:'';position:absolute;top:8px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:4px;background:var(--ai-line)}
+html #order-ai header strong {display:inline-flex;align-items:center;gap:10px;font-size:17px}
+html #order-ai .ai-mark {display:grid;place-items:center;width:32px;height:32px;color:#c499ff;background:var(--ai-ink);border-radius:10px;flex-shrink:0}
+html #order-ai .ai-mark svg {display:block}
+html[data-theme=dark] #order-ai .ai-mark {color:#7336c4}
+html #order-ai .ai-close {width:40px;height:40px;border:0;border-radius:50%;background:var(--ai-fill);color:var(--ai-ink);font:400 26px/1 system-ui;cursor:pointer}
+html #order-ai button:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+html #order-ai[data-entry] section {padding:20px 16px}
+html #order-ai .ai-live-status {font-size:14px;color:var(--ai-muted);margin-bottom:12px}
+html #order-ai .ai-live-status::before {content:'●';font-size:12px;margin-right:6px}
+html #order-ai[data-entry] .composer {display:block;margin-left:24px;background:var(--ai-fill);padding:14px 16px;border-radius:18px 18px 4px 18px}
+html #order-ai .ai-greeting {position:relative;box-sizing:border-box;max-width:352px;padding:20px;background:var(--ai-fill);color:var(--ai-ink);border-radius:20px 20px 20px 4px;font:400 16px/1.45 system-ui}
+html #order-ai .ai-hello {display:block;font:600 20px/1.3 system-ui}
+html #order-ai .ai-name {color:#7336c4}
+html[data-theme=dark] #order-ai .ai-name {color:#c499ff}
+html #order-ai .ai-intro {display:block;margin-top:4px;color:var(--ai-muted);font:400 14px/1.4 system-ui}
+html #order-ai .ai-greeting p {margin:16px 0}
+html #order-ai .ai-write {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:600 15px system-ui;cursor:pointer}
+html #order-ai .ai-write::before {content:'';width:16px;height:16px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M4 20l5-1 12-12a2.8 2.8 0 0 0-4-4L5 15zM15 5l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+html #order-ai .ai-readable {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;user-select:none}
+html #order-ai .ai-typed-word {display:inline-block}
+@media (prefers-reduced-motion:no-preference) {
+  html #order-ai .ai-typed-word {animation:ai-type-word var(--duration) steps(var(--letters),end) var(--start) backwards}
+  @keyframes ai-type-word {from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)}}
+}
+html #order-ai .ai-word-label {display:block;font-size:13px;font-weight:500;color:var(--ai-muted);margin-bottom:6px}
+html #order-ai[data-entry] textarea {box-sizing:border-box;display:block;margin:0;padding:0;width:100%;height:5.7em;border:0;border-radius:0;outline-offset:3px;background:transparent;color:var(--ai-ink);font:400 17px/1.4 system-ui;resize:none}
+html #order-ai[data-entry] .composer :is(.dictate-button,.primary,.dictate-status) {display:none}
+html #order-ai .ai-draft {margin-top:24px}
+html #order-ai .ai-draft h2 {font:600 18px/1.3 system-ui;margin:0 0 12px}
+html #order-ai .ai-draft-items {border:1px solid var(--ai-line);border-radius:16px;padding:0 14px}
+html #order-ai .ai-draft-row {display:flex;gap:12px;align-items:center;padding:14px 0}
+html #order-ai .ai-draft-row + .ai-draft-row {border-top:1px solid var(--ai-line)}
+html #order-ai .ai-teeth {background:var(--ai-fill);border-radius:6px;font-size:14px;font-weight:600;padding:3px 8px;max-width:40%}
+html #order-ai .ai-rail {display:flex;align-items:center;gap:8px;background:var(--ai-fill);border-radius:28px;padding:4px 6px 4px 16px}
+html #order-ai .ai-time {color:var(--ai-muted);font:600 14px/1 system-ui;font-variant-numeric:tabular-nums}
+html #order-ai .ai-wave {display:flex;align-items:center;gap:2px;color:var(--ai-muted)}
+html #order-ai .ai-wave i {width:3px;height:3px;border-radius:3px;background:currentColor}
+html #order-ai .ai-record {display:flex;align-items:center;gap:8px;margin-left:auto;min-height:44px;background:transparent;border:0;color:var(--ai-ink);font:500 15px/1 system-ui;cursor:pointer}
+html #order-ai .ai-record svg {display:block;box-sizing:border-box;width:36px;height:36px;padding:7px;border-radius:50%;background:var(--ai-ink);color:var(--ai-paper)}
+html #order-ai[data-question] section {padding:24px 16px}
+html #order-ai[data-question] h2 {margin:0 0 8px;font:600 20px/1.3 system-ui}
+html #order-ai .ai-context {margin:0 0 20px;color:var(--ai-muted);font:400 15px/1.45 system-ui}
+html #order-ai .ai-author {display:block;margin-bottom:6px;color:var(--ai-muted);font:600 14px/1.4 system-ui}
+html #order-ai .ai-author::first-letter {color:#9256d9}
+html #order-ai .ai-tariff,html #order-ai .ai-subtotal {margin:16px 0 8px;font:500 14px/1.4 system-ui;color:var(--ai-muted)}
+html #order-ai .ai-options {display:grid;gap:8px;max-height:none;overflow:visible;border-radius:0}
+html #order-ai .ai-options .choice {box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:4px 12px;width:100%;min-height:48px;padding:12px 16px;background:var(--ai-paper);color:var(--ai-ink);border:1px solid var(--ai-line);border-radius:12px;text-align:left;font:500 16px/1.3 system-ui}
+html #order-ai .ai-answer-label {overflow-wrap:anywhere}
+html #order-ai .ai-rate {text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+html #order-ai .ai-rate del {display:block;color:var(--ai-muted);font-size:13px;font-weight:400}
+html #order-ai .ai-discount {color:#246448}
+html[data-theme=dark] #order-ai .ai-discount {color:#a6d9bc}
+html #order-ai .ai-projected {grid-column:1/-1;color:var(--ai-muted);font:400 14px/1.4 system-ui}
+html #order-ai section > .link {display:block;text-align:left}
+html #order-ai .ai-thread {display:grid;gap:16px;margin:0 0 24px}
+html #order-ai .ai-turn {max-width:90%;justify-self:start;min-width:0}
+html #order-ai .ai-turn.user {justify-self:end}
+html #order-ai .ai-speaker {display:block;margin-bottom:4px;color:var(--ai-muted);font:500 13px/1.4 system-ui}
+html #order-ai .user .ai-speaker {text-align:right}
+html #order-ai .ai-turn p {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+html #order-ai .ai-turn.user p {padding:10px 14px;border-radius:16px 16px 4px 16px;background:var(--ai-fill)}
+html #order-ai[data-question] footer textarea {min-height:48px;resize:none;box-sizing:border-box}
+html #order-ai[data-question=fragment] section > button {min-height:48px;margin:8px 0;border-radius:12px}
+html #order-ai .ai-analyse:not([hidden]) {margin-top:8px}
+html #order-ai .ai-correction {display:block;margin:8px 0 0 auto;min-height:44px;padding:8px 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:500 14px/1.35 system-ui;cursor:pointer}
+html #order-ai .ai-correction:disabled {opacity:.65}
+html #order-ai [hidden] {display:none!important}
+
+html #order-ai .ai-feedback-link {display:block;margin-left:auto;min-height:44px;color:var(--ai-muted);font-size:14px}
+html #order-ai .ai-feedback {display:grid;gap:16px;margin-top:16px}
+html #order-ai .ai-feedback label {display:grid;gap:8px;font-size:15px;font-weight:600}
+html #order-ai .ai-feedback :is(input,select) {width:100%;min-width:0;box-sizing:border-box;height:48px;padding:0 12px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);font:400 16px system-ui}
+html #order-ai .ai-feedback-modes {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--ai-fill);border-radius:12px}
+html #order-ai .ai-feedback-modes button {min-height:44px;text-align:center;border:0;border-radius:8px;background:transparent;color:var(--ai-muted)}
+html #order-ai .ai-feedback-modes [aria-pressed=true] {background:var(--ai-paper);color:var(--ai-ink);font-weight:600}
+html #order-ai .ai-feedback p {margin:0}
+
+html #order-ai .ai-action-pair {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+html #order-ai section > .ai-action-pair {margin-top:16px}
+html #order-ai .ai-form-actions {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+html #order-ai .ai-action-pair button {
+  box-sizing:border-box;
+  width:100%;
+  min-height:48px;
+  margin:0;
+  padding:8px;
+  border-radius:12px;
+  font:600 16px/1.25 system-ui;
+  text-align:center;
+}
+html #order-ai .ai-secondary {
+  border:1px solid var(--ai-line);
+  background:var(--ai-paper);
+  color:var(--ai-ink);
+  cursor:pointer;
+}
+html #order-ai .ai-secondary:active {background:var(--ai-fill)}
+
+html #app .topbar button.clinic-home-ai {font:600 16px/1 system-ui;cursor:pointer}
+html #order-ai[data-home] section {padding:24px 16px}
+html #order-ai[data-home] .ai-home-actions {display:grid;gap:8px;margin:16px 0}
+html #order-ai[data-home] .choice {display:block;width:100%;min-height:48px;padding:12px 16px;border:1px solid var(--ai-line);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink);text-align:left;font:600 16px/1.4 system-ui}
+html #order-ai[data-home] .ai-turn + .ai-turn {margin-top:16px}
+html #order-ai[data-home] .ai-turn.user {margin-left:auto;width:fit-content}
+html #order-ai[data-home] footer:empty {display:none}
+html #order-ai[data-home] footer .link {min-height:44px}
+
+html #order-ai[data-home] form:not(#order-ai-input) .composer {grid-template-columns:minmax(0,1fr)}
+html #order-ai[data-home] textarea {box-sizing:border-box;min-width:0;font-size:16px}
+html #order-ai[data-home] footer .primary:disabled {opacity:.5}
+html #order-ai[data-home] section > .link:first-child {margin:0 0 12px}
+.garry-patient-note {margin:0 0 16px;padding:12px 16px;border:1px solid var(--cd-night-edge,#dededd);border-radius:12px}
+.garry-patient-note p {margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

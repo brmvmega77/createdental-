@@ -1,5 +1,5 @@
 import {hasCabinetEditor} from './cabinet-editing.js?v=1';
-import {createChiefAccounting} from './chief-accounting.js?v=payroll-bonus-1';
+import {createChiefAccounting} from './chief-accounting.js?v=chief-rail-1217';
 
 const endpoint='/api/chief-finance';
 const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -188,16 +188,63 @@ export function createCabinetDatePicker({root,getToday=()=>''}){
   return {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey};
 }
 
-export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
+const earningKinds=['all','auto','bonus'];
+
+export function groupEarnings(rows,employees){
+  const names=new Map(employees.map(employee=>[employee.id,employee.name]));
+  const people=new Map();
+  for(const entry of rows){
+    const key=entry.employeeId?`id:${entry.employeeId}`:`name:${entry.employeeName}`;
+    if(!people.has(key))people.set(key,{
+      key,name:names.get(entry.employeeId)||entry.employeeName||'Без имени',auto:0,bonus:0,total:0,entries:[]
+    });
+    const person=people.get(key);
+    const cents=Math.round(entry.amount*100);
+    person[entry.earningKind]+=cents;
+    person.total+=cents;
+    person.entries.push(entry);
+  }
+  return [...people.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ru'));
+}
+
+function earningsJournal(rows,employees,kind,expanded){
+  if(!rows.length)return '<p class="finance-empty">За выбранный период начислений пока нет.</p>';
+  const groups=groupEarnings(rows,employees);
+  const all=kind==='all';
+  const columns=all?'<span>Автоначисления</span><span>Ручные начисления</span>':'';
+  return `<div class="chief-earnings${all?' is-combined':''}">
+    <div class="earnings-row earnings-labels"><span>Сотрудник</span>${columns}<span>Итого</span></div>
+    ${groups.map(person=>`<details data-earning-person="${safe(person.key)}"${expanded.has(person.key)?' open':''}>
+      <summary class="earnings-row">
+        <span class="earnings-person">${safe(person.name)}</span>
+        ${all?`<span class="earnings-part"><small>Автоначисления</small>${money.format(person.auto/100)}</span>
+        <span class="earnings-part"><small>Ручные начисления</small>${money.format(person.bonus/100)}</span>`:''}
+        <strong>${money.format(person.total/100)}</strong>
+      </summary>
+      <ul class="finance-journal" aria-label="Начисления · ${safe(person.name)}">
+        ${person.entries.map(entry=>`<li>
+          <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
+          <div class="finance-entry">${entry.earningKind==='bonus'
+            ?`<strong>Ручное начисление</strong><span>${safe(entry.note)}</span>`
+            :`<strong>${entry.orderId?'Заказ '+safe(entry.orderId):'Автоначисление'}</strong><span>${safe(entry.services)}</span>`}</div>
+          <span class="finance-amount">${money.format(entry.amount)}</span>
+        </li>`).join('')}
+      </ul>
+    </details>`).join('')}
+  </div>`;
+}
+
+export function createChiefFinance({desktop=()=>false,exportRows,root,portalToken,isActive,isProfileActive}){
   let token, data, pending, loadError;
-  let tabs={expense:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
+  let tabs={expense:newTab(),all:newTab(),auto:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
   let kind='expense';
+  const expanded=new Set();
   let categoryEditor={name:'',deleting:''};
-  let reportView=null;
+  let currentView='',reportView=null,cashLog=false;
   let refreshAccounting=false;
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root,getToday:()=>data?.today});
   let telegram={open:false,status:null,busy:false,error:''};
-  const accounting=createChiefAccounting({root,portalToken,isActive:()=>isActive()&&Boolean(reportView),dateField});
+  const accounting=createChiefAccounting({desktop,exportRows,root,portalToken,isActive:()=>isActive()&&Boolean(reportView),dateField});
 
   function syncSession(){
     const current=portalToken();
@@ -205,11 +252,13 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     token=current;
     data=pending=loadError=null;
     closeCalendar();
-    tabs={expense:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
+    tabs={expense:newTab(),all:newTab(),auto:newTab(),payout:newTab(),bonus:newTab(),settings:newTab()};
     categoryEditor={name:'',deleting:''};
     telegram={open:false,status:null,busy:false,error:''};
     kind='expense';
+    expanded.clear();
     reportView=null;
+    cashLog=false;
     refreshAccounting=false;
     accounting.reset();
   }
@@ -238,7 +287,14 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
         `<span class="finance-category-confirm">Убрать из списка?</span><button type="button" class="tech-link" data-category-action="cancel-delete">Отмена</button><button type="button" class="tech-link danger" data-category-action="delete" data-category="${safe(name)}">Удалить</button>`:
         `<button type="button" class="tech-link" data-category-action="ask-delete" data-category="${safe(name)}" aria-label="Удалить категорию ${safe(name)}">Удалить</button>`}</div></li>`).join('')}</ul>
       ${data.categories.length?'':'<p>Категорий пока нет. Добавьте первую.</p>'}
-    </fieldset>`;
+    </fieldset>
+    <aside class="chief-finance-links">
+      ${desktop()?deliverySettings()+'<button type="button" data-tech-page="finance-pnl">Налоги и расчёт прибыли →</button><button type="button" data-tech-page="finance-cash-flow">Счета и касса →</button>':data.deliveryRates?`<h2>Ставки доставки</h2>
+        <p>До лаборатории <b>${money.format(data.deliveryRates.lab)}</b></p>
+        <p>До двери <b>${money.format(data.deliveryRates.door)}</b></p>
+        <button type="button" data-tech-page="finance">Перейти к расходам <span aria-hidden="true">→</span></button>`:''}
+      <button type="button" data-tech-page="finance-journal">Денежный журнал <span aria-hidden="true">→</span></button>
+    </aside>`;
   }
 
   async function changeCategory(action,name){
@@ -271,7 +327,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       employee.status==='active'?employee.name:`${employee.name} (неактивен)`,draft.employeeId)):
       categories.map(category=>option(category,category+(historical&&category===draft.category?' (удалена)':''),draft.category));
     return `<form class="tech-client-form finance-editor" data-finance-form="${kind}">
-      <h3>${bonus?'Новое доначисление':payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
+      <h3>${bonus?'Ручное начисление':payout?(draft.id?'Редактировать выплату':'Новая выплата'):draft.id?'Редактировать расход':'Новый расход'}</h3>
       <fieldset${disabled}>
         <label>${employeeEntry?'Сотрудник':'Категория'}<select name="${employeeEntry?'employeeId':'category'}" required>
           <option value="" disabled${hasSelection?'':' selected'}>${employeeEntry?'Выберите сотрудника':'Выберите категорию'}</option>${choices.join('')}
@@ -289,34 +345,98 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     </form>`;
   }
 
+  function deliverySettings(){
+    if(!(kind==='expense'||desktop()&&kind==='settings')||!data.deliveryRates||tabs.expense.draft)return '';
+    const {lab,door}=data.deliveryRates,tab=tabs.expense;
+    const field=(name,label,value)=>`<label>${label}, ₽
+      <input name="${name}" inputmode="decimal" required maxlength="13" pattern="[0-9]+([.,][0-9]{1,2})?"
+        title="Сумма в рублях с точностью до копеек" value="${safe(tab.rates?.[name]??value)}" ${pending?'disabled':''}>
+    </label>`;
+    return `<details class="finance-delivery" ${tab.ratesOpen?'open':''}>
+      <summary><strong>Ставки доставки</strong>
+        <span>До лаборатории <b>${money.format(lab)}</b></span><span>До двери <b>${money.format(door)}</b></span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </summary>
+      <form data-delivery-rates>
+        ${field('lab','До лаборатории',lab)}${field('door','До двери',door)}
+        <button class="btn primary" type="submit" ${pending?'disabled':''}>Сохранить ставки</button>
+      </form>
+      <p>Для аналоговых заказов учитываем поездку до лаборатории при первом переходе в «Подготовку». Для всех заказов учитываем доставку до двери при первом переходе в «В доставке».</p>
+      <p>Учёт с 1 декабря 2026 года. Новые ставки действуют с момента сохранения. Прошлые расходы сохраняются.</p>
+    </details>`;
+  }
+
+  function journalSummary(month,rows){
+    const sum=entries=>(entries||[]).reduce((amount,item)=>amount+(!month||item.date.startsWith(month)?Math.round(item.amount*100):0),0);
+    const auto=sum(data.autoAccruals),manual=sum(data.bonuses),expenses=sum(data.expenses);
+    const format=cents=>money.format(cents/100);
+    const paid=sum(data.payouts);
+    const employees=new Set([...(data.autoAccruals||[]),...(data.bonuses||[])].filter(e=>!month||e.date.startsWith(month)).map(e=>e.employeeId||e.employeeName));
+    const stats=desktop()&&earningKinds.includes(kind)?
+      [['Начислено',auto+manual],['Сотрудников',employees.size],['Выплачено',paid],['Разница за период',auto+manual-paid]]:
+      kind==='expense'?
+      [['Расходы с начислениями',expenses+auto+manual],['Закупки и услуги',expenses],['Автоначисления',auto],['Ручные начисления',manual]]:
+      [['Всего начислено',auto+manual],['Автоначисления',auto],['Ручные начисления',manual],['Выплачено за период',sum(data.payouts)]];
+    const summary=`<div class="chief-summary">${stats.map(([name,cents])=>`<div>${name}<strong>${name==='Сотрудников'?cents:format(cents)}</strong></div>`).join('')}</div>`;
+    if(kind!=='expense'||tabs.expense.draft)return summary;
+    const groups=new Map();
+    for(const item of rows){
+      const label=item.category||'Прочее';
+      groups.set(label,(groups.get(label)||0)+Math.round(item.amount*100));
+    }
+    const sorted=[...groups].sort((a,b)=>b[1]-a[1]);
+    return summary+`<div class="chief-aside"><aside class="chief-costs"><h3>Расходы по категориям</h3>
+      ${sorted.map(([label,cents])=>`<div><span>${safe(label)}</span><b>${format(cents)}</b>
+        <progress max="${expenses||1}" value="${cents}" aria-label="${safe(label)}"></progress></div>`).join('')||'<p>Нет расходов за период</p>'}
+    </aside>${deliverySettings()}</div>`;
+  }
+
   function journal(){
-    const bonus=kind==='bonus',payout=kind==='payout',employeeEntry=bonus||payout;
+    const earnings=earningKinds.includes(kind),payout=kind==='payout';
     const month=tabs[kind].month??data.today.slice(0,7);
-    const entries=bonus?(data.bonuses||[]):payout?data.payouts:data.expenses;
+    const entries=earnings?[
+      ...(data.autoAccruals||[]).map(entry=>({...entry,earningKind:'auto'})),
+      ...(data.bonuses||[]).map(entry=>({...entry,earningKind:'bonus'}))
+    ]:payout?data.payouts:data.expenses;
     const monthKeys=[...new Set([data.today.slice(0,7),month,...entries.map(entry=>entry.date.slice(0,7))])].filter(Boolean).sort().reverse();
-    const rows=entries.filter(entry=>!month||entry.date.startsWith(month))
-      .sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+    const rows=entries.filter(entry=>(!month||entry.date.startsWith(month))&&(!earnings||kind==='all'||entry.earningKind===kind))
+      .sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(a.createdAt||''));
     const total=rows.reduce((sum,entry)=>sum+Math.round(entry.amount*100),0)/100;
     const dateOptions=monthKeys.map(key=>option(key,months.format(new Date(key+'-01T00:00:00Z')),month));
-    return `<div class="finance-journal-head">
-      <div><h3>${bonus?'Журнал доначислений':'Журнал'}</h3><p>${bonus?'Доначислено':payout?'Выплачено':'Всего расходов'} <strong>${money.format(total)}</strong></p></div>
+    const summary=journalSummary(month,rows);
+    const header=`<div class="finance-journal-head">
+      <div><h3>${earnings?'По сотрудникам':payout?'Выдача зарплаты':'Журнал'}</h3><p>${earnings?'Начислено':payout?'Выплачено':'Всего расходов'} <strong>${money.format(total)}</strong></p></div>
       <label class="finance-period">Период<select data-finance-month>
         ${option('','За всё время',month)}${dateOptions.join('')}
       </select></label>
-    </div>${rows.length?`<ul class="finance-journal finance-expenses" aria-label="${bonus?'Доначисления сотрудникам':payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
+    </div>`;
+    if(desktop()&&kind==='expense'&&!tabs.expense.draft){
+      const groups=[...new Set(rows.map(r=>r.category||'Прочее'))];
+      const filters=`<select data-expense-group aria-label="Категория расходов"><option value="">Все категории</option>${groups.map(c=>option(c,c,'')).join('')}</select>`;
+      return summary+`<section class="chief-ledger">${header.replace('<h3>Журнал</h3>','<h3>Последние расходы</h3>').replace('<label class="finance-period">',filters+'<label class="finance-period">')}
+        <div class="tech-table-wrap"><table class="tech-table desk-table"><thead><tr><th>Дата</th><th>Расход</th><th>Категория</th><th>Сумма</th><th></th></tr></thead>
+        <tbody>${rows.map(e=>`<tr data-expense-row="${safe(e.category||'Прочее')}"><td>${dateLabel(e.date)}</td><td><strong>${safe(e.note||e.category)}</strong>
+        ${e.quantity>1?`<small>${safe(e.quantity)} шт. × ${money.format(e.unitPrice)}</small>`:''}<small>${e.autoDelivery?'Начислено автоматически':safe(expenseAuthor(e.createdBy))}</small></td>
+        <td>${safe(e.category)}</td><td class="finance-amount">${money.format(e.amount)}</td><td>${expenseActions(e)}</td></tr>`).join('')||'<tr><td colspan="5">Нет расходов за период</td></tr>'}</tbody></table></div></section>`;
+    }
+    if(earnings&&desktop())return summary+header.replace('<label class="finance-period">','<input type="search" data-employee-query aria-label="Поиск сотрудника" placeholder="Имя сотрудника"><label class="finance-period">')+earningsJournal(rows,data.employees,kind,expanded);
+    if(earnings)return summary+header+earningsJournal(rows,data.employees,kind,expanded);
+    const ledger=header+(rows.length?`<ul class="finance-journal finance-expenses" aria-label="${payout?'Выплаты сотрудникам':'Расходы лаборатории'}">
       ${rows.map(entry=>`<li>
         <time datetime="${safe(entry.date)}">${dateLabel(entry.date)}</time>
-        <div class="finance-entry"><strong>${safe(employeeEntry?entry.employeeName:entry.note||entry.category)}</strong>
-          ${bonus?`<span>${safe(entry.note)}</span>`:payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
-          ${!employeeEntry&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
-          ${employeeEntry?'':`<span>${safe(expenseAuthor(entry.createdBy))}</span>`}
+        <div class="finance-entry"><strong>${safe(payout?entry.employeeName:entry.note||entry.category)}</strong>
+          ${payout?`<span>${safe(entry.note)} · за ${dateLabel(entry.workDate)}</span>`:entry.note?`<span>${safe(entry.category)}</span>`:''}
+          ${!payout&&entry.quantity>1?`<span>${safe(entry.quantity)} шт. × ${money.format(entry.unitPrice)}</span>`:''}
+          ${payout?'':`<span>${entry.autoDelivery?'Начислено автоматически':safe(expenseAuthor(entry.createdBy))}</span>`}
         </div><span class="finance-amount">${money.format(entry.amount)}</span>
-        ${bonus?'':payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" data-edit-payout="${safe(entry.id)}" aria-label="Изменить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Изменить</button><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
+        ${payout?`<div class="tech-client-actions finance-entry-actions"><button type="button" data-edit-payout="${safe(entry.id)}" aria-label="Изменить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Изменить</button><button type="button" class="danger" data-delete-payout="${safe(entry.id)}" aria-label="Удалить выплату: ${safe(entry.employeeName)}" ${pending||tabs.payout.draft?'disabled':''}>Удалить</button></div>`:expenseActions(entry)}
       </li>`).join('')}
-    </ul>`:`<p class="finance-empty">За выбранный период ${bonus?'доначислений':payout?'выплат':'расходов'} пока нет.</p>`}`;
+    </ul>`:`<p class="finance-empty">За выбранный период ${payout?'выплат':'расходов'} пока нет.</p>`);
+    return summary+(payout||tabs.expense.draft?ledger:`<div class="chief-ledger">${ledger}</div>`);
   }
 
   function expenseActions(entry){
+    if(entry.autoDelivery)return '';
     const label=safe(entry.note||entry.category);
     const disabled=pending||tabs.expense.draft?' disabled':'';
     return `<div class="tech-client-actions finance-entry-actions">
@@ -326,8 +446,10 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function content(title){
+    if(desktop())title=({pnl:'Прибыли и убытки',cash:'Движение денежных средств',settings:'Настройки финансов'})[reportView||kind]||title;
     return `<div class="payroll-heading"><h1>${safe(title)}</h1>
       <div class="finance-heading-actions">
+        ${reportView==='journal'||cashLog?`<button type="button" class="btn outline" data-finance-action="cash-log">${cashLog?'К операциям':'Выдача зарплаты'}</button>`:''}
         <button type="button" class="btn outline" data-finance-action="reload">Обновить</button>
         <button type="button" class="btn primary" data-finance-action="add" hidden></button>
       </div>
@@ -402,9 +524,9 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   }
 
   function employeeTabs(){
-    if(!['payout','bonus'].includes(kind))return '';
+    if(!earningKinds.includes(kind)&&!(desktop()&&kind==='payout'&&!cashLog))return '';
     return '<div class="payroll-section-tabs" role="group" aria-label="Операции с зарплатой">'+
-      [['payout','Выплаты'],['bonus','Доначисления']].map(([key,label])=>
+      [['all','Все'],['auto','Автоначисления'],['bonus','Ручные начисления'],...(desktop()?[['payout','Выплаты']]:[])].map(([key,label])=>
         `<button type="button" data-finance-kind="${key}" aria-pressed="${key===kind}" class="${key===kind?'active':''}" ${pending?'disabled':''}>${label}</button>`
       ).join('')+'</div>';
   }
@@ -419,10 +541,15 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
 
   function updateControls(surface){
     surface.querySelector('[data-finance-action="reload"]').disabled=Boolean(pending)&&!reportView;
+    const cashButton=surface.querySelector('[data-finance-action="cash-log"]');
+    if(cashButton){
+      cashButton.textContent=cashLog?'К операциям':'Выдача зарплаты';
+      cashButton.disabled=Boolean(pending);
+    }
     const add=surface.querySelector('[data-finance-action="add"]');
-    add.hidden=Boolean(reportView)||kind==='settings'||!data||Boolean(tabs[kind].draft);
+    add.hidden=Boolean(reportView)||kind==='auto'||kind==='settings'||!data||Boolean(tabs[kind].draft);
     add.disabled=Boolean(pending);
-    add.textContent=kind==='bonus'?'Доначислить':kind==='payout'?'Добавить выплату':'Добавить расход';
+    add.textContent=earningKinds.includes(kind)?'Добавить начисление':kind==='payout'?'Записать выдачу':kind==='expense'?'Добавить расход':'';
   }
 
   function render(focus){
@@ -500,7 +627,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       if(tab.submitted?.signature!==signature)tab.submitted={signature,id:crypto.randomUUID()};
       fields.entryId=tab.submitted.id;
     }
-    const success=editedId?'Изменения сохранены.':savedKind==='bonus'?'Доначисление добавлено к зарплате.':savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
+    const success=editedId?'Изменения сохранены.':savedKind==='bonus'?'Начисление добавлено к зарплате.':savedKind==='payout'?'Выплата записана.':'Расход сохранён.';
     await persist(fields,{
       success,
       onSaved:()=>{
@@ -615,10 +742,25 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }
     if(control.dataset.financeAction==='reload'){void load(true);return;}
     if(pending)return;
+    if(control.dataset.financeAction==='cash-log'){
+      cashLog=!cashLog;
+      kind='payout';
+      reportView=cashLog?null:'journal';
+      render('[data-finance-action="cash-log"]');
+      void load(true);
+      return;
+    }
     if(control.dataset.financeKind){
+      const period=tabs[kind].month;
+      tabs[control.dataset.financeKind].month=period;
       kind=control.dataset.financeKind;
       render('[data-finance-kind="'+kind+'"]');
       return;
+    }
+    if(kind==='all'&&control.dataset.financeAction==='add'){
+      tabs.bonus.month=tabs.all.month;
+      kind='bonus';
+      if(tabs.bonus.draft){render('.finance-editor .down-select-trigger');return;}
     }
     const tab=tabs[kind];
     if(kind==='settings'&&control.dataset.categoryAction){
@@ -646,7 +788,7 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
       else confirmDelete(expense);
       return;
     }
-    if(control.dataset.financeAction==='add'){
+    if(control.dataset.financeAction==='add'&&kind!=='auto'){
       tab.draft={date:data.today,workDate:data.today,note:'',amount:''};
       tab.error=tab.notice=null;
       render('.finance-editor .down-select-trigger');
@@ -659,7 +801,18 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   });
 
   function updateDraft(event){
+    if(event.target.matches?.('[data-employee-query]')&&isActive()){
+      const q=event.target.value.trim().toLowerCase();
+      for(const row of root().querySelectorAll('[data-earning-person]'))row.hidden=!row.querySelector('.earnings-person').textContent.toLowerCase().includes(q);
+    }
+    if(event.target.matches?.('[data-expense-group]')&&isActive()){
+      for(const row of root().querySelectorAll('[data-expense-row]'))row.hidden=!!event.target.value&&row.dataset.expenseRow!==event.target.value;
+    }
     const field=event.target;
+    if(isActive()&&field.matches?.('[data-delivery-rates] input')){
+      tabs.expense.rates=Object.fromEntries(new FormData(field.form));
+      return;
+    }
     if(isActive()&&field.matches?.('[data-category-name]')){categoryEditor.name=field.value;return;}
     const {draft}=tabs[kind];
     if(!isActive()||!draft||!field.closest?.('[data-finance-form]')||!field.name)return;
@@ -684,6 +837,17 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
     }
   });
   document.addEventListener('submit',event=>{
+    if(isActive()&&['expense','settings'].includes(kind)&&event.target.matches('[data-delivery-rates]')){
+      event.preventDefault();
+      if(pending)return;
+      const values=new FormData(event.target);
+      const lab=Number(values.get('lab').replace(',','.')),door=Number(values.get('door').replace(',','.'));
+      void persist({type:'delivery-rates',lab,door},{
+        success:'Ставки доставки сохранены.',savedFocus:'.finance-delivery summary',failedFocus:'[data-delivery-rates] input',
+        onSaved:()=>{tabs.expense.rates=null;tabs.expense.ratesOpen=false;data.deliveryRates={lab,door};}
+      });
+      return;
+    }
     if(isProfileActive()&&event.target.matches('[data-finance-telegram-form]')){
       event.preventDefault();
       const values=Object.fromEntries(new FormData(event.target));
@@ -700,6 +864,16 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
   });
   document.addEventListener('focusin',event=>dismissCalendarOutside(event.target));
   document.addEventListener('toggle',event=>{
+    if(event.target.matches?.('.finance-delivery')&&event.target.isConnected&&root()?.contains(event.target)){
+      tabs.expense.ratesOpen=event.target.open;
+      return;
+    }
+    const person=event.target.dataset?.earningPerson;
+    if(person&&event.target.isConnected&&root()?.contains(event.target)){
+      if(event.target.open)expanded.add(person);
+      else expanded.delete(person);
+      return;
+    }
     if(!isProfileActive()||!event.target.isConnected||!event.target.hasAttribute?.('data-finance-telegram'))return;
     telegram.open=event.target.open;
     if(telegram.open&&!telegram.status)void updateTelegram();
@@ -710,17 +884,22 @@ export function createChiefFinance({root,portalToken,isActive,isProfileActive}){
 
   return {load,telegramMarkup:telegramSettings,openPayment(id){
     syncSession();
+    cashLog=false;
     accounting.show('journal');
     accounting.preparePayment(id);
   },markup:({view,title})=>{
     syncSession();
     closeCalendar();
-    const next=Object.hasOwn(tabs,view)?null:view;
+    if(view!=='journal')cashLog=false;
+    const next=Object.hasOwn(tabs,view)||cashLog?null:view;
     if(next){
       if(!reportView)refreshAccounting=true;
       accounting.show(next);
-    }else if(view!=='payout'||kind!=='bonus')kind=view;
-    reportView=next;
+    }else if(cashLog)kind='payout';
+    else if(view==='auto'){
+      if(!earningKinds.includes(kind)&&!(desktop()&&kind==='payout'&&currentView==='auto'))kind='all';
+    }else kind=view;
+    currentView=view;reportView=next;
     return `<div class="chief-finance" data-chief-finance>${content(title)}</div>`;
   }};
 }

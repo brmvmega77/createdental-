@@ -1,0 +1,4 @@
+@media (hover:hover) and (pointer:fine) {
+  :where(button,select,summary,[role="button"],input[type="submit"]):where(:not(:disabled,[aria-disabled="true"])) {cursor:pointer}
+  :where(button,select,input):disabled {cursor:not-allowed}
+}

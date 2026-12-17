@@ -15,18 +15,25 @@ test('staff chat sends private mobile notifications once, to current sessions of
   const write=(name,value)=>fs.writeFileSync(path.join(data,name),JSON.stringify(value));
   const sessionId=id=>'sha256:'+createHash('sha256').update(`fixture-${id}`).digest('hex');
   const expires=Date.now()+3600000;
-  const workers=['sender','recipient','bystander','chief-work-cad'];
+  const workers=['sender','recipient','bystander','pre'];
+  const {workCatalog}=await import('../work-catalog.js');
+  const preprodOrder={id:'CD-5678',clinicId:'clinic',patient:'Private patient',work:'Реставрации',
+    material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',date:'31.12.2026',
+    createdAt:'2025-01-01T00:00:00Z',status:'В работе',teeth:[11],sum:'4 000 ₽'};
   write('portal.json',{
-    orders:[],clients:[{id:'clinic',name:'Test clinic',approved:true}],
-    employees:workers.map(id=>({id,name:id,originalName:id,status:'active'})),orderOverrides:{},orderHistory:[],tasks:[]
+    orders:[preprodOrder,{id:'CD-1234',clinicId:'clinic',patient:'Private patient',work:'Test',teeth:[11]}],clients:[{id:'clinic',name:'Test clinic',approved:true}],
+    employees:workers.map(id=>({id,name:id,originalName:id,status:'active',specialty:id==='pre'?'Препрод техник':''})),
+    orderOverrides:{'CD-1234':{assignee:'recipient'},'CD-5678':{stage:'Подготовка',preprodTechnician:'pre'}},
+    orderHistory:[{id:'old',orderId:'CD-1234',action:'file_uploaded',actorRole:'technician',at:'2025-01-01T00:00:00Z'}],tasks:[]
   });
   write('accounts.json',[]);
   write('sessions.json',Object.entries({
+    pre:{role:'worker',subjectId:'pre'},
+    chief:{role:'technician',subjectId:'chief'},
     sender:{role:'worker',subjectId:'sender'},
     recipient:{role:'worker',subjectId:'recipient'},
     second:{role:'worker',subjectId:'recipient'},
     bystander:{role:'worker',subjectId:'bystander'},
-    station:{role:'worker',subjectId:'chief-work-cad'},
     clinic:{role:'clinic',subjectId:'clinic'},
     visit:{role:'worker',subjectId:'recipient',chiefSession:{role:'technician',subjectId:'chief'}}
   }).map(([id,session])=>[sessionId(id),{...session,expires}]));
@@ -64,6 +71,12 @@ test('staff chat sends private mobile notifications once, to current sessions of
       throw Error('Unexpected test network call');
     };
     await import(${JSON.stringify(new URL('../server.js',import.meta.url).href)});
+    const {recordPortalEvent}=await import(${JSON.stringify(new URL('../portal-data.js',import.meta.url).href)});
+    process.on('message',async action=>{
+      const prep=action.startsWith('preprod_');
+      await recordPortalEvent(prep?'CD-5678':'CD-1234',{role:'technician'},action,prep?{employeeKey:'pre'}:{summary:'Private comment'});
+      process.send('committed');
+    });
   `);
   const child=fork(startup,[],{
     cwd:dir,silent:true,env:{...process.env,HOST:'127.0.0.1',PORT:'0',DATA_DIR:data,
@@ -109,7 +122,6 @@ test('staff chat sends private mobile notifications once, to current sessions of
   assert.equal((await device('unknown','valid-token')).status,401);
   assert.equal((await device('clinic','valid-token')).status,403);
   assert.equal((await device('visit','valid-token')).status,403);
-  assert.equal((await device('station','shared-station')).status,403);
   assert.equal((await device('recipient','not a token')).status,400);
   assert.equal((await api('recipient','staff-chat/push-device','GET')).status,405);
   assert.equal((await device('sender','sender-device')).status,200);
@@ -155,4 +167,103 @@ test('staff chat sends private mobile notifications once, to current sessions of
   assert.deepEqual(deliveries().slice(2).map(call=>[call.message.token,call.message.data.messageId]),[['new-device',next.message.id]]);
   assert.equal((await device('second','new-device','DELETE')).status,200);
   assert.equal(registrations().has('new-device'),false);
+
+  await t.test('bell pushes match assigned work, exclude read notices and never replay tasks or chat',async()=>{
+    const notices=()=>deliveries().filter(call=>call.message.data.type==='staff_notice').map(call=>call.message);
+    const saveTask=async task=>{
+      const response=await api('chief','portal/tasks','PUT',[task]);
+      assert.equal(response.status,200,JSON.stringify(response));
+      return response.saved[0];
+    };
+    assert.equal((await device('second','notice-device')).status,200);
+    let task=await saveTask({id:'task-1',title:'Private task title',description:'Private instructions',assigneeId:'recipient',assigneeName:'recipient',priority:'normal',status:'backlog'});
+    await waitFor(()=>notices().length>0);
+    assert.equal(notices().length,1);
+    const first=notices()[0];
+    assert.equal(first.token,'notice-device');
+    assert.match(first.data.noticeId,/^[a-f0-9]{64}$/);
+    assert.deepEqual(first.data,{type:'staff_notice',recipientId:'worker:recipient',kind:'task',orderId:'',noticeId:first.data.noticeId});
+    assert.equal(first.notification,undefined);
+    assert.equal((await api('second','notifications','GET')).items.some(n=>n.taskId===task.id&&!n.read),true);
+    task=await saveTask({...task,title:'Edited private task'});
+    task=await saveTask({...task,assigneeId:'bystander',assigneeName:'bystander'});
+    await waitFor(()=>notices().length>=2);
+    assert.deepEqual(notices().map(m=>[m.token,m.data.kind]),[['notice-device','task'],['bystander-device','task']]);
+    assert.equal((await api('second','notifications','GET')).items.some(n=>n.taskId===task.id),false);
+    task=await saveTask({...task,assigneeId:'recipient',assigneeName:'recipient'});
+    assert.equal((await api('second','notifications','POST',{})).status,200);
+    await delay(600);
+    assert.equal(notices().length,2);
+    const emit=async action=>{
+      const done=once(child,'message');
+      child.send(action);
+      const [response]=await done;
+      assert.equal(response,'committed');
+    };
+    await emit('file_uploaded');
+    await waitFor(()=>notices().length>=3);
+    const file=notices()[2];
+    assert.deepEqual(file.data,{type:'staff_notice',recipientId:'worker:recipient',kind:'file',orderId:'CD-1234',noticeId:file.data.noticeId});
+    assert.equal(file.token,'notice-device');
+    assert.equal(JSON.stringify(notices()).includes('Private'),false);
+    await emit('file_uploaded');
+    assert.equal((await device('second','notice-device','DELETE')).status,200);
+    await delay(650);
+    assert.equal(notices().length,3);
+    assert.equal(deliveries().filter(c=>c.message.data.type==='staff_chat').length,3);
+    assert.equal((await device('pre','pre-device')).status,200);
+    await emit('preprod_ready');
+    await waitFor(()=>notices().length>=4);
+    assert.deepEqual(notices()[3].data,{type:'staff_notice',recipientId:'worker:pre',kind:'order',orderId:'CD-5678',noticeId:notices()[3].data.noticeId});
+    await emit('preprod_schedule_changed');
+    await emit('preprod_schedule_changed');
+    await waitFor(()=>notices().length>=5);
+    await delay(500);
+    assert.deepEqual(notices().slice(3).map(m=>[m.token,m.data.kind]),[['pre-device','order'],['pre-device','schedule']]);
+    assert.equal(JSON.stringify(notices()).includes('Private'),false);
+  });
+});
+
+test('CAD notice survives temporary OAuth and delivery failures without resending to successful devices', async t=>{
+  const {createStaffChatPush}=await import('../staff-chat-push.js');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'staff-push-retry-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const credentialsFile=path.join(dir,'creds.json');
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  fs.writeFileSync(credentialsFile,JSON.stringify({type:'service_account',project_id:'fixture-project',
+    client_email:'test@example.invalid',private_key:privateKey.export({type:'pkcs8',format:'pem'})}));
+  const push=createStaffChatPush({credentialsFile,file:path.join(dir,'devices.json'),isActive:()=>true});
+  const recipientId='worker:cad',noticeId='a'.repeat(64);
+  const send=()=>push.sendNotice({recipientId,noticeId,kind:'approved',orderId:'CD-1234'});
+  const calls=[],logs=[];
+  let oauth=0;
+  t.mock.method(console,'warn',(...fields)=>logs.push(fields.join(' ')));
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url==='https://oauth2.googleapis.com/token'){
+      if(++oauth===1)throw new DOMException('private detail','TimeoutError');
+      return Response.json({access_token:'test-access-token',expires_in:3600});
+    }
+    const {message}=JSON.parse(options.body);
+    calls.push(message);
+    if(message.token==='expired-device'){
+      await push.unregister(message.token,'session');
+      return Response.json({}, {status:503});
+    }
+    if(message.token==='bad-device')return Response.json({}, {status:400});
+    if(message.token==='slow-device'&&calls.filter(x=>x.token===message.token).length===1)
+      return Response.json({}, {status:503,headers:{'retry-after':'1'}});
+    return Response.json({name:'ok'});
+  });
+  for(const token of ['fast-device','slow-device','expired-device'])await push.register(token,token==='expired-device'?'session':token,recipientId);
+  await send();
+  assert.equal(oauth,2);
+  assert.deepEqual(calls.map(call=>call.token),['fast-device','slow-device','expired-device','slow-device']);
+  assert.deepEqual(calls[1],calls[3]);
+  assert.equal(calls[1].data.noticeId,noticeId);
+  await push.register('bad-device','bad',recipientId);
+  await assert.rejects(send(),/Unable to send/);
+  assert.equal(calls.filter(x=>x.token==='bad-device').length,1);
+  assert.match(logs.join(' '),/oauth timeout attempt 1 retry/);
+  assert.match(logs.join(' '),/staff_notice HTTP 503 attempt 1 retry/);
+  assert.doesNotMatch(logs.join(' '),/private detail|CD-1234|worker:cad|device|test-access-token/);
 });

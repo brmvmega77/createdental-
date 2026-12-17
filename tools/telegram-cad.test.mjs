@@ -8,12 +8,21 @@ import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {qualityApprovalChange} from '../technician.js';
+import {doctorSalutation} from '../telegram-cad.js';
+
+test('CAD prompts omit the surname from the doctor’s salutation',()=>{
+  assert.equal(doctorSalutation(' Петров   Сергей  Михайлович '),'Сергей Михайлович');
+  assert.equal(doctorSalutation('Петров Сергей'),'Сергей');
+  assert.equal(doctorSalutation('Соколова-Петрова Анна-Мария'),'Анна-Мария');
+  assert.equal(doctorSalutation('Петров'),'Доктор');
+  assert.equal(doctorSalutation(undefined),'Доктор');
+});
 
 test('Harry delivers one CAD card, binds the appointed doctor, accepts a revision or routes their reply to the chief', async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'harry-cad-')),data=path.join(dir,'.data');
   await fs.mkdir(path.join(data,'order-files'),{recursive:true});
   const write=(name,value)=>fs.writeFile(path.join(data,name),JSON.stringify(value));
-  const html='<html><body>Fixture model</body></html>',doctors=[{id:'d1',name:'Врач Один',active:true},{id:'d2',name:'Врач Два',active:true}];
+  const html='<html><body>Fixture model</body></html>',doctors=[{id:'d1',name:'Петров Сергей Михайлович',active:true},{id:'d2',name:'Врач Два',active:true}];
   const orders=['APPROVE','RETURN','SKIP'].map(id=>({id,clinicId:'c',clinic:'Клиника',doctorId:'d1',doctor:doctors[0].name,patient:'Тест',work:'Реставрации',material:'Композитная реставрация',date:'30.11.2026',sum:'7000 ₽',status:'В работе',teeth:[11],doctorCadApproval:id!=='SKIP'}));
   const files={};
   for(const [i,order] of orders.entries()){
@@ -26,15 +35,24 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await fs.writeFile(path.join(data,'order-files',revisedId),'Revised model');
   await write('order-files.json',files);
   await write('accounts.json',[{id:'ac',role:'clinic',subjectId:'c',email:'clinic@example.test',passwordHash:'inactive-fixture-hash'}]);
-  await write('portal.json',{orders,orderOverrides:Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
+  const shipment={...orders[0],id:'DELIVERY',patient:'Пациент Тестовый Иванович',status:'В пути к вам'};
+  await write('portal.json',{orders:[...orders,shipment],orderOverrides:{...Object.fromEntries(orders.map(o=>[o.id,{stage:'Моделирование',assignee:'CAD'}])),DELIVERY:{stage:'В доставке',groupDeliveryAt:new Date().toISOString()}},employees:[{id:'w',originalName:'CAD',name:'CAD',specialty:'CAD оператор',status:'active'}],clients:[{id:'c',name:'Клиника',approved:true,doctors},{id:'foreign',name:'Другая клиника',approved:true}],orderHistory:[]});
   await write('sessions.json',['tech','chief','c','w','foreign'].map(id=>['sha256:'+createHash('sha256').update(id).digest('hex'),{subjectId:id,role:({tech:'technician',chief:'technician',w:'worker'})[id]||'clinic',expires:Date.now()+120000}]));
   await write('telegram-bot.json',{bindings:{c:{chatId:'-1001'},foreign:{chatId:'-1002'}}});
   const fixture=path.join(dir,'fixture.mjs');
   await fs.writeFile(fixture,`
     import net from 'node:net';
     const probe=net.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));process.env.PORT=String(port);
+    // Run order notifications in a deterministic Moscow daytime window.
+    const realNow=Date.now,started=realNow();
+    const noon=new Date(started-86400000).setUTCHours(9,0,0,0);
+    let quiet=false;
+    Date.now=()=>quiet?noon-3*3600000-1000:noon+realNow()-started;
     const queue=[],native=fetch;let messageId=0;
-    process.on('message',m=>queue.push(m));
+    process.on('message',m=>{
+      if(typeof m.quiet==='boolean'){quiet=m.quiet;process.send({quiet});return}
+      queue.push(m);
+    });
     globalThis.fetch=async (url,options={})=>{
       if(!String(url).startsWith('https://api.telegram.org/')){if(!String(url).startsWith('http://127.0.0.1'))throw Error('External call blocked by fixture');return native(url,options)}
       const method=String(url).split('/').at(-1),body=JSON.parse(options.body||'{}');
@@ -49,8 +67,8 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   `);
   const child=fork(fixture,[],{cwd:dir,silent:true,env:{...process.env,PORTAL_DATABASE_URL:'',DATABASE_URL:'',HOST:'127.0.0.1',DATA_DIR:data,TELEGRAM_STATE_FILE:path.join(data,'telegram-bot.json'),TELEGRAM_HTTP_PROXY_URL:'',TELEGRAM_BOT_TOKEN:'test',EMPLOYEE_TELEGRAM_BOT_TOKEN:'',FINANCE_TELEGRAM_BOT_TOKEN:'',YANDEX_DISK_TOKEN:''}});
   t.after(async()=>{if(child.exitCode===null){const exited=once(child,'exit');child.kill();await exited}await fs.rm(dir,{recursive:true,force:true})});
-  const calls=[];let port,stderr='';
-  child.on('message',m=>{if(m.port)port=m.port;else calls.push(m)});child.stderr.on('data',v=>stderr+=v);
+  const calls=[];let port,quietClock,stderr='';
+  child.on('message',m=>{if(m.port)port=m.port;else if(typeof m.quiet==='boolean')quietClock=m.quiet;else calls.push(m)});child.stderr.on('data',v=>stderr+=v);
   const until=async fn=>{for(let n=0;n<300;n++){const result=fn();if(result)return result;await delay(15)}throw Error('Timed out: '+stderr)};
   await until(()=>port&&calls.some(c=>c.method==='setMyCommands'));
   const api=async(route,user='tech',method='GET',body)=>{const response=await fetch('http://127.0.0.1:'+port+route,{method,headers:{'X-Portal-Token':user,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}};
@@ -129,7 +147,17 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   await toReview('SKIP');
   assert.equal((await api('/api/portal')).data.orderOverrides.SKIP.stage,'Изготовление');
   assert.equal(cards().length,0);
+  child.send({quiet:true});
+  await until(()=>quietClock===true);
   await toReview('APPROVE');
+  for(let n=0;n<100;n++){
+    const saved=JSON.parse(await fs.readFile(path.join(data,'telegram-bot.json'),'utf8'));
+    if(Object.keys(saved.cadOutbox||{}).length)break;
+    await delay(15);
+  }
+  assert.ok(Object.keys(JSON.parse(await fs.readFile(path.join(data,'telegram-bot.json'),'utf8')).cadOutbox||{}).length);
+  assert.equal(cards().length,0);
+  child.send({quiet:false});
   const first=await until(()=>cards()[0]),keys=first.body.reply_markup.inline_keyboard.flat();
   assert.deepEqual(keys.map(b=>b.text),['Открыть КАД','Согласовать КАД','Отправить КАД на доработку']);
   const previewUrl=new URL('/assets/cad-example.html',keys[0].url).href;
@@ -161,6 +189,7 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.match((await press(second,20,chat,'fix')).body.text,/назначенному врачу/);
   await press(second,10,chat,'fix');
   const prompt=await until(()=>calls.find(c=>c.body.reply_markup?.force_reply));
+  assert.ok(prompt.body.text.startsWith('<a href="tg://user?id=10">Сергей Михайлович</a>, что нужно изменить в CAD заказа '));
   message(20,chat,'Комментарий другого участника',prompt.messageId);
   message(10,chat,'Исправить контакт у 11 зуба',prompt.messageId);
   await until(()=>calls.find(c=>c.method==='editMessageText'&&c.body.text.includes('Исправить контакт')));
@@ -188,5 +217,20 @@ test('Harry delivers one CAD card, binds the appointed doctor, accepts a revisio
   assert.equal(await (await fetch(await receiptLink(revised,2))).text(),'Revised model');
   assert.equal(await (await fetch(oldPreview)).text(),html);
   assert.match((await press(second,10,chat,'ok')).body.text,/закрыта/);
+  const delivery=await pickMenuButton(picker,10,'tgorder:status:DELIVERY');
+  assert.match(delivery.body.text,/Пациент Тестовый Иванович/);
+  const receiptButton=delivery.body.reply_markup.inline_keyboard.flat().find(button=>button.text==='Подтвердить получение');
+  assert.ok(receiptButton);
+  async function receive(from,where){
+    const id=String(++seq),start=calls.length;
+    child.send({update_id:seq,callback_query:{id,from:tgUser(from),message:{chat:where,message_id:delivery.messageId},data:receiptButton.callback_data}});
+    return sendAndMatch(start,call=>call.method==='answerCallbackQuery'&&call.body.callback_query_id===id);
+  }
+  assert.match((await receive(20,chat)).body.text,/врач заказа/);
+  assert.match((await receive(10,{...chat,id:-1002})).body.text,/устарела/);
+  assert.equal((await api('/api/portal')).data.orderOverrides.DELIVERY.stage,'В доставке');
+  assert.match((await receive(10,chat)).body.text,/Получение подтверждено/);
+  assert.equal((await api('/api/portal')).data.orderOverrides.DELIVERY.stage,'Принято доктором');
+  assert.match((await receive(10,chat)).body.text,/уже принята/);
   assert.equal((await act('unlink')).data.state,'none');
 });

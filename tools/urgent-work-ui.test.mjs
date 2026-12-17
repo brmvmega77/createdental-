@@ -19,6 +19,15 @@ test('urgent calendar enables today and future weekends but disables past dates,
  context.state.datePickerYearOpen=false;context.state.form.urgent=true;context.state.datePickerField='due';assert.equal((context.datePickerControl('due').match(/data-action="date-select"/g)||[]).length,15);
  context.state.datePickerField='birth';context.state.form.birth='2000-01-02';const birth=context.datePickerControl('birth');assert.match(birth,/data-action="date-select" data-value="2000-01-01"/);
 });
+test('ordinary delivery can fall on either weekend day after the earliest production date',()=>{
+ const context=calendar();
+ context.currentEarliestDueIso=()=> '2026-11-20';
+ const available=date=>context.datePickerControl('due').includes('data-action="date-select" data-value="'+date+'"');
+ for(const day of ['20','21','22'])assert.equal(available('2026-11-'+day),true);
+ context.currentEarliestDueIso=()=> '2026-11-23';
+ for(const day of ['21','22'])assert.equal(available('2026-11-'+day),false);
+ assert.equal(available('2026-11-23'),true);
+});
 test('urgent modal applies only a selected date; cancel preserves the order and removal returns to a normal date flow',()=>{
  const context=calendar(),handlers={};context.document.addEventListener=(type,handler)=>handlers[type]=handler;
  const start=source.indexOf('function urgentWorkDialog(){'),end=source.indexOf('function confirmStep(){');vm.runInContext(source.slice(start,end),context);

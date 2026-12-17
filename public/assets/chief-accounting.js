@@ -28,11 +28,12 @@ const line=(label,value,hint='')=>`<div class="accounting-line"><dt>${safe(label
 const formActions=label=>`<div class="accounting-actions">${button('Отмена','cancel')}<button class="btn primary" type="submit">${label}</button></div>`;
 const numberOrNull=value=>value===''||value==null?null:Number(value);
 
-export function createChiefAccounting({root,portalToken,isActive,dateField}){
+export function createChiefAccounting({desktop=()=>false,exportRows,root,portalToken,isActive,dateField}){
   let session,report,period,view,editor,queuedPayment,statement,search='',scope='period',query,notice='',failure='',saving=false;
+  let previous=null;
   function reset(){
     if(session===portalToken())return;
-    session=portalToken();
+    session=portalToken();previous=null;
     query?.abort();
     report=period=view=editor=queuedPayment=query=statement=null;
     search=notice=failure='';
@@ -61,6 +62,21 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
     try{
       const result=await request(period?'?'+new URLSearchParams(period):'',{signal:controller.signal});
       if(controller!==query||activeSession!==portalToken())return;
+      previous=null;
+      if(desktop()){
+        const {from,to}=result.period;
+        if(from.slice(0,7)===to.slice(0,7)&&from.endsWith('-01')){
+          const last=new Date(from+'T00:00:00Z');
+          last.setUTCDate(0);
+          const prefix=last.toISOString().slice(0,8);
+          const full=new Date(Date.parse(to+'T00:00:00Z')+86400000).getUTCDate()===1;
+          const end=full?last.getUTCDate():Math.min(last.getUTCDate(),Number(to.slice(-2)));
+          const dates={from:prefix+'01',to:prefix+String(end).padStart(2,'0')};
+          const prior=await request('?'+new URLSearchParams(dates),{signal:controller.signal}).catch(()=>null);
+          if(controller!==query||activeSession!==portalToken())return;
+          if(prior?.period?.from===dates.from&&prior?.period?.to===dates.to)previous=prior;
+        }
+      }
       report=result;
       period={from:result.period.from,to:result.period.to};
     }catch(error){
@@ -94,6 +110,25 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       ${rows.length>60?'<p class="accounting-note">Показаны первые 60 заказов. Введите номер или название клиники, чтобы найти нужный.</p>':''}`:
       '<p class="finance-empty">В этом списке нет заказов. Проверьте период или выберите «Все».</p>';
   }
+  function comparePeriods(){
+    if(!desktop())return '';
+    const {pnl,cash}=report;
+    const margin=pnl.revenue?(pnl.profit/pnl.revenue*100).toLocaleString('ru-RU',{maximumFractionDigits:1})+' %':'—';
+    const metrics=view==='pnl'?[['Выручка',money(pnl.revenue)],['Все расходы',money(pnl.revenue-pnl.profit)],['Чистая прибыль',money(pnl.profit)],['Маржинальность',margin]]:
+      [['На начало',money(cash.opening)],['Поступило',money(cash.intake)],['Списано',money(cash.outlay)],['На конец',money(cash.closing)]];
+    const series=({pnl,cash})=>view==='pnl'?
+      [['Выручка',pnl.revenue],...Object.entries(costLabels).map(([key,label])=>[label,pnl.costs[key]]),['Общие расходы',pnl.overhead],['Налог',pnl.tax],['Чистая прибыль',pnl.profit]]:
+      [['На начало',cash.opening],['Поступления',cash.intake],['Списания',cash.outlay],...Object.entries(groupNames).map(([key,label])=>[label,cash.groups[key].in-cash.groups[key].out]),['Чистый поток',cash.net],['На конец',cash.closing]];
+    const prior=previous?series(previous):[];
+    const range=({period})=>date(period.from)+' – '+date(period.to);
+    return `<div class="chief-summary">${metrics.map(([k,value])=>`<div>${k}<strong>${value}</strong></div>`).join('')}</div>
+      <section class="tech-panel desk-compare"><div class="accounting-heading"><h2>${previous?'Сравнение месяцев':'Результат за период'}</h2><button type="button" class="btn outline" data-desk-export>Выгрузить CSV</button></div>
+      <div class="tech-table-wrap"><table class="tech-table desk-table"><thead><tr><th>Статья</th>${previous?`<th>${range(previous)}</th>`:''}<th>${range(report)}</th>${previous?'<th>Изменение</th>':''}</tr></thead>
+      <tbody>${series(report).map(([label,n],index)=>{
+        const before=prior[index]?.[1];
+        return `<tr><td>${label}</td>${previous?`<td>${money(before)}</td>`:''}<td>${money(n)}</td>${previous?`<td>${money(before==null||n==null?null:n-before)}</td>`:''}</tr>`;
+      }).join('')}</tbody></table></div></section>`;
+  }
   function pnl(){
     const {pnl,model}=report,missing=Object.values(pnl.missingCosts).some(Boolean)||pnl.missingHandoff||pnl.missingPrice;
     return `${stats([['Выручка',money(pnl.revenue),`Передано заказов: ${pnl.orderIds.length}`],
@@ -109,7 +144,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       </dl>
       ${details('Расходы лаборатории',pnl.expenseLines.length?`<ul class="accounting-list">${pnl.expenseLines.map(entry=>`<li><div>
         <strong>${safe(entry.note||entry.category)}</strong><small>${date(entry.date)} · ${safe(treatments[entry.treatment])}</small></div>
-        <strong>${money(entry.amount)}</strong>${entry.manualAccrual?'':button('Как учесть','classify',entry.id)}</li>`).join('')}</ul>`:'<p class="finance-empty">В журнале расходов за этот период нет записей.</p>')}
+        <strong>${money(entry.amount)}</strong>${entry.manualAccrual||entry.autoDelivery?'':button('Как учесть','classify',entry.id)}</li>`).join('')}</ul>`:'<p class="finance-empty">В журнале расходов за этот период нет записей.</p>')}
       <p class="accounting-note">Куплено материалов в запас за период — ${money(pnl.materialsPurchased)}. В себестоимость попадает стоимость материалов, внесённая по заказам.</p>
       <div class="accounting-heading"><h3>Учёт по заказам</h3></div>
       <p class="accounting-note">Цель по марже до материалов — ${model.marginGoal}%. Ниже цели ${pnl.belowGoal} из ${pnl.marginReady} заказов, для которых есть данные для расчёта.</p>
@@ -135,13 +170,30 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       ${cash.partialOpening?`<p class="accounting-note">У ${cash.partialOpening} сч. учёт начинается внутри периода. Потоки по ним показаны с даты начала учёта.</p>`:''}
       ${cash.unallocated?`<p class="accounting-note">Поступления без распределения по заказам — ${money(cash.unallocated)}.</p>`:''}`;
   }
+  function movementTable(cash,accounts){
+    const clinics=new Map(report.orders.map(item=>[item.id,item.clinic]));
+    return `<div class="tech-table-wrap"><table class="tech-table desk-table desk-cash"><thead><tr><th>Дата</th><th>Операция</th><th>Клиника</th><th>Счёт</th><th>Сумма</th><th aria-label="Действия">&nbsp;</th></tr></thead>
+      <tbody>${cash.movements.map(row=>{
+        const kind=row.kind==='transfer'?'transfer':incomeKinds.has(row.kind)?'in':'out';
+        const allocations=row.allocations||[];
+        const names=[...new Set(allocations.map(item=>clinics.get(item.orderId)).filter(Boolean))];
+        return `<tr data-money-row="${kind}"><td>${date(row.date)}</td><td><strong>${safe(row.note)}</strong><small>${safe(cashLabels[row.kind])}</small>
+        ${allocations.map(item=>`<small>${safe(orderRef(item.orderId))} · ${money(item.amount)}</small>`).join('')}
+        ${row.voidedAt?`<small>Отменена · ${safe(row.voidReason)}</small>`:''}</td><td>${safe(names.join(', ')||'—')}</td><td>${safe(accounts.get(row.accountId))}
+        ${row.targetAccountId?' → '+safe(accounts.get(row.targetAccountId)):''}</td>
+        <td>${row.voidedAt?`<s>${money(row.amount)}</s>`:(kind==='out'?'−':kind==='in'?'+':'')+money(row.amount)}</td>
+        <td>${row.voidedAt?'':`<div class="accounting-actions">${['receipt','refund'].includes(row.kind)?button('Распределить','allocate',row.id):''}${button('Отменить','void',row.id)}</div>`}</td></tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
   function journal(){
     const {cash,sources}=report,accounts=new Map(cash.accounts.map(row=>[row.id,row.name]));
     const open=sources.filter(row=>row.remaining>0&&row.date<=report.period.to);
     return `<div class="accounting-heading"><h3>Денежные операции</h3><div class="accounting-actions">
       ${cash.accounts.length?button('Загрузить выписку CSV','import')+button('Записать операцию','movement','','primary'):button('Добавить счёт','account','','primary')}</div></div>
       ${statement?statementMarkup():''}
-      ${cash.movements.length?`<ul class="accounting-list">${cash.movements.map(row=>`<li>
+      ${desktop()?`<div class="desk-tabs">${[['all','Все операции'],['in','Поступления'],['out','Списания']].map(([key,label])=>`<button type="button" data-money-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}
+        <input type="search" placeholder="Операция или счёт" aria-label="Поиск операции" data-money-query></div>`:''}
+      ${cash.movements.length&&desktop()?movementTable(cash,accounts):cash.movements.length?`<ul class="accounting-list">${cash.movements.map(row=>`<li data-money-row="${row.kind==='transfer'?'transfer':incomeKinds.has(row.kind)?'in':'out'}">
         <div><strong>${safe(row.note)}</strong><small>${date(row.date)} · ${safe(cashLabels[row.kind])} · ${safe(accounts.get(row.accountId))}
           ${row.targetAccountId?' → '+safe(accounts.get(row.targetAccountId)):''}</small>
           ${row.allocations?.length?`<small>${row.allocations.map(item=>safe(orderRef(item.orderId))+' · '+money(item.amount)).join(' / ')}</small>`:''}
@@ -177,7 +229,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       </form><p class="finance-feedback finance-error" role="alert">${safe(failure)}</p>
       <p class="finance-feedback" role="status">${safe(notice)}</p>
       <div data-accounting-editor>${editor?editorMarkup():''}</div>
-      ${view==='pnl'?pnl():view==='cash'?cash():journal()}`;
+      ${view==='journal'?'':comparePeriods()}${view==='pnl'?pnl():view==='cash'?cash():journal()}`;
   }
 
   const form=(title,type,fields,label='Сохранить')=>`<form data-accounting-form="${type}" class="finance-editor accounting-editor">
@@ -230,7 +282,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
     }
     if(type==='model')return form('Настройки расчёта','accounting-model',[
       numeric('taxRate','Налог с оборота, %',model.taxRate,'required min="0" max="100"'),
-      numeric('deliveryRate','Доставка за одно плечо, ₽',model.deliveryRate,'required min="0" max="1000000000"'),
+      numeric('deliveryRate','Ставка для ручной оценки доставки, ₽',model.deliveryRate,'required min="0" max="1000000000"'),
       numeric('marginGoal','Цель маржи до материалов, %',model.marginGoal,'required min="0" max="100"')].join(''));
     if(type==='classify'){
       const entry=report.pnl.expenseLines.find(row=>row.id===id);
@@ -324,7 +376,7 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
       if(error.status===409){
         try{
           const latest=await request('?'+new URLSearchParams(period));
-          if(activeSession===portalToken())report=latest;
+          if(activeSession===portalToken()){report=latest;previous=null;}
         }catch{/* The submit error remains visible. */}
       }
       return;
@@ -348,6 +400,17 @@ export function createChiefAccounting({root,portalToken,isActive,dateField}){
     if(key==='remove-allocation'){action.closest('.accounting-allocation').remove();return;}
     showEditor(key,action.dataset.id);
   }
+  function filterJournal(event){
+    const target=event.target.closest?.('[data-money-query],[data-money-filter]');
+    const panel=container();
+    if(!target||!panel?.contains(target))return;
+    if(target.dataset.moneyFilter)for(const tab of panel.querySelectorAll('[data-money-filter]'))tab.setAttribute('aria-pressed',String(tab===target));
+    const mode=panel.querySelector('[data-money-filter][aria-pressed=true]').dataset.moneyFilter;
+    const text=panel.querySelector('[data-money-query]').value.trim().toLowerCase();
+    for(const row of panel.querySelectorAll('[data-money-row]'))row.hidden=(mode!=='all'&&mode!==row.dataset.moneyRow)||!row.textContent.toLowerCase().includes(text);
+  }
+  document.addEventListener('click',filterJournal);
+  document.addEventListener('input',filterJournal);
   document.addEventListener('click',handleClick);
   document.addEventListener('change',event=>{
     if(!container()?.contains(event.target))return;

@@ -10,6 +10,17 @@ test('non-service edits preserve total, delivery, agreed unit prices and legacy 
  const result=reviseOrderVariants(order,[{...variant,unitPrice:4000}]);assert.equal(result.sum,order.sum);assert.equal(result.deliveryFee,500);assert.equal(result.variants[0].unitPrice,3500);
  const legacy={work:variant.work,material:variant.workOption,teeth:[11],sum:'3 500 ₽',deliveryFee:0};const revised=reviseOrderServices(legacy,{teeth:[11,21]});assert.equal(revised.variants[0].unitPrice,3500);assert.equal(revised.servicesTotal,7000);
 });
+test('a revised lab analog may cover a tooth with a base and another tooth alone',()=>{
+ const base={work:'Протетика',workOption:'Титановое основание Geo Medi',selectedTeeth:[36],unitPrice:4500,toothMode:'Одиночка'};
+ const analog={...base,workOption:'Аналог имплантата (лабораторный)',selectedTeeth:[37],unitPrice:1850};
+ const order={variants:[base,analog],servicesTotal:6350,deliveryFee:0};
+ for(const variants of [[base,analog],[analog,base]]){
+  const edited=variants.map(line=>line===analog?{...line,selectedTeeth:[36,37]}:line);
+  const revised=reviseOrderVariants({...order,variants},edited);
+  assert.deepEqual(revised.variants.find(line=>line.workOption===analog.workOption).selectedTeeth,[36,37]);
+  assert.equal(revised.servicesTotal,8200);
+ }
+});
 test('tooth and bridge edits keep agreed prices even after a promotion is removed',()=>{
  const order={variants:[variant],servicesTotal:3500,deliveryFee:500,sum:'4 000 ₽'};
  const revised=reviseOrderServices(order,{teeth:[11,21]});assert.equal(revised.variants[0].unitPrice,3500);assert.equal(revised.servicesTotal,7000);assert.equal(revised.quantity,2);
@@ -51,11 +62,11 @@ test('reassignment cannot erase a pending quality review and an untyped review c
  assert.throws(()=>assignmentChange(order,{...order,frameTechnician:'new',qualityRequest:null}),/assignment_under_review/);
  assert.equal(qualityApprovalChange({...order,qualityRequest:null},'',new Date().toISOString()),null);
 });
-test('deadline edits reject weekends, impossible dates, past dates and insufficient production time',()=>{
+test('deadline edits allow weekends once the production term has elapsed and reject early or invalid dates',()=>{
  const order={variants:[variant],createdAt:'2026-10-22T12:00:00Z'};
  for(const date of ['24.10.2026','31.02.2027','23.10.2026'])assert.ok(orderDeadlineError(order,date));
  assert.ok(orderDeadlineError(order,'01.10.2026',{notBefore:new Date('2026-10-23T12:00:00Z')}));
- assert.equal(orderDeadlineError(order,'30.11.2026'),'');
+ for(const date of ['28.11.2026','29.11.2026','30.11.2026'])assert.equal(orderDeadlineError(order,date),'');
 });
 test('renamed jaw categories keep the Telegram jaw picker instead of ordinary tooth mode',()=>{
  const previous=structuredClone(workCatalog),renamed=structuredClone(workCatalog);renamed.find(c=>c.name==='Каппы').name='Шины и каппы';

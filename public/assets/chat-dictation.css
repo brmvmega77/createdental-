@@ -1,0 +1,26 @@
+.messages-layout .conversation .chat-compose-files:has(>.dictate-button),
+#app .clinic-compose-row:has(>.dictate-button) {
+  grid-template-columns:36px minmax(0,1fr) 36px 36px;
+}
+:is(.chat-compose,#reply-form) .dictate-button, #app .clinic-compose-row .dictate-button {
+  display:grid;place-items:center;align-self:center;justify-self:center;
+  width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;
+  color:var(--chat-ink,currentColor);background:transparent;box-shadow:none;cursor:pointer;
+}
+:is(.chat-compose,#reply-form) .dictate-button svg {width:22px;height:22px}
+:is(.chat-compose,#reply-form) .dictate-button[aria-pressed=true], #app .clinic-compose-row .dictate-button[aria-pressed=true] {
+  color:var(--chat-ink,currentColor);background:var(--chat-soft,var(--chat-surface,#edeff0));
+}
+:is(.chat-compose,#reply-form) .dictate-button:focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+:is(.chat-compose,#reply-form) .dictate-button:disabled {opacity:.45;cursor:default}
+.dictate-status {grid-column:1/-1;padding:4px 8px 0;font-size:13px;line-height:18px;color:var(--chat-ink,currentColor)}
+.dictate-status[hidden] {display:none}
+.chat-compose:has(.dictate-button[aria-pressed=true]) .send-btn {opacity:.45}
+@media(max-width:760px) {
+  .messages-layout .conversation .chat-compose-files:has(>.dictate-button),
+  #app .clinic-compose-row:has(>.dictate-button) {grid-template-columns:44px minmax(0,1fr) 44px 44px}
+  :is(.chat-compose,#reply-form) .dictate-button, #app .clinic-compose-row .dictate-button {width:44px;height:44px}
+}
+
+#reply-form:has(.dictate-button) {display:grid;grid-template-columns:minmax(0,1fr) 44px auto;align-items:center}
+#reply-form .dictate-status {grid-row:1}

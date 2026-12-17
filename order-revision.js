@@ -1,5 +1,5 @@
 import {withUrgencyPrice} from './urgent-work.js';
-import {resolveWorkSelection,priceUnitsForSelection,rubles,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,promoPriceForSelection} from './work-catalog.js';
+import {resolveWorkSelection,priceUnitsForSelection,rubles,restorationMaterialError,prostheticSelectionError,isSiliconeKeySelection,siliconeKeySelectionError,promoPriceForSelection} from './work-catalog.js';
 import {orderServicePricing} from './order-price-display.js';
 import {samePortalValue} from './collection-concurrency.js';
 export class OrderRevisionError extends Error{constructor(message,code='invalid_revision'){super(message);this.code=code;this.status=400;}}
@@ -38,7 +38,7 @@ export function mergeOrderVariant(previous,next){
  if(previous&&previous.toothMode===next.toothMode&&samePortalValue(teethOf(previous),teethOf(next))&&previous.bridgeRanges?.length)merged.bridgeRanges=structuredClone(previous.bridgeRanges);
  return merged;
 }
-function shape(v){return {work:v.work,workOption:v.workOption,selectedTeeth:teethOf(v),toothMode:v.toothMode||'Одиночка',units:v.units??null,bridgeRanges:v.bridgeRanges||[]};}
+function shape(v){return {work:v.work,workOption:v.workOption,selectedTeeth:teethOf(v),toothMode:v.toothMode||'Одиночка',units:v.units??null,bridgeRanges:v.bridgeRanges||[],implantSystem:v.implantSystem||''};}
 export function reviseOrderVariants(order,incoming,{deliverySettings={freeThreshold:4000,fee:500},promoPrices={},allowUnitPriceEdits=false}={}){
  if(!Array.isArray(incoming)||!incoming.length||incoming.length>10)throw new OrderRevisionError('В заказе должно быть от 1 до 10 услуг');
  const before=orderVariants(order);
@@ -51,7 +51,19 @@ export function reviseOrderVariants(order,incoming,{deliverySettings={freeThresh
   return true;
  });
  // No service edit means no recalculation, including delivery and legacy prices.
- if(!priceChanges.includes(true)&&incoming.length===before.length&&incoming.every((v,i)=>samePortalValue(shape(v),shape(before[i]))))return {...Object.fromEntries(['work','material','teeth','quantity','toothMode','bridgeRanges','servicesTotal','deliveryFee','sum'].filter(key=>Object.hasOwn(order,key)).map(key=>[key,structuredClone(order[key])])),variants:structuredClone(order.variants?.length?order.variants:before)};
+ if(!priceChanges.includes(true)&&incoming.length===before.length&&incoming.every((v,i)=>samePortalValue(shape(v),shape(before[i]))))return {...Object.fromEntries(['work','material','teeth','quantity','toothMode','bridgeRanges','servicesTotal','deliveryFee','sum'].filter(key=>Object.hasOwn(order,key)).map(key=>[key,structuredClone(order[key])])),variants:before.map((saved,index)=>{
+   const raw=incoming[index];
+   if(!Object.hasOwn(raw,'restorationMaterial')&&!Object.hasOwn(raw,'restorationMaterialsByTooth'))return structuredClone(order.variants?.[index]||saved);
+   const issue=restorationMaterialError([raw]);
+   if(issue)throw new OrderRevisionError(issue);
+   const updated={...(order.variants?.[index]||saved)};
+   delete updated.restorationMaterial;delete updated.restorationMaterialsByTooth;
+   if(raw.restorationMaterialsByTooth)updated.restorationMaterialsByTooth=structuredClone(raw.restorationMaterialsByTooth);
+   else updated.restorationMaterial=raw.restorationMaterial;
+   return updated;
+ })};
+ const materialIssue=restorationMaterialError(incoming,{allowMissing:true});
+ if(materialIssue)throw new OrderRevisionError(materialIssue);
  const prostheticIssue=prostheticSelectionError(incoming);
  if(prostheticIssue)throw new OrderRevisionError(prostheticIssue);
  const siliconeKeyIssue=siliconeKeySelectionError(incoming);

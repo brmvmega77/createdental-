@@ -1,13 +1,17 @@
 {
-  "task": "Sync staff chat push registration with the verified release and exclude shared chief workbenches",
-  "baseCommit": "fcfd123a39288dd9828c9ce8a5b9fac3a366032c",
-  "baseRelease": "20261214T170454Z-1b1507a13036",
-  "baseReleaseCommit": "1b1507a1303652e16ea86572a7fb4e5772483ce8",
+  "task": "Внедрить вариант 1 меню главного техника, привести разделы его десктопного кабинета к макетам с реальными данными, сохранить содержимое Заказов и Пульса компании.",
+  "baseRelease": "20261217T111311Z-fe290d780659",
+  "baseCommit": "fe290d780659ae9c3e34008c6d607aa35b2e3435",
   "files": [
-    "production-routes.js",
+    "app.js",
+    "index.html",
+    "public/assets/chief-accounting.js",
+    "public/assets/chief-desktop.css",
+    "public/assets/chief-finance.js",
+    "public/assets/staff-chat-ui.js",
     "release-intent.json",
-    "server.js",
-    "tools/staff-chat-push.test.mjs"
+    "technician.js",
+    "tools/browser-check.mjs"
   ],
   "removals": []
 }

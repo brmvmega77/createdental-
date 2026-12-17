@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
-import {orderAssignmentUpdate} from '../order-assignment.js';
+import {orderAssignmentUpdate,groupCadAssignmentChanges} from '../order-assignment.js';
 import {workCatalog} from '../work-catalog.js';
 const employees=[{id:'p1',name:'Препрод 1',originalName:'Препрод 1',specialty:'Препрод техник',status:'active'},{id:'p2',name:'Препрод 2',originalName:'Препрод 2',specialty:'Препрод техник',status:'active'},{id:'cad',name:'CAD',originalName:'CAD',specialty:'CAD/CAM оператор',status:'active'},{id:'off',name:'Уволен',originalName:'Уволен',specialty:'Препрод техник',status:'disabled'}];
 const record=id=>({id,clinicId:'clinic',clinic:'Тестовая клиника',patient:'Тестовый пациент',work:'Реставрации',material:workCatalog.find(c=>c.name==='Реставрации').options[0].name,productionType:'analog',date:'31.12.2026',status:'В работе',sum:'4 000 ₽',shade:'A2',teeth:[11]});
@@ -70,4 +70,64 @@ test('skipping shared CAD checks every eligible child before changing the group'
  const one=skipAssignmentStages(state,'A',{role:'cad',revisions:{A:3}});
  assert.deepEqual(Object.keys(one),['A']);assert.equal(state.orderOverrides.B.stage,'Моделирование');
  const both=apply({A:3,B:4});for(const item of Object.values(both))assert.equal(item.stage,'Изготовление');
+});
+
+test('parent CAD assignment and removal only affect children ready for CAD',()=>{
+ const parent={id:'P',labWorkIds:['A','B','C','D']};
+ const orders=parent.labWorkIds.map(id=>({...record(id),parentOrderId:'P'}));
+ const orderOverrides={
+  A:{stage:'Подготовка',preprodTechnicianStatus:'Работа сдана'},
+  B:{stage:'Изготовление',cadOperator:'Прежний оператор'},
+  C:{stage:'Контроль качества',qualityRequest:{kind:'cad'}},
+  D:{stage:'Согласование CAD',cadReview:{status:'pending'}}
+ };
+ const snapshot={orders,orderOverrides},old=structuredClone(orderOverrides);
+ const first=groupCadAssignmentChanges(snapshot,parent,'CAD');
+ assert.equal(first.count,1);assert.deepEqual(Object.keys(first.changes),['A']);assert.equal(first.changes.A.cadOperator,'CAD');
+ assert.deepEqual(orderOverrides,old);
+ Object.assign(orderOverrides,first.changes);
+ assert.deepEqual(groupCadAssignmentChanges(snapshot,parent,'CAD'),{changes:{},count:1});
+ const removal=groupCadAssignmentChanges(snapshot,parent,'');
+ assert.deepEqual(Object.keys(removal.changes),['A']);assert.equal(removal.changes.A.cadOperator,'');
+ orderOverrides.A.stage='Согласование CAD';
+ assert.throws(()=>groupCadAssignmentChanges(snapshot,parent,'CAD'),e=>e.code==='assignment_stage_unavailable');
+});
+
+test('a chief can take a single service as CAD, CAM or esthetician only at the configured stage',()=>{
+ const work={...record('w1'),parentOrderId:'parent'};
+ const stages=[
+   {role:'cad',detail:{stage:'Моделирование'},field:'cadOperator'},
+   {role:'frame',detail:{stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста'},field:'frameTechnician'},
+   {role:'painter',detail:{stage:'Изготовление',manufacturingStatus:'В работе у Красильщика'},field:'painter'}
+ ];
+ for(const {role,detail,field} of stages){
+   const snapshot={orders:[work],orderOverrides:{w1:detail},employees:[]};
+   const input={role,employeeId:'chief-work-'+role,expectedRevision:0};
+   assert.match(orderAssignmentUpdate(snapshot,'w1',input).next[field],/^Главный техник · /);
+   assert.throws(()=>orderAssignmentUpdate(snapshot,'w1',{...input,employeeId:'chief-work-'+(role==='cad'?'frame':'cad')}),/специализацию/);
+ }
+});
+
+test('sent commercial order leaves the accepted queue even while individual services retain their final QC',async()=>{
+ const {chiefOrderInTab,doctorAcceptanceInfo}=await import('../technician.js');
+ const shipped={stage:'Работа принята',parentOrderId:'parent',groupSummary:{stage:'В доставке'},clinicOrder:{groupDeliveryAt:'2026-12-03T17:25:43Z'}};
+ assert.equal(chiefOrderInTab(shipped,'Приняты'),false);
+ assert.equal(chiefOrderInTab(shipped,'В доставке',Date.parse('2026-12-03T18:00:00Z')),true);
+ assert.equal(chiefOrderInTab(shipped,'Готово',Date.parse('2026-12-04T12:00:00Z')),true);
+ assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:42Z')).overdue,false);
+ assert.equal(doctorAcceptanceInfo(shipped,Date.parse('2026-12-05T17:25:43Z')).overdue,true);
+});
+
+test('one CAM assignment covers both eligible services, skips final QC and can be retried',()=>{
+ const parent={id:'P',labWorkIds:['A','B','C']};
+ const orders=parent.labWorkIds.map(id=>({...record(id),parentOrderId:parent.id}));
+ const stage={stage:'Изготовление',manufacturingStatus:'В работе у Каркасиста'};
+ const snapshot={orders,employees:[{id:'cam',name:'CAM',originalName:'CAM',specialty:'CAM оператор',status:'active'}],orderOverrides:{A:{...stage},B:{...stage},C:{stage:'Контроль качества'}}};
+ const result=groupCadAssignmentChanges(snapshot,parent,'CAM','frame');
+ assert.equal(result.count,2);
+ assert.deepEqual(Object.keys(result.changes),['A','B']);
+ for(const work of Object.values(result.changes))assert.equal(work.frameTechnician,'CAM');
+ Object.assign(snapshot.orderOverrides,result.changes);
+ assert.deepEqual(groupCadAssignmentChanges(snapshot,parent,'CAM','frame').changes,{});
+ assert.throws(()=>groupCadAssignmentChanges(snapshot,parent,'CAM','painter'),/специализации/);
 });

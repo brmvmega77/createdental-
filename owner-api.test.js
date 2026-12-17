@@ -212,6 +212,9 @@ test('manual bonus is earned once, independently of orders and cash payouts',asy
     assert.equal(second.status,200);
     const journal=(await call(finance)).data;
     assert.equal(journal.bonuses.length,2);
+    assert.ok(Array.isArray(journal.autoAccruals));
+    assert.ok(journal.autoAccruals.every(item=>item.orderId&&item.date&&!item.note));
+    assert.ok(!journal.autoAccruals.some(item=>item.amount===5000||item.amount===125.50));
     assert.deepEqual(journal.payouts,[]);
     assert.deepEqual(journal.expenses,[]);
     const worker=(await call('/api/payroll',null,'worker-token')).data;

@@ -1,8 +1,9 @@
+import {recordTaskChanges} from './task-notifications.js';
 import {cadNotificationChanges} from './cad-notifications.js';
 import {preprodNotificationChanges} from './preprod-notifications.js';
 import {validUrgencySettings} from './urgent-work.js';
-import {normalizeCatalogProductionFlows,productionFlowLabel} from './production-routes.js';
-import {applyPromoAssignments} from './promo-codes.js';
+import {chiefWorkbenches,normalizeCatalogProductionFlows,productionFlowLabel} from './production-routes.js';
+import {applyPromoAssignments,availablePromoRule,promoUsedOrders,orderHasPromoDiscount,priceNewClinicOrder} from './promo-codes.js';
 import {reconcileLabOrders,isLabWork,isLabGroup,stripLabProjection} from './lab-orders.js';
 import {samePortalValue,versionCollection} from './collection-concurrency.js';
 import {availableClinicDoctors} from './clinic-doctors.js';
@@ -53,6 +54,13 @@ const defaults=()=>({
 });
 let state=defaults();
 let saveQueue=Promise.resolve();
+let committedNoticeListener;
+export function onCommittedNotices(listener){committedNoticeListener=listener}
+function publishNotices(events,previousTasks){
+  if(!committedNoticeListener||(!events.length&&!previousTasks))return;
+  try{committedNoticeListener(events,previousTasks,state.tasks)}
+  catch{console.error('Unable to schedule staff notices')}
+}
 let committedOrderListener;
 export function onCommittedOrders(listener){committedOrderListener=listener}
 const databaseUrl=process.env.PORTAL_DATABASE_URL||process.env.DATABASE_URL||'';
@@ -349,7 +357,7 @@ export function pendingClinicShipments(snapshot,orderId){
   return pending.map(order=>{
     const detail=snapshot.orderOverrides[order.id]||{};
     const sentAt=Date.parse(detail.groupDeliveryAt||latest.get(order.id)||detail.finalQualityApprovedAt||detail.completedAt);
-    return {id:order.id,clinicId:order.clinicId,sentAt};
+    return {id:order.id,clinicId:order.clinicId,sentAt,...(order.patient?{patient:order.patient}:{})};
   }).filter(order=>Number.isFinite(order.sentAt));
 }
 export async function readChiefLeads(){
@@ -412,19 +420,19 @@ export async function portalSnapshotForDatabase(role,subjectId,view=''){
       normalizedRows('SELECT data FROM portal_clients WHERE client_id=$1',[subjectId]),
       normalizedCatalog()
     ]);
-    const clinic=clients[0],promo=state.promoCodes?.find(item=>item.active!==false&&item.code===clinic?.promoCode);
+    const clinic=clients[0],promo=availablePromoRule(state.promoCodes,clinic?.promoCode,state.orders);
     return structuredClone({orders,orderOverrides,orderHistory,clientRequests,tasks:[],clients,employees:[],workCatalog,deliverySettings:state.deliverySettings,promoCode:promo?clinic?.promoCode||'':'',promoPrices:promoPricingEnabled?promo?.prices||{}:{}});
   }
   if(role==='worker'){
     const employeeRows=await databasePool.query('SELECT data FROM portal_employees WHERE employee_id=$1',[subjectId]);
-    const employee=employeeRows.rows[0]?.data;
+    const employee=chiefWorkbenches.find(item=>item.id===subjectId)||employeeRows.rows[0]?.data;
     if(!employee)return {orders:[],orderOverrides:{},orderHistory:[],clientRequests:[],tasks:[],clients:[],employees:[],workCatalog:await normalizedCatalog(),deliverySettings:state.deliverySettings,promoCodes:state.promoCodes};
     const name=employee.originalName;
     const overrideRows=await databasePool.query(`SELECT order_id,data FROM portal_order_overrides WHERE data->>'assignee'=$1 OR data->>'cadOperator'=$1 OR data->>'preprodTechnician'=$1 OR data->>'technician'=$1 OR data->>'frameTechnician'=$1 OR data->>'category1Technician'=$1 OR data->>'painter'=$1 OR data->>'ceramicist'=$1`,[name]);
     const ids=overrideRows.rows.map(row=>row.order_id);
     const [orders,orderHistory,tasks,workCatalog]=await Promise.all([
       ids.length?normalizedRows(`SELECT work.data || CASE WHEN parent.order_id IS NULL THEN '{}'::jsonb
-        ELSE jsonb_build_object('doctorOrderComment',COALESCE(parent.data->>'comment','')) END AS data
+        ELSE jsonb_build_object('doctorOrderComment',COALESCE(parent.data->>'comment',''),'orderServiceVariants',parent.data->'variants') END AS data
         FROM portal_orders work
         LEFT JOIN portal_orders parent ON parent.order_id=work.data->>'parentOrderId' AND parent.clinic_id=work.clinic_id
         WHERE work.order_id=ANY($1::text[]) ORDER BY work.created_at DESC NULLS LAST`,[ids]):Promise.resolve([]),
@@ -460,6 +468,7 @@ export function portalSnapshotFor(role,subjectId,view=''){
     return portalSnapshot();
   }
   if(role==='clinic'){
+    const promo=availablePromoRule(state.promoCodes,portalClient(subjectId)?.promoCode,state.orders);
     const orders=state.orders.filter(order=>order.clinicId===subjectId);
     const orderIds=new Set(orders.map(order=>order.id));
     const orderOverrides=Object.fromEntries(Object.entries(state.orderOverrides).filter(([id])=>orderIds.has(id)));
@@ -473,12 +482,12 @@ export function portalSnapshotFor(role,subjectId,view=''){
       employees:[],
       workCatalog:state.workCatalog,
       deliverySettings:state.deliverySettings,
-      promoCode:state.promoCodes?.find(item=>item.active!==false&&item.code===state.clients.find(client=>client.id===subjectId)?.promoCode)?.code||'',
-      promoPrices:promoPricingEnabled?state.promoCodes?.find(item=>item.active!==false&&item.code===state.clients.find(client=>client.id===subjectId)?.promoCode)?.prices||{}:{}
+      promoCode:promo?.code||'',
+      promoPrices:promoPricingEnabled?promo?.prices||{}:{}
     });
   }
   if(role==='worker'){
-    const employee=state.employees.find(item=>item.id===subjectId),name=employee?.originalName;
+    const employee=portalEmployee(subjectId),name=employee?.originalName;
     const assignedRoles=new Set(['assignee','cadOperator','preprodTechnician','technician','frameTechnician','category1Technician','painter','ceramicist']);
     const parentsById=new Map(state.orders.filter(order=>!isLabWork(order)).map(order=>[order.id,order]));
     const orders=state.orders.filter(order=>{
@@ -486,7 +495,7 @@ export function portalSnapshotFor(role,subjectId,view=''){
       return name&&[...assignedRoles].some(field=>details[field]===name);
     }).map(order=>{
       const parent=parentsById.get(order.parentOrderId);
-      return parent&&parent.clinicId===order.clinicId?{...order,doctorOrderComment:parent.comment??''}:order;
+      return parent&&parent.clinicId===order.clinicId?{...order,doctorOrderComment:parent.comment??'',orderServiceVariants:parent.variants}:order;
     });
     const orderIds=new Set(orders.map(order=>order.id));
     return structuredClone({
@@ -507,12 +516,12 @@ export function portalSnapshotFor(role,subjectId,view=''){
 // A small read-only view for open clinic tabs; never includes other clinics or orders.
 export function portalPricingForClinic(id){
   const clinic=portalClient(id),code=String(clinic?.promoCode||'').trim().toUpperCase();
-  const promo=(state.promoCodes||[]).find(rule=>rule.active!==false&&String(rule.code||'').trim().toUpperCase()===code);
+  const promo=availablePromoRule(state.promoCodes,code,state.orders);
   return structuredClone({clinicId:id,workCatalog:state.workCatalog,deliverySettings:state.deliverySettings,promoCode:promoPricingEnabled&&promo?code:'',promoPrices:promoPricingEnabled?promo?.prices||{}:{}});
 }
 
 export function portalClient(id){return state.clients.find(client=>client.id===id&&!client.deleted)}
-export function portalEmployee(id){return state.employees.find(employee=>employee.id===id)}
+export function portalEmployee(id){return chiefWorkbenches.find(employee=>employee.id===id)||state.employees.find(employee=>employee.id===id)}
 
 function validClinicDoctors(clinic){
   if(clinic.doctorCadApproval!==undefined&&typeof clinic.doctorCadApproval!=='boolean')return false;
@@ -564,7 +573,7 @@ function validCollection(key,value){
     return Array.isArray(value)&&value.length<=100&&new Set(value.map(category=>catalogText(category?.name))).size===value.length&&value.every(validCategory);
   }
   if(key==='deliverySettings')return validUrgencySettings(value?.urgency)&&value&&typeof value==='object'&&!Array.isArray(value)&&Number.isFinite(Number(value.freeThreshold))&&Number(value.freeThreshold)>=0&&Number(value.freeThreshold)<=100000000&&Number.isFinite(Number(value.fee))&&Number(value.fee)>=0&&Number(value.fee)<=100000000;
-  if(key==='promoCodes')return Array.isArray(value)&&value.length<=500&&new Set(value.map(item=>String(item?.code||'').toUpperCase())).size===value.length&&value.every(item=>item&&/^[A-Z0-9_-]{2,40}$/.test(String(item.code||'').toUpperCase())&&text(item.name||'',120)&&typeof item.active==='boolean'&&item.prices&&typeof item.prices==='object'&&!Array.isArray(item.prices)&&Object.values(item.prices).every(price=>Number.isFinite(Number(price))&&Number(price)>=0&&Number(price)<=100000000));
+  if(key==='promoCodes')return Array.isArray(value)&&value.length<=500&&new Set(value.map(item=>String(item?.code||'').toUpperCase())).size===value.length&&value.every(item=>item&&/^[A-Z0-9_-]{2,40}$/.test(String(item.code||'').toUpperCase())&&(item.orderLimit==null||Number.isSafeInteger(item.orderLimit)&&item.orderLimit>0)&&text(item.name||'',120)&&typeof item.active==='boolean'&&item.prices&&typeof item.prices==='object'&&!Array.isArray(item.prices)&&Object.values(item.prices).every(price=>Number.isFinite(Number(price))&&Number(price)>=0&&Number(price)<=100000000));
   return false;
 }
 
@@ -582,6 +591,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     let promoClients=previousClients;
     const previous=state[key];
     const previousPromoCodes=state.promoCodes;
+    let pricedRules=previousPromoCodes;
     const previousVersions={...(state.collectionVersions||{})};
     const previousOverrides=state.orderOverrides;
     if(key==='workCatalog'){
@@ -616,11 +626,19 @@ export async function replacePortalCollection(key,value,actor={},options={}){
         return order;
       }
       const clinic=state.clients.find(item=>item.id===order.clinicId);
+      if(!order.parentOrderId&&(actor.role==='clinic'||options.keepChiefOrderPrices)){
+        const rule=availablePromoRule(pricedRules,clinic?.promoCode,previousOrders);
+        const capped=pricedRules.some(item=>item.active!==false&&item.code===clinic?.promoCode&&item.orderLimit!=null);
+        if(capped&&(actor.role==='clinic'||!rule))order=priceNewClinicOrder(order,clinic,rule?[rule]:[],state.deliverySettings);
+        order.promoCode=rule?.code||'';
+        order.promoDiscountApplied=orderHasPromoDiscount(order,rule);
+        if(order.promoDiscountApplied)pricedRules=pricedRules.map(item=>item===rule?{...rule,usedOrders:promoUsedOrders(rule,previousOrders)+1}:item);
+      }
       const doctorPreference=availableClinicDoctors(clinic).find(item=>item.id===order.doctorId)?.cadApproval;
       if(order.variants?.length)order={...order,variants:order.variants.map(variant=>{
         const selection=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption);
         if(!selection.option)return variant;
-        const promo=promoPriceForSelection(state.promoCodes?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices,selection.category.id,selection.option.id);
+        const promo=promoPriceForSelection(pricedRules?.find(item=>item.active!==false&&item.code===order.promoCode)?.prices,selection.category.id,selection.option.id);
         const unitPrice=actor.role==='technician'&&options.keepChiefOrderPrices?variant.unitPrice:promo??Number(selection.option.price);
         return {...variant,workId:selection.category.id,serviceId:selection.option.id,pricingUnit:selection.category.pricingUnit,unitPrice};
       })};
@@ -660,8 +678,12 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     if(key==='promoCodes'){
       if(options.expectedClientsVersion!==undefined&&options.expectedClientsVersion!==(previousVersions.clients||0))throw new Error('promo_clients_conflict');
       promoClients=applyPromoAssignments(previousClients,previous,next);
-      next=next.map(({clinicIds,...rule})=>rule);
+      next=next.map(({clinicIds,usedOrders,...rule})=>{
+        const old=previous.find(item=>item.code===rule.code);
+        return {...rule,usedOrders:promoUsedOrders(old||rule,previousOrders)};
+      });
     }
+    if(key==='tasks')next=recordTaskChanges(next,previous,actor);
     next=versionCollection(key,next,previous,options.expectedVersion,previousVersions[key]||0);
     const generated=[];
     if(key==='orderOverrides'){
@@ -695,6 +717,10 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     }
     try {
     state.collectionVersions={...previousVersions,[key]:(previousVersions[key]||0)+1};
+    if(pricedRules!==previousPromoCodes){
+      state.promoCodes=versionCollection('promoCodes',pricedRules,previousPromoCodes,previousVersions.promoCodes||0,previousVersions.promoCodes||0);
+      state.collectionVersions.promoCodes=(previousVersions.promoCodes||0)+1;
+    }
     state[key]=key==='payrollSettings'?{...next,revision:(previous?.revision||0)+1,updatedAt:new Date().toISOString()}:next;
     if(key==='clients'){
       // Clinic identity is immutable: only refresh its display name on existing orders.
@@ -729,7 +755,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
     if(key==='workCatalog')workCatalog.splice(0,workCatalog.length,...cloneCatalog(next));
     if(generated.length)state.orderHistory=[...(state.orderHistory||[]),...generated].slice(-50000);
       const changedKeys=new Set([key]);
-      if(key==='workCatalog'&&JSON.stringify(state.promoCodes)!==JSON.stringify(previousPromoCodes))changedKeys.add('promoCodes');
+      if((key==='workCatalog'||key==='orders')&&JSON.stringify(state.promoCodes)!==JSON.stringify(previousPromoCodes))changedKeys.add('promoCodes');
       if(state.orderOverrides!==previousOverrides)changedKeys.add('orderOverrides');
       if(state.orders!==previousOrders)changedKeys.add('orders');
       if(state.clients!==previousClients)changedKeys.add('clients');
@@ -737,6 +763,7 @@ export async function replacePortalCollection(key,value,actor={},options={}){
       if(state.salaryAccruals!==previousAccruals)changedKeys.add('salaryAccruals');
       await persistState([...changedKeys]);
     } catch(error){state.clients=previousClients;state.orders=previousOrders;state[key]=previous;state.promoCodes=previousPromoCodes;state.orderOverrides=previousOverrides;state.collectionVersions=previousVersions;state.orderHistory=previousHistory;state.salaryAccruals=previousAccruals;if(key==='workCatalog')workCatalog.splice(0,workCatalog.length,...cloneCatalog(previous));throw error}
+    publishNotices(generated,key==='tasks'?previousState.tasks:null);
     if(committedOrderListener&&(key==='orders'||key==='orderOverrides')){
       try{committedOrderListener(previousState,state)}catch(error){console.error('Order stage notification failed:',error.message)}
     }
@@ -752,6 +779,7 @@ export async function recordPortalEvent(orderId,actor,action,details={}){
     try{
       await persistState(['orderHistory']);
     }catch(error){state.orderHistory=previous;throw error}
+    publishNotices([state.orderHistory.at(-1)]);
   });
   await saveQueue;
   return portalSnapshot().orderHistory.at(-1);
@@ -760,7 +788,7 @@ export async function recordPortalEvent(orderId,actor,action,details={}){
 // Reuse the existing PostgreSQL pool for the owner's private financial records.
 export function portalDatabasePool(){return databasePool;}
 
-export async function removePortalOrder(orderId,actor={}){
+export async function removePortalOrder(orderId,actor={},{failedCreation=false}={}){
  let removed;
  saveQueue=saveQueue.catch(()=>{}).then(async()=>{
   const before=state;
@@ -770,7 +798,14 @@ export async function removePortalOrder(orderId,actor={}){
   const removedIds=new Set([orderId,...(removed.labWorkIds||[])]);
   const overrides=Object.fromEntries(Object.entries(state.orderOverrides).filter(([id])=>!removedIds.has(id)));
   state={...state,orders:state.orders.filter(item=>!removedIds.has(item.id)),orderOverrides:overrides,orderHistory:[...(state.orderHistory||[]),eventFor(orderId,actor,'order_deleted',{summary:'Заказ удалён'})].slice(-50000),collectionVersions:{...state.collectionVersions,orders:(state.collectionVersions?.orders||0)+1,orderOverrides:(state.collectionVersions?.orderOverrides||0)+1}};
-  try{await persistState(['orders','orderOverrides','orderHistory']);}catch(error){state=before;throw error;}
+  const keys=['orders','orderOverrides','orderHistory'];
+  if(failedCreation&&removed.promoDiscountApplied&&before.promoCodes.some(rule=>rule.code===removed.promoCode&&rule.usedOrders>0)){
+    const restored=before.promoCodes.map(rule=>rule.code===removed.promoCode?{...rule,usedOrders:rule.usedOrders-1}:rule);
+    state.promoCodes=versionCollection('promoCodes',restored,before.promoCodes);
+    state.collectionVersions.promoCodes=(before.collectionVersions.promoCodes||0)+1;
+    keys.push('promoCodes');
+  }
+  try{await persistState(keys);}catch(error){state=before;throw error;}
  });
  await saveQueue;return removed;
 }

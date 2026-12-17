@@ -1,14 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script>
-    try {
-      const mode=localStorage.getItem('create-dental-theme');
-      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    } catch {}
-  </script>
+  <meta name="color-scheme" content="light">
+  <script>document.documentElement.dataset.theme='light'</script>
   <meta name="theme-color" content="#fbfbfb">
   <title>Create Dental — клиентский портал</title>
   <link rel="preload" as="image" href="/assets/create-dental-logo.png" fetchpriority="high">
@@ -16,17 +12,18 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=brand-1">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png?v=brand-1">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=brand-1">
-  <link rel="stylesheet" href="/styles.css?v=clinic-doctors-1">
+  <link rel="stylesheet" href="/styles.css?v=sidebar-center-1">
 <link rel="stylesheet" href="/orders-overrides.css?v=board-deadlines-1">
 <link rel="stylesheet" href="/assets/auth-layout.css?v=footer-gap-20261115-1">
 <link rel="stylesheet" href="/assets/order-prosthetic-addons.css?v=component-layout-1">
-<link rel="stylesheet" href="/assets/clinic-banner.css?v=phone-stable-1">
+<link rel="stylesheet" href="/assets/clinic-banner.css?v=receipt-inline-1">
   <link rel="stylesheet" href="/assets/mobile-cabinets.css?v=tooth-labels-1">
 <link rel="stylesheet" href="/assets/neutral-palette.css?v=night-surfaces-3">
 <link rel="stylesheet" href="/assets/clinic-mobile-ui.css?v=night-surfaces-3">
   <style>
     .startup-notice{min-height:100vh;display:grid;place-items:center;padding:24px;color:#333;background:#fbfbfb;font:16px/1.5 system-ui,sans-serif;text-align:center}
-    html[data-theme="dark"] .startup-notice{color:#eef0f2;background:#17191c}
+    #app .startup-notice{background:#fff!important;color:#414141!important;min-height:100dvh}
+    #app .startup-notice artem-loader img{filter:none!important;mix-blend-mode:multiply!important}
   </style>
   <script>
     (function(){
@@ -56,8 +53,9 @@
       },8000);
     });
   </script>
-<script type="module" src="/app.js?v=restoration-teeth-1"></script>
-<script type="module" src="/assets/interface-controls.js?v=select-label-1"></script>
+<script type="module" src="/app.js?v=chief-rail-1217"></script>
+<script type="module" src="/assets/artem-loader.js?v=2"></script>
+<script type="module" src="/assets/interface-controls.js?v=profile-3"></script>
 <link rel="stylesheet" href="/assets/interaction-cursors.css?v=phone-stable-1">
 
 <link rel="stylesheet" href="/assets/cabinet-phone.css?v=original-month-4">
@@ -66,15 +64,24 @@
 <link rel="stylesheet" href="/assets/chat-ui.css?v=night-surfaces-3">
 <link rel="stylesheet" href="/assets/interface-controls.css?v=number-fields-1">
 <link rel="stylesheet" href="/assets/staff-chat.css?v=night-surfaces-3">
-<link rel="stylesheet" href="/assets/chief-leads.css?v=night-surfaces-3">
+<link rel="stylesheet" href="/assets/chief-leads.css?v=lead-counts-1">
 <link rel="stylesheet" href="/assets/chief-order-jaws.css?v=chief-create-1">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
-<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-focus-10">
 <link rel="stylesheet" href="/assets/production-timeline.css?v=timeline-parity-1">
-<link rel="stylesheet" href="/assets/photo-preview.css?v=qc-dialog-layout-1">
-<link rel="stylesheet" href="/assets/clinic-work-picker.css?v=tooth-material-1">
+<link rel="stylesheet" href="/assets/photo-preview.css?v=qc-photo-drop-1">
+<link rel="stylesheet" href="/assets/clinic-work-picker.css?v=material-labels-1">
 <link rel="stylesheet" href="/assets/password-change.css?v=auth-form-match-1">
 <script type="module" src="/assets/password-change.js?v=recovery-layout-1"></script>
+<link rel="stylesheet" href="/assets/chat-dictation.css?v=1">
+<script defer src="/assets/chat-dictation.js?v=handoff1"></script>
+<link rel="stylesheet" href="/assets/clinic-order-assistant.css?v=70-handoff1">
+<link rel="stylesheet" href="/assets/auth-story.css?v=register-locations-1">
+<script type="module" src="/assets/auth-story.js?v=light-1217"></script>
+<link rel="stylesheet" href="/assets/clinic-light.css?v=85ea46c6183ab052">
+<link rel="stylesheet" href="/assets/worker-light.css?v=7de15ca8a026dd90">
+<link rel="stylesheet" href="/assets/cad-viewer.css?v=1">
+<link rel="stylesheet" href="/assets/clinic-phone.css?v=chief-1217">
+<link rel="stylesheet" href="/assets/worker-phone.css?v=chief-1217">
 </head>
-<body><div id="app"><div id="startup-notice" class="startup-notice">Загрузка кабинета...</div></div></body>
+<body><div id="app"><div id="startup-notice" class="startup-notice"><div role="status"><artem-loader data-action="cabinet"></artem-loader>Загрузка кабинета...</div></div></div></body>
 </html>

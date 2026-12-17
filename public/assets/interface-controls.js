@@ -53,7 +53,7 @@ export function installDownwardSelects(root){
     if(!active)return;const item=active;active=null;item.button.setAttribute('aria-expanded','false');item.button.removeAttribute('aria-activedescendant');item.panel.remove();if(focus&&item.button.isConnected)item.button.focus();
   }
   function position(){
-    if(!active)return;const rect=active.button.getBoundingClientRect(),view=viewport();
+    if(!active||active.inlineFilter)return;const rect=active.button.getBoundingClientRect(),view=viewport();
     if(!active.button.isConnected||rect.bottom<0||rect.top>view.height){close();return;}
     const layout=downwardMenuLayout(rect,view);Object.assign(active.panel.style,{top:layout.top+'px',left:layout.left+'px',width:layout.width+'px',maxHeight:layout.maxHeight+'px'});
   }
@@ -76,23 +76,49 @@ export function installDownwardSelects(root){
   }
   function populate(item){
     item.panel.replaceChildren();let group='';
+    const manage=item.select.required&&item.select.closest('.doctor-choice-field')?.querySelector('[data-action="doctor-manage"]');
+    const list=manage?doc.createElement('div'):item.panel;
+    if(manage){
+      item.panel.classList.add('doctor-menu');
+      item.panel.removeAttribute('role');
+      list.id=item.panel.id+'-list';
+      list.setAttribute('role','listbox');
+      list.setAttribute('aria-label',item.button.getAttribute('aria-label'));
+      item.button.setAttribute('aria-controls',list.id);
+      const footer=manage.cloneNode(true);
+      footer.addEventListener('keydown',event=>{
+        if(event.key==='Escape'||event.key==='Tab'){
+          if(event.key==='Escape'||event.shiftKey)event.preventDefault();
+          close(true);
+        }
+      });
+      item.panel.append(list,footer);
+    }
     for(const entry of choices(item.select)){
       const caption=entry.option.parentElement?.tagName==='OPTGROUP'?entry.option.parentElement.label:'';
-      if(caption&&caption!==group){const heading=doc.createElement('div');heading.className='down-select-group';heading.textContent=caption;heading.setAttribute('role','presentation');item.panel.append(heading);}group=caption;
+      if(caption&&caption!==group){const heading=doc.createElement('div');heading.className='down-select-group';heading.textContent=caption;heading.setAttribute('role','presentation');list.append(heading);}group=caption;
       const row=doc.createElement('div');row.className='down-select-option';row.id=item.panel.id+'-option-'+entry.index;row.setAttribute('role','option');row.setAttribute('aria-selected',String(entry.index===item.select.selectedIndex));row.setAttribute('aria-disabled',String(entry.disabled));row.dataset.optionIndex=entry.index;row.textContent=entry.option.textContent;
-      row.addEventListener('pointerdown',event=>event.preventDefault());row.addEventListener('click',()=>choose(item,entry.index));item.panel.append(row);
+      if(manage){
+        const {initials,name,specialty}=entry.option.dataset;
+        row.innerHTML=`<span class="doctor-avatar" aria-hidden="true">${escape(initials)}</span><span class="doctor-caption"><strong>${escape(name)}</strong>${specialty?`<small>${escape(specialty)}</small>`:''}</span>`;
+      }
+      row.addEventListener('pointerdown',event=>event.preventDefault());row.addEventListener('click',event=>{if(item.inlineFilter)event.preventDefault();choose(item,entry.index)});list.append(row);
     }
   }
   function open(item){
     if(item.select.matches(':disabled'))return;close();sync(item);
-    if(viewport().height-item.button.getBoundingClientRect().bottom<180)item.button.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-    populate(item);active=item;doc.body.append(item.panel);item.button.setAttribute('aria-expanded','true');position();
+    if(!item.inlineFilter&&viewport().height-item.button.getBoundingClientRect().bottom<180)item.button.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    populate(item);active=item;(item.inlineFilter?item.wrapper:item.editor||doc.body).append(item.panel);item.button.setAttribute('aria-expanded','true');position();
     const enabled=choices(item.select).filter(entry=>!entry.disabled);highlight(item,enabled.some(entry=>entry.index===item.select.selectedIndex)?item.select.selectedIndex:enabled[0]?.index??-1);
   }
   function keydown(item,event){
     if(item.select.matches(':disabled'))return;
     const keys=['ArrowDown','ArrowUp','Home','End','Enter',' ','Escape'];
-    if(event.key==='Tab'){close();return;}
+    if(event.key==='Tab'){
+      const footer=active===item&&!event.shiftKey&&item.panel.querySelector('.doctor-manage-link');
+      if(footer){event.preventDefault();footer.focus();return;}
+      close();return;
+    }
     if(keys.includes(event.key))event.preventDefault();
     if(event.key==='Escape'){close(true);return;}
     if(event.key==='Enter'||event.key===' '){active===item?choose(item,item.activeIndex):open(item);return;}
@@ -113,7 +139,7 @@ export function installDownwardSelects(root){
     const text=doc.createElement('span');text.className='down-select-value';button.append(text);button.insertAdjacentHTML('beforeend',chevron);
     const panel=doc.createElement('div');panel.className='down-select-menu';panel.id='down-select-menu-'+(++sequence);panel.setAttribute('role','listbox');panel.setAttribute('aria-label',label);button.setAttribute('aria-controls',panel.id);
     const error=doc.createElement('span');error.className='down-select-error';error.hidden=true;error.setAttribute('role','alert');
-    const item={select,wrapper,button,text,panel,error,activeIndex:-1};registry.set(select,item);
+    const item={select,wrapper,button,text,panel,error,activeIndex:-1,editor:select.closest('dialog.profile-editor'),inlineFilter:select.closest('.clinic-order-filter')};registry.set(select,item);
     select.before(wrapper);wrapper.append(select,button,error);select.classList.add('down-select-native');select.setAttribute('aria-hidden','true');select.tabIndex=-1;
     button.addEventListener('click',event=>{event.preventDefault();active===item?close():open(item)});button.addEventListener('keydown',event=>keydown(item,event));
     select.addEventListener('change',()=>{sync(item);if(active===item){populate(item);highlight(item,select.selectedIndex)}});
@@ -147,7 +173,16 @@ export function installDownwardSelects(root){
     item.button.click();
   });
   doc.addEventListener('pointerdown',event=>{
+    // Keep the next field under the pointer until its click opens it.
+    if(active?.inlineFilter?.contains(event.target))return;
+    if(active?.editor===event.target){
+      const rect=event.target.getBoundingClientRect();
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)return;
+    }
     if(active&&!active.wrapper.contains(event.target)&&!active.panel.contains(event.target)&&labeledItem(event.target)!==active)close();
+  },true);
+  doc.addEventListener('cancel',event=>{
+    if(active?.editor===event.target){event.preventDefault();close(true)}
   },true);
   doc.addEventListener('reset',()=>win.setTimeout(()=>{for(const item of registry.values())sync(item)},0));
   win.addEventListener('scroll',position,true);win.addEventListener('resize',position);scan();

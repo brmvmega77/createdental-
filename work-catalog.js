@@ -182,14 +182,33 @@ export function requiresImplantSystem(optionValue){
   return normalizeCatalogText(optionValue)===normalizeCatalogText('Титановое основание (Geo, Корея)')||Boolean(resolveWorkSelection('Протетика',optionValue).option);
 }
 
-export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false}={}){
-  const occupied=new Set();
+export function isLabImplantAnalog(optionValue){
+  const {option}=resolveWorkSelection('Протетика',optionValue);
+  return [optionValue,option?.name,...(option?.aliases||[])].some(name=>
+    /^(?:лабораторный )?аналог имплант(?:а|ата|анта)(?: лабораторный)?$/.test(normalizeCatalogText(name))
+  );
+}
+
+export function implantAnalogRestorationTeeth(variants){
+  return new Set((variants||[]).filter(variant=>{
+    if(!requiresRestorationShade(variant))return false;
+    const option=variant.serviceId||variant.workOption||variant.material;
+    return !/рефрактор/iu.test(resolveWorkSelection(variant.workId||variant.work,option).option?.name||option||'');
+  }).flatMap(variant=>(variant.selectedTeeth||variant.teeth||[]).map(Number)));
+}
+export function prostheticSelectionError(variants,{requireTeeth=false,requireSystem=false,requireRestoration=false}={}){
+  const components=new Set(),analogs=new Set();
+  const restorationTeeth=requireRestoration?implantAnalogRestorationTeeth(variants):null;
   for(const variant of variants||[]){
     if(!isProstheticVariant(variant))continue;
+    const analog=isLabImplantAnalog(variant.serviceId||variant.workOption);
+    const occupied=analog?analogs:components;
     const teeth=[...new Set((variant.selectedTeeth||[]).map(Number))];
     if(requireSystem&&!implantSystems.includes(variant.implantSystem))return 'Выберите систему имплантатов для каждой комплектующей.';
     if(requireTeeth&&!teeth.length)return 'Выберите зубы для каждой комплектующей.';
     for(const tooth of teeth){
+      if(analog&&restorationTeeth&&!restorationTeeth.has(tooth))return `Аналог имплантата можно выбрать только для зубов реставрации. Проверьте зуб ${tooth}.`;
+      if(occupied.has(tooth)&&analog)return `Для зуба ${tooth} уже выбран аналог имплантата.`;
       if(occupied.has(tooth))return `Для зуба ${tooth} уже выбрана комплектующая. Удалите её, чтобы выбрать другую.`;
       occupied.add(tooth);
     }
@@ -204,12 +223,12 @@ export function isValidIsoDate(value){
  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
 }
 
-export function resolveWorkSelection(workValue,optionValue=''){
+export function resolveWorkSelection(workValue,optionValue='',catalog=workCatalog){
  const matches=(item,value)=>[item.id,item.name,...(item.aliases||[])].some(name=>normalizeCatalogText(name)===normalizeCatalogText(value));
- let category=workCatalog.find(item=>matches(item,workValue))||null;
+ let category=catalog.find(item=>matches(item,workValue))||null;
  let option=category?.options.find(item=>matches(item,optionValue))||null;
  if(!option){
-  for(const item of workCatalog){
+  for(const item of catalog){
    if(category&&item!==category)continue;
    const found=item.options.find(candidate=>matches(candidate,optionValue||workValue));
    if(found){category=item;option=found;break;}
@@ -255,6 +274,14 @@ const catalogText=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/�
 export function requiresRestorationShade(variant){
   const {category}=resolveWorkSelection(variant.workId||variant.work,variant.serviceId||variant.workOption||variant.material);
   return [category?.name,...(category?.aliases||[])].some(name=>catalogText(name)==='реставрации');
+}
+export function normalizeOrderShade(variants,shade){
+  if(!variants.some(requiresRestorationShade))return 'Не требуется';
+  const value=typeof shade==='string'?shade.trim():'';
+  return catalogText(value)==='не требуется'?'':value;
+}
+export function restorationShadeError(variants,shade){
+  return variants.some(requiresRestorationShade)&&!normalizeOrderShade(variants,shade)?'Выберите цвет / оттенок для реставрации.':'';
 }
 export function restorationToothConflict(variants){
   const occupied=new Set();
@@ -403,7 +430,6 @@ export function orderDeadlineError(order,dateValue=order.date,{referenceDate=ord
  if(due.getFullYear()!==parts[0]||due.getMonth()!==parts[1]-1||due.getDate()!==parts[2])return 'Укажите корректную дату срока';
  if(notBefore&&isoDateLocal(due)<isoDateLocal(notBefore))return 'Срок заказа не может быть в прошлом';
  if(unrestricted)return '';
- if(!isWorkingDay(due))return 'Срок заказа должен приходиться на рабочий день';
  const minimum=earliestDueDateForOrder(order,referenceDate);
  return minimum&&isoDateLocal(due)<isoDateLocal(minimum)?`Минимальный срок для выбранных услуг — ${isoDateLocal(minimum).split('-').reverse().join('.')}`:'';
 }

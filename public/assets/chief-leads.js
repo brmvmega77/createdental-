@@ -1,13 +1,16 @@
+import {mountVisitMap} from './chief-visit-map.js?v=open-houses-1';
 import {createCabinetDatePicker,dateField} from './chief-finance.js?v=shared-calendar-1';
 
-const statuses={open:'В работе',won:'Сделка закрыта',excluded:'Вычеркнут'};
+const statuses={unprocessed:'Неразобранное',open:'В работе',won:'Сделка закрыта',excluded:'Нецелевые лиды'};
 const channels={email:'Письмо',call:'Звонок',message:'Сообщение',meeting:'Встреча',other:'Другое'};
 const fields=[
   ['name','ФИО врача',180,'text',true],['clinic','Клиника',200,'text',true],
   ['address','Адрес',300,'text'],['phone','Телефон',100,'tel'],
-  ['website','Сайт',2000,'url'],['map','Яндекс Карты',2000,'url']
+  ['website','Сайт',2000,'url'],['map','Ссылка на карту',2000,'url']
 ];
 const drawings={
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  map:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   check:'<path d="m5 12 4 4L19 6"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',
   edit:'<path d="m14 5 5 5M4 20l1-6L16 3l5 5-11 11z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
@@ -16,15 +19,14 @@ const drawings={
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[name]}</svg>`;
 const endpoint='/api/chief/leads';
 const pageSize=24;
-const leadPath=id=>'/technician/leads'+(id?'/'+encodeURIComponent(id):'');
 const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
 const tagKey=tag=>tag.toLocaleLowerCase('ru');
 const sortName=(first,second)=>first.name.localeCompare(second.name,'ru')||first.clinic.localeCompare(second.clinic,'ru');
 
-export function createChiefLeadsUI({portalToken,safe,navigate}){
+export function createChiefLeadsUI({portalToken,safe,navigate,leadPath,mobileLayout}){
   let root,requestedId='',rows=null,token='',query='',filter='all',page=0,loading=false,error='';
-  let tagPanelOpen=false;
+  let tagPanelOpen=false,mapView=false,mapTimer;
   const selectedTags=new Map();
   const {activateCalendar,closeCalendar,dismissCalendarOutside,handleCalendarKey}=createCabinetDatePicker({root:()=>root.closest('#app')||root});
   document.addEventListener('click',event=>{
@@ -36,11 +38,11 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   const contactAction=(href,label,external=false)=>`<a class="parent-resource-action chief-lead-contact-action" href="${safe(href)}"${external?' target="_blank" rel="noopener noreferrer"':''}><span>${safe(label)}</span>${icon('next')}</a>`;
   const external=(url,label)=>url?contactAction(url,label,true):'—';
   const mapLink=(url,detail=false)=>{
-    const direct=url?.includes('/org/');
+    const direct=url?.includes('/org/')||url?.includes('openstreetmap.org/');
     return external(url,direct?(detail?'Открыть карточку':'Карты'):(detail?'Найти на Картах':'Поиск'));
   };
   const phone=value=>{
-    const parts=value?.split(/\s*(?:;|\n)\s*/).filter(Boolean)||[];
+    const parts=value?.split(/\s*(?:;|\n|\/(?=\s*\+\d))\s*/).filter(Boolean)||[];
     return parts.length?`<div class="chief-lead-phone">${parts.map(part=>{
       const number=part.replace(/[^\d+]/g,'');
       return number.length>=5?contactAction('tel:'+number,part):`<span>${safe(part)}</span>`;
@@ -49,8 +51,9 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
   const action=(name,id,label,pressed)=>`<button type="button" class="chief-lead-icon" data-lead-action="${name}" data-lead-id="${safe(id)}" aria-label="${label}" title="${label}" ${pressed===undefined?'':`aria-pressed="${pressed}"`}>${icon(name)}</button>`;
   function actions(lead){
     return `<div class="chief-lead-actions">
+      ${lead.status==='unprocessed'?`<button type="button" class="chief-lead-start" data-lead-action="start" data-lead-id="${safe(lead.id)}">Взять в работу</button>`:''}
       ${action('check',lead.id,lead.status==='won'?'Вернуть в работу':'Отметить сделку закрытой',lead.status==='won')}
-      ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Вычеркнуть лид',lead.status==='excluded')}
+      ${action('x',lead.id,lead.status==='excluded'?'Восстановить лид':'Отнести к нецелевым лидам',lead.status==='excluded')}
       ${action('edit',lead.id,'Редактировать лид')}
     </div>`;
   }
@@ -91,7 +94,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       button.setAttribute('aria-pressed',String(selectedTags.has(tagKey(button.dataset.leadTagOption))));
     }
     page=0;
-    root.querySelector('[data-lead-results]').innerHTML=listResults();
+    updateResults();
   }
   function filterRows(){
     const needle=query.trim().toLowerCase().replaceAll('ё','е');
@@ -129,6 +132,40 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     const range=first===last?String(first):first+'–'+last;
     return `<div class="chief-lead-pagination"><span>${range} из ${count}</span>${controls}</div>`;
   }
+  function nextAction(lead){
+    if(lead.status==='excluded')return 'Закрыто';
+    if(lead.status==='won')return 'Сделка закрыта';
+    if(lead.nextContact){
+      const [date,time]=lead.nextContact.split('T');
+      return 'Связаться · '+date.slice(5).split('-').reverse().join('.')+' в '+time;
+    }
+    return lead.communications?.length?'Назначить контакт':'Первый контакт';
+  }
+  function exportLeads(){
+    const quote=value=>{
+      const text=String(value??'');
+      return '"'+(/^[\s\uFEFF]*[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"';
+    };
+    const records=filterRows().map(l=>[l.clinic,l.address,l.name,l.phone,statuses[l.status],nextAction(l),l.nextContact,l.website,l.map,(l.tags||[]).join(', ')]);
+    const headings=['Клиника','Адрес','Контакт','Телефон','Статус','Следующее действие','Дата и время (МСК)','Сайт','Карта','Теги'];
+    const csv=[headings,...records].map(row=>row.map(quote).join(';')).join('\r\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+    a.download='Лиды-'+today()+'.csv';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  function desktopTable(entries){
+    return `<table class="chief-lead-table lead-directory">
+      <thead><tr><th scope="col">Клиника</th><th scope="col">Контакт</th><th scope="col">Статус</th><th scope="col">Следующее действие</th></tr></thead>
+      <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
+        <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${safe(lead.id)}">${safe(lead.clinic)}</a>${lead.address?`<small>${safe(lead.address)}</small>`:''}</td>
+        <td><strong>${safe(lead.name)}</strong>${phone(lead.phone)}</td>
+        <td>${statusLabel(lead)}</td>
+        <td><div class="lead-next"><span>${safe(nextAction(lead))}</span>${icon('next')}</div>
+          <div class="lead-quick">${actions(lead)}</div>
+        </td></tr>`).join('')}</tbody></table>`;
+  }
   function listResults(){
     const results=filterRows();
     const totalPages=Math.ceil(results.length/pageSize);
@@ -136,38 +173,59 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     const first=page*pageSize;
     const entries=results.slice(first,first+pageSize);
     if(!entries.length)return `<p class="chief-lead-empty">${rows.length?'По заданным условиям лидов нет.':'Добавьте первый лид, чтобы начать работу.'}</p>`;
+    if(!mobileLayout.matches)return desktopTable(entries)+(totalPages>1?paginationMarkup(totalPages,first+1,first+entries.length,results.length):'');
     return `<table class="chief-lead-table">
-      <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Яндекс Карты</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
+      <thead><tr><th scope="col">ФИО</th><th scope="col">Клиника</th><th scope="col">Адрес</th><th scope="col">Телефон</th><th scope="col">Сайт</th><th scope="col">Карта</th><th scope="col"><span class="chief-lead-sr">Действия</span></th></tr></thead>
       <tbody>${entries.map(lead=>`<tr data-status="${lead.status}">
         <td><a class="chief-lead-name" href="${leadPath(lead.id)}" data-lead-open="${lead.id}"><span>${safe(lead.name)}</span>${icon('next')}</a>${statusLabel(lead)}${lead.tags?.length?`<div class="chief-lead-tags">${leadTags(lead)}</div>`:''}</td>
         <td data-label="Клиника">${safe(lead.clinic)}</td><td data-label="Адрес">${safe(lead.address||'—')}</td>
         <td data-label="Телефон">${phone(lead.phone)}</td>
-        <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Яндекс Карты">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
+        <td data-label="Сайт">${external(lead.website,'Сайт')}</td><td data-label="Карта">${mapLink(lead.map)}</td><td>${actions(lead)}</td>
       </tr>`).join('')}</tbody></table>
       ${paginationMarkup(totalPages,first+1,first+entries.length,results.length)}`;
   }
+  function updateResults(delay=0){
+    clearTimeout(mapTimer);
+    const host=root?.querySelector('[data-lead-results]');
+    if(!host)return;
+    if(!mapView){host.innerHTML=listResults();return;}
+    const show=()=>{if(host.isConnected)mountVisitMap(host,filterRows(),{safe,request,leadPath});};
+    if(delay)mapTimer=setTimeout(show,delay);else show();
+  }
   function list(){
-    return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><button class="btn primary" type="button" data-lead-action="add">${icon('plus')} Добавить лид</button></div>
+    const totals=new Map();
+    for(const lead of rows)totals.set(lead.status,(totals.get(lead.status)||0)+1);
+    const desktop=!mobileLayout.matches;
+    const tabs=`<div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:desktop?'Все лиды':'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label} <span class="chief-lead-filter-count">${value==='all'?rows.length:(totals.get(value)||0)}</span></button>`).join('')}</div>`;
+    return `<div class="tech-heading chief-leads-heading"><h1>Лиды</h1><div class="visit-heading-actions">
+        <button class="btn outline" type="button" data-visit-toggle aria-pressed="${mapView}">${icon('map')} ${mapView?'Вернуться к списку':'Посмотреть на карте'}</button>
+        ${desktop?`<button class="btn outline" type="button" data-lead-export title="Скачать отфильтрованные контакты в CSV">${icon('download')} Экспорт</button>`:''}
+        <button class="btn primary" type="button" data-lead-action="add">${icon('plus')} ${desktop?'Добавить лида':'Добавить лид'}</button></div></div>
+      ${desktop?tabs:''}
       <section class="chief-lead-list" aria-label="База лидов">
         <div class="chief-lead-toolbar">
-          <div class="chief-lead-filters" role="group" aria-label="Статус лида">${Object.entries({all:'Все',...statuses}).map(([value,label])=>`<button type="button" data-lead-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join('')}</div>
-          <div class="chief-lead-toolbar-actions"><label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="ФИО, клиника, адрес, телефон" value="${safe(query)}"></label>${tagFilterMarkup()}</div>
+          ${desktop?`<h2>${mapView?'Карта':'Контакты'}</h2>`:tabs}
+          <div class="chief-lead-toolbar-actions"><label class="chief-lead-search">${icon('search')}<span class="chief-lead-sr">Поиск по лидам</span><input type="search" data-lead-search placeholder="${desktop?'Клиника, контакт или телефон':'ФИО, клиника, адрес, телефон'}" value="${safe(query)}"></label>${tagFilterMarkup()}</div>
         </div>
-        <div data-lead-results>${listResults()}</div>
+        <div data-lead-results>${mapView?'':listResults()}</div>
       </section>`;
   }
   function card(lead){
     const history=[...lead.communications].sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
     const currentDate=today();
-    return `<a class="tech-back chief-lead-back" href="${leadPath()}" data-lead-open="">${icon('back')} Все лиды</a>
-      <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(lead.name)}</h1><div class="chief-lead-subtitle">${safe(lead.clinic)} ${statusLabel(lead)}</div>${lead.tags?.length?`<div class="chief-lead-tags" aria-label="Теги">${leadTags(lead)}</div>`: ''}</div>${actions(lead)}</div>
+    const desktop=!mobileLayout.matches;
+    const log=history.length?`<ol class="chief-lead-history">${history.map(entry=>`<li><div><strong>${channels[entry.channel]}</strong><time datetime="${entry.date}">${dateLabel(entry.date)}</time></div><p>${safe(entry.note)}</p><small>${safe(entry.author)}</small><div class="tech-client-actions"><button type="button" data-communication-edit="${safe(entry.id)}">Изменить</button><button type="button" class="danger" data-communication-delete="${safe(entry.id)}">Удалить</button></div></li>`).join('')}</ol>`:'<p class="chief-lead-empty">Коммуникаций пока нет.</p>';
+    return `<a class="tech-back ${desktop?'lead-return':'chief-lead-back'}" href="${leadPath()}" data-lead-open="">${icon('back')} Все лиды</a>
+      <div class="tech-heading chief-leads-heading chief-leads-detail-heading"><div><h1>${safe(desktop?lead.clinic:lead.name)}</h1><div class="chief-lead-subtitle">${desktop?'':safe(lead.clinic)} ${statusLabel(lead)}</div>${lead.tags?.length?`<div class="chief-lead-tags" aria-label="Теги">${leadTags(lead)}</div>`: ''}</div>${desktop?`<div class="lead-detail-tools"><button class="btn outline" data-lead-action="edit" data-lead-id="${safe(lead.id)}">${icon('edit')} Изменить</button><button class="btn primary" data-new-log>${icon('plus')} Добавить контакт</button></div>`:actions(lead)}</div>
       <div class="chief-lead-detail">
         <section class="tech-panel chief-lead-contacts"><h2>Контакты</h2>
-          <dl><div><dt>Клиника</dt><dd>${safe(lead.clinic)}</dd></div><div><dt>Адрес</dt><dd>${safe(lead.address||'—')}</dd></div>
+          ${desktop?`<div class="lead-contact-person"><strong>${safe(lead.name)}</strong><span>${safe(lead.name.trim().split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())}</span></div>`:''}
+          <dl>${desktop?'':`<div><dt>Клиника</dt><dd>${safe(lead.clinic)}</dd></div>`}<div><dt>Адрес</dt><dd>${safe(lead.address||'—')}</dd></div>
           <div><dt>Телефон</dt><dd>${phone(lead.phone)}</dd></div><div><dt>Сайт</dt><dd>${external(lead.website,'Открыть сайт')}</dd></div>
-          <div><dt>Яндекс Карты</dt><dd>${mapLink(lead.map,true)}</dd></div></dl>
+          <div><dt>Карта</dt><dd>${mapLink(lead.map,true)}</dd></div></dl>
         </section>
-        <section class="tech-panel chief-lead-communications"><h2>Коммуникации</h2>
+        <section class="tech-panel chief-lead-communications">
+          ${desktop?`<h2>История общения</h2>${log}<details class="lead-add-log"><summary>Записать контакт</summary>`:'<h2>Коммуникации</h2>'}
           <form data-lead-communication class="chief-lead-form">
             <div class="chief-lead-form-grid">${dateField('date','Дата',currentDate,{today:currentDate,max:'9999-12-31',idPrefix:'lead-communication'})}
             <label>Вид связи<select name="channel">${Object.entries(channels).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label></div>
@@ -175,8 +233,14 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
             <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
             <button type="submit" class="btn primary">${icon('plus')} Записать коммуникацию</button>
           </form>
-          ${history.length?`<ol class="chief-lead-history">${history.map(entry=>`<li><div><strong>${channels[entry.channel]}</strong><time datetime="${entry.date}">${dateLabel(entry.date)}</time></div><p>${safe(entry.note)}</p><small>${safe(entry.author)}</small><div class="tech-client-actions"><button type="button" data-communication-edit="${safe(entry.id)}">Изменить</button><button type="button" class="danger" data-communication-delete="${safe(entry.id)}">Удалить</button></div></li>`).join('')}</ol>`:'<p class="chief-lead-empty">Коммуникаций пока нет.</p>'}
+          ${desktop?'</details>':log}
         </section>
+        ${desktop?`<section class="tech-panel lead-followup"><h2>Следующий контакт</h2>
+          <form data-next-contact class="chief-lead-form"><label>Дата и время (МСК)
+            <input type="datetime-local" name="nextContact" value="${safe(lead.nextContact||'')}"></label>
+            <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
+            <button class="btn outline" type="submit">Сохранить</button></form></section>
+          <section class="tech-panel lead-status-panel"><h2>Статус лида</h2>${statusLabel(lead)}${actions(lead)}</section>`:''}
       </div>`;
   }
   function render({focus=''}={}){
@@ -187,6 +251,13 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       !rows?'<h1>Лиды</h1><p class="chief-lead-empty" role="status">Загружаем базу лидов…</p>':
       requestedId?current?card(current):`<a href="${leadPath()}" data-lead-open="" class="tech-back">Все лиды</a><h1>Лид не найден</h1>`:list();
     root.innerHTML=`${content}<p class="chief-lead-sr" data-lead-notice role="status"></p><dialog class="chief-lead-dialog" aria-labelledby="chief-lead-dialog-title"></dialog>`;
+    const path=root.closest('.tech-shell')?.querySelector('.chief-path');
+    if(path&&!mobileLayout.matches){
+      path.innerHTML=current?`<a class="chief-lead-back" href="${leadPath()}" data-lead-open="">${icon('prev')} Лиды</a>${icon('next')}<strong>Карточка лида</strong>`:
+        `<span>CRM</span>${icon('next')}<strong>Лиды</strong>`;
+      path.onclick=click;
+    }
+    if(mapView&&!requestedId&&rows&&!error)updateResults();
     if(focus)root.querySelector(focus)?.focus();
   }
   async function load(){
@@ -209,6 +280,7 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     dialog.innerHTML=`<form data-lead-editor class="chief-lead-form">
       <header><h2 id="chief-lead-dialog-title">${lead?'Редактировать лид':'Добавить лид'}</h2><button type="button" class="chief-lead-icon" data-lead-cancel aria-label="Закрыть">${icon('x')}</button></header>
       <div class="chief-lead-form-grid">${fields.map(([key,label,max,type,required])=>`<label>${label}<input name="${key}" type="${type}" maxlength="${max}" value="${safe(lead?.[key]||'')}" ${required?'required':''}></label>`).join('')}</div>
+      ${lead?`<label>Статус<select name="status">${Object.entries(statuses).map(([value,label])=>`<option value="${value}" ${lead.status===value?'selected':''}>${label}</option>`).join('')}</select></label>`:''}
       <label>Теги <input name="tags" type="text" maxlength="1000" placeholder="Через запятую" value="${safe((lead?.tags||[]).join(', '))}"></label>
       <p class="chief-lead-error" data-lead-form-error role="alert" hidden></p>
       <footer><button type="button" class="btn outline" data-lead-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></footer>
@@ -292,7 +364,8 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   async function setStatus(lead,actionName,button){
-    const target=actionName==='check'?'won':'excluded';
+    const target={start:'open',check:'won',x:'excluded'}[actionName];
+    if(!target)return;
     const status=lead.status===target?'open':target;
     const activeToken=token;
     const container=root;
@@ -303,7 +376,9 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       if(token!==activeToken)return;
       replaceLead(result.lead);
       if(root!==container||!root.isConnected)return;
-      render({focus:`[data-lead-id="${lead.id}"][data-lead-action="${actionName}"]`});
+      const focus=actionName==='start'&&filter==='unprocessed'&&!requestedId?'[data-lead-filter="unprocessed"]':
+        `[data-lead-id="${lead.id}"][data-lead-action="${actionName==='start'?'edit':actionName}"]`;
+      render({focus});
       announce(statuses[status]);
     }catch(failure){
       if(root!==container||!root.isConnected)return;
@@ -321,6 +396,13 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     }
   }
   function click(event){
+    if(event.target.closest('[data-lead-export]')){exportLeads();return;}
+    if(event.target.closest('[data-new-log]')){
+      root.querySelector('.lead-add-log').open=true;
+      root.querySelector('[data-lead-communication] textarea').focus();
+      return;
+    }
+    if(event.target.closest('[data-visit-toggle]')){mapView=!mapView;render({focus:'[data-visit-toggle]'});return;}
     const option=event.target.closest('[data-lead-tag-option]');
     if(option){
       const label=option.dataset.leadTagOption,key=tagKey(label);
@@ -382,12 +464,12 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
     if(leadAction==='edit')openEditor(lead,button);
     else void setStatus(lead,leadAction,button);
   }
-  function mount(element){
+  function mount(element,leadId=''){
     if(!element)return;
     const currentToken=portalToken();
-    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;selectedTags.clear();}
+    if(token!==currentToken){token=currentToken;rows=null;error='';loading=false;query='';page=0;filter='all';tagPanelOpen=false;mapView=false;selectedTags.clear();}
     root=element;
-    requestedId=location.pathname.split('/').filter(Boolean)[2]||'';
+    requestedId=leadId;
     root.onclick=click;
     root.onkeydown=event=>{
       if(event.key==='Escape'&&tagPanelOpen&&event.target.closest('[data-lead-tag-controls]')){
@@ -401,13 +483,23 @@ export function createChiefLeadsUI({portalToken,safe,navigate}){
       if(!event.target.matches('[data-lead-search]'))return;
       query=event.target.value;
       page=0;
-      root.querySelector('[data-lead-results]').innerHTML=listResults();
+      updateResults(320);
     };
     root.onsubmit=event=>{
       const form=event.target;
+      if(form.matches('[data-next-contact]')){
+        const lead=rows.find(row=>row.id===requestedId);
+        saveForm({preventDefault:()=>event.preventDefault(),currentTarget:form},'/'+requestedId,'PATCH',
+          {nextContact:form.elements.nextContact.value,revision:lead.revision},()=>{
+            form.querySelector('button').textContent='Сохранено';
+            form.oninput=()=>{form.querySelector('button').textContent='Сохранить'};
+            announce('Дата следующего контакта сохранена');
+          });
+        return;
+      }
       if(!form.matches('[data-lead-communication]'))return;
       saveForm({preventDefault:()=>event.preventDefault(),currentTarget:form},'/'+requestedId+'/communications','POST',Object.fromEntries(new FormData(form)),lead=>{
-        render({focus:'[data-lead-communication] textarea'});
+        render({focus:mobileLayout.matches?'[data-lead-communication] textarea':'[data-new-log]'});
         announce('Коммуникация записана');
       });
     };

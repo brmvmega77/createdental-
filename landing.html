@@ -1,154 +1,370 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbfbfb">
-  <meta name="color-scheme" content="light">
-  <meta name="description" content="Create Dental — цифровая зуботехническая лаборатория для клиник.">
-  <title>Create Dental — точность начинается с прозрачного процесса</title>
-  <link rel="icon" href="/assets/favicon.ico?v=brand-1" sizes="16x16 32x32 48x48 256x256">
-  <script type="module" src="/landing-boot.js?v=csp-1"></script>
-  <link rel="stylesheet" href="/assets/vendor/lenis-1.3.27.css">
-  <link rel="stylesheet" href="/landing.css?v=mobile-meta-20261108">
-  <script src="/assets/landing-portal.js?v=portal-safe-toggle-20261108" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="/assets/vendor/lenis-1.3.27.min.js" defer></script>
-  <script src="/landing.js?v=hero-copy-20261108" defer></script>
-<link rel="stylesheet" href="/assets/text-scale.css?v=1">
-<link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Dental — от заявки до доставки</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Create Dental — AI-зуботехническая лаборатория для клиник. От создания заказа и согласования CAD до контроля качества и доставки.">
+<link rel="icon" href="/assets/favicon.ico?v=brand-1" sizes="16x16 32x32 48x48 256x256">
+<link rel="stylesheet" href="/landing.css?v=scene-20261213-1">
+<script type="module" src="/landing-boot.js?v=csp-1"></script>
+<script defer src="/landing.js?v=tempo-20261213-2"></script>
 </head>
 <body>
-  <div class="landing-shell">
-    <nav class="landing-nav" aria-label="Основная навигация" data-i18n-aria="navLabel">
-      <a class="landing-brand" href="/" aria-label="Create Dental — главная">
-        <img src="/assets/create-dental-logo-transparent.png" alt="Create Dental">
-      </a>
-      <div class="landing-nav-actions">
-        <a class="landing-login" href="/login"><span data-i18n="navLogin">Войти в кабинет</span><b aria-hidden="true">↗</b></a>
-      </div>
-    </nav>
+<div class="page">
+<header>
+<button class="brand" aria-label="Create Dental — повторить анимацию"><img src="/assets/create-dental-logo-transparent.png" alt="Create Dental"></button>
 
-    <main class="landing-main">
-      <section class="landing-hero" aria-labelledby="landing-title">
-        <div class="hero-copy">
-          <p class="eyebrow"><span>CREATE DENTAL</span><i></i><span data-i18n="eyebrow">AI-ЗУБОТЕХНИЧЕСКАЯ ЛАБОРАТОРИЯ</span></p>
-          <h1 id="landing-title" data-i18n-html="heroTitle">Точность<br><em>начинается</em><br>с процесса</h1>
-          <p class="hero-lede" data-i18n="heroLede">Соединяем клинику и лабораторию в один спокойный рабочий поток — от первого файла до готовой работы</p>
-          <div class="hero-actions">
-            <a class="action-primary" href="/register"><span data-i18n="register">Зарегистрировать клинику</span><b aria-hidden="true">↗</b></a>
-            <button class="action-secondary" type="button" aria-haspopup="dialog" aria-controls="project-dialog"><span data-i18n="howItWorks">Как это работает</span><b aria-hidden="true">↓</b></button>
-          </div>
-          <div class="hero-meta" id="quality" aria-label="Особенности Create Dental" data-i18n-aria="featuresLabel">
-            <div><strong>01</strong><span data-i18n-html="featureOne">Один поток<br>для всей команды</span></div>
-            <div><strong>02</strong><span data-i18n-html="featureTwo">Статус<br>на каждом этапе</span></div>
-            <div><strong>03</strong><span data-i18n-html="featureThree">Контроль<br>до передачи</span></div>
-          </div>
-        </div>
+<a href="/login" class="login">Войти в кабинет</a>
+</header>
+<main>
+<section id="hero">
+<p class="tag">AI-зуботехническая лаборатория</p>
+<h1><span>Точность начинается<br>с процесса</span></h1>
+<div class="actions">
+<a href="/register" class="pill">Зарегистрировать клинику</a>
+<button class="secondary" id="how" aria-haspopup="dialog" aria-controls="project-dialog">Как мы работаем <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M13 4l8 8-8 8"/></svg></button>
+</div>
+</section>
 
-        <div class="hero-stage" id="process" aria-label="Цифровой процесс заказа" data-i18n-aria="processLabel">
-          <div class="stage-ambience" aria-hidden="true">
-            <div class="stage-side stage-side--clinic">
-              <img class="stage-prop stage-prop--chair" src="/assets/landing-ambience/dental-chair.png" alt="" loading="lazy">
-            </div>
-            <img class="stage-prop stage-prop--clinic-screen" src="/assets/landing-ambience/clinic-scan-monitor.png" alt="" loading="lazy">
-            <div class="stage-side stage-side--lab">
-              <img class="stage-prop stage-prop--milling" src="/assets/landing-ambience/milling-machine.png" alt="" loading="lazy">
-            </div>
-            <img class="stage-prop stage-prop--cad-screen" src="/assets/landing-ambience/cad-monitor.png" alt="" loading="lazy">
-          </div>
-          <div class="process-readout" data-scene="create" aria-label="Текущий этап заказа" data-i18n-aria="currentStageLabel">
-            <svg class="process-glyphs" viewBox="0 0 120 72" aria-hidden="true">
-              <g class="process-glyph is-active" data-scene="create">
-                <path class="glyph-line glyph-draw" d="M39 12h30l13 13v35H39z"></path><path class="glyph-line" d="M69 12v14h13M49 38h22M49 47h16"></path><path class="glyph-accent" d="M90 42v18M81 51h18"></path>
-              </g>
-              <g class="process-glyph" data-scene="cad">
-                <path class="glyph-line glyph-crown" d="M33 25l13 7 10-15 10 15 15-7-5 31H39z"></path><path class="glyph-line glyph-mesh" d="M38 34l39 0M40 43l36 0M43 51l30 0M47 30l5 25M57 29v28M67 30l-5 25"></path><ellipse class="glyph-orbit" cx="58" cy="39" rx="34" ry="25"></ellipse>
-              </g>
-              <g class="process-glyph" data-scene="approval">
-                <rect class="glyph-line glyph-paper" x="34" y="13" width="47" height="47" rx="5"></rect><path class="glyph-line" d="M44 25h24M44 32h18"></path><circle class="glyph-accent glyph-seal" cx="73" cy="48" r="12"></circle><path class="glyph-check" d="M67 48l4 4 8-9"></path>
-              </g>
-              <g class="process-glyph" data-scene="milling">
-                <path class="glyph-line" d="M34 52h52M43 52V27h34v25M51 27v-9h18v9"></path><path class="glyph-line glyph-tool" d="M59 15v21l-5 7h10l-5-7"></path><path class="glyph-accent glyph-cut" d="M50 45h18"></path><circle class="glyph-spark" cx="77" cy="39" r="2"></circle><circle class="glyph-spark" cx="46" cy="41" r="1.5"></circle>
-              </g>
-              <g class="process-glyph" data-scene="aesthetic">
-                <path class="glyph-line glyph-crown" d="M33 27l13 6 11-15 10 15 15-6-6 29H39z"></path><path class="glyph-shine" d="M85 18v13M78.5 24.5h13M31 15v8M27 19h8"></path><path class="glyph-gloss" d="M43 46c8 5 20 6 31 1"></path>
-              </g>
-              <g class="process-glyph" data-scene="quality">
-                <path class="glyph-line" d="M34 26V16h14M72 16h14v10M86 46v12H72M48 58H34V46"></path><path class="glyph-line glyph-crown" d="M42 29l8 4 8-10 8 10 12-4-5 22H47z"></path><path class="glyph-scan" d="M31 41h59"></path><path class="glyph-accent glyph-checkmark" d="M82 54l4 4 8-10"></path>
-              </g>
-              <g class="process-glyph" data-scene="delivery">
-                <path class="glyph-line glyph-box" d="M35 28l24-13 25 13v29L59 70 35 57z"></path><path class="glyph-line" d="M35 28l24 14 25-14M59 42v28M48 21l24 14"></path><path class="glyph-accent glyph-route" d="M16 37h15M24 30l7 7-7 7"></path>
-              </g>
-            </svg>
-            <div class="process-readout-copy">
-              <span class="process-vignette-index">01 / 07</span>
-              <strong class="process-vignette-title" aria-live="polite">Создание заказа</strong>
-            </div>
-            <div class="process-vignette-progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <figure class="team-figure" role="img" aria-label="Стоматолог и специалист лаборатории Create Dental передают цифровой заказ" data-i18n-aria="teamLabel">
-            <img class="team-piece team-piece--clinic" src="/assets/landing-team-branded.png?v=logo-centered-1" alt="" aria-hidden="true" loading="eager">
-            <img class="team-piece team-piece--lab" src="/assets/landing-team-branded.png?v=logo-centered-1" alt="" aria-hidden="true" loading="eager">
-            <div class="team-portal">
-              <div class="portal-fallback" aria-hidden="true"><span></span></div>
-              <canvas class="portal-canvas" aria-hidden="true"></canvas>
-            </div>
-          </figure>
-        </div>
-      </section>
-    </main>
+</main>
+<div class="scene">
+<svg role="img" aria-label="Врач отправляет заказ с планшета зубному технику в лабораторию Create Dental" viewBox="0 0 1964 801">
+ <defs><image id="artem-poses" width="1254" height="1254" href="/assets/landing-poses.webp"/>
+<clipPath id="desk-frame"><path d="M129 60H546V568H120V452H129Z"/></clipPath>
+<clipPath id="monitor-frame"><path d="M1100 411H1357V600H1321V693H1100Z"/></clipPath>
+<clipPath id="mill-frame"><path d="M1656 268H1945V696H1699V577L1682 569L1679 550L1663 521Z"/></clipPath>
+<g id="equipment">
+ <use href="#lab-scene" clip-path="url(#monitor-frame)"/>
+ <g transform="translate(26 0)">
+ <use href="#lab-scene" clip-path="url(#mill-frame)"/>
+ <path d="M1667 518L1666 619Q1665 652 1701 651" stroke="#111" stroke-width="3.3" fill="none"/>
+ </g>
+</g>
+  <image id="lab-scene" width="1964" height="801" href="/assets/landing-studio.webp"/>
+  <clipPath id="dentist-frame"><path d="M0 0H650V801H0Z"/></clipPath>
+ </defs>
+ <use href="#lab-scene" clip-path="url(#dentist-frame)"/>
+ <use href="#equipment"/>
+ <g id="uniform" opacity="0">
+  <!-- Both uniform poses share the rocker’s desk line and elbow span. -->
+  <g transform="translate(1259 237) scale(.765 .794)" clip-path="url(#desk-frame)"><use id="desk-pose" href="#artem-poses"/></g>
+ </g>
+ <g transform="translate(1070 210)" stroke="#111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="white">
+ <g id="rocker">
+  <!-- Keep the printed shirt and resting arms fixed. -->
+  <clipPath id="shirt-cut"><path d="M344 470L367 371L380 310L386 277L428 279L465 278L482 263H610V474Z"/></clipPath>
+  <g clip-path="url(#shirt-cut)"><image href="/assets/landing-acdc-desk.webp" width="1347" height="1167" transform="translate(-18.4 5.6) scale(.492)"/></g>
+  <path d="M411 244L407 289Q434 333 490 291Q471 280 478 233Z"/>
+  <g id="rock-head">
+   <!-- Reuse the technician's actual hair, ear, beard, moustache and smile.
+        The clip follows his jaw above the collar and behind the raised hand. -->
+   <clipPath id="head-cut"><path d="M350 80H540V222L502 248L478 253L477 250L470 248V260L463 275L448 290L430 297L423 301L414 298L410 301L398 299L394 298L388 279L376 270L370 248L360 243L360 220L371 215L376 195L378 187L362 185L351 162Z"/></clipPath>
+   <g clip-path="url(#head-cut)">
+    <use href="#artem-poses" transform="translate(189 27) scale(.765 .794)"/>
+   </g>
+   <path fill="#0c0c0c" stroke="none" d="M365 241Q375 243 385 263L399 283L396 291L369 271Z"/>
+   <path stroke="none" d="M381 177L386 166L403 164L425 171L450 173L455 194L454 198L467 204V218L450 225L437 232L418 230L409 226L389 226L383 222L373 216L375 193Z"/>
+   <path fill="none" d="M385 167Q377 195 372 217M400 204Q392 216 389 226Q389 230 392 232"/>
+   <g id="rock-gasp" opacity="0" stroke="none"><path fill="#0c0c0c" d="M389 249Q404 247 423 251V264H389Z"/><ellipse cx="406" cy="256" rx="8" ry="10"/></g>
+   <g id="rock-brows" stroke-width="4.6" fill="none"><path d="M388 173q6 -5 12 -2M432 176q12 0 17 10"/></g>
+   <path id="rock-shut" fill="none" d="M379 203q6 -10 12 0M417 211q7 -11 15 0"/>
+   <g id="rock-eyes" fill="#111" stroke="none" opacity="0"><ellipse cx="385" cy="202" rx="5" ry="7"/><ellipse cx="424" cy="210" rx="6" ry="8"/></g>
+   <g stroke-width="2.5">
+    <path d="M493 217Q504 216 502 230L499 254Q495 259 490 254V237C474 235 476 217 493 217Z"/>
+    <ellipse cx="485" cy="226" rx="2.5" ry="4" fill="#111" stroke="none"/>
+    <path d="M495 240v8"/>
+   </g>
+  </g>
+  <!-- The cord passes behind the forearm and plugs into the display's lower bezel. -->
+  <path d="M313 445C278 469 249 459 244 414" stroke-width="6" fill="none"/>
+  <path d="M313 445C278 469 249 459 244 414" stroke="white" stroke-width="2.6" fill="none"/>
+  <g transform="translate(241 392) rotate(-8)" stroke-width="3">
+   <rect x="-5" width="10" height="19" rx="3"/><path d="M-5 5H5M-3 19v4h6v-4"/>
+  </g>
+  <path id="ear-wire" fill="none" stroke-width="6"/>
+  <path id="ear-white" fill="none" stroke="white" stroke-width="2.6"/>
+  <path d="M289 438Q290 453 303 462Q337 484 354 442L393 310Q400 292 386 282L378 277Q388 260 371 265Q378 253 364 253Q364 238 350 245Q318 263 348 292L355 301Z"/>
+  <path fill="none" d="M364 253q-9 2 -16 13M371 265q-8 1 -12 9M378 277l-4 -1"/>
+  <g id="music-notes" fill="#111" stroke-width="4">
+   <g id="note-one"><path fill="none" d="M0 0v-24l23 -6v24"/><ellipse cx="-5" rx="6" ry="4"/><ellipse cx="18" cy="-6" rx="6" ry="4"/></g>
+   <g id="note-two"><path fill="none" d="M0 0v-25q2 6 12 10"/><ellipse cx="-6" rx="7" ry="5"/></g>
+  </g>
+  <path id="rock-alert" opacity="0" fill="none" stroke-width="5" d="M561 119l19 -19M565 144l26 -6M546 93l10 -20"/>
+ </g>
+ <g id="change-flash" opacity="0" stroke-width="4">
+  <path d="M-148 20Q-215 -9 -158 -70Q-197 -142 -114 -147Q-99 -235 -40 -194Q20 -262 58 -185Q143 -213 139 -129Q209 -115 165 -43Q213 19 152 51Q194 129 111 132Q83 207 21 161Q-40 217 -75 155Q-151 181 -141 103Q-202 86 -148 20Z"/>
+  <path fill="#111" stroke="none" d="M-8 -86H46L7 -15H43L-40 90L-13 12H-46Z"/>
+  <path fill="none" d="M-162 -151l-22 -20M-135 -175l-10 -25M144 -165l23 -29M167 -145l30 -14M-99 -118q5 -27 32 -28M87 102q29 1 32 -31"/>
+ </g>
+ </g>
+ <path d="M1106 682H1950" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>
+</svg>
+<svg class="story" viewBox="0 0 1964 801" aria-hidden="true" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<!-- Blank paper behind the moving ink strokes -->
+<path fill="white" stroke="none" d="M644 518H654V280H1197V367L1097 452V563H644Z M562 422H640V479H562Z M478 230H548V288H517L478 250Z"/>
+<path id="tablet-rays" d="M584 459V437M603 461L616 441M620 471L634 463" />
+<path id="route" stroke-dasharray="0 2000" d="M649 526C762 566 896 447 831 423C773 402 750 498 857 499C974 500 1028 342 1117 416Q1153 445 1186 496"/>
+<path id="back-route" d="M1145 502 C1061 554 971 407 868 467 C732 546 900 644 925 535 C945 449 780 489 640 540" stroke-width="3" opacity="0"/>
+<g transform="matrix(1 -.088 .205 1 1148 443)">
+ <clipPath id="screen-clip"><rect x="3" y="3" width="160" height="164" rx="8"/></clipPath>
+ <g clip-path="url(#screen-clip)">
 
-    <footer class="landing-footer">
+ <text id="desk-time" x="151" y="23" text-anchor="end" fill="#171717" stroke="none" font-family="Raleway, sans-serif" font-size="12" font-weight="600"></text>
+ <g id="rock-player" stroke="none" fill="#111" font-family="Arial,sans-serif" font-weight="700">
+  <rect x="3" y="3" width="160" height="164" fill="#fff"/>
+  <rect x="9" y="10" width="147" height="44" rx="8"/>
+  <text x="17" y="42" font-size="29" fill="white" letter-spacing="-1">AC/DC</text>
+  <path id="rock-levels" stroke="#fff" stroke-width="4"/>
+  <text x="13" y="76" font-size="17">Back in Black</text>
+  <g opacity=".65" font-size="14"><text x="13" y="96">Thunderstruck</text><text x="13" y="114">Highway to Hell</text></g>
+  <path stroke="#bbb" d="M14 126H149"/><path id="rock-progress" stroke="#111" stroke-width="4" d="M14 126H70"/>
+  <circle id="rock-position" cx="70" cy="126" r="5"/>
+  <text id="rock-time" font-size="12" x="12" y="151">1:42</text>
+  <path d="M61 139v15l-11 -7zM103 139v15l11 -7z"/>
+  <circle cx="82" cy="147" r="13"/><path stroke="white" stroke-width="3.5" d="M79 142v10M85 142v10"/>
+  <text font-size="12" x="125" y="151">4:15</text>
+ </g>
+ <g id="orders-screen" opacity="0">
+  <path d="M0 0H165V171H0Z" fill="#fff" stroke="none"/>
+  <g aria-label="Заказы" transform="translate(15.5 14.520833333333334) scale(0.9479166666666666 0.9479166666666666) skewX(-3)" stroke="#111" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 2C14 -6 16 10 4 9C17 8 14 26 0 18"/><path transform="translate(17.4 -0.32) rotate(1.1)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(33.8 0.22) rotate(-0.8)" d="M1 6L1 20M10 6L2 13L11 20"/><path transform="translate(49.199999999999996 0.07) rotate(1)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(65.6 -0.12) rotate(0.6)" d="M1 8C10 2 13 12 4 12C14 11 11 24 0 19"/><path transform="translate(80 0) rotate(-1)" d="M1 6L1 19Q11 22 11 15Q10 10 1 12M16 6Q15 15 16 20"/></g>
+  <path d="M130 23l16 -1m-8 -7v15M14 43Q82 41 150 42" stroke-width="2.9"/>
+  <g transform="translate(0 46) scale(1 1.25)">
+   <g id="older-orders">
+    <g id="ticket" stroke-width="2.5">
+     <path d="M17 7q0 -2 4 -2h11q5 0 5 3v7q0 3 -5 3H21q-4 0 -4 -3Z M51 8q19 -1 52 0 M51 15h34 M125 11l7 5 14 -11"/>
+    </g>
+    <use href="#ticket" y="24"/><use href="#ticket" y="48"/><use href="#ticket" y="72"/>
+   </g>
+   <g id="new-order">
+    <path d="M9 10Q9 1 21 1Q80 -1 143 1Q157 1 156 12Q157 22 143 22H22Q8 23 9 10Z" fill="#111" stroke="none"/>
+    <path d="M22 8h19v9H22ZM22 8l9 5 10 -5 M54 8h49M54 15h30M126 12h16M134 7v10" stroke="white" stroke-width="2.1"/>
+   </g>
+  </g>
+ </g>
+ <g id="cad-view" opacity="0">
+  <path d="M0 0H165V171H0Z" fill="white" stroke="none"/>
+
+  <path d="M20 66h14m96 0h15M82 18v6m0 84v7" stroke-width="2.6"/>
+  <g transform="translate(82 66) scale(.74)"><use href="#model"/></g>
+  <g id="monitor-detail">
+    <path d="M22 136Q56 135 98 136M21 148L70 147" stroke-width="3"/>
+    <path id="approved" d="M117 140q4 4 10 10l19 -23" stroke-width="4.3"/>
+  </g>
+  <g id="cad-milling" opacity="0">
+   <g aria-label="Фрезеровка" transform="translate(12.5 124.5) scale(0.5440097799511001 0.65) skewX(-3)" stroke="#111" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M10 -1L10 22M10 2C-3 1 -3 19 10 18C23 18 23 2 10 2Z"/><path transform="translate(24.4 -0.32) rotate(1.1)" d="M1 6L1 26M1 10C7 1 15 8 11 17Q7 23 1 17"/><path transform="translate(40.8 0.22) rotate(-0.8)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(57.199999999999996 0.07) rotate(1)" d="M1 8C10 2 13 12 4 12C14 11 11 24 0 19"/><path transform="translate(71.6 -0.12) rotate(0.6)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(88 0) rotate(-1)" d="M1 6L1 26M1 10C7 1 15 8 11 17Q7 23 1 17"/><path transform="translate(104.4 -0.32) rotate(1.1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(120.80000000000001 0.22) rotate(-0.8)" d="M1 20L1 7C14 2 12 13 2 13C16 9 13 22 1 20Z"/><path transform="translate(136.20000000000002 0.07) rotate(1)" d="M1 6L1 20M10 6L2 13L11 20"/><path transform="translate(151.60000000000002 -0.12) rotate(0.6)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/></g>
+   <g transform="translate(131 132) scale(0.53)" color="#111"><g id="cad-percent"><use/><use/><use/><use href="#digit-pct"/></g></g>
+   <path d="M14 149Q80 147 150 149" stroke-width="6" stroke="#ddd"/>
+   <path id="cad-load" d="M14 149Q80 147 150 149" pathLength="100" stroke-width="6"/>
+  </g>
+  <g id="desk-finished" opacity="0">
+   <path d="M20 138L29 149L46 129" stroke-width="4"/>
+   <g aria-label="Готово!" transform="translate(56 129.23505976095618) scale(0.8764940239043825 0.8764940239043825) skewX(-3)" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 20L1 1L12 0"/><path transform="translate(16.4 -0.32) rotate(1.1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(32.8 0.22) rotate(-0.8)" d="M0 7Q5 6 12 7M6 7L6 20"/><path transform="translate(49.199999999999996 0.07) rotate(1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(65.6 -0.12) rotate(0.6)" d="M1 20L1 7C14 2 12 13 2 13C16 9 13 22 1 20Z"/><path transform="translate(81 0) rotate(-1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(97.4 -0.32) rotate(1.1)" d="M2 0L1 13M1 19L1 20"/></g>
+  </g>
+ </g>
+ </g>
+</g>
+<g id="arrival-position">
+ <g id="arrival-note" opacity="0">
+  <path d="M6 38Q7 0 55 -2Q141 -6 261 -3C302 -2 323 31 302 61Q310 84 328 98Q298 94 274 76Q173 81 53 78Q4 77 6 38Z" stroke-width="2.9" fill="#fff"/>
+  <path d="M22 39C20 3 75 1 77 37C79 73 24 77 22 39Z" fill="#111" stroke="none"/>
+  <g aria-label="+1" transform="translate(33.5 27.5) scale(1.2043795620437956 1.05) skewX(-3)" stroke="#fff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 11L14 10M8 4L7 17"/><path transform="translate(18.4 -0.32) rotate(1.1)" d="M0 6L7 0L6 20"/></g>
+  <g aria-label="Новый наряд" transform="translate(95 25) scale(1.034090909090909 1.1) skewX(-3)" stroke="#111" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 0Q0 10 1 20M14 0L13.5 20M1 10L13 9"/><path transform="translate(18.4 -0.32) rotate(1.1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(34.8 0.22) rotate(-0.8)" d="M1 20L1 7C14 2 12 13 2 13C16 9 13 22 1 20Z"/><path transform="translate(50.199999999999996 0.07) rotate(1)" d="M1 6L1 19Q11 22 11 15Q10 10 1 12M16 6Q15 15 16 20"/><path transform="translate(70.6 -0.12) rotate(0.6)" d="M1 6L1 20Q8 14 12 6L12 20M3 0Q6 6 10 0"/><path transform="translate(96.4 -0.32) rotate(1.1)" d="M1 6L1 20M12 6L12 20M1 13L12 12"/><path transform="translate(112.80000000000001 0.22) rotate(-0.8)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(129.20000000000002 0.07) rotate(1)" d="M1 6L1 26M1 10C7 1 15 8 11 17Q7 23 1 17"/><path transform="translate(145.60000000000002 -0.12) rotate(0.6)" d="M10 14C-2 16 -2 4 11 7L11 20M6 14L0 20"/><path transform="translate(161.00000000000003 0) rotate(-1)" d="M0 23L0 19L15 19L15 23M2 19Q5 15 5 7L12 6L12 19"/></g>
+  <path d="M12 5l-11 -13M-2 23l-16 -4M31 -7l-4 -14" stroke-width="2.8"/>
+ </g>
+</g>
+<path id="arrival-rays" d="M1358 329l21 3M1370 295l19 17M1402 279l7 21" opacity="0"/>
+<defs>
+ <g id="digit-0"><g aria-label="0" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M7 0C0 -1 -3 20 6 20S15 0 7 0Z"/></g></g><g id="digit-1"><g aria-label="1" transform="translate(-4.5 -10) scale(1 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M0 6L7 0L6 20"/></g></g><g id="digit-2"><g aria-label="2" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M0 5C3 -4 18 -1 8 11L0 20L12 19"/></g></g><g id="digit-3"><g aria-label="3" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M0 2C13 -5 14 9 4 9C16 7 13 25 0 19"/></g></g><g id="digit-4"><g aria-label="4" transform="translate(-6 -10) scale(0.9230769230769232 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M8 0L0 14L14 13M10 6L10 20"/></g></g><g id="digit-5"><g aria-label="5" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M11 0L2 1L1 9C14 4 15 24 0 19"/></g></g><g id="digit-6"><g aria-label="6" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M10 0Q1 4 1 14C1 23 13 22 12 14Q11 7 2 12"/></g></g><g id="digit-7"><g aria-label="7" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M0 1L12 0L4 20"/></g></g><g id="digit-8"><g aria-label="8" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M5 10C-8 22 20 24 9 12C-10 1 15 -6 11 5L5 10Z"/></g></g><g id="digit-9"><g aria-label="9" transform="translate(-6 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M11 8C10 -5 -3 1 1 9Q5 15 11 8Q10 17 4 20"/></g></g><g id="digit-pct"><g aria-label="%" transform="translate(-8 -10) scale(1.0000000000000002 1) skewX(-3)" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 20L15 0M4 0C0 0 -1 8 4 7C8 6 8 0 4 0M13 13C9 12 8 20 13 20C17 20 17 13 13 13"/></g></g>
+<path id="glint" d="M0 -22Q2 -3 16 0Q2 1 0 21Q-2 2 -16 0Q-2 -2 0 -22Z" stroke="#161616" stroke-width="2.1" fill="#fff"/>
+ <path id="heart" d="M0 19C-6 13 -25 1 -21 -10C-18 -21 -5 -20 0 -8C8 -26 25 -17 22 -6Q21 3 0 19Z" stroke="#171717" stroke-width="2.5" fill="#fff"/>
+ <g id="spindle" fill="#fff" stroke-width="5.1">
+ <path d="M-25 -92Q-27 -99 -18 -99H18Q25 -99 25 -92L24 -58Q24 -51 17 -51H-17Q-24 -51 -24 -58Z"/>
+ <path d="M-15 -51V-39Q-15 -34 -9 -34H9Q15 -34 15 -39V-51Z" fill="#111"/>
+ <path d="M-5 -33L-3 -8L0 0L4 -8L5 -33Z" stroke-width="3.3"/>
+ <path id="flutes" stroke-width="3.6" fill="none"/>
+</g></defs>
+<g transform="translate(26 0)"><g id="machine-display" transform="translate(1699 582)">
+ <path d="M0 15Q0 3 13 3Q40 2 65 3Q78 3 78 15V26Q78 37 66 37H13Q0 37 0 26Z" fill="#fff" stroke-width="3.2"/>
+ <path id="standby" d="M29 20h20" stroke-width="3"/>
+ <g id="machine-lit" opacity="0">
+  <path d="M1 15Q1 3 14 3H65Q77 3 77 15V26Q77 37 65 37H13Q1 37 1 26Z" fill="#111"/>
+  <g transform="translate(39 16) scale(0.72)" color="white"><g id="machine-percent"><use/><use/><use/><use href="#digit-pct"/></g></g>
+  <path d="M12 29H66" stroke="#666" stroke-width="2.5"/>
+  <path id="machine-load" d="M12 29H66" stroke="white" pathLength="100" stroke-width="2.5"/>
+ </g>
+</g>
+<g id="real-mill" opacity="0">
+ <path fill="white" stroke="none" d="M1730 440L1817 439V540H1730Z"/>
+ <clipPath id="mill-slot"><path d="M1700 438L1821 438V540H1700Z"/></clipPath><g clip-path="url(#mill-slot)"><g id="small-tool" stroke-width="3">
+   <path d="M-21 -88V-56Q-21 -50 -17 -50H17Q21 -51 21 -56V-88" fill="#fff"/>
+   <path d="M-11 -50V-35H11V-50Z" fill="#111"/>
+   <path d="M-5 -35L-3 -8L0 0L4 -8L5 -35Z" fill="white"/>
+   <path id="spin" stroke-width="2"/>
+ </g>
+ </g><path d="M1746 542Q1736 507 1770 522Q1801 507 1792 542Z" fill="white"/>
+ <path id="mill-start-rays" d="M1711 488l-10 -10M1718 476l-3 -13M1825 486l-8 9"/>
+</g>
+ </g><g id="work-scale"><g id="workbench" opacity="0">
+  <!-- The visible artwork in each stage spans x = ±135, y = -116…80. -->
+
+ <g id="draft" stroke-width="2.4">
+  <path d="M-126 -69L-125 -89Q-125 -100 -115 -100L-93 -101M125 -69L125 -90Q125 -101 114 -101H93M-125 44V67Q-125 75 -114 75L-94 76M125 45V67Q125 76 114 76H94"/>
+  <path d="M-104 0Q-25 -3 101 0M0 -87Q-1 0 0 64" stroke-width="1.6" stroke-dasharray="4 7"/>
+  <path d="M-100 36C-149 -20 36 -124 100 -36M87 -40L101 -35L99 -51M102 -26C133 24 -37 115 -90 46M-81 57L-92 45L-76 43" stroke-width="2.1"/>
+ </g>
+ <g id="vice" opacity="0" stroke-width="2.5">
+  <path d="M-109 52Q-17 49 108 52L125 65Q133 78 119 78H-118Q-133 78 -125 65Z" fill="#fff"/>
+  <path d="M-125 67Q0 65 125 67M-30 52H32"/>
+ </g>
+<g id="studio-model">
+  <g id="model" transform="translate(0 0)">
+   <path id="ceramic" fill="#fff" stroke="none"/>
+   <g id="facets" stroke-linejoin="round" stroke-width=".7"/>
+   <path id="mesh" stroke-width="1.15"/>
+   <path id="rim" stroke-width="2.75"/>
+   <path id="groove" stroke-width="1.7"/>
+  </g>
+  </g>
+  <g id="pointer" opacity="0"><path d="M0 0L10 32L15 22L24 34L29 30L20 18L32 16Z" fill="white" stroke-width="2.1"/></g>
+  <g id="mill" opacity="0">
+   <g id="blank">
+    <path id="blank-ceramic" fill="#fff" stroke="none"/>
+    <g id="blank-facets" stroke-linejoin="round" stroke-width=".7"/>
+    <path id="blank-edges" stroke-width="1.4"/>
+    <path id="blank-rim" stroke-width="2.75"/>
+    <path id="blank-groove" stroke-width="1.7"/>
+   </g>
+
+   <path d="M-109 -110Q-109 -117 -102 -117Q16 -119 104 -117Q111 -117 111 -109Q111 -103 104 -103H-102Q-109 -103 -109 -110Z" fill="#fff" stroke-width="2.5"/>
+   <g id="carriage" stroke-width="2.4">
+    <path id="sleeve" fill="#111"/>
+    <path d="M-21 -114Q-21 -121 -15 -121H15Q21 -121 21 -114V-105Q21 -99 15 -99H-15Q-21 -99 -21 -105Z" fill="white"/>
+    <path d="M-12 -110h.5M12 -110h.5" stroke-width="4"/>
+   </g>
+   <g id="cutter"><use href="#spindle"/><path id="chips" stroke-width="3.5"/></g>
+   <path d="M-91 53V39Q-91 32 -85 32H-66L-54 53ZM91 53V39Q91 32 85 32H66L54 53Z" stroke-width="2" fill="#111"/>
+  </g>
+  <g id="art" opacity="0">
+   <g id="brush-cup" stroke-width="2.5" fill="#fff">
+    <path d="M-135 4Q-117 -3 -83 3L-88 63Q-89 72 -98 72H-121Q-130 72 -131 63Z"/>
+    <path d="M-119 5L-134 -58L-128 -60L-113 5ZM-110 6L-108 -87H-101L-104 6ZM-99 6L-83 -56L-76 -54L-93 6Z"/>
+    <path d="M-134 -58Q-145 -68 -138 -81Q-124 -74 -128 -60ZM-108 -87Q-119 -101 -102 -116Q-93 -95 -101 -87ZM-83 -56L-81 -72L-69 -69L-76 -54Z" fill="#111"/>
+    <path d="M-135 4Q-109 11 -83 3M-132 18L-86 18M-131 54H-88"/>
+   </g>
+   <g id="tray" transform="translate(107 60) rotate(-8)" stroke-width="2.5" fill="#fff">
+    <path d="M-36 0C-37 -21 19 -28 34 -7Q46 9 23 11C11 9 13 19 1 20Q-29 23 -36 0Z"/>
+    <ellipse cx="-22" cy="3" rx="5" ry="3" fill="#111"/><ellipse cx="-7" cy="-7" rx="5" ry="3"/><ellipse cx="11" cy="-9" rx="5" ry="3" fill="#111"/>
+   </g>
+   <g id="brush" stroke-width="3.8">
+    <path d="M0 0Q12 -3 16 -17Q22 -30 42 -26L49 -13Q44 3 0 0Z" fill="#111"/>
+    <path d="M41 -26L76 -46L84 -32L49 -12Z" fill="#fff"/>
+    <path d="M76 -46Q162 -100 171 -89Q181 -77 84 -32Z" fill="#111"/>
+   </g>
+  </g>
+<path id="glaze" d="M-39 -22Q-45 -8 -34 17M-32 -16L-30 -6" stroke="white" stroke-width="4" opacity="0"/>
+  <g id="shine" opacity="0"><use href="#glint" transform="translate(-59 -66) scale(.8)"/><use href="#glint" transform="translate(77 -21) scale(.7)"/><use href="#glint" transform="translate(64 -50) scale(.4)"/></g>
+
+  <g id="studio-label">
+   <g id="pen-cad"><g aria-label="Create Dental CAD" transform="translate(-104 105) scale(0.8018504240555124 0.9) skewX(-3)" stroke="#111" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M14 3C10 -5 0 1 1 12S12 22 15 17"/><path transform="translate(19.4 -0.32) rotate(1.1)" d="M1 6L1 20M1 13Q3 5 9 6"/><path transform="translate(32.8 0.22) rotate(-0.8)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(49.199999999999996 0.07) rotate(1)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(65.6 -0.12) rotate(0.6)" d="M4 1Q2 24 9 19M0 7L9 6"/><path transform="translate(79 0) rotate(-1)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(104.80000000000001 0.22) rotate(-0.8)" d="M1 20L1 1C19 -4 20 21 1 20Z"/><path transform="translate(124.20000000000002 0.07) rotate(1)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(140.60000000000002 -0.12) rotate(0.6)" d="M1 6L1 20M1 12Q4 4 10 7Q12 8 12 20"/><path transform="translate(157.00000000000003 0) rotate(-1)" d="M4 1Q2 24 9 19M0 7L9 6"/><path transform="translate(170.40000000000003 -0.32) rotate(1.1)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(186.80000000000004 0.22) rotate(-0.8)" d="M1 0Q0 21 4 20"/><path transform="translate(204.60000000000005 -0.12) rotate(0.6)" d="M14 3C10 -5 0 1 1 12S12 22 15 17"/><path transform="translate(224.00000000000006 0) rotate(-1)" d="M0 20L7 0L16 20M3 13L12 12"/><path transform="translate(244.40000000000006 -0.32) rotate(1.1)" d="M1 20L1 1C19 -4 20 21 1 20Z"/></g></g>
+   <g id="pen-mill">
+    <g class="mill-name"><g aria-label="Фрезеровка" transform="translate(-73 105) scale(0.8924205378973104 0.9) skewX(-3)" stroke="#111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M10 -1L10 22M10 2C-3 1 -3 19 10 18C23 18 23 2 10 2Z"/><path transform="translate(24.4 -0.32) rotate(1.1)" d="M1 6L1 26M1 10C7 1 15 8 11 17Q7 23 1 17"/><path transform="translate(40.8 0.22) rotate(-0.8)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(57.199999999999996 0.07) rotate(1)" d="M1 8C10 2 13 12 4 12C14 11 11 24 0 19"/><path transform="translate(71.6 -0.12) rotate(0.6)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(88 0) rotate(-1)" d="M1 6L1 26M1 10C7 1 15 8 11 17Q7 23 1 17"/><path transform="translate(104.4 -0.32) rotate(1.1)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(120.80000000000001 0.22) rotate(-0.8)" d="M1 20L1 7C14 2 12 13 2 13C16 9 13 22 1 20Z"/><path transform="translate(136.20000000000002 0.07) rotate(1)" d="M1 6L1 20M10 6L2 13L11 20"/><path transform="translate(151.60000000000002 -0.12) rotate(0.6)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/></g></g>
+    <g class="mill-figure"><g transform="translate(78 114) scale(0.81)" color="#111"><g id="caption-percent"><use/><use/><use/><use href="#digit-pct"/></g></g></g>
+   </g>
+   <g id="pen-art"><g aria-label="Эстетика" transform="translate(-55.5 105) scale(0.868544600938967 0.9) skewX(-3)" stroke="#111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 3C18 -10 19 29 1 18M5 10L13 10"/><path transform="translate(19.4 -0.32) rotate(1.1)" d="M11 8C1 -1 -5 26 11 19"/><path transform="translate(34.8 0.22) rotate(-0.8)" d="M0 7Q5 6 12 7M6 7L6 20"/><path transform="translate(51.199999999999996 0.07) rotate(1)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(67.6 -0.12) rotate(0.6)" d="M0 7Q5 6 12 7M6 7L6 20"/><path transform="translate(84 0) rotate(-1)" d="M1 6L1 20Q8 14 12 6L12 20"/><path transform="translate(100.4 -0.32) rotate(1.1)" d="M1 6L1 20M10 6L2 13L11 20"/><path transform="translate(115.80000000000001 0.22) rotate(-0.8)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/></g></g>
+  </g>
+ </g>
+ </g>
+ <g id="envelope" stroke-width="3.3" opacity="0">
+  <path d="M-51 -23Q-50 -33 -40 -33Q0 -35 41 -33Q52 -33 52 -22V23Q52 32 41 32Q0 34 -41 32Q-52 32 -52 23Z" fill="#fff"/>
+  <path d="M-48 28L-14 -1M48 28L14 -1M-49 -29L-5 3Q0 7 5 3L49 -29"/>
+  <path d="M0 13C-31 -5 -7 -12 0 -2C10 -15 25 -1 0 13Z" fill="#111" stroke-width="1.6"/>
+  <path d="M68 -12l21 -3M71 1h32M68 14l21 3" stroke-width="2.8"/>
+ </g>
+<g id="joy" opacity="0">
+ <path transform="translate(471 283) scale(.9) translate(-471 -283)" d="M471 256l11 -22M492 266l19 -16M502 283l21 -6"/>
+ <g fill="#fff" stroke="none"><circle cx="446" cy="379" r="7"/><circle cx="478" cy="375" r="7"/></g>
+ <path d="M438 381q7-11 15-2M472 376q6-10 12-1"/>
+</g>
+ <g id="reply-position">
+  <g id="reply" opacity="0">
+   <path d="M3 32C3 23 -4 13 -25 -4Q0 -6 22 5Q64 -3 161 1C226 2 225 68 167 72Q95 76 41 72Q3 70 3 32Z" fill="#fff" stroke-width="2.75"/>
+   <g aria-label="Идеально!" transform="translate(34 24.5) scale(1.0201149425287355 1.15) skewX(-3)" stroke="#111" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round" fill="none"><path transform="translate(0 0) rotate(-1)" d="M1 0L1 20Q8 11 14 0L14 20"/><path transform="translate(19.4 -0.32) rotate(1.1)" d="M0 23L0 19L15 19L15 23M2 19Q5 15 5 7L12 6L12 19"/><path transform="translate(38.8 0.22) rotate(-0.8)" d="M1 14Q6 14 11 12C13 5 2 3 1 12Q0 24 12 18"/><path transform="translate(55.199999999999996 0.07) rotate(1)" d="M11 9C6 1 -2 9 1 17Q5 24 11 15M12 6L12 20"/><path transform="translate(71.6 -0.12) rotate(0.6)" d="M0 20C4 19 4 11 5 7L11 6L12 20"/><path transform="translate(88 0) rotate(-1)" d="M1 6L1 20C15 22 14 9 1 12"/><path transform="translate(103.4 -0.32) rotate(1.1)" d="M1 6L1 20M12 6L12 20M1 13L12 12"/><path transform="translate(119.80000000000001 0.22) rotate(-0.8)" d="M6 6C-1 6 -1 20 6 20C14 20 14 6 6 6Z"/><path transform="translate(136.20000000000002 0.07) rotate(1)" d="M2 0L1 13M1 19L1 20"/></g>
+   <path d="M207 5l10 -12M216 21l17 -4M192 -6l4 -13" stroke-width="2.5"/>
+  </g>
+ </g>
+<g id="hearts" opacity="0">
+ <g transform="translate(412 213) scale(.9) translate(-412 -213)">
+  <use href="#heart" transform="translate(356 246) rotate(-17) scale(.85)"/>
+  <use href="#heart" transform="translate(412 213) rotate(13) scale(1.32)" fill="#111"/>
+  <use href="#glint" transform="translate(468 206) scale(.76)"/>
+ </g>
+</g>
+<g id="plane" opacity="0" fill="#fff">
+ <path d="M-66 -21Q5 -27 66 -35L-8 34L-24 13L-49 23L-44 -1Z"/>
+ <path d="M-44 -1L66 -35L-33 6L-49 23M-33 6L-8 34"/>
+</g>
+</svg>
+<button class="flight-hit" aria-label="Повторить анимацию изготовления коронки"></button>
+</div></div><footer class="landing-footer">
       <span>© 2019–2026 Create Dental</span>
       <span data-i18n="footerLine">Для клиник, которым важен результат</span>
       <a href="mailto:orders@createdental.io">orders@createdental.io</a>
       <nav class="landing-legal" aria-label="Правовые документы">
-        <a href="/assets/legal/privacy.html">Политика конфиденциальности</a>
-        <a href="/assets/legal/consent-data.html">Согласие на обработку персональных данных</a>
+        <a href="/assets/legal/privacy.html?v=read-2">Политика конфиденциальности</a>
+        <a href="/assets/legal/consent-data.html?v=consent-2">Согласие на обработку персональных данных</a>
       </nav>
     </footer>
-
-    <dialog class="project-dialog" id="project-dialog" aria-labelledby="project-dialog-title" aria-describedby="project-dialog-description">
-      <button class="project-dialog-close" type="button" aria-label="Закрыть описание" data-i18n-aria="closeDescription">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
-      <h2 id="project-dialog-title" data-i18n="dialogTitle">Мы строим лабораторию, которая должна быть лучше 99% привычных вариантов.</h2>
-      <p class="project-dialog-lead" id="project-dialog-description" data-i18n="dialogLead">Не за счет громких обещаний, а благодаря системе, где у каждого заказа есть понятный маршрут, у клиники — видимость процесса, а у команды — общая картина работы.</p>
-
-      <div class="project-presentation">
-        <section>
-          <h3 data-i18n="dialogH1">Заказ не исчезает после отправки</h3>
-          <p data-i18n="dialogP1">Работа проходит в едином цифровом потоке. Клиника может открыть заказ и увидеть его актуальный этап — без догадок, где он сейчас и что происходит дальше. Важные детали собраны вокруг самого заказа, поэтому командам проще говорить об одной и той же задаче. Когда нужно уточнить статус, не приходится восстанавливать путь работы по разрозненным сообщениям: отправная точка — сам заказ и его текущий этап.</p>
-        </section>
-        <section>
-          <h3 data-i18n="dialogH2">Путь работы виден от начала до доставки</h3>
-          <p data-i18n="dialogP2">У каждого этапа есть свое место в производственном маршруте. Это помогает клинике понимать ход работы, а лабораторной команде — последовательно передавать заказ дальше. Согласование вынесено в отдельную точку до фрезеровки: клиника и лаборатория могут сверить детали, прежде чем работа перейдет к следующей производственной операции.</p>
-          <ol class="project-flow" aria-label="Этапы работы над заказом" data-i18n-aria="stagesLabel">
-            <li data-stage="0">Создание заказа</li>
-            <li data-stage="1">CAD-моделирование</li>
-            <li data-stage="2">Согласование</li>
-            <li data-stage="3">Фрезеровка</li>
-            <li data-stage="4">Эстетика</li>
-            <li data-stage="5">Контроль качества</li>
-            <li data-stage="6">Доставка</li>
-          </ol>
-        </section>
-        <section>
-          <h3 data-i18n="dialogH3">Качество — отдельная часть процесса</h3>
-          <p data-i18n="dialogP3">Контроль качества стоит перед доставкой как самостоятельный этап. Это принципиально: готовую работу важно проверить до передачи клинике, а не вспоминать о проверке в последний момент. Такой этап не заменяет мастерство техника — он добавляет отдельную контрольную точку в общий маршрут и помогает команде не терять качество в потоке заказов.</p>
-        </section>
-        <section>
-          <h3 data-i18n="dialogH4">Цифровая точность и работа специалистов</h3>
-          <p data-i18n="dialogP4">Create Dental — AI-зуботехническая лаборатория. Мы соединяем цифровой подход с профессиональной работой техников: технология помогает выстроить последовательный процесс, а внимание к конкретному заказу остается в руках команды. AI-направление для нас — способ постепенно убирать рутину и давать специалистам больше времени на точные технические решения, а не обещание заменить их опыт автоматикой.</p>
-        </section>
-        <section>
-          <h3 data-i18n="dialogH5">Система, которая помогает расти без потери внимания</h3>
-          <p data-i18n="dialogP5">Когда заказов становится больше, особенно важно не полагаться только на память и переписки. Общие этапы и видимый статус помогают держать поток организованным и уделять внимание каждой работе. Мы строим Create Dental именно вокруг этой идеи — понятного процесса, в котором клиника и лаборатория действуют как одна команда.</p>
-        </section>
-      </div>
-      <a class="project-dialog-cta" href="/register"><span data-i18n="register">Зарегистрировать клинику</span><b aria-hidden="true">↗</b></a>
-    </dialog>
+<dialog id="project-dialog" aria-labelledby="project-dialog-title">
+<button class="close" type="button" aria-label="Закрыть">
+<svg viewBox="0 0 46 46" aria-hidden="true">
+<path d="M25 3C11 1 3 12 3.8 24 4 36 14 43.3 24 42 36 41 43.4 33 42 21 41 11 34 3.8 21 3.8M16 15.5Q22 21 30.5 31M30 15.6Q24 22 15.7 30.5"/>
+</svg></button>
+<div class="reader" tabindex="-1">
+ <div class="inside">
+  <div class="words">
+   <div id="copy" aria-live="polite" aria-atomic="true">
+    <div id="tagline"></div>
+    <h2 id="project-dialog-title"></h2>
+    <div id="explain"></div>
+   </div>
+   <div id="choice" hidden>
+    <fieldset class="materials"><legend>Материал коронки</legend>
+     <label><input type="radio" name="material" value="Диоксид циркония" checked><span>Диоксид циркония</span></label>
+     <label><input type="radio" name="material" value="Дисиликат лития"><span>Дисиликат лития</span></label>
+    </fieldset>
+    <fieldset><legend>Номер зуба</legend>
+     <label><input type="radio" name="tooth" value="16"><span>16</span></label>
+     <label><input type="radio" name="tooth" value="26"><span>26</span></label>
+     <label><input type="radio" name="tooth" value="36" checked><span>36</span></label>
+     <label><input type="radio" name="tooth" value="46"><span>46</span></label>
+    </fieldset>
+   </div>
+   <div id="details"></div>
+   <div class="go"><button id="advance"></button><a id="signup" href="/register" hidden>Зарегистрировать клинику</a></div>
   </div>
+  <div id="artboard">
+   <img id="welcome" loading="lazy" src="/assets/tour-welcome-v1.webp" alt="Врач отправляет наряд Артёму">
+   <img loading="lazy" id="intake" hidden src="/assets/access/doctor.webp" alt="Врач заполняет наряд на планшете">
+   <div id="viewer" hidden>
+    <svg id="crown" viewBox="-150 -128 300 236" fill="none" stroke="#181818" stroke-linecap="round" stroke-linejoin="round" tabindex="0" role="slider" aria-label="Повернуть коронку" aria-valuemin="0" aria-valuemax="359">
+     <g id="rotate"><g transform="scale(1.21)"><use href="#model"/></g></g>
+     <g id="shop"><use href="#vice"/><use href="#studio-model"/><use href="#mill"/><use href="#art"/><use href="#glaze"/><use href="#shine"/></g>
+    </svg>
+    <div id="hint"></div>
+   </div>
+   <img id="review" hidden loading="lazy" src="/assets/tour-review-v1.webp" alt="Артём проверяет коронку перед отправкой">
+   <img id="delivered" hidden loading="lazy" src="/assets/tour-delivered-v1.webp" alt="Врач получила готовую коронку">
+   <img id="harry" hidden loading="lazy" src="/assets/tour-harry-v1.webp" alt="Гарри, ИИ-ассистент клиники">
+  </div>
+ </div>
+ <div class="bar">
+  <div class="steps"><div id="number"></div><div id="segments" role="group" aria-label="Перейти к этапу"></div></div>
+  <div class="navBtns"><button id="prev" aria-label="Предыдущий шаг"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12H3M11 4L3 12l8 8"/></svg></button><button id="next" aria-label="Следующий шаг"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h18M13 4l8 8-8 8"/></svg></button></div>
+ </div>
+</div></dialog>
+
 </body>
 </html>

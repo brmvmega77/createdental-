@@ -2055,7 +2055,7 @@ html[data-theme="dark"] #app[data-tech-pricing-restored] .tech-pricing-category-
 }
 .chief-finance label,.finance-telegram-form label,.finance-date {color:var(--finance-muted);font-size:12px;font-weight:600}
 .finance-date {display:grid;gap:6px;min-width:0}
-.finance-editor :is(input:not([type="hidden"]),select,textarea),.finance-period select,.finance-category-create input,
+.finance-editor :is(input:not([type="hidden"]),select,textarea),.finance-period select,.finance-category-create input,.finance-delivery input,
 .accounting-order-filter :is(input,select),.finance-date .date-picker-trigger {
   width:100%;
   min-width:0;
@@ -2260,4 +2260,75 @@ html[data-theme="dark"] .finance-category-list .danger {color:#f2a8a8}
   #app[data-tech-orders-restored] .chief-journal-tools > .clinic-mobile-order-controls {grid-area:2 / 1}
   #app[data-tech-orders-restored] .tech-shell .chief-journal-tools.tech-order-tools > .tech-order-searchbar {grid-area:3 / 1!important;width:100%!important}
   .chief-journal-tools .chief-status-space {display:none}
+}
+
+/* Salary register in the chief technician's cabinet. */
+.chief-finance .chief-earnings {
+  container:earnings / inline-size;
+  color:var(--finance-ink);
+  font-variant-numeric:tabular-nums;
+}
+.chief-earnings .earnings-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(120px,18%);
+  align-items:center;
+  gap:8px 14px;
+  text-align:right;
+  padding:15px 12px;
+  font-size:14px;
+  line-height:1.4;
+}
+.chief-earnings.is-combined .earnings-row {grid-template-columns:minmax(0,1fr) repeat(3,minmax(135px,18%))}
+.chief-earnings .earnings-row > :first-child {text-align:left}
+.chief-earnings .earnings-labels {font-size:12px;color:var(--finance-muted);font-weight:550;padding-block:11px}
+.chief-earnings .earnings-labels > :first-child {padding-left:20px}
+.chief-earnings details {border-top:1px solid var(--finance-line)}
+.chief-earnings summary {list-style:none;cursor:pointer}
+.chief-earnings summary::-webkit-details-marker {display:none}
+.chief-earnings summary:is(:hover,:focus-visible),.chief-earnings details[open] summary {background:var(--finance-soft)}
+.chief-earnings .earnings-person {display:flex;align-items:center;gap:12px;font-weight:600;overflow-wrap:anywhere}
+.chief-earnings .earnings-person::before {
+  content:"";width:6px;height:6px;flex:none;
+  border:solid var(--finance-muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);
+}
+.chief-earnings details[open] .earnings-person::before {transform:rotate(45deg)}
+.chief-earnings .earnings-part small {display:none}
+.chief-earnings .finance-journal {padding-inline:32px 12px}
+.chief-earnings .finance-journal li:last-child {padding-bottom:14px}
+@container earnings (max-width:650px){
+  .chief-earnings .earnings-labels {display:none}
+  .chief-earnings details:first-of-type {border-top:0}
+  .chief-earnings summary.earnings-row,.chief-earnings.is-combined summary.earnings-row {
+    grid-template-columns:minmax(0,1fr) minmax(0,auto);
+    padding:16px 4px;
+    font-size:13px;
+  }
+  .chief-earnings summary strong {grid-column:2;grid-row:1;overflow-wrap:anywhere}
+  .chief-earnings .earnings-part {text-align:left;font-size:12px;padding-left:20px}
+  .chief-earnings .earnings-part:last-of-type {padding:0;text-align:right}
+  .chief-earnings .earnings-part small {display:block;font-weight:450;font-size:11px;color:var(--finance-muted);margin-bottom:2px}
+  .chief-earnings .finance-journal {padding-inline:20px 4px}
+}
+@media(max-width:520px){
+  .chief-finance .payroll-section-tabs:has([data-finance-kind="all"]) {display:grid;grid-template-columns:auto 1fr 1fr}
+  .chief-finance .payroll-section-tabs [data-finance-kind] {padding-inline:5px!important;font-size:11px!important;white-space:normal}
+}
+
+.finance-delivery {margin-bottom:20px;border-bottom:1px solid var(--finance-line);padding:0 0 16px}
+.finance-delivery summary {display:flex;align-items:center;gap:12px 26px;list-style:none;cursor:pointer;color:var(--finance-ink);min-height:44px}
+.finance-delivery summary::-webkit-details-marker {display:none}
+.finance-delivery summary strong {font-size:15px}
+.finance-delivery summary span,.finance-delivery p {font-size:13px;line-height:1.55;color:var(--finance-muted)}
+.finance-delivery summary b {margin-left:5px;color:var(--finance-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.finance-delivery summary svg {flex:none;margin-left:auto;color:var(--finance-muted)}
+.finance-delivery[open] summary svg {transform:rotate(90deg)}
+.finance-delivery form {display:grid;align-items:end;gap:14px;max-width:680px;grid-template-columns:repeat(2,minmax(0,1fr)) auto;margin:14px 0}
+.finance-delivery label {display:grid;min-width:0;gap:6px}
+.finance-delivery p {max-width:740px;margin:6px 0 0}
+@media(max-width:760px){
+  .finance-delivery summary {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .finance-delivery summary span {grid-column:1/-1}
+  .finance-delivery summary svg {grid-column:2;grid-row:1}
+  .finance-delivery form {grid-template-columns:minmax(0,1fr)}
+  .finance-delivery input {font-size:16px}
 }

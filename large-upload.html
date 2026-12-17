@@ -1,12 +1,7 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
-  <script>
-    try {
-      const mode=localStorage.getItem('create-dental-theme');
-      document.documentElement.dataset.theme=mode==='light'||mode==='dark'?mode:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    } catch {}
-  </script>
+  <meta name="color-scheme" content="light">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
@@ -18,8 +13,7 @@
 
 <link rel="stylesheet" href="/assets/text-scale.css?v=1">
 <link rel="stylesheet" href="/assets/button-hover.css?v=graphite-primary-1">
-<link rel="stylesheet" href="/assets/cabinet-night.css?v=night-focus-10">
-<script type="module" src="/theme.js?v=cabinet-night-1"></script>
+<script type="module" src="/theme.js?v=light-1217"></script>
 </head>
 <body class="upload-page">
   <main class="card">
