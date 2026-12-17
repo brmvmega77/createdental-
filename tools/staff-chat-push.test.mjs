@@ -35,6 +35,7 @@ test('staff chat sends private mobile notifications once, to current sessions of
     second:{role:'worker',subjectId:'recipient'},
     bystander:{role:'worker',subjectId:'bystander'},
     station:{role:'worker',subjectId:'chief-work-cad'},
+    stationVisit:{role:'worker',subjectId:'chief-work-cad',chiefSession:{role:'technician',subjectId:'chief'}},
     clinic:{role:'clinic',subjectId:'clinic'},
     visit:{role:'worker',subjectId:'recipient',chiefSession:{role:'technician',subjectId:'chief'}}
   }).map(([id,session])=>[sessionId(id),{...session,expires}]));
@@ -123,10 +124,13 @@ test('staff chat sends private mobile notifications once, to current sessions of
   assert.equal((await device('unknown','valid-token')).status,401);
   assert.equal((await device('clinic','valid-token')).status,403);
   assert.equal((await device('visit','valid-token')).status,403);
-  assert.equal((await device('station','shared-station')).status,403);
+  assert.equal((await device('station','shared-station')).status,401);
+  assert.equal((await device('stationVisit','shared-visit')).status,403);
   assert.equal((await device('recipient','not a token')).status,400);
   assert.equal((await api('recipient','staff-chat/push-device','GET')).status,405);
   assert.equal((await device('sender','sender-device')).status,200);
+  assert.equal(registrations().has('shared-station'),false);
+  assert.equal(registrations().has('shared-visit'),false);
   assert.equal((await device('bystander','bystander-device')).status,200);
   assert.equal((await device('recipient','replacement-device')).status,200);
   assert.equal((await device('recipient','recipient:latest_device')).status,200);
